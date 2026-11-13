@@ -20,7 +20,9 @@ ROOT = Path(__file__).resolve().parent
 DB_ROOT = ROOT / "install_db"
 INDEX_PATH = DB_ROOT / "index.json"
 GROUPS_PATH = DB_ROOT / "groups.json"
-INSTALLED_PATH = ROOT / "db_installed_packages.json"
+# What is installed on this system: kept outside the repo, with the system it describes.
+STATE_DIR = Path("/var/lib/lfs-installer")
+INSTALLED_PATH = STATE_DIR / "installed.json"
 EXAMPLE_PATH = DB_ROOT / "item_example.json"
 
 REQUIRED_TOP_KEYS = {

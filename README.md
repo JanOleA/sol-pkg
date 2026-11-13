@@ -14,9 +14,6 @@ install_db/
     <category>/<pkg>.json   one package
     <category>/<pkg>/       the package's config files (optional), e.g.
                             security/linux-pam/etc/pam.d/system-auth
-db_installed_packages.json  what is installed on the system (written by the runner)
-installed_files/<pkg>.list  files each package installed or changed (written by the runner)
-
 generate_index.py           rebuild install_db/index.json        (--check: only compare)
 validate_db.py              check every package                  (-v, --strict)
 runner.py                   build and install one package        (see --help)
@@ -34,6 +31,20 @@ source tarballs:
 /blfs_sources/.state/<pkg>-<ver>/   progress for --resume
 /blfs_sources/.logs/<pkg>-<ver>/    one log per step: NN-user.log / NN-root.log
 /blfs_sources/.runner.lock          only one install runs at a time
+```
+
+What is installed is recorded on the system itself, not in the repo:
+
+```
+/var/lib/lfs-installer/installed.json       what is installed (written by the runner)
+/var/lib/lfs-installer/files/<pkg>.list     files each package installed or changed
+```
+
+On a new system, create an empty database before the first install:
+
+```
+mkdir -p /var/lib/lfs-installer
+echo '{"installed_groups": [], "installed_packages": {}}' > /var/lib/lfs-installer/installed.json
 ```
 
 ## Package format
@@ -87,7 +98,7 @@ Each step is one string, `role[tags]: command`:
 | `optional` | runs only with `--optional` (e.g. building or installing extra docs) |
 | `test` | skipped with `--skip-tests` |
 | `may-fail` | if it fails, the install continues and the failure is recorded |
-| `if:PKG` | runs only if PKG is in `db_installed_packages.json` |
+| `if:PKG` | runs only if PKG is in `installed.json` |
 
 Tags combine, e.g. `user[test,may-fail]: make check`. A step runs only if
 all of its tags allow it.
@@ -145,14 +156,14 @@ are in `/blfs_sources`, unpacks the source and runs the steps.
   choice of `--optional`/`--skip-tests`. Editing steps is fine; adding or
   removing steps means starting over.
 - **After the last step,** the runner:
-  - writes `installed_files/<pkg>.list`: every file or symlink whose ctime changed
+  - writes `/var/lib/lfs-installer/files/<pkg>.list`: every file or symlink whose ctime changed
     during the build. It skips `/proc`, `/sys`, `/dev`, `/run`, `/tmp`, `/var/tmp`,
-    `/var/log`, `/var/cache`, `/home`, `/root`, `/mnt`, `/media`, `/blfs_sources`
-    and this directory. It also leaves out a few shared files such as
+    `/var/log`, `/var/cache`, `/home`, `/root`, `/mnt`, `/media`, `/blfs_sources`,
+    `/var/lib/lfs-installer` and this directory. It also leaves out a few shared files such as
     `/etc/ld.so.cache` and the info `dir`. Files the package only modified
     (e.g. `/etc/shells`) are listed too. On a reinstall, files from the previous
     list that are still on disk stay in it.
-  - records the package in `db_installed_packages.json`: its `meta` plus date,
+  - records the package in `installed.json`: its `meta` plus date,
     flags, failed `may-fail` steps, build time (time spent in steps, including
     failed attempts) and the file list.
   - prints the package's notes.

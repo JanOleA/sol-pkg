@@ -37,7 +37,7 @@ How steps run:
       optional   run only with --optional
       test       skipped with --skip-tests
       may-fail   a failure is reported, but the install continues
-      if:PKG     run only if PKG is in db_installed_packages.json
+      if:PKG     run only if PKG is in /var/lib/lfs-installer/installed.json
     A step runs only if all of its tags allow it.
   * {config-file:SRC[,DEST[,MODE]]} steps are done by the runner itself: it
     copies SRC from the package's files directory (security/linux-pam/ for
@@ -45,8 +45,8 @@ How steps run:
   * After each root step the source tree is chowned back to the build user.
   * Each step's output is shown and logged to LOGS_DIR/<pkg>-<ver>/.
   * After the last step, every file whose ctime changed since the build started
-    is written to installed_files/<pkg>.list, and the package is recorded in
-    db_installed_packages.json (see installed_db.py).
+    is written to /var/lib/lfs-installer/files/<pkg>.list, and the package is
+    recorded in /var/lib/lfs-installer/installed.json (see installed_db.py).
 """
 import ast
 import fcntl
@@ -456,7 +456,7 @@ def load_package(name: str) -> tuple[dict, Path]:
 
 def finish_install(name: str, data: dict, start_ns: int | None, opts: dict, may_failed: list[int],
                    build_seconds: float) -> None:
-    """Write the package's file list and record it in db_installed_packages.json."""
+    """Write the package's file list and record it in the installed-packages database."""
     installed = {
         "date": datetime.now().isoformat(timespec="seconds"),
         "optional": opts["optional"], "skip_tests": opts["skip_tests"], "may_failed": may_failed,
@@ -467,7 +467,8 @@ def finish_install(name: str, data: dict, start_ns: int | None, opts: dict, may_
         print("warning: this build was started by an older runner without a start time; no file list written")
     else:
         print("\nScanning for installed files ...", flush=True)
-        files = installed_db.scan_changed_since(start_ns, {str(SOURCES_DIR), str(ROOT)})
+        files = installed_db.scan_changed_since(
+            start_ns, {str(SOURCES_DIR), str(ROOT), str(installed_db.STATE_DIR)})
         # Files from an earlier install that this one didn't touch are still on disk
         # and still came from this package, so they stay in its list.
         old_path = installed_db.list_path(name)
@@ -478,14 +479,14 @@ def finish_install(name: str, data: dict, start_ns: int | None, opts: dict, may_
                   f"on disk and in the list, e.g. {kept[0]}")
         files = sorted(set(files) | set(kept))
         path = installed_db.write_list(name, files)
-        installed["files"] = path.relative_to(ROOT).as_posix()
+        installed["files"] = str(path)
         installed["file_count"] = len(files)
         print(f"{len(files)} files recorded in {installed['files']}")
         for other, shared in installed_db.other_owners(name, files).items():
             print(f"note: {len(shared)} of these files are also listed by {other} "
                   f"(overwritten or modified), e.g. {shared[0]}")
     installed_db.record_install(name, data["meta"], installed)
-    print(f"Recorded {name}-{data['meta']['version']} in {installed_db.INSTALLED_PATH.name}")
+    print(f"Recorded {name}-{data['meta']['version']} in {installed_db.INSTALLED_PATH}")
 
 
 def main() -> int:
@@ -530,6 +531,11 @@ def main() -> int:
 
     if os.geteuid() != 0:
         raise RunnerError("must run as root (use --dry-run to just list the steps)")
+    if not installed_db.INSTALLED_PATH.exists():
+        raise RunnerError(f"{installed_db.INSTALLED_PATH} does not exist. Move the existing database "
+                          "there (see README.md), or create an empty one:\n"
+                          f"  mkdir -p {installed_db.STATE_DIR}\n"
+                          f"  echo '{{\"installed_groups\": [], \"installed_packages\": {{}}}}' > {installed_db.INSTALLED_PATH}")
     lock = take_lock()  # noqa: F841 (held until exit)
     try:
         user = pwd.getpwnam(opts["user"])

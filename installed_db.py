@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The installed-packages database (db_installed_packages.json) and file lists.
+"""The installed-packages database (/var/lib/lfs-installer/installed.json) and file lists.
 
 Each entry in "installed_packages" is the package's "meta" block from install_db
 plus, for packages installed through this tool, an "installed" record:
@@ -7,7 +7,7 @@ plus, for packages installed through this tool, an "installed" record:
     "installed": {
         "date": "2026-11-13T14:02:11",
         "optional": false, "skip_tests": false, "may_failed": [],
-        "files": "installed_files/zsh.list", "file_count": 1234
+        "files": "/var/lib/lfs-installer/files/zsh.list", "file_count": 1234
     }
 
 The file list holds every non-directory path (files and symlinks) whose ctime
@@ -25,9 +25,9 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from validate_db import DB_ROOT, INDEX_PATH, INSTALLED_PATH, ROOT, load_json
+from validate_db import DB_ROOT, INDEX_PATH, INSTALLED_PATH, STATE_DIR, load_json
 
-FILES_DIR = ROOT / "installed_files"
+FILES_DIR = STATE_DIR / "files"
 
 # Not scanned for installed files: pseudo filesystems, scratch and log areas,
 # home directories, the build area and this tool's own directory.
@@ -45,6 +45,8 @@ SUMMARY_NAME_WIDTH = 30
 # ---------------------------------------------------------------- database
 
 def load_db() -> dict:
+    if not INSTALLED_PATH.exists():
+        raise FileNotFoundError(f"{INSTALLED_PATH} does not exist")
     return load_json(INSTALLED_PATH)
 
 
@@ -127,15 +129,9 @@ def read_list(path: Path) -> list[str]:
 
 
 def write_list(name: str, files: list[str]) -> Path:
-    FILES_DIR.mkdir(exist_ok=True)
-    if os.geteuid() == 0:  # keep the directory owned like the rest of the tool
-        st = ROOT.stat()
-        os.chown(FILES_DIR, st.st_uid, st.st_gid)
+    FILES_DIR.mkdir(parents=True, exist_ok=True)
     path = list_path(name)
     _write_keeping_owner(path, "".join(f + "\n" for f in files))
-    if os.geteuid() == 0:
-        st = ROOT.stat()
-        os.chown(path, st.st_uid, st.st_gid)
     return path
 
 
@@ -160,6 +156,9 @@ def cmd_add(name: str) -> int:
         print(f"error: '{name}' is not in index.json", file=sys.stderr)
         return 1
     data = load_json(DB_ROOT / index[name])
+    if not INSTALLED_PATH.exists():
+        print(f"error: {INSTALLED_PATH} does not exist", file=sys.stderr)
+        return 1
     existed = name in load_db()["installed_packages"]
     record_install(name, data["meta"], {"date": datetime.now().isoformat(timespec="seconds"),
                                         "files": None})
