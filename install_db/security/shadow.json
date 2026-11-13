@@ -1,0 +1,35 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/shadow-maint/shadow/releases/download/{version}/shadow-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "f52e717bd330818c67bd57c897ec5a8e"}
+        }
+    ],
+    "dl_size": 2.2,
+    "inst_size": 100.0,
+    "meta": {
+        "version": "4.20.2",
+        "dependencies": {
+            "required": [
+                "linux-pam"
+            ],
+            "recommended": [],
+            "optional": [
+                "libbsd",
+                "tcb"
+            ]
+        }
+    },
+    "installation": [
+        "user: find man -name Makefile.in -exec sed -i 's/getspnam\\.3 / /' {} \\;",
+        "user: find man -name Makefile.in -exec sed -i 's/passwd\\.5 / /'   {} \\;",
+        "user: sed -e 's@#ENCRYPT_METHOD DES@ENCRYPT_METHOD YESCRYPT@' -e 's@/var/spool/mail@/var/mail@' -e '/PATH=/{s@/sbin:@@;s@/bin:@@}' -i etc/login.defs",
+        "user: ./configure --sysconfdir=/etc --disable-static --without-libbsd --with-{b,yes}crypt",
+        "user: make -j{build_jobs}",
+        "root: make exec_prefix=/usr pamddir= install",
+        "root: make -C man install-man",
+        "root: echo 'Now follow the BLFS guide to configure Shadow to work with PAM support'"
+    ]
+}
