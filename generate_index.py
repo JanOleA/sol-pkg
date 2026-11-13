@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Generate install_db/index.json from the package files under install_db/.
+
+Every *.json file in a subdirectory of install_db/ is a package; its key in the
+index is the file name without .json (e.g. security/linux-pam.json -> "linux-pam").
+Top-level files in install_db/ (index.json, groups.json, item_example.json) are
+not packages and are ignored.
+
+Usage:
+    generate_index.py           write install_db/index.json
+    generate_index.py --check   exit 1 if index.json is out of date (writes nothing)
+"""
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+DB_ROOT = ROOT / "install_db"
+INDEX_PATH = DB_ROOT / "index.json"
+
+
+def build_index(db_root: Path = DB_ROOT) -> tuple[dict[str, str], list[str]]:
+    """Return (index, errors). Index maps package name -> path relative to db_root."""
+    index: dict[str, str] = {}
+    errors: list[str] = []
+    for path in sorted(db_root.rglob("*.json")):
+        rel = path.relative_to(db_root)
+        if len(rel.parts) < 2:  # top-level metadata file, not a package
+            continue
+        name = path.stem
+        if name in index:
+            errors.append(f"duplicate package name '{name}': {index[name]} and {rel.as_posix()}")
+            continue
+        index[name] = rel.as_posix()
+    return dict(sorted(index.items(), key=lambda kv: kv[0].lower())), errors
+
+
+def render(index: dict[str, str]) -> str:
+    return json.dumps(index, indent=4) + "\n"
+
+
+def main() -> int:
+    check = "--check" in sys.argv[1:]
+    index, errors = build_index()
+    if errors:
+        for e in errors:
+            print(f"error: {e}", file=sys.stderr)
+        return 2
+
+    new_text = render(index)
+    old_text = INDEX_PATH.read_text() if INDEX_PATH.exists() else ""
+
+    if check:
+        if old_text == new_text:
+            print(f"index.json is up to date ({len(index)} packages)")
+            return 0
+        old = json.loads(old_text) if old_text else {}
+        for name in sorted(set(index) - set(old)):
+            print(f"+ {name}: {index[name]}")
+        for name in sorted(set(old) - set(index)):
+            print(f"- {name}: {old[name]}")
+        for name in sorted(set(old) & set(index)):
+            if old[name] != index[name]:
+                print(f"~ {name}: {old[name]} -> {index[name]}")
+        print("index.json is out of date; run generate_index.py")
+        return 1
+
+    if old_text != new_text:
+        INDEX_PATH.write_text(new_text)
+        print(f"Wrote {INDEX_PATH.relative_to(ROOT)} ({len(index)} packages)")
+    else:
+        print(f"index.json already up to date ({len(index)} packages)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

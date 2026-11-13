@@ -4,6 +4,8 @@ import sys
 import re
 from pathlib import Path
 
+from generate_index import build_index
+
 ROOT = Path(__file__).resolve().parent
 DB_ROOT = ROOT / "install_db"
 INDEX_PATH = DB_ROOT / "index.json"
@@ -30,22 +32,27 @@ REQUIRED_DEPS_KEYS = {
 }
 
 TRAILING_AND_RE = re.compile(r"\s&&\s*$")
-PLACEHOLDER_NAME_RE = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
+# (?<!\$) so shell variables like ${foo} are not mistaken for placeholders
+PLACEHOLDER_NAME_RE = re.compile(r"(?<!\$)\{([a-z_][a-z0-9_]*)\}")
 ALLOWED_PLACEHOLDERS = {"nproc", "mem_gb", "build_jobs"}
+
+
+class JSONLoadError(Exception):
+    pass
 
 
 def load_json(path: Path):
     try:
         return json.loads(path.read_text())
     except json.JSONDecodeError as e:
-        raise SystemExit(f"JSON parse error in {path}: {e}")
+        raise JSONLoadError(f"JSON parse error in {path}: {e}")
 
 
 ROLE_PREFIX_RE = re.compile(r"^(user|root):\s*(.*)$", re.IGNORECASE)
 
 
 def _normalize_download_item(name: str, idx: int, item) -> tuple[list[str], dict] | None:
-    """Only allow object form: {"urls": [...], "sums": {"md5sum"|"sha256": "…"}}"""
+    """Only allow object form: {"urls": [...], "sums": {"md5sum"|"sha256sum": "…"}}"""
     if not isinstance(item, dict):
         raise ValueError(f"[{name}] download[{idx}] must be an object with 'urls' and 'sums'")
     urls = item.get("urls")
@@ -54,14 +61,19 @@ def _normalize_download_item(name: str, idx: int, item) -> tuple[list[str], dict
     sums = item.get("sums")
     if not isinstance(sums, dict):
         raise ValueError(f"[{name}] download[{idx}].sums must be an object containing checksums")
-    if not any(k in sums for k in ("sha256", "md5sum")):
-        raise ValueError(f"[{name}] download[{idx}].sums must contain at least one of: sha256, md5sum")
+    if not any(k in sums for k in ("sha256sum", "md5sum")):
+        raise ValueError(f"[{name}] download[{idx}].sums must contain at least one of: sha256sum, md5sum")
     return urls, sums
 
 
 def validate_item(name: str, path: Path, verbose: bool = False) -> list[str]:
     errors: list[str] = []
-    data = load_json(path)
+    try:
+        data = load_json(path)
+    except JSONLoadError as e:
+        return [f"[{name}] {e}"]
+    if not isinstance(data, dict):
+        return [f"[{name}] top level must be an object"]
 
     # top-level keys
     for k, t in REQUIRED_TOP_KEYS.items():
@@ -137,7 +149,7 @@ def validate_item(name: str, path: Path, verbose: bool = False) -> list[str]:
         if isinstance(val, list):
             for i, line in enumerate(val):
                 if isinstance(line, str):
-                    check_line = ROLE_PREFIX_RE.sub(r"\\2", line)  # strip role prefix if present
+                    check_line = ROLE_PREFIX_RE.sub(r"\2", line)  # strip role prefix if present
                     for m in PLACEHOLDER_NAME_RE.finditer(check_line):
                         ph = m.group(1)
                         if ph not in ALLOWED_PLACEHOLDERS:
@@ -145,9 +157,9 @@ def validate_item(name: str, path: Path, verbose: bool = False) -> list[str]:
 
     if verbose:
         version = meta.get("version") if isinstance(meta, dict) else None
-    steps = len(data.get("installation", [])) if isinstance(data.get("installation"), list) else 0
-    opt_steps = len(data.get("optional_installation", [])) if isinstance(data.get("optional_installation"), list) else 0
-    print(f"- {name}: version={version}, sources={len(data.get('download', []))}, mirrors={total_urls}, steps={steps}, optional_steps={opt_steps}")
+        steps = len(data.get("installation", [])) if isinstance(data.get("installation"), list) else 0
+        opt_steps = len(data.get("optional_installation", [])) if isinstance(data.get("optional_installation"), list) else 0
+        print(f"- {name}: version={version}, sources={len(data.get('download', []))}, mirrors={total_urls}, steps={steps}, optional_steps={opt_steps}")
 
     return errors
 
@@ -157,8 +169,18 @@ def main() -> int:
     if not INDEX_PATH.exists():
         print(f"Missing index.json at {INDEX_PATH}")
         return 2
-    index = load_json(INDEX_PATH)
+    try:
+        index = load_json(INDEX_PATH)
+    except JSONLoadError as e:
+        print(e)
+        return 2
     errors: list[str] = []
+
+    # index should match the package files on disk (see generate_index.py)
+    on_disk, dup_errors = build_index(DB_ROOT)
+    errors.extend(f"[index] {e}" for e in dup_errors)
+    for pkg in sorted(set(on_disk) - set(index)):
+        errors.append(f"[index] {on_disk[pkg]} is not in index.json; run generate_index.py")
 
     # index should map name->relative path
     for pkg, rel in index.items():
