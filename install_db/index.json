@@ -1,5 +1,6 @@
 {
     "hwdata": "hardware/misc/hwdata.json",
+    "iw": "networking-programs/iw.json",
     "libidn2": "general-libraries/libidn2.json",
     "libnl": "networking-libraries/libnl.json",
     "libpsl": "networking-libraries/libpsl.json",
@@ -10,5 +11,6 @@
     "p11-kit": "security/p11-kit.json",
     "pciutils": "hardware/misc/pciutils.json",
     "wget": "networking-programs/wget.json",
+    "wpa_supplicant": "networking-programs/wpa_supplicant.json",
     "zsh": "shells/zsh.json"
 }
