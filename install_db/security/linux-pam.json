@@ -27,20 +27,19 @@
                 "libnsl",
                 "libtirpc",
                 "rpcsvc-proto",
-                "Berkeley DB",
                 "libaudit",
                 "libeconf"
             ]
         }
     },
     "installation": [
-        "user: mkdir build &&",
-        "user: cd    build &&",
+        "user: mkdir build",
+        "user: cd    build",
 
-        "user: meson setup .. --prefix=/usr --buildtype=release -D docdir=/usr/share/doc/Linux-PAM-1.7.2 &&",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D docdir=/usr/share/doc/Linux-PAM-1.7.2",
         "user: ninja",
 
-        "root: install -v -m755 -d /etc/pam.d &&",
+        "root: install -v -m755 -d /etc/pam.d",
         "root: {config-file:/etc/pam.d/other-test,/etc/pam.d/other}",
 
         "user: ninja test",
@@ -106,7 +105,7 @@
         "libpamc.so",
         "libpam_misc.so"
     ],
-    "installed directories": [
+    "installed_directories": [
         "/etc/security",
         "/usr/lib/security",
         "/usr/include/security",

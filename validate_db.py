@@ -1,4 +1,12 @@
 #!/usr/bin/env python3
+"""Validate the package database in install_db/.
+
+Usage:
+    validate_db.py [-v|--verbose] [--strict]
+
+Errors make validation fail. Warnings (e.g. a dependency that has no package
+file yet) are printed but only fail validation with --strict.
+"""
 import json
 import sys
 import re
@@ -9,6 +17,8 @@ from generate_index import build_index
 ROOT = Path(__file__).resolve().parent
 DB_ROOT = ROOT / "install_db"
 INDEX_PATH = DB_ROOT / "index.json"
+GROUPS_PATH = DB_ROOT / "groups.json"
+INSTALLED_PATH = ROOT / "db_installed_packages.json"
 
 REQUIRED_TOP_KEYS = {
     "download": list,
@@ -16,6 +26,16 @@ REQUIRED_TOP_KEYS = {
     "inst_size": (int, float),
     "meta": dict,
     "installation": list,
+}
+
+OPTIONAL_TOP_KEYS = {
+    "max_build_jobs": (int, str),
+    "optional_installation": list,
+    "config_files": dict,
+    "notes": list,
+    "installed_programs": list,
+    "installed_libraries": list,
+    "installed_directories": list,
 }
 
 REQUIRED_META_KEYS = {
@@ -31,10 +51,19 @@ REQUIRED_DEPS_KEYS = {
     "optional": list,
 }
 
+CHECKSUM_KEYS = ("md5sum", "sha256sum")
+
+ROLE_PREFIX_RE = re.compile(r"^(user|root):\s*(.*)$", re.IGNORECASE)
 TRAILING_AND_RE = re.compile(r"\s&&\s*$")
 # (?<!\$) so shell variables like ${foo} are not mistaken for placeholders
 PLACEHOLDER_NAME_RE = re.compile(r"(?<!\$)\{([a-z_][a-z0-9_]*)\}")
 ALLOWED_PLACEHOLDERS = {"nproc", "mem_gb", "build_jobs"}
+# {config-file:KEY} or {config-file:KEY,DEST}; must be the whole command
+CONFIG_FILE_RE = re.compile(r"\{config-file:([^}]*)\}")
+# Package names are file names in install_db/, so no spaces or slashes
+PACKAGE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
+# max_build_jobs as a string: placeholders, numbers and simple arithmetic only
+BUILD_JOBS_EXPR_RE = re.compile(r"^[\s\d+\-*/()]*$")
 
 
 class JSONLoadError(Exception):
@@ -48,124 +77,298 @@ def load_json(path: Path):
         raise JSONLoadError(f"JSON parse error in {path}: {e}")
 
 
-ROLE_PREFIX_RE = re.compile(r"^(user|root):\s*(.*)$", re.IGNORECASE)
+def type_name(t) -> str:
+    if isinstance(t, tuple):
+        return " or ".join(x.__name__ for x in t)
+    return t.__name__
 
 
-def _normalize_download_item(name: str, idx: int, item) -> tuple[list[str], dict] | None:
-    """Only allow object form: {"urls": [...], "sums": {"md5sum"|"sha256sum": "…"}}"""
+def is_type(value, t) -> bool:
+    # bool is a subclass of int; never accept true/false as a number
+    if isinstance(value, bool) and bool not in (t if isinstance(t, tuple) else (t,)):
+        return False
+    return isinstance(value, t)
+
+
+def _check_download_item(name: str, idx: int, item, errors: list[str]) -> int:
+    """Object form only: {"urls": [...], "sums": {"md5sum"|"sha256sum": "..."}}. Returns URL count."""
+    where = f"[{name}] download[{idx}]"
     if not isinstance(item, dict):
-        raise ValueError(f"[{name}] download[{idx}] must be an object with 'urls' and 'sums'")
+        errors.append(f"{where} must be an object with 'urls' and 'sums'")
+        return 0
+    for k in sorted(set(item) - {"urls", "sums"}):
+        errors.append(f"{where}: unknown key '{k}'")
     urls = item.get("urls")
-    if not isinstance(urls, list) or not urls or not all(isinstance(u, str) for u in urls):
-        raise ValueError(f"[{name}] download[{idx}].urls must be a non-empty list of strings")
+    if not isinstance(urls, list) or not urls or not all(isinstance(u, str) and u for u in urls):
+        errors.append(f"{where}.urls must be a non-empty list of strings")
+        urls = []
     sums = item.get("sums")
     if not isinstance(sums, dict):
-        raise ValueError(f"[{name}] download[{idx}].sums must be an object containing checksums")
-    if not any(k in sums for k in ("sha256sum", "md5sum")):
-        raise ValueError(f"[{name}] download[{idx}].sums must contain at least one of: sha256sum, md5sum")
-    return urls, sums
+        errors.append(f"{where}.sums must be an object containing checksums")
+    else:
+        if not any(k in sums for k in CHECKSUM_KEYS):
+            errors.append(f"{where}.sums must contain at least one of: {', '.join(CHECKSUM_KEYS)}")
+        for k, v in sums.items():
+            if k not in CHECKSUM_KEYS:
+                errors.append(f"{where}.sums: unknown checksum type '{k}' (allowed: {', '.join(CHECKSUM_KEYS)})")
+            elif not isinstance(v, str) or not v:
+                errors.append(f"{where}.sums.{k} must be a non-empty string")
+    return len(urls)
 
 
-def validate_item(name: str, path: Path, verbose: bool = False) -> list[str]:
-    errors: list[str] = []
+def _check_commands(name: str, field: str, cmds: list, config_files: dict,
+                    used_configs: set[str], errors: list[str]) -> None:
+    for i, cmd in enumerate(cmds):
+        where = f"[{name}] {field}[{i}]"
+        if not isinstance(cmd, str):
+            errors.append(f"{where} must be a string command")
+            continue
+        m = ROLE_PREFIX_RE.match(cmd)
+        if not m:
+            errors.append(f"{where} has no 'user:' or 'root:' prefix")
+        body = m.group(2) if m else cmd
+        if TRAILING_AND_RE.search(body):
+            errors.append(f"{where} ends with '&&' — combine with next command or remove")
+
+        cf = CONFIG_FILE_RE.search(body)
+        if cf:
+            if body.strip() != cf.group(0):
+                errors.append(f"{where}: {{config-file:...}} must be the whole command")
+            args = [a.strip() for a in cf.group(1).split(",")]
+            if len(args) not in (1, 2) or not all(args):
+                errors.append(f"{where}: expected {{config-file:KEY}} or {{config-file:KEY,DEST}}")
+                continue
+            key = args[0]
+            dest = args[-1]
+            used_configs.add(key)
+            if key not in config_files:
+                errors.append(f"{where}: config file '{key}' is not defined in config_files")
+            if not dest.startswith("/"):
+                errors.append(f"{where}: config file destination '{dest}' must be an absolute path")
+            if m and m.group(1).lower() != "root" and not dest.startswith(("/home/", "~")):
+                errors.append(f"{where}: writing {dest} needs a 'root:' prefix")
+
+        for pm in PLACEHOLDER_NAME_RE.finditer(body):
+            if pm.group(1) not in ALLOWED_PLACEHOLDERS:
+                errors.append(f"{where}: unknown placeholder '{{{pm.group(1)}}}'")
+
+
+def validate_item(name: str, path: Path, known_packages: set[str],
+                  errors: list[str], warnings: list[str], verbose: bool = False) -> dict | None:
+    """Validate one package file. Returns the parsed data (or None if unreadable)."""
     try:
         data = load_json(path)
     except JSONLoadError as e:
-        return [f"[{name}] {e}"]
+        errors.append(f"[{name}] {e}")
+        return None
     if not isinstance(data, dict):
-        return [f"[{name}] top level must be an object"]
+        errors.append(f"[{name}] top level must be an object")
+        return None
 
-    # top-level keys
+    if not PACKAGE_NAME_RE.match(name):
+        errors.append(f"[{name}] package file name is not a valid package name")
+
+    # top-level keys: required, optional, and nothing else
     for k, t in REQUIRED_TOP_KEYS.items():
         if k not in data:
-            errors.append(f"[{name}] Missing key: {k}")
-        elif not isinstance(data[k], t):
-            errors.append(f"[{name}] Key '{k}' has wrong type: {type(data[k]).__name__}, expected {t}")
+            errors.append(f"[{name}] missing key: {k}")
+        elif not is_type(data[k], t):
+            errors.append(f"[{name}] '{k}' has wrong type: {type(data[k]).__name__}, expected {type_name(t)}")
+    for k, t in OPTIONAL_TOP_KEYS.items():
+        if k in data and not is_type(data[k], t):
+            errors.append(f"[{name}] '{k}' has wrong type: {type(data[k]).__name__}, expected {type_name(t)}")
+    for k in sorted(set(data) - set(REQUIRED_TOP_KEYS) - set(OPTIONAL_TOP_KEYS)):
+        hint = ""
+        if k.replace(" ", "_") in OPTIONAL_TOP_KEYS:
+            hint = f" (did you mean '{k.replace(' ', '_')}'?)"
+        if k == "md5sum":
+            hint = " (use download[*].sums instead)"
+        errors.append(f"[{name}] unknown key '{k}'{hint}")
 
-    # download: enforce current object-based format only
+    for k in ("dl_size", "inst_size"):
+        if is_type(data.get(k), (int, float)) and data[k] < 0:
+            errors.append(f"[{name}] '{k}' must not be negative")
+
+    # lists of strings
+    for k in ("notes", "installed_programs", "installed_libraries", "installed_directories"):
+        val = data.get(k)
+        if isinstance(val, list):
+            for i, item in enumerate(val):
+                if not isinstance(item, str) or not item:
+                    errors.append(f"[{name}] {k}[{i}] must be a non-empty string")
+    if isinstance(data.get("installed_directories"), list):
+        for i, d in enumerate(data["installed_directories"]):
+            if isinstance(d, str) and d and not d.startswith("/"):
+                errors.append(f"[{name}] installed_directories[{i}] '{d}' must be an absolute path")
+
+    # max_build_jobs: positive int, or an arithmetic expression using {nproc}/{mem_gb}
+    mbj = data.get("max_build_jobs")
+    if is_type(mbj, int) and mbj < 1:
+        errors.append(f"[{name}] max_build_jobs must be at least 1")
+    elif isinstance(mbj, str):
+        expr = PLACEHOLDER_NAME_RE.sub(lambda m: "" if m.group(1) in ("nproc", "mem_gb") else m.group(0), mbj)
+        if not BUILD_JOBS_EXPR_RE.match(expr):
+            errors.append(f"[{name}] max_build_jobs '{mbj}' may only use numbers, + - * / ( ), {{nproc}} and {{mem_gb}}")
+
+    # download
     total_urls = 0
-    if "download" in data and isinstance(data["download"], list):
+    if isinstance(data.get("download"), list):
+        if not data["download"]:
+            errors.append(f"[{name}] 'download' must not be empty")
         for i, item in enumerate(data["download"]):
-            try:
-                urls, sums = _normalize_download_item(name, i, item)
-            except ValueError as e:
-                errors.append(str(e))
-                continue
-            total_urls += len(urls)
-    else:
-        errors.append(f"[{name}] 'download' must be a list")
-    # Disallow legacy top-level checksum field entirely
-    if "md5sum" in data:
-        errors.append(f"[{name}] top-level 'md5sum' is not allowed; use download[*].sums instead")
-    # installation should be list[str] and no trailing && (after role prefix)
-    if "installation" in data and isinstance(data["installation"], list):
-        for i, cmd in enumerate(data["installation"]):
-            if not isinstance(cmd, str):
-                errors.append(f"[{name}] installation[{i}] must be a string command")
-                continue
-            m = ROLE_PREFIX_RE.match(cmd)
-            cmd_body = m.group(2) if m else cmd
-            if TRAILING_AND_RE.search(cmd_body):
-                errors.append(f"[{name}] installation[{i}] ends with '&&' — combine with next command or remove")
-    elif "installation" in data and not isinstance(data["installation"], list):
-        errors.append(f"[{name}] 'installation' must be a list of commands")
+            total_urls += _check_download_item(name, i, item, errors)
 
-    # optional_installation has same rules as installation, but is optional
-    if "optional_installation" in data:
-        if isinstance(data["optional_installation"], list):
-            for i, cmd in enumerate(data["optional_installation"]):
-                if not isinstance(cmd, str):
-                    errors.append(f"[{name}] optional_installation[{i}] must be a string command")
-                    continue
-                m = ROLE_PREFIX_RE.match(cmd)
-                cmd_body = m.group(2) if m else cmd
-                if TRAILING_AND_RE.search(cmd_body):
-                    errors.append(f"[{name}] optional_installation[{i}] ends with '&&' — combine with next command or remove")
-        else:
-            errors.append(f"[{name}] 'optional_installation' must be a list of commands if present")
+    # config_files: {key: [lines]}
+    config_files = data.get("config_files") if isinstance(data.get("config_files"), dict) else {}
+    for key, lines in config_files.items():
+        if not isinstance(lines, list) or not all(isinstance(line, str) for line in lines):
+            errors.append(f"[{name}] config_files['{key}'] must be a list of strings (one per line)")
+
+    # installation / optional_installation
+    used_configs: set[str] = set()
+    for field in ("installation", "optional_installation"):
+        if isinstance(data.get(field), list):
+            _check_commands(name, field, data[field], config_files, used_configs, errors)
+    for key in sorted(set(config_files) - used_configs):
+        warnings.append(f"[{name}] config_files['{key}'] is never used by a {{config-file:...}} command")
+
+    # placeholders in notes
+    if isinstance(data.get("notes"), list):
+        for i, line in enumerate(data["notes"]):
+            if isinstance(line, str):
+                for pm in PLACEHOLDER_NAME_RE.finditer(line):
+                    if pm.group(1) not in ALLOWED_PLACEHOLDERS:
+                        errors.append(f"[{name}] notes[{i}]: unknown placeholder '{{{pm.group(1)}}}'")
 
     # meta block
-    meta = data.get("meta", {})
+    meta = data.get("meta")
     if isinstance(meta, dict):
         for k, t in REQUIRED_META_KEYS.items():
             if k not in meta:
                 errors.append(f"[{name}] meta: missing key '{k}'")
-            elif not isinstance(meta[k], t):
-                errors.append(f"[{name}] meta.{k} wrong type: {type(meta[k]).__name__}, expected {t}")
-        deps = meta.get("dependencies", {})
+            elif not is_type(meta[k], t):
+                errors.append(f"[{name}] meta.{k} has wrong type: {type(meta[k]).__name__}, expected {type_name(t)}")
+        for k in sorted(set(meta) - set(REQUIRED_META_KEYS)):
+            errors.append(f"[{name}] meta: unknown key '{k}'")
+        if isinstance(meta.get("version"), str) and not meta["version"]:
+            errors.append(f"[{name}] meta.version must not be empty")
+
+        deps = meta.get("dependencies")
         if isinstance(deps, dict):
+            for k in sorted(set(deps) - set(REQUIRED_DEPS_KEYS)):
+                errors.append(f"[{name}] meta.dependencies: unknown key '{k}'")
+            seen: dict[str, str] = {}
             for k, t in REQUIRED_DEPS_KEYS.items():
                 if k not in deps:
                     errors.append(f"[{name}] meta.dependencies: missing key '{k}'")
-                elif not isinstance(deps[k], t):
-                    errors.append(f"[{name}] meta.dependencies.{k} wrong type: {type(deps[k]).__name__}, expected {t}")
-    else:
-        errors.append(f"[{name}] meta must be an object")
-
-    # placeholders sanity check
-    # Allow {build_jobs}, {nproc}, {mem_gb} in commands or notes
-    for field in ("installation", "optional_installation", "notes"):
-        val = data.get(field)
-        if isinstance(val, list):
-            for i, line in enumerate(val):
-                if isinstance(line, str):
-                    check_line = ROLE_PREFIX_RE.sub(r"\2", line)  # strip role prefix if present
-                    for m in PLACEHOLDER_NAME_RE.finditer(check_line):
-                        ph = m.group(1)
-                        if ph not in ALLOWED_PLACEHOLDERS:
-                            errors.append(f"[{name}] unknown placeholder '{{{ph}}}' in {field}[{i}]")
+                    continue
+                if not is_type(deps[k], t):
+                    errors.append(f"[{name}] meta.dependencies.{k} has wrong type: {type(deps[k]).__name__}, expected {type_name(t)}")
+                    continue
+                for dep in deps[k]:
+                    where = f"[{name}] meta.dependencies.{k}"
+                    if not isinstance(dep, str) or not PACKAGE_NAME_RE.match(dep):
+                        errors.append(f"{where}: '{dep}' is not a valid package name (no spaces; must match a package file name)")
+                        continue
+                    if dep == name:
+                        errors.append(f"{where}: package depends on itself")
+                    if dep in seen:
+                        errors.append(f"{where}: '{dep}' is already listed under '{seen[dep]}'")
+                    seen.setdefault(dep, k)
+                    if dep not in known_packages:
+                        warnings.append(f"{where}: '{dep}' is not in the database or installed packages")
 
     if verbose:
         version = meta.get("version") if isinstance(meta, dict) else None
-        steps = len(data.get("installation", [])) if isinstance(data.get("installation"), list) else 0
-        opt_steps = len(data.get("optional_installation", [])) if isinstance(data.get("optional_installation"), list) else 0
-        print(f"- {name}: version={version}, sources={len(data.get('download', []))}, mirrors={total_urls}, steps={steps}, optional_steps={opt_steps}")
+        steps = len(data["installation"]) if isinstance(data.get("installation"), list) else 0
+        opt_steps = len(data["optional_installation"]) if isinstance(data.get("optional_installation"), list) else 0
+        sources = len(data["download"]) if isinstance(data.get("download"), list) else 0
+        print(f"- {name}: version={version}, sources={sources}, mirrors={total_urls}, steps={steps}, optional_steps={opt_steps}")
 
-    return errors
+    return data
+
+
+def find_required_cycles(packages: dict[str, dict]) -> list[list[str]]:
+    """Cycles through 'required' dependencies between packages in the database."""
+    graph = {}
+    for name, data in packages.items():
+        try:
+            reqs = data["meta"]["dependencies"]["required"]
+        except (KeyError, TypeError):
+            reqs = []
+        graph[name] = [d for d in reqs if isinstance(d, str) and d in packages]
+
+    cycles, state, stack = [], {}, []
+
+    def visit(n):
+        state[n] = "active"
+        stack.append(n)
+        for d in graph[n]:
+            if state.get(d) == "active":
+                cycles.append(stack[stack.index(d):] + [d])
+            elif d not in state:
+                visit(d)
+        stack.pop()
+        state[n] = "done"
+
+    for n in sorted(graph):
+        if n not in state:
+            visit(n)
+    return cycles
+
+
+def load_installed_names(errors: list[str]) -> set[str]:
+    if not INSTALLED_PATH.exists():
+        return set()
+    try:
+        installed = load_json(INSTALLED_PATH)
+    except JSONLoadError as e:
+        errors.append(f"[installed] {e}")
+        return set()
+    pkgs = installed.get("installed_packages") if isinstance(installed, dict) else None
+    if not isinstance(pkgs, dict):
+        errors.append(f"[installed] {INSTALLED_PATH.name}: 'installed_packages' must be an object")
+        return set()
+    return set(pkgs)
+
+
+def validate_groups(known_packages: set[str], errors: list[str], warnings: list[str]) -> None:
+    if not GROUPS_PATH.exists():
+        return
+    try:
+        groups = load_json(GROUPS_PATH)
+    except JSONLoadError as e:
+        errors.append(f"[groups] {e}")
+        return
+    if not isinstance(groups, dict):
+        errors.append("[groups] top level must be an object")
+        return
+    for gname, group in groups.items():
+        where = f"[groups] {gname}"
+        if not isinstance(group, dict):
+            errors.append(f"{where} must be an object")
+            continue
+        for k, t in (("name", str), ("description", str), ("members", list)):
+            if not isinstance(group.get(k), t):
+                errors.append(f"{where}: '{k}' must be a {t.__name__}")
+        members = group.get("members")
+        if isinstance(members, list):
+            seen = set()
+            for m in members:
+                if m in seen:
+                    errors.append(f"{where}: '{m}' is listed twice")
+                seen.add(m)
+                if not isinstance(m, str) or not PACKAGE_NAME_RE.match(m):
+                    errors.append(f"{where}: '{m}' is not a valid package name")
+                elif m not in known_packages:
+                    warnings.append(f"{where}: '{m}' is not in the database or installed packages")
 
 
 def main() -> int:
-    verbose = any(a in ("-v", "--verbose") for a in sys.argv[1:])
+    args = sys.argv[1:]
+    verbose = any(a in ("-v", "--verbose") for a in args)
+    strict = "--strict" in args
+
     if not INDEX_PATH.exists():
         print(f"Missing index.json at {INDEX_PATH}")
         return 2
@@ -175,6 +378,7 @@ def main() -> int:
         print(e)
         return 2
     errors: list[str] = []
+    warnings: list[str] = []
 
     # index should match the package files on disk (see generate_index.py)
     on_disk, dup_errors = build_index(DB_ROOT)
@@ -182,27 +386,39 @@ def main() -> int:
     for pkg in sorted(set(on_disk) - set(index)):
         errors.append(f"[index] {on_disk[pkg]} is not in index.json; run generate_index.py")
 
-    # index should map name->relative path
+    known_packages = set(index) | load_installed_names(errors)
+
+    packages: dict[str, dict] = {}
     for pkg, rel in index.items():
-        if pkg == "package_name":  # allow template/example entry
-            continue
         p = DB_ROOT / rel
         if not p.exists():
             errors.append(f"[index] entry '{pkg}' points to missing file: {rel}")
             continue
         if verbose:
             print(f"Validating {pkg} -> {rel}")
-        errors.extend(validate_item(pkg, p, verbose=verbose))
+        data = validate_item(pkg, p, known_packages, errors, warnings, verbose=verbose)
+        if data is not None:
+            packages[pkg] = data
 
+    for cycle in find_required_cycles(packages):
+        errors.append(f"[deps] required dependency cycle: {' -> '.join(cycle)}")
+
+    validate_groups(known_packages, errors, warnings)
+
+    if warnings:
+        print("Warnings:")
+        for w in warnings:
+            print("- " + w)
+        print()
+
+    failed = bool(errors) or (strict and bool(warnings))
     if errors:
-        print("Validation: FAIL\n")
+        print("Errors:")
         for e in errors:
             print("- " + e)
-        print(f"\nTotal issues: {len(errors)}")
-        return 1
-    else:
-        print("Validation: PASS")
-        return 0
+        print()
+    print(f"Validation: {'FAIL' if failed else 'PASS'} ({len(errors)} errors, {len(warnings)} warnings)")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
