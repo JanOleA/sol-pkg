@@ -39,22 +39,21 @@
         "user: meson setup .. --prefix=/usr --buildtype=release -D docdir=/usr/share/doc/Linux-PAM-1.7.2",
         "user: ninja",
 
-        "root: install -v -m755 -d /etc/pam.d",
-        "root: {config-file:/etc/pam.d/other-test,/etc/pam.d/other}",
+        "root[test]: install -v -m755 -d /etc/pam.d",
+        "root[test]: {config-file:/etc/pam.d/other-test,/etc/pam.d/other}",
 
-        "user: ninja test",
+        "user[test]: ninja test",
 
-        "root: rm -fv /etc/pam.d/other",
+        "root[test]: rm -fv /etc/pam.d/other",
         "root: ninja install && chmod -v 4755 /usr/sbin/unix_chkpwd",
 
         "root: {config-file:/etc/pam.d/other}",
         "root: {config-file:/etc/pam.d/system-account}",
         "root: {config-file:/etc/pam.d/system-auth}",
         "root: {config-file:/etc/pam.d/system-session}",
-        "root: {config-file:/etc/pam.d/system-password}"
-    ],
-    "optional_installation": [
-        "root: tar -C / -xvf ../../Linux-PAM-1.7.2-docs.tar.xz"
+        "root: {config-file:/etc/pam.d/system-password}",
+
+        "root[optional]: tar -C / -xvf ../../Linux-PAM-1.7.2-docs.tar.xz"
     ],
     "config_files": {
         "/etc/pam.d/other-test": [

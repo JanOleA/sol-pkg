@@ -27,10 +27,8 @@
     },
     "installation": [
         "user: ./configure --prefix=/usr --sysconfdir=/etc --disable-static && make -j1",
-        "root: make install"
-    ],
-    "optional_installation": [
-        "root: mkdir -vp /usr/share/doc/libnl-3.11.0",
-        "root: tar -xf ../libnl-doc-3.11.0.tar.gz --strip-components=1 --no-same-owner -C /usr/share/doc/libnl-3.11.0"
+        "root: make install",
+        "root[optional]: mkdir -vp /usr/share/doc/libnl-3.11.0",
+        "root[optional]: tar -xf ../libnl-doc-3.11.0.tar.gz --strip-components=1 --no-same-owner -C /usr/share/doc/libnl-3.11.0"
     ]
 }

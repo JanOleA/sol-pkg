@@ -2,10 +2,12 @@
 """Run the installation steps of one package from install_db/.
 
 Usage:
-    runner.py PACKAGE [--optional] [--resume] [--keep] [--dry-run] [--user NAME]
+    runner.py PACKAGE [--optional] [--skip-tests] [--resume] [--keep] [--dry-run] [--user NAME]
 
-    --optional   also run optional_installation after installation
-    --resume     continue from the step that failed last time
+    --optional   also run steps tagged [optional]
+    --skip-tests skip steps tagged [test]
+    --resume     continue from the step that failed last time (uses the step
+                 selection of the original run)
     --keep       keep the unpacked source tree after a successful install
     --dry-run    print the steps (with placeholders filled in) and exit
     --user NAME  unprivileged user for 'user:' steps (default: builder)
@@ -21,6 +23,12 @@ How steps run:
     regardless of which user runs the next step.
   * The source tree is unpacked in SOURCES_DIR (like /sources in LFS), so the
     book's relative paths such as ../foo-docs.tar.xz work unchanged.
+  * Steps may carry tags: role[tag,...]: command
+      optional   run only with --optional
+      test       skipped with --skip-tests
+      may-fail   a failure is reported, but the install continues
+      if:PKG     run only if PKG is in db_installed_packages.json
+    A step runs only if all of its tags allow it.
   * {config-file:KEY[,DEST]} steps are written by the runner itself.
   * After each root step the source tree is chowned back to the build user.
   * Each step's output is shown and logged to LOGS_DIR/<pkg>-<ver>/.
@@ -37,14 +45,16 @@ import subprocess
 import sys
 import tarfile
 from pathlib import Path
+from typing import NamedTuple
 
 from validate_db import (
     CONFIG_FILE_RE,
     DB_ROOT,
     INDEX_PATH,
     PLACEHOLDER_NAME_RE,
-    ROLE_PREFIX_RE,
+    load_installed_names,
     load_json,
+    parse_step,
     validate_item,
 )
 
@@ -165,15 +175,31 @@ def tarball_top_dir(tarball: Path) -> str:
 
 # ---------------------------------------------------------------- steps
 
-def parse_steps(data: dict, with_optional: bool) -> list[tuple[str, str]]:
-    cmds = list(data["installation"])
-    if with_optional:
-        cmds += data.get("optional_installation", [])
-    steps = []
-    for cmd in cmds:
-        m = ROLE_PREFIX_RE.match(cmd)
-        steps.append((m.group(1).lower(), m.group(2)))
-    return steps
+class Step(NamedTuple):
+    idx: int          # position in the package's "installation" list
+    role: str         # "user" or "root"
+    tags: list[str]
+    body: str
+
+
+def parse_steps(data: dict) -> list[Step]:
+    return [Step(i, *parse_step(cmd)) for i, cmd in enumerate(data["installation"])]
+
+
+def skip_reason(step: Step, optional: bool, skip_tests: bool, installed: set[str]) -> str | None:
+    """Why this step is skipped, or None if it runs."""
+    if "optional" in step.tags and not optional:
+        return "optional"
+    if "test" in step.tags and skip_tests:
+        return "test"
+    for tag in step.tags:
+        if tag.startswith("if:") and tag[3:] not in installed:
+            return f"{tag[3:]} not installed"
+    return None
+
+
+def select_steps(steps: list[Step], optional: bool, skip_tests: bool, installed: set[str]) -> list[Step]:
+    return [s for s in steps if skip_reason(s, optional, skip_tests, installed) is None]
 
 
 def write_config_file(body: str, config_files: dict, role: str, user: pwd.struct_passwd) -> None:
@@ -248,7 +274,7 @@ def write_baseline(state_dir: Path, user: pwd.struct_passwd) -> None:
 # ---------------------------------------------------------------- main
 
 def parse_args(argv: list[str]) -> dict:
-    opts = {"optional": False, "resume": False, "keep": False, "dry_run": False,
+    opts = {"optional": False, "skip_tests": False, "resume": False, "keep": False, "dry_run": False,
             "user": DEFAULT_BUILD_USER, "package": None}
     it = iter(argv)
     for a in it:
@@ -257,6 +283,8 @@ def parse_args(argv: list[str]) -> dict:
             sys.exit(0)
         elif a == "--optional":
             opts["optional"] = True
+        elif a == "--skip-tests":
+            opts["skip_tests"] = True
         elif a == "--resume":
             opts["resume"] = True
         elif a == "--keep":
@@ -297,13 +325,19 @@ def main() -> int:
     nproc, mem_gb = system_nproc(), system_mem_gb()
     values = {"nproc": nproc, "mem_gb": mem_gb,
               "build_jobs": build_jobs(data.get("max_build_jobs"), nproc, mem_gb)}
-    steps = [(role, fill_placeholders(body, values)) for role, body in parse_steps(data, opts["optional"])]
+    steps = [s._replace(body=fill_placeholders(s.body, values)) for s in parse_steps(data)]
     config_files = data.get("config_files", {})
 
+    installed = load_installed_names([])
+
     if opts["dry_run"]:
-        print(f"{full}: {len(steps)} steps, build_jobs={values['build_jobs']}")
-        for i, (role, body) in enumerate(steps):
-            print(f"  [{i:2d}] {role:4s}  {body}")
+        selected = select_steps(steps, opts["optional"], opts["skip_tests"], installed)
+        print(f"{full}: {len(selected)} of {len(steps)} steps selected, build_jobs={values['build_jobs']}")
+        for step in steps:
+            reason = skip_reason(step, opts["optional"], opts["skip_tests"], installed)
+            mark = f"skip ({reason})" if reason else "run"
+            tags = f"[{','.join(step.tags)}]" if step.tags else ""
+            print(f"  [{step.idx:2d}] {mark:22s} {step.role}{tags}: {step.body}")
         return 0
 
     if os.geteuid() != 0:
@@ -321,12 +355,21 @@ def main() -> int:
         if not progress_path.exists():
             raise RunnerError(f"nothing to resume for {full} (no {progress_path})")
         progress = json.loads(progress_path.read_text())
-        if progress.get("optional") != opts["optional"]:
-            raise RunnerError("--optional must match the original run when resuming")
+        if progress["total_steps"] != len(steps):
+            raise RunnerError(
+                f"{name} now has {len(steps)} steps but had {progress['total_steps']} when this "
+                "build started; editing steps is fine, adding or removing them is not. Start over without --resume.")
+        if (opts["optional"], opts["skip_tests"]) != (progress["optional"], progress["skip_tests"]):
+            print("note: resuming with the --optional/--skip-tests choice of the original run")
         src_dir = Path(progress["src_dir"])
-        start = progress["next_step"]
-        print(f"Resuming {full} at step {start}")
+        selected = progress["selected"]
+        pos = progress["pos"]
+        may_failed = progress.get("may_failed", [])
+        print(f"Resuming {full} at step {selected[pos]}")
     else:
+        selected = [s.idx for s in select_steps(steps, opts["optional"], opts["skip_tests"], installed)]
+        pos = 0
+        may_failed = []
         tarball = check_sources(data, opts["optional"])
         src_dir = SOURCES_DIR / tarball_top_dir(tarball)
         if src_dir.exists():
@@ -342,7 +385,6 @@ def main() -> int:
         (state_dir / "cwd").write_text(f"{src_dir}\n")
         (state_dir / "vars.sh").write_text("")
         write_baseline(state_dir, user)
-        start = 0
         if log_dir.exists():
             shutil.rmtree(log_dir)
 
@@ -350,33 +392,41 @@ def main() -> int:
     chown_tree(src_dir, user)
     chown_tree(state_dir, user)
 
-    def save_progress(next_step: int) -> None:
-        progress_path.write_text(json.dumps(
-            {"src_dir": str(src_dir), "next_step": next_step, "optional": opts["optional"]}))
+    def save_progress(pos: int) -> None:
+        progress_path.write_text(json.dumps({
+            "src_dir": str(src_dir), "total_steps": len(steps), "selected": selected, "pos": pos,
+            "optional": opts["optional"], "skip_tests": opts["skip_tests"], "may_failed": may_failed,
+        }))
 
-    for i in range(start, len(steps)):
-        role, body = steps[i]
-        print(f"\n==> [{i}/{len(steps) - 1}] {role}: {body}", flush=True)
-        save_progress(i)
-        if CONFIG_FILE_RE.fullmatch(body.strip()):
-            write_config_file(body, config_files, role, user)
+    for pos in range(pos, len(selected)):
+        step = steps[selected[pos]]
+        tags = f"[{','.join(step.tags)}]" if step.tags else ""
+        print(f"\n==> [{step.idx}/{len(steps) - 1}] {step.role}{tags}: {step.body}", flush=True)
+        save_progress(pos)
+        if CONFIG_FILE_RE.fullmatch(step.body.strip()):
+            write_config_file(step.body, config_files, step.role, user)
             continue
-        status = run_shell_step(i, role, body, user, state_dir, log_dir / f"{i:02d}-{role}.log")
-        if role == "root":
+        log_path = log_dir / f"{step.idx:02d}-{step.role}.log"
+        status = run_shell_step(step.idx, step.role, step.body, user, state_dir, log_path)
+        if step.role == "root":
             chown_tree(src_dir, user)
             chown_tree(state_dir, user)
-        if status != 0:
-            print(f"\n!! step {i} failed with exit status {status}", file=sys.stderr)
-            print(f"   log:    {log_dir / f'{i:02d}-{role}.log'}", file=sys.stderr)
+        if status != 0 and "may-fail" in step.tags:
+            print(f"\n!! step {step.idx} failed with exit status {status} (may-fail, continuing)", file=sys.stderr)
+            may_failed.append(step.idx)
+        elif status != 0:
+            print(f"\n!! step {step.idx} failed with exit status {status}", file=sys.stderr)
+            print(f"   log:    {log_path}", file=sys.stderr)
             print(f"   source: {src_dir}", file=sys.stderr)
-            print(f"   fix the problem, then: {Path(sys.argv[0]).name} {name}"
-                  f"{' --optional' if opts['optional'] else ''} --resume", file=sys.stderr)
+            print(f"   fix the problem, then: {Path(sys.argv[0]).name} {name} --resume", file=sys.stderr)
             return 1
 
     shutil.rmtree(state_dir)
     if not opts["keep"]:
         shutil.rmtree(src_dir)
     print(f"\n{full} installed. Logs: {log_dir}")
+    for idx in may_failed:
+        print(f"warning: step {idx} failed but is marked may-fail; see {log_dir / f'{idx:02d}-{steps[idx].role}.log'}")
     for note in data.get("notes", []):
         print(f"note: {note}")
     return 0

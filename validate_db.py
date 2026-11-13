@@ -30,7 +30,6 @@ REQUIRED_TOP_KEYS = {
 
 OPTIONAL_TOP_KEYS = {
     "max_build_jobs": (int, str),
-    "optional_installation": list,
     "config_files": dict,
     "notes": list,
     "installed_programs": list,
@@ -53,8 +52,11 @@ REQUIRED_DEPS_KEYS = {
 
 CHECKSUM_KEYS = ("md5sum", "sha256sum")
 
-# DOTALL: a command may span several lines (e.g. a heredoc)
-ROLE_PREFIX_RE = re.compile(r"^(user|root):\s*(.*)$", re.IGNORECASE | re.DOTALL)
+# role[tag,tag]: command   (tags optional; DOTALL: a command may span several lines, e.g. a heredoc)
+STEP_RE = re.compile(r"^(user|root)(?:\[([^\]]*)\])?:\s*(.*)$", re.IGNORECASE | re.DOTALL)
+# optional: only with --optional; test: skipped with --skip-tests; may-fail: failure is
+# logged but the install continues; if:PKG (not listed here): only when PKG is installed
+KNOWN_TAGS = {"optional", "test", "may-fail"}
 TRAILING_AND_RE = re.compile(r"\s&&\s*$")
 # (?<!\$) so shell variables like ${foo} are not mistaken for placeholders
 PLACEHOLDER_NAME_RE = re.compile(r"(?<!\$)\{([a-z_][a-z0-9_]*)\}")
@@ -117,17 +119,46 @@ def _check_download_item(name: str, idx: int, item, errors: list[str]) -> int:
     return len(urls)
 
 
-def _check_commands(name: str, field: str, cmds: list, config_files: dict,
-                    used_configs: set[str], errors: list[str]) -> None:
+def parse_step(cmd: str) -> tuple[str, list[str], str] | None:
+    """'user[optional,test]: make check' -> ('user', ['optional', 'test'], 'make check')."""
+    m = STEP_RE.match(cmd)
+    if not m:
+        return None
+    tags = [t.strip() for t in m.group(2).split(",")] if m.group(2) is not None else []
+    return m.group(1).lower(), tags, m.group(3)
+
+
+def _check_tags(where: str, tags: list[str], is_config_file: bool, known_packages: set[str],
+                errors: list[str], warnings: list[str]) -> None:
+    seen = set()
+    for tag in tags:
+        if tag in seen:
+            errors.append(f"{where}: tag '{tag}' is listed twice")
+        seen.add(tag)
+        if tag.startswith("if:"):
+            pkg = tag[3:]
+            if not PACKAGE_NAME_RE.match(pkg):
+                errors.append(f"{where}: '{tag}' does not name a valid package")
+            elif pkg not in known_packages:
+                warnings.append(f"{where}: '{tag}' refers to a package not in the database or installed packages")
+        elif tag not in KNOWN_TAGS:
+            errors.append(f"{where}: unknown tag '{tag}' (allowed: {', '.join(sorted(KNOWN_TAGS))}, if:PACKAGE)")
+    if is_config_file and "may-fail" in seen:
+        errors.append(f"{where}: 'may-fail' makes no sense on a {{config-file:...}} step")
+
+
+def _check_commands(name: str, field: str, cmds: list, config_files: dict, used_configs: set[str],
+                    known_packages: set[str], errors: list[str], warnings: list[str]) -> None:
     for i, cmd in enumerate(cmds):
         where = f"[{name}] {field}[{i}]"
         if not isinstance(cmd, str):
             errors.append(f"{where} must be a string command")
             continue
-        m = ROLE_PREFIX_RE.match(cmd)
-        if not m:
-            errors.append(f"{where} has no 'user:' or 'root:' prefix")
-        body = m.group(2) if m else cmd
+        step = parse_step(cmd)
+        if not step:
+            errors.append(f"{where} has no valid 'user:' / 'root:' prefix (optionally with tags, e.g. 'user[test]:')")
+        role, tags, body = step if step else (None, [], cmd)
+        _check_tags(where, tags, bool(CONFIG_FILE_RE.search(body)), known_packages, errors, warnings)
         if TRAILING_AND_RE.search(body):
             errors.append(f"{where} ends with '&&' — combine with next command or remove")
 
@@ -146,7 +177,7 @@ def _check_commands(name: str, field: str, cmds: list, config_files: dict,
                 errors.append(f"{where}: config file '{key}' is not defined in config_files")
             if not dest.startswith("/"):
                 errors.append(f"{where}: config file destination '{dest}' must be an absolute path")
-            if m and m.group(1).lower() != "root" and not dest.startswith(("/home/", "~")):
+            if role == "user" and not dest.startswith(("/home/", "~")):
                 errors.append(f"{where}: writing {dest} needs a 'root:' prefix")
 
         for pm in PLACEHOLDER_NAME_RE.finditer(body):
@@ -184,6 +215,8 @@ def validate_item(name: str, path: Path, known_packages: set[str],
             hint = f" (did you mean '{k.replace(' ', '_')}'?)"
         if k == "md5sum":
             hint = " (use download[*].sums instead)"
+        if k == "optional_installation":
+            hint = " (move these steps into 'installation' with an [optional] tag, e.g. 'user[optional]: ...')"
         errors.append(f"[{name}] unknown key '{k}'{hint}")
 
     for k in ("dl_size", "inst_size"):
@@ -225,11 +258,11 @@ def validate_item(name: str, path: Path, known_packages: set[str],
         if not isinstance(lines, list) or not all(isinstance(line, str) for line in lines):
             errors.append(f"[{name}] config_files['{key}'] must be a list of strings (one per line)")
 
-    # installation / optional_installation
+    # installation
     used_configs: set[str] = set()
-    for field in ("installation", "optional_installation"):
-        if isinstance(data.get(field), list):
-            _check_commands(name, field, data[field], config_files, used_configs, errors)
+    if isinstance(data.get("installation"), list):
+        _check_commands(name, "installation", data["installation"], config_files, used_configs,
+                        known_packages, errors, warnings)
     for key in sorted(set(config_files) - used_configs):
         warnings.append(f"[{name}] config_files['{key}'] is never used by a {{config-file:...}} command")
 
@@ -282,9 +315,15 @@ def validate_item(name: str, path: Path, known_packages: set[str],
     if verbose:
         version = meta.get("version") if isinstance(meta, dict) else None
         steps = len(data["installation"]) if isinstance(data.get("installation"), list) else 0
-        opt_steps = len(data["optional_installation"]) if isinstance(data.get("optional_installation"), list) else 0
+        tagged = {}
+        for cmd in data.get("installation", []) if isinstance(data.get("installation"), list) else []:
+            step = parse_step(cmd) if isinstance(cmd, str) else None
+            for tag in step[1] if step else []:
+                tag = "if" if tag.startswith("if:") else tag
+                tagged[tag] = tagged.get(tag, 0) + 1
+        tag_info = "".join(f", {t}={n}" for t, n in sorted(tagged.items()))
         sources = len(data["download"]) if isinstance(data.get("download"), list) else 0
-        print(f"- {name}: version={version}, sources={sources}, mirrors={total_urls}, steps={steps}, optional_steps={opt_steps}")
+        print(f"- {name}: version={version}, sources={sources}, mirrors={total_urls}, steps={steps}{tag_info}")
 
     return data
 

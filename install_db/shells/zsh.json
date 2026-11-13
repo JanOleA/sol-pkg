@@ -29,18 +29,16 @@
         "user: makeinfo  Doc/zsh.texi --html      -o Doc/html",
         "user: makeinfo  Doc/zsh.texi --plaintext -o zsh.txt",
         "user: makeinfo  Doc/zsh.texi --html --no-split --no-headers -o zsh.html",
-        "user: make check",
+        "user[optional]: texi2pdf  Doc/zsh.texi -o Doc/zsh.pdf",
+        "user[test]: make check",
         "root: make install",
         "root: make infodir=/usr/share/info install.info",
         "root: make htmldir=/usr/share/doc/zsh-5.9.2/html install.html",
         "root: install -v -m644 zsh.{html,txt} Etc/FAQ /usr/share/doc/zsh-5.9.2",
+        "root[optional]: install -v -m644 Doc/zsh.pdf /usr/share/doc/zsh-5.9.2",
         "root: install -vdm755 /etc/zsh",
         "root: {config-file:/etc/zsh/zprofile}",
         "root: cat >> /etc/shells << \"EOF\"\n/bin/zsh\nEOF"
-    ],
-    "optional_installation": [
-        "user: texi2pdf  Doc/zsh.texi -o Doc/zsh.pdf",
-        "root: install -v -m644 Doc/zsh.pdf /usr/share/doc/zsh-5.9.2"
     ],
     "config_files": {
         "/etc/zsh/zprofile": [
