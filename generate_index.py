@@ -4,7 +4,8 @@
 Every *.json file in a subdirectory of install_db/ is a package; its key in the
 index is the file name without .json (e.g. security/linux-pam.json -> "linux-pam").
 Top-level files in install_db/ (index.json, groups.json, item_example.json) are
-not packages and are ignored.
+not packages and are ignored, as is everything inside a package's files
+directory (security/linux-pam/ next to security/linux-pam.json).
 
 Usage:
     generate_index.py           write install_db/index.json
@@ -19,6 +20,21 @@ DB_ROOT = ROOT / "install_db"
 INDEX_PATH = DB_ROOT / "index.json"
 
 
+def package_files_dir(package_json: Path) -> Path:
+    """security/linux-pam.json -> security/linux-pam/ (the package's config files)."""
+    return package_json.with_suffix("")
+
+
+def in_package_files_dir(path: Path, db_root: Path) -> bool:
+    """True if path is inside some package's files directory (a dir with a sibling <dir>.json)."""
+    for parent in path.parents:
+        if parent == db_root:
+            return False
+        if parent.with_suffix(".json").is_file():
+            return True
+    return False
+
+
 def build_index(db_root: Path = DB_ROOT) -> tuple[dict[str, str], list[str]]:
     """Return (index, errors). Index maps package name -> path relative to db_root."""
     index: dict[str, str] = {}
@@ -26,6 +42,8 @@ def build_index(db_root: Path = DB_ROOT) -> tuple[dict[str, str], list[str]]:
     for path in sorted(db_root.rglob("*.json")):
         rel = path.relative_to(db_root)
         if len(rel.parts) < 2:  # top-level metadata file, not a package
+            continue
+        if in_package_files_dir(path, db_root):  # a config file that happens to be JSON
             continue
         name = path.stem
         if name in index:

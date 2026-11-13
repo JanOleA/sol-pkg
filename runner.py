@@ -29,7 +29,9 @@ How steps run:
       may-fail   a failure is reported, but the install continues
       if:PKG     run only if PKG is in db_installed_packages.json
     A step runs only if all of its tags allow it.
-  * {config-file:KEY[,DEST]} steps are written by the runner itself.
+  * {config-file:SRC[,DEST[,MODE]]} steps are done by the runner itself: it
+    copies SRC from the package's files directory (security/linux-pam/ for
+    security/linux-pam.json) to DEST (default /SRC) with MODE (default 644).
   * After each root step the source tree is chowned back to the build user.
   * Each step's output is shown and logged to LOGS_DIR/<pkg>-<ver>/.
 """
@@ -50,6 +52,8 @@ from typing import NamedTuple
 from validate_db import (
     CONFIG_FILE_RE,
     DB_ROOT,
+    package_files_dir,
+    parse_config_file_args,
     INDEX_PATH,
     PLACEHOLDER_NAME_RE,
     load_installed_names,
@@ -202,15 +206,15 @@ def select_steps(steps: list[Step], optional: bool, skip_tests: bool, installed:
     return [s for s in steps if skip_reason(s, optional, skip_tests, installed) is None]
 
 
-def write_config_file(body: str, config_files: dict, role: str, user: pwd.struct_passwd) -> None:
-    args = [a.strip() for a in CONFIG_FILE_RE.fullmatch(body.strip()).group(1).split(",")]
-    key, dest = args[0], Path(args[-1])
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text("\n".join(config_files[key]) + "\n")
-    dest.chmod(0o644)
+def install_config_file(body: str, files_dir: Path, role: str, user: pwd.struct_passwd) -> None:
+    src, dest, mode = parse_config_file_args(CONFIG_FILE_RE.fullmatch(body.strip()).group(1))
+    src_path, dest_path = files_dir / src, Path(dest)
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(src_path, dest_path)
+    dest_path.chmod(mode)
     if role == "user":
-        os.chown(dest, user.pw_uid, user.pw_gid)
-    print(f"Wrote {dest} ({len(config_files[key])} lines)")
+        os.chown(dest_path, user.pw_uid, user.pw_gid)
+    print(f"Installed {files_dir.name}/{src} -> {dest} (mode {mode:o})")
 
 
 def make_env(role: str, user: pwd.struct_passwd, state_dir: Path) -> dict[str, str]:
@@ -304,21 +308,23 @@ def parse_args(argv: list[str]) -> dict:
     return opts
 
 
-def load_package(name: str) -> dict:
+def load_package(name: str) -> tuple[dict, Path]:
+    """Returns (package data, package files directory)."""
     index = load_json(INDEX_PATH)
     if name not in index:
         raise RunnerError(f"package '{name}' is not in index.json")
     errors: list[str] = []
-    data = validate_item(name, DB_ROOT / index[name], set(index), errors, [])
+    path = DB_ROOT / index[name]
+    data = validate_item(name, path, set(index), errors, [])
     if errors:
         raise RunnerError(f"{name} does not validate:\n  " + "\n  ".join(errors))
-    return data
+    return data, package_files_dir(path)
 
 
 def main() -> int:
     opts = parse_args(sys.argv[1:])
     name = opts["package"]
-    data = load_package(name)
+    data, files_dir = load_package(name)
     version = data["meta"]["version"]
     full = f"{name}-{version}"
 
@@ -326,7 +332,6 @@ def main() -> int:
     values = {"nproc": nproc, "mem_gb": mem_gb,
               "build_jobs": build_jobs(data.get("max_build_jobs"), nproc, mem_gb)}
     steps = [s._replace(body=fill_placeholders(s.body, values)) for s in parse_steps(data)]
-    config_files = data.get("config_files", {})
 
     installed = load_installed_names([])
 
@@ -404,7 +409,7 @@ def main() -> int:
         print(f"\n==> [{step.idx}/{len(steps) - 1}] {step.role}{tags}: {step.body}", flush=True)
         save_progress(pos)
         if CONFIG_FILE_RE.fullmatch(step.body.strip()):
-            write_config_file(step.body, config_files, step.role, user)
+            install_config_file(step.body, files_dir, step.role, user)
             continue
         log_path = log_dir / f"{step.idx:02d}-{step.role}.log"
         status = run_shell_step(step.idx, step.role, step.body, user, state_dir, log_path)

@@ -12,7 +12,7 @@ import sys
 import re
 from pathlib import Path
 
-from generate_index import build_index
+from generate_index import build_index, package_files_dir
 
 ROOT = Path(__file__).resolve().parent
 DB_ROOT = ROOT / "install_db"
@@ -30,7 +30,6 @@ REQUIRED_TOP_KEYS = {
 
 OPTIONAL_TOP_KEYS = {
     "max_build_jobs": (int, str),
-    "config_files": dict,
     "notes": list,
     "installed_programs": list,
     "installed_libraries": list,
@@ -61,7 +60,8 @@ TRAILING_AND_RE = re.compile(r"\s&&\s*$")
 # (?<!\$) so shell variables like ${foo} are not mistaken for placeholders
 PLACEHOLDER_NAME_RE = re.compile(r"(?<!\$)\{([a-z_][a-z0-9_]*)\}")
 ALLOWED_PLACEHOLDERS = {"nproc", "mem_gb", "build_jobs"}
-# {config-file:KEY} or {config-file:KEY,DEST}; must be the whole command
+# {config-file:SRC[,DEST[,MODE]]}; must be the whole command. SRC is relative to the
+# package's files directory (security/linux-pam/ for security/linux-pam.json)
 CONFIG_FILE_RE = re.compile(r"\{config-file:([^}]*)\}")
 # Package names are file names in install_db/, so no spaces or slashes
 PACKAGE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
@@ -147,7 +147,37 @@ def _check_tags(where: str, tags: list[str], is_config_file: bool, known_package
         errors.append(f"{where}: 'may-fail' makes no sense on a {{config-file:...}} step")
 
 
-def _check_commands(name: str, field: str, cmds: list, config_files: dict, used_configs: set[str],
+def parse_config_file_args(args: str) -> tuple[str, str, int]:
+    """'SRC[,DEST[,MODE]]' from {config-file:...} -> (src, dest, mode).
+
+    SRC is a path inside the package's files directory, DEST defaults to /SRC,
+    MODE is octal and defaults to 644. Raises ValueError if malformed."""
+    parts = [a.strip() for a in args.split(",")]
+    if not 1 <= len(parts) <= 3 or not all(parts):
+        raise ValueError("expected {config-file:SRC}, {config-file:SRC,DEST} or {config-file:SRC,DEST,MODE}")
+    src = parts[0]
+    src_parts = src.split("/")
+    if src.startswith("/") or ".." in src_parts or "" in src_parts or "." in src_parts:
+        raise ValueError(f"config file '{src}' must be a plain relative path inside the package's files directory")
+    dest = parts[1] if len(parts) > 1 else "/" + src
+    if not dest.startswith("/") or dest.endswith("/"):
+        raise ValueError(f"config file destination '{dest}' must be an absolute file path")
+    mode = 0o644
+    if len(parts) == 3:
+        if not re.fullmatch(r"[0-7]{3,4}", parts[2]):
+            raise ValueError(f"config file mode '{parts[2]}' must be octal, e.g. 644 or 0600")
+        mode = int(parts[2], 8)
+    return src, dest, mode
+
+
+def package_file_listing(files_dir: Path) -> set[str]:
+    """All files in a package's files directory, as paths relative to it."""
+    if not files_dir.is_dir():
+        return set()
+    return {p.relative_to(files_dir).as_posix() for p in files_dir.rglob("*") if p.is_file()}
+
+
+def _check_commands(name: str, field: str, cmds: list, files_dir: Path, used_files: set[str],
                     known_packages: set[str], errors: list[str], warnings: list[str]) -> None:
     for i, cmd in enumerate(cmds):
         where = f"[{name}] {field}[{i}]"
@@ -166,18 +196,15 @@ def _check_commands(name: str, field: str, cmds: list, config_files: dict, used_
         if cf:
             if body.strip() != cf.group(0):
                 errors.append(f"{where}: {{config-file:...}} must be the whole command")
-            args = [a.strip() for a in cf.group(1).split(",")]
-            if len(args) not in (1, 2) or not all(args):
-                errors.append(f"{where}: expected {{config-file:KEY}} or {{config-file:KEY,DEST}}")
+            try:
+                src, dest, _mode = parse_config_file_args(cf.group(1))
+            except ValueError as e:
+                errors.append(f"{where}: {e}")
                 continue
-            key = args[0]
-            dest = args[-1]
-            used_configs.add(key)
-            if key not in config_files:
-                errors.append(f"{where}: config file '{key}' is not defined in config_files")
-            if not dest.startswith("/"):
-                errors.append(f"{where}: config file destination '{dest}' must be an absolute path")
-            if role == "user" and not dest.startswith(("/home/", "~")):
+            used_files.add(src)
+            if not (files_dir / src).is_file():
+                errors.append(f"{where}: config file '{src}' does not exist in {files_dir.name}/")
+            if role == "user" and not dest.startswith("/home/"):
                 errors.append(f"{where}: writing {dest} needs a 'root:' prefix")
 
         for pm in PLACEHOLDER_NAME_RE.finditer(body):
@@ -215,6 +242,8 @@ def validate_item(name: str, path: Path, known_packages: set[str],
             hint = f" (did you mean '{k.replace(' ', '_')}'?)"
         if k == "md5sum":
             hint = " (use download[*].sums instead)"
+        if k == "config_files":
+            hint = f" (put each file in {path.stem}/ next to {path.name}, e.g. {path.stem}/etc/foo.conf)"
         if k == "optional_installation":
             hint = " (move these steps into 'installation' with an [optional] tag, e.g. 'user[optional]: ...')"
         errors.append(f"[{name}] unknown key '{k}'{hint}")
@@ -252,19 +281,14 @@ def validate_item(name: str, path: Path, known_packages: set[str],
         for i, item in enumerate(data["download"]):
             total_urls += _check_download_item(name, i, item, errors)
 
-    # config_files: {key: [lines]}
-    config_files = data.get("config_files") if isinstance(data.get("config_files"), dict) else {}
-    for key, lines in config_files.items():
-        if not isinstance(lines, list) or not all(isinstance(line, str) for line in lines):
-            errors.append(f"[{name}] config_files['{key}'] must be a list of strings (one per line)")
-
-    # installation
-    used_configs: set[str] = set()
+    # installation, and the config files in the package's files directory
+    files_dir = package_files_dir(path)
+    used_files: set[str] = set()
     if isinstance(data.get("installation"), list):
-        _check_commands(name, "installation", data["installation"], config_files, used_configs,
+        _check_commands(name, "installation", data["installation"], files_dir, used_files,
                         known_packages, errors, warnings)
-    for key in sorted(set(config_files) - used_configs):
-        warnings.append(f"[{name}] config_files['{key}'] is never used by a {{config-file:...}} command")
+    for f in sorted(package_file_listing(files_dir) - used_files):
+        warnings.append(f"[{name}] {files_dir.name}/{f} is never used by a {{config-file:...}} step")
 
     # placeholders in notes
     if isinstance(data.get("notes"), list):
