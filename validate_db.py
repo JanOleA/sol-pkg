@@ -19,6 +19,7 @@ DB_ROOT = ROOT / "install_db"
 INDEX_PATH = DB_ROOT / "index.json"
 GROUPS_PATH = DB_ROOT / "groups.json"
 INSTALLED_PATH = ROOT / "db_installed_packages.json"
+EXAMPLE_PATH = DB_ROOT / "item_example.json"
 
 REQUIRED_TOP_KEYS = {
     "download": list,
@@ -38,9 +39,11 @@ OPTIONAL_TOP_KEYS = {
 
 REQUIRED_META_KEYS = {
     "version": str,
-    "author": str,
-    "license": str,
     "dependencies": dict,
+}
+
+OPTIONAL_META_KEYS = {
+    "license": str,
 }
 
 REQUIRED_DEPS_KEYS = {
@@ -133,13 +136,20 @@ def _warn_literal_version(name: str, data: dict, warnings: list[str]) -> None:
 
 
 def _check_download_item(name: str, idx: int, item, errors: list[str]) -> int:
-    """Object form only: {"urls": [...], "sums": {"md5sum"|"sha256sum": "..."}}. Returns URL count."""
+    """{"urls": [...], "sums": {"md5sum"|"sha256sum": "..."}, "optional": bool}. Returns URL count.
+
+    Every download is needed unless it has "optional": true (only needed with
+    --optional). The first download is the source tarball and is always needed."""
     where = f"[{name}] download[{idx}]"
     if not isinstance(item, dict):
         errors.append(f"{where} must be an object with 'urls' and 'sums'")
         return 0
-    for k in sorted(set(item) - {"urls", "sums"}):
+    for k in sorted(set(item) - {"urls", "sums", "optional"}):
         errors.append(f"{where}: unknown key '{k}'")
+    if "optional" in item and not isinstance(item["optional"], bool):
+        errors.append(f"{where}.optional must be true or false")
+    elif idx == 0 and item.get("optional"):
+        errors.append(f"{where} is the source tarball and cannot be optional")
     urls = item.get("urls")
     if not isinstance(urls, list) or not urls or not all(isinstance(u, str) and u for u in urls):
         errors.append(f"{where}.urls must be a non-empty list of strings")
@@ -158,6 +168,25 @@ def _check_download_item(name: str, idx: int, item, errors: list[str]) -> int:
             elif not isinstance(v, str) or not v:
                 errors.append(f"{where}.sums.{k} must be a non-empty string")
     return len(urls)
+
+
+def _check_optional_downloads(name: str, data: dict, warnings: list[str]) -> None:
+    """An optional download used by a step that always runs would be missing when it's needed."""
+    downloads, steps = data.get("download"), data.get("installation")
+    if not isinstance(downloads, list) or not isinstance(steps, list):
+        return
+    version = (data.get("meta") or {}).get("version")
+    fill = lambda t: t.replace("{version}", version) if isinstance(version, str) else t
+    for i, item in enumerate(downloads):
+        if not (isinstance(item, dict) and item.get("optional") is True and isinstance(item.get("urls"), list)
+                and item["urls"] and isinstance(item["urls"][0], str)):
+            continue
+        fname = fill(item["urls"][0].rsplit("/", 1)[-1])
+        for j, cmd in enumerate(steps):
+            step = parse_step(cmd) if isinstance(cmd, str) else None
+            if step and "optional" not in step[1] and fname and fname in fill(step[2]):
+                warnings.append(f"[{name}] installation[{j}] uses {fname}, but download[{i}] is optional; "
+                                "tag the step [optional] or drop \"optional\" from the download")
 
 
 def parse_step(cmd: str) -> tuple[str, list[str], str] | None:
@@ -327,6 +356,7 @@ def validate_item(name: str, path: Path, known_packages: set[str],
             errors.append(f"[{name}] 'download' must not be empty")
         for i, item in enumerate(data["download"]):
             total_urls += _check_download_item(name, i, item, errors)
+    _check_optional_downloads(name, data, warnings)
 
     # installation, and the config files in the package's files directory
     files_dir = package_files_dir(path)
@@ -353,8 +383,12 @@ def validate_item(name: str, path: Path, known_packages: set[str],
                 errors.append(f"[{name}] meta: missing key '{k}'")
             elif not is_type(meta[k], t):
                 errors.append(f"[{name}] meta.{k} has wrong type: {type(meta[k]).__name__}, expected {type_name(t)}")
-        for k in sorted(set(meta) - set(REQUIRED_META_KEYS)):
-            errors.append(f"[{name}] meta: unknown key '{k}'")
+        for k, t in OPTIONAL_META_KEYS.items():
+            if k in meta and not (is_type(meta[k], t) and meta[k]):
+                errors.append(f"[{name}] meta.{k} must be a non-empty {type_name(t)} (or left out)")
+        for k in sorted(set(meta) - set(REQUIRED_META_KEYS) - set(OPTIONAL_META_KEYS)):
+            hint = " (no longer used; remove it)" if k == "author" else ""
+            errors.append(f"[{name}] meta: unknown key '{k}'{hint}")
         if isinstance(meta.get("version"), str) and not meta["version"]:
             errors.append(f"[{name}] meta.version must not be empty")
 
@@ -510,6 +544,10 @@ def main() -> int:
         data = validate_item(pkg, p, known_packages, errors, warnings, verbose=verbose)
         if data is not None:
             packages[pkg] = data
+
+    # the documented example must stay a valid package too
+    if EXAMPLE_PATH.exists():
+        validate_item(EXAMPLE_PATH.stem, EXAMPLE_PATH, known_packages, errors, warnings, verbose=verbose)
 
     for cycle in find_required_cycles(packages):
         errors.append(f"[deps] required dependency cycle: {' -> '.join(cycle)}")

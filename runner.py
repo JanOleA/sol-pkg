@@ -14,6 +14,9 @@ Usage:
 
 Must run as root (except --dry-run). Source tarballs must already be in
 SOURCES_DIR; downloading and dependency resolution are not handled yet.
+Downloads marked "optional": true are only needed with --optional. Only one
+install can run at a time (SOURCES_DIR/.runner.lock). See README.md for the
+package format.
 
 How steps run:
   * Every step is a separate `bash -eo pipefail` process with stdin from
@@ -39,6 +42,7 @@ How steps run:
     db_installed_packages.json (see installed_db.py).
 """
 import ast
+import fcntl
 import hashlib
 import json
 import operator
@@ -71,6 +75,7 @@ from validate_db import (
 )
 
 SOURCES_DIR = Path("/blfs_sources")
+LOCK_PATH = SOURCES_DIR / ".runner.lock"
 STATE_ROOT = SOURCES_DIR / ".state"
 LOGS_ROOT = SOURCES_DIR / ".logs"
 DEFAULT_BUILD_USER = "builder"
@@ -163,8 +168,9 @@ def check_sources(data: dict, need_optional: bool) -> Path:
     files = []
     for i, item in enumerate(data["download"]):
         path = SOURCES_DIR / Path(item["urls"][0]).name
+        optional = item.get("optional", False)
         if not path.exists():
-            if i == 0 or need_optional:
+            if not optional or need_optional:
                 raise RunnerError(f"missing source file {path} (download from {item['urls'][0]})")
             print(f"note: {path.name} not present (only needed for --optional)")
             continue
@@ -269,6 +275,32 @@ def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
         return proc.wait()
 
 
+def take_lock():
+    """Allow only one install at a time: file tracking assigns every file changed
+    during a build to that build. The lock is released when the process exits."""
+    if not SOURCES_DIR.is_dir():
+        raise RunnerError(f"{SOURCES_DIR} does not exist; create it and put the source tarballs there")
+    f = LOCK_PATH.open("a+")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        f.seek(0)
+        raise RunnerError(f"another install is running ({f.read().strip() or 'unknown'}); "
+                          f"wait for it to finish (lock: {LOCK_PATH})")
+    f.seek(0)
+    f.truncate()
+    f.write(f"pid {os.getpid()}: {' '.join(sys.argv[1:])}\n")
+    f.flush()
+    return f
+
+
+def format_duration(seconds: float) -> str:
+    seconds = int(round(seconds))
+    h, rest = divmod(seconds, 3600)
+    m, s = divmod(rest, 60)
+    return f"{h}h {m:02d}m {s:02d}s" if h else f"{m}m {s:02d}s" if m else f"{s}s"
+
+
 def chown_tree(path: Path, user: pwd.struct_passwd) -> None:
     subprocess.run(["chown", "-R", f"{user.pw_uid}:{user.pw_gid}", str(path)], check=True)
 
@@ -329,11 +361,13 @@ def load_package(name: str) -> tuple[dict, Path]:
     return expand_version(data), package_files_dir(path)
 
 
-def finish_install(name: str, data: dict, start_ns: int | None, opts: dict, may_failed: list[int]) -> None:
+def finish_install(name: str, data: dict, start_ns: int | None, opts: dict, may_failed: list[int],
+                   build_seconds: float) -> None:
     """Write the package's file list and record it in db_installed_packages.json."""
     installed = {
         "date": datetime.now().isoformat(timespec="seconds"),
         "optional": opts["optional"], "skip_tests": opts["skip_tests"], "may_failed": may_failed,
+        "build_seconds": int(round(build_seconds)),
         "files": None,
     }
     if start_ns is None:
@@ -387,6 +421,7 @@ def main() -> int:
 
     if os.geteuid() != 0:
         raise RunnerError("must run as root (use --dry-run to just list the steps)")
+    lock = take_lock()  # noqa: F841 (held until exit)
     try:
         user = pwd.getpwnam(opts["user"])
     except KeyError:
@@ -412,6 +447,7 @@ def main() -> int:
         pos = progress["pos"]
         may_failed = progress.get("may_failed", [])
         start_ns = progress.get("start_ns")
+        build_seconds = progress.get("build_seconds", 0.0)
         if pos < len(selected):
             print(f"Resuming {full} at step {selected[pos]}")
         else:
@@ -439,6 +475,7 @@ def main() -> int:
             shutil.rmtree(log_dir)
         # 1 s of slack: file ctimes come from the kernel's coarse clock
         start_ns = time.time_ns() - 1_000_000_000
+        build_seconds = 0.0
 
     log_dir.mkdir(parents=True, exist_ok=True)
     chown_tree(src_dir, user)
@@ -448,7 +485,7 @@ def main() -> int:
         progress_path.write_text(json.dumps({
             "src_dir": str(src_dir), "total_steps": len(steps), "selected": selected, "pos": pos,
             "optional": opts["optional"], "skip_tests": opts["skip_tests"], "may_failed": may_failed,
-            "start_ns": start_ns,
+            "start_ns": start_ns, "build_seconds": build_seconds,
         }))
 
     for pos in range(pos, len(selected)):
@@ -460,7 +497,11 @@ def main() -> int:
             install_config_file(step.body, files_dir, step.role, user)
             continue
         log_path = log_dir / f"{step.idx:02d}-{step.role}.log"
+        t0 = time.monotonic()
         status = run_shell_step(step.idx, step.role, step.body, user, state_dir, log_path)
+        # time spent in steps only, so a pause before --resume isn't counted
+        build_seconds += time.monotonic() - t0
+        save_progress(pos)
         if step.role == "root":
             chown_tree(src_dir, user)
             chown_tree(state_dir, user)
@@ -475,12 +516,12 @@ def main() -> int:
             return 1
 
     save_progress(len(selected))  # a --resume from here only redoes the bookkeeping below
-    finish_install(name, data, start_ns, opts, may_failed)
+    finish_install(name, data, start_ns, opts, may_failed, build_seconds)
 
     shutil.rmtree(state_dir)
     if not opts["keep"]:
         shutil.rmtree(src_dir)
-    print(f"\n{full} installed. Logs: {log_dir}")
+    print(f"\n{full} installed in {format_duration(build_seconds)}. Logs: {log_dir}")
     for idx in may_failed:
         print(f"warning: step {idx} failed but is marked may-fail; see {log_dir / f'{idx:02d}-{steps[idx].role}.log'}")
     for note in data.get("notes", []):

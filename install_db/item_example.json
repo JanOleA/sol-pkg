@@ -2,26 +2,31 @@
     "download": [
         {
             "urls": [
-                "file1-mirror-1",
-                "file1-mirror-2"
+                "https://example.org/pub/example-{version}.tar.xz",
+                "https://mirror.example.org/example-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "sum1", "sha256sum": "sha256sum1"}
+            "sums": {"md5sum": "0123456789abcdef0123456789abcdef"}
         },
         {
             "urls": [
-                "file2-mirror-1",
-                "file2-mirror-2"
+                "https://example.org/pub/example-{version}-fixes-1.patch"
             ],
-            "sums": {"md5sum": "sum2", "sha256sum": "sha256sum2"}
+            "sums": {"md5sum": "fedcba9876543210fedcba9876543210"}
+        },
+        {
+            "urls": [
+                "https://example.org/pub/example-{version}-docs.tar.xz"
+            ],
+            "sums": {"sha256sum": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"},
+            "optional": true
         }
     ],
     "dl_size": 2.4,
     "inst_size": 9.8,
-    "max_build_jobs": 8,
+    "max_build_jobs": "{mem_gb} / 2",
     "meta": {
-        "version": "0.398",
-        "author": "",
-        "license": "",
+        "version": "1.2.3",
+        "license": "GPL-2.0-or-later",
         "dependencies": {
             "required": [],
             "recommended": [],
@@ -29,15 +34,26 @@
         }
     },
     "installation": [
-        "user: ./configure --prefix=/usr",
+        "user: patch -Np1 -i ../example-{version}-fixes-1.patch",
+        "user: ./configure --prefix=/usr --docdir=/usr/share/doc/example-{version}",
         "user: make -j{build_jobs}",
-        "root: make install"
+        "user[test]: make check",
+        "user[optional]: make pdf",
+        "root: make install",
+        "root[optional]: tar -C /usr/share/doc/example-{version} -xf ../example-{version}-docs.tar.xz",
+        "root[if:bash]: install -vm644 contrib/example.bash /usr/share/bash-completion/completions/example",
+        "root[may-fail]: example --selftest"
     ],
     "notes": [
-        "These are some notes regarding the installation.",
-        "Sizes are in MB.",
-        "Default for max_build_jobs is nproc + 1.",
-        "Max build jobs can also be a string, where {nproc} and {mem_gb} can be used along with arithmetic operations.",
-        "{build_jobs} is calculated at build time based on the max_build_jobs and the current system."
+        "Shown after a successful install. Placeholders work here too: example-{version}."
+    ],
+    "installed_programs": [
+        "example"
+    ],
+    "installed_libraries": [
+        "libexample.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/example-{version}"
     ]
 }

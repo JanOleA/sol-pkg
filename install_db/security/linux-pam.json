@@ -10,7 +10,8 @@
             "urls": [
                 "https://anduin.linuxfromscratch.org/BLFS/Linux-PAM/Linux-PAM-{version}-docs.tar.xz"
             ],
-            "sums": {"md5sum": "8b0c69931e4805ee5c297192c46d0e28"}
+            "sums": {"md5sum": "8b0c69931e4805ee5c297192c46d0e28"},
+            "optional": true
         }
     ],
     "dl_size": 1,
@@ -18,8 +19,6 @@
     "max_build_jobs": 8,
     "meta": {
         "version": "1.7.2",
-        "author": "",
-        "license": "",
         "dependencies": {
             "required": [],
             "recommended": [],

@@ -12,8 +12,6 @@
     "max_build_jobs": 8,
     "meta": {
         "version": "5.9.2",
-        "author": "",
-        "license": "",
         "dependencies": {
             "required": [],
             "recommended": [],

@@ -95,8 +95,6 @@
     "installed_packages": {
         "linux": {
             "version": "7.3.4",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -105,8 +103,6 @@
         },
         "flit_core": {
             "version": "4.0.2",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -115,8 +111,6 @@
         },
         "wheel": {
             "version": "0.48.0",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -125,8 +119,6 @@
         },
         "markupsafe": {
             "version": "3.0.3",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -135,8 +127,6 @@
         },
         "libcap": {
             "version": "2.78",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -145,8 +135,6 @@
         },
         "jinja2": {
             "version": "3.1.6",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -155,8 +143,6 @@
         },
         "ninja": {
             "version": "1.13.2",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -165,8 +151,6 @@
         },
         "packaging": {
             "version": "26.3",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -175,8 +159,6 @@
         },
         "mpdecimal": {
             "version": "4.0.1",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -185,8 +167,6 @@
         },
         "acl": {
             "version": "2.4.0",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -195,8 +175,6 @@
         },
         "lz4": {
             "version": "1.10.0",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -205,8 +183,6 @@
         },
         "pkgconf": {
             "version": "3.0.5",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -215,8 +191,6 @@
         },
         "psmisc": {
             "version": "23.7",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -225,8 +199,6 @@
         },
         "kmod": {
             "version": "34.2",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -235,8 +207,6 @@
         },
         "bc": {
             "version": "7.0.3",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -245,8 +215,6 @@
         },
         "tzdata": {
             "version": "2026c",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -255,8 +223,6 @@
         },
         "attr": {
             "version": "2.6.0",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -265,8 +231,6 @@
         },
         "expat": {
             "version": "2.8.3",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -275,8 +239,6 @@
         },
         "mpc": {
             "version": "1.4.1",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -285,8 +247,6 @@
         },
         "iana-etc": {
             "version": "20260805",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -295,8 +255,6 @@
         },
         "dejagnu": {
             "version": "1.6.3",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -305,8 +263,6 @@
         },
         "expect": {
             "version": "5.45.4",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -315,8 +271,6 @@
         },
         "libxcrypt": {
             "version": "4.5.2",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -325,8 +279,6 @@
         },
         "bzip2": {
             "version": "1.0.8",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -335,8 +287,6 @@
         },
         "systemd-man-pages": {
             "version": "261.2",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -345,8 +295,6 @@
         },
         "gzip": {
             "version": "1.14",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -355,8 +303,6 @@
         },
         "patch": {
             "version": "2.8",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -365,8 +311,6 @@
         },
         "iproute2": {
             "version": "7.1.0",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -375,8 +319,6 @@
         },
         "less": {
             "version": "704",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -385,8 +327,6 @@
         },
         "libpipeline": {
             "version": "1.5.8",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -395,8 +335,6 @@
         },
         "libtool": {
             "version": "2.6.2",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -405,8 +343,6 @@
         },
         "dbus": {
             "version": "1.16.2",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -415,8 +351,6 @@
         },
         "setuptools": {
             "version": "84.0.0",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -425,8 +359,6 @@
         },
         "gdbm": {
             "version": "1.26",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -435,8 +367,6 @@
         },
         "autoconf": {
             "version": "2.73",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -445,8 +375,6 @@
         },
         "flex": {
             "version": "2.6.4",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -455,8 +383,6 @@
         },
         "zlib": {
             "version": "1.3.2",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -465,8 +391,6 @@
         },
         "mpfr": {
             "version": "4.2.2",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -475,8 +399,6 @@
         },
         "xz": {
             "version": "5.8.3",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -485,8 +407,6 @@
         },
         "libffi": {
             "version": "3.8.0",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -495,8 +415,6 @@
         },
         "procps-ng": {
             "version": "4.0.7",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -505,8 +423,6 @@
         },
         "automake": {
             "version": "1.18.1",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -515,8 +431,6 @@
         },
         "sed": {
             "version": "4.10",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -525,8 +439,6 @@
         },
         "nano": {
             "version": "9.2",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -535,8 +447,6 @@
         },
         "kbd": {
             "version": "2.10.0",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -545,8 +455,6 @@
         },
         "gperf": {
             "version": "3.3",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -555,8 +463,6 @@
         },
         "man-pages": {
             "version": "6.18",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -565,8 +471,6 @@
         },
         "grep": {
             "version": "3.12",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -575,8 +479,6 @@
         },
         "diffutils": {
             "version": "3.12",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -585,8 +487,6 @@
         },
         "m4": {
             "version": "1.4.21",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -595,8 +495,6 @@
         },
         "gmp": {
             "version": "6.3.0",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -605,8 +503,6 @@
         },
         "man-db": {
             "version": "2.13.1",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -615,8 +511,6 @@
         },
         "pcre2": {
             "version": "10.47",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -625,8 +519,6 @@
         },
         "shadow": {
             "version": "4.20.2",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -635,8 +527,6 @@
         },
         "tar": {
             "version": "1.35",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -645,8 +535,6 @@
         },
         "make": {
             "version": "4.4.1",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -655,8 +543,6 @@
         },
         "zstd": {
             "version": "1.5.7",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -665,8 +551,6 @@
         },
         "findutils": {
             "version": "4.11.0",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -675,8 +559,6 @@
         },
         "meson": {
             "version": "1.12.0",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -685,8 +567,6 @@
         },
         "file": {
             "version": "5.48",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -695,8 +575,6 @@
         },
         "bison": {
             "version": "3.8.2",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -705,8 +583,6 @@
         },
         "inetutils": {
             "version": "2.8",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -715,8 +591,6 @@
         },
         "sqlite": {
             "version": "3530400",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -725,8 +599,6 @@
         },
         "readline": {
             "version": "8.3",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -735,8 +607,6 @@
         },
         "ncurses": {
             "version": "6.6",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -745,8 +615,6 @@
         },
         "gawk": {
             "version": "5.4.1",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -755,8 +623,6 @@
         },
         "coreutils": {
             "version": "9.11",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -765,8 +631,6 @@
         },
         "texinfo": {
             "version": "7.3",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -775,8 +639,6 @@
         },
         "grub": {
             "version": "2.14",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -785,8 +647,6 @@
         },
         "groff": {
             "version": "1.24.1",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -795,8 +655,6 @@
         },
         "e2fsprogs": {
             "version": "1.47.4",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -805,8 +663,6 @@
         },
         "util-linux": {
             "version": "2.42.2",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -815,8 +671,6 @@
         },
         "gettext": {
             "version": "1.0",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -825,8 +679,6 @@
         },
         "bash": {
             "version": "5.3",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -835,8 +687,6 @@
         },
         "tcl": {
             "version": "8.6.18",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -845,8 +695,6 @@
         },
         "elfutils": {
             "version": "0.195",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -855,8 +703,6 @@
         },
         "perl": {
             "version": "5.44.0",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -865,8 +711,6 @@
         },
         "systemd": {
             "version": "261.2",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -875,8 +719,6 @@
         },
         "vim": {
             "version": "9.2.1025",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -885,8 +727,6 @@
         },
         "glibc": {
             "version": "2.44",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -895,8 +735,6 @@
         },
         "Python": {
             "version": "3.14.7",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -905,8 +743,6 @@
         },
         "binutils": {
             "version": "2.47",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -915,8 +751,6 @@
         },
         "openssl": {
             "version": "4.0.1",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -925,8 +759,6 @@
         },
         "gcc": {
             "version": "16.2.0",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],
@@ -935,8 +767,6 @@
         },
         "zsh": {
             "version": "5.9.2",
-            "author": "",
-            "license": "",
             "dependencies": {
                 "required": [],
                 "recommended": [],

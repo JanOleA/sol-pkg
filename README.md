@@ -1,0 +1,159 @@
+# BLFS package installer
+
+A small database of BLFS packages (sources, checksums, build instructions) and a
+runner that builds and installs them one at a time, keeping a record of what was
+installed and which files each package owns.
+
+## Layout
+
+```
+install_db/
+    index.json              package name -> file (generated: generate_index.py)
+    groups.json             named groups of packages (e.g. base-lfs)
+    item_example.json       example package, kept valid by validate_db.py
+    <category>/<pkg>.json   one package
+    <category>/<pkg>/       the package's config files (optional), e.g.
+                            security/linux-pam/etc/pam.d/system-auth
+db_installed_packages.json  what is installed on the system (written by the runner)
+installed_files/<pkg>.list  files each package installed or changed (written by the runner)
+
+generate_index.py           rebuild install_db/index.json        (--check: only compare)
+validate_db.py              check every package                  (-v, --strict)
+runner.py                   build and install one package        (see --help)
+installed_db.py             add PKG / owner PATH...
+```
+
+The runner keeps its working files in `/blfs_sources`, which also holds the
+source tarballs:
+
+```
+/blfs_sources/<tarballs, patches>   downloaded by hand for now
+/blfs_sources/<pkg>-<ver>/          unpacked source tree (removed after install unless --keep)
+/blfs_sources/.state/<pkg>-<ver>/   progress for --resume
+/blfs_sources/.logs/<pkg>-<ver>/    one log per step: NN-user.log / NN-root.log
+/blfs_sources/.runner.lock          only one install runs at a time
+```
+
+## Package format
+
+See [install_db/item_example.json](install_db/item_example.json) for a package that
+uses every feature.
+
+| key | required | meaning |
+|---|---|---|
+| `download` | yes | list of `{"urls": [...], "sums": {...}, "optional": bool}`; the first entry is the source tarball |
+| `dl_size`, `inst_size` | yes | sizes in MB, from the book |
+| `meta.version` | yes | the package version; everywhere else, write `{version}` |
+| `meta.dependencies` | yes | `required`, `recommended`, `optional`: lists of package names |
+| `meta.license` | no | |
+| `installation` | yes | the build steps, in order (below) |
+| `max_build_jobs` | no | number, or an expression like `"{mem_gb} / 2"`; default and upper limit is nproc + 1 |
+| `notes` | no | printed after a successful install |
+| `installed_programs`, `installed_libraries`, `installed_directories` | no | from the book's "Contents" section |
+
+**Downloads.** All downloads must be in `/blfs_sources` before an install starts,
+except those with `"optional": true`, which are only needed with `--optional`.
+The file name is taken from the first URL. Use `md5sum` (what BLFS lists) or
+`sha256sum`.
+
+**Package names** are the file names: `shells/zsh.json` is `zsh`. Dependencies and
+`if:` tags use these names.
+
+## Steps
+
+Each step is one string, `role[tags]: command`:
+
+```
+"user: ./configure --prefix=/usr"
+"user[test]: make check"
+"root: make install"
+```
+
+- `user:` runs as the build user (`builder`), `root:` as root.
+- Each step runs in its own `bash -eo pipefail`, but the current directory and
+  shell variables carry over to the next step, so `cd build` or
+  `export FOO=bar` keep working, also when the next step runs as the other user.
+- The source tarball is unpacked in `/blfs_sources`, and the first step starts in
+  the unpacked directory, so the book's `../foo.patch` paths work as written.
+- A step may span several lines (`\n` in the JSON), e.g. for a heredoc.
+- Don't end a step with `&&`; split it into steps or join the lines.
+
+### Tags
+
+| tag | effect |
+|---|---|
+| `optional` | runs only with `--optional` (e.g. building or installing extra docs) |
+| `test` | skipped with `--skip-tests` |
+| `may-fail` | if it fails, the install continues and the failure is recorded |
+| `if:PKG` | runs only if PKG is in `db_installed_packages.json` |
+
+Tags combine, e.g. `user[test,may-fail]: make check`. A step runs only if
+all of its tags allow it.
+
+### Placeholders
+
+| placeholder | value | allowed in |
+|---|---|---|
+| `{version}` | `meta.version` | steps, notes, download URLs, `installed_*` |
+| `{build_jobs}` | from `max_build_jobs` and the machine | steps, notes |
+| `{nproc}`, `{mem_gb}` | CPU count, memory in GB | steps, notes, `max_build_jobs` |
+
+Shell variables such as `${FOO}` and brace expansions like `zsh.{html,txt}` are left
+alone.
+
+### Config files
+
+Config files the book creates with `cat > /etc/... << "EOF"` go in the package's
+files directory instead, and the step names them:
+
+```
+"root: {config-file:etc/pam.d/system-auth}"                  -> /etc/pam.d/system-auth, mode 644
+"root: {config-file:test/other,/etc/pam.d/other}"            -> a different destination
+"root: {config-file:etc/foo/secret.conf,/etc/foo/secret.conf,600}"
+```
+
+The source path is relative to the files directory (`security/linux-pam/` for
+`security/linux-pam.json`). It must be the whole step. The validator warns
+about files in the directory that no step uses.
+
+## Running an install
+
+```
+python3 runner.py zsh --dry-run          # show which steps run, with placeholders filled in
+python3 runner.py zsh                    # as root
+python3 runner.py zsh --skip-tests --keep
+python3 runner.py zsh --resume           # after fixing a failed step
+```
+
+The runner checks the package with the validator, checks the downloads'
+checksums, unpacks the source and runs the steps.
+
+- **If a step fails,** the runner stops and prints the log path. You can edit the
+  step in the JSON, then `--resume` continues from that step with the original
+  choice of `--optional`/`--skip-tests`. Editing steps is fine; adding or
+  removing steps means starting over.
+- **After the last step,** the runner:
+  - writes `installed_files/<pkg>.list`: every file or symlink whose ctime changed
+    during the build. It skips `/proc`, `/sys`, `/dev`, `/run`, `/tmp`, `/var/tmp`,
+    `/var/log`, `/var/cache`, `/home`, `/root`, `/mnt`, `/media`, `/blfs_sources`
+    and this directory. It also leaves out a few shared files such as
+    `/etc/ld.so.cache` and the info `dir`. Files the package only modified
+    (e.g. `/etc/shells`) are listed too. On a reinstall, files from the previous
+    list that are still on disk stay in it.
+  - records the package in `db_installed_packages.json`: its `meta` plus date,
+    flags, failed `may-fail` steps, build time (time spent in steps, including
+    failed attempts) and the file list.
+  - prints the package's notes.
+
+`installed_db.py owner /usr/bin/zsh` shows which package lists a file, and
+`installed_db.py add PKG` records a package that was installed some other way
+(without a file list).
+
+## Not done yet
+
+- Downloading sources; they have to be in `/blfs_sources` already.
+- Dependency resolution: dependencies are recorded but not installed or checked.
+- Steps do not read `/etc/profile`, so variables from the BLFS bash startup
+  files (e.g. `XORG_PREFIX`) are not set.
+- File lists do not tell created files apart from modified ones, so they are
+  not safe to use for uninstalling.
