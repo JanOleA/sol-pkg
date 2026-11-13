@@ -1,6 +1,6 @@
 {
     "summary": {
-        "package_count": 84,
+        "package_count": 85,
         "installed_packages": [
             "linux,                        7.3.4",
             "flit_core,                    4.0.2",
@@ -85,7 +85,8 @@
             "Python,                       3.14.7",
             "binutils,                     2.47",
             "openssl,                      4.0.1",
-            "gcc,                          16.2.0"
+            "gcc,                          16.2.0",
+            "zsh,                          5.9.2"
         ]
     },
     "installed_groups": [
@@ -930,6 +931,23 @@
                 "required": [],
                 "recommended": [],
                 "optional": []
+            }
+        },
+        "zsh": {
+            "version": "5.9.2",
+            "author": "",
+            "license": "",
+            "dependencies": {
+                "required": [],
+                "recommended": [],
+                "optional": [
+                    "valgrind",
+                    "yodl"
+                ]
+            },
+            "installed": {
+                "date": "2026-11-13T17:53:57",
+                "files": null
             }
         }
     }

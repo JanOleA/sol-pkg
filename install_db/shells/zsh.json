@@ -38,7 +38,7 @@
         "root[optional]: install -v -m644 Doc/zsh.pdf /usr/share/doc/zsh-5.9.2",
         "root: install -vdm755 /etc/zsh",
         "root: {config-file:etc/zsh/zprofile}",
-        "root: cat >> /etc/shells << \"EOF\"\n/bin/zsh\nEOF"
+        "root: grep -qxF /bin/zsh /etc/shells || echo /bin/zsh >> /etc/shells"
     ],
     "installed_programs": [
         "zsh",

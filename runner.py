@@ -34,6 +34,9 @@ How steps run:
     security/linux-pam.json) to DEST (default /SRC) with MODE (default 644).
   * After each root step the source tree is chowned back to the build user.
   * Each step's output is shown and logged to LOGS_DIR/<pkg>-<ver>/.
+  * After the last step, every file whose ctime changed since the build started
+    is written to installed_files/<pkg>.list, and the package is recorded in
+    db_installed_packages.json (see installed_db.py).
 """
 import ast
 import hashlib
@@ -46,12 +49,16 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
+from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
 
+import installed_db
 from validate_db import (
     CONFIG_FILE_RE,
     DB_ROOT,
+    ROOT,
     package_files_dir,
     parse_config_file_args,
     INDEX_PATH,
@@ -321,6 +328,38 @@ def load_package(name: str) -> tuple[dict, Path]:
     return data, package_files_dir(path)
 
 
+def finish_install(name: str, data: dict, start_ns: int | None, opts: dict, may_failed: list[int]) -> None:
+    """Write the package's file list and record it in db_installed_packages.json."""
+    installed = {
+        "date": datetime.now().isoformat(timespec="seconds"),
+        "optional": opts["optional"], "skip_tests": opts["skip_tests"], "may_failed": may_failed,
+        "files": None,
+    }
+    if start_ns is None:
+        print("warning: this build was started by an older runner without a start time; no file list written")
+    else:
+        print("\nScanning for installed files ...", flush=True)
+        files = installed_db.scan_changed_since(start_ns, {str(SOURCES_DIR), str(ROOT)})
+        # Files from an earlier install that this one didn't touch are still on disk
+        # and still came from this package, so they stay in its list.
+        old_path = installed_db.list_path(name)
+        old = set(installed_db.read_list(old_path)) if old_path.exists() else set()
+        kept = sorted(f for f in old - set(files) if os.path.lexists(f))
+        if kept:
+            print(f"note: {len(kept)} files from the previous install were not reinstalled; they stay "
+                  f"on disk and in the list, e.g. {kept[0]}")
+        files = sorted(set(files) | set(kept))
+        path = installed_db.write_list(name, files)
+        installed["files"] = path.relative_to(ROOT).as_posix()
+        installed["file_count"] = len(files)
+        print(f"{len(files)} files recorded in {installed['files']}")
+        for other, shared in installed_db.other_owners(name, files).items():
+            print(f"note: {len(shared)} of these files are also listed by {other} "
+                  f"(overwritten or modified), e.g. {shared[0]}")
+    installed_db.record_install(name, data["meta"], installed)
+    print(f"Recorded {name}-{data['meta']['version']} in {installed_db.INSTALLED_PATH.name}")
+
+
 def main() -> int:
     opts = parse_args(sys.argv[1:])
     name = opts["package"]
@@ -366,11 +405,16 @@ def main() -> int:
                 "build started; editing steps is fine, adding or removing them is not. Start over without --resume.")
         if (opts["optional"], opts["skip_tests"]) != (progress["optional"], progress["skip_tests"]):
             print("note: resuming with the --optional/--skip-tests choice of the original run")
+        opts["optional"], opts["skip_tests"] = progress["optional"], progress["skip_tests"]
         src_dir = Path(progress["src_dir"])
         selected = progress["selected"]
         pos = progress["pos"]
         may_failed = progress.get("may_failed", [])
-        print(f"Resuming {full} at step {selected[pos]}")
+        start_ns = progress.get("start_ns")
+        if pos < len(selected):
+            print(f"Resuming {full} at step {selected[pos]}")
+        else:
+            print(f"Resuming {full} after its last step")
     else:
         selected = [s.idx for s in select_steps(steps, opts["optional"], opts["skip_tests"], installed)]
         pos = 0
@@ -392,6 +436,8 @@ def main() -> int:
         write_baseline(state_dir, user)
         if log_dir.exists():
             shutil.rmtree(log_dir)
+        # 1 s of slack: file ctimes come from the kernel's coarse clock
+        start_ns = time.time_ns() - 1_000_000_000
 
     log_dir.mkdir(parents=True, exist_ok=True)
     chown_tree(src_dir, user)
@@ -401,6 +447,7 @@ def main() -> int:
         progress_path.write_text(json.dumps({
             "src_dir": str(src_dir), "total_steps": len(steps), "selected": selected, "pos": pos,
             "optional": opts["optional"], "skip_tests": opts["skip_tests"], "may_failed": may_failed,
+            "start_ns": start_ns,
         }))
 
     for pos in range(pos, len(selected)):
@@ -425,6 +472,9 @@ def main() -> int:
             print(f"   source: {src_dir}", file=sys.stderr)
             print(f"   fix the problem, then: {Path(sys.argv[0]).name} {name} --resume", file=sys.stderr)
             return 1
+
+    save_progress(len(selected))  # a --resume from here only redoes the bookkeeping below
+    finish_install(name, data, start_ns, opts, may_failed)
 
     shutil.rmtree(state_dir)
     if not opts["keep"]:

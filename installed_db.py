@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""The installed-packages database (db_installed_packages.json) and file lists.
+
+Each entry in "installed_packages" is the package's "meta" block from install_db
+plus, for packages installed through this tool, an "installed" record:
+
+    "installed": {
+        "date": "2026-11-13T14:02:11",
+        "optional": false, "skip_tests": false, "may_failed": [],
+        "files": "installed_files/zsh.list", "file_count": 1234
+    }
+
+The file list holds every non-directory path (files and symlinks) whose ctime
+changed while the package was being installed. It also includes files the
+package modified rather than created (e.g. /etc/shells for zsh).
+
+Usage:
+    installed_db.py add PACKAGE        record PACKAGE as installed (no file list),
+                                       e.g. for something built by hand
+    installed_db.py owner PATH...      which package lists contain PATH
+"""
+import json
+import os
+import sys
+from datetime import datetime
+from pathlib import Path
+
+from validate_db import DB_ROOT, INDEX_PATH, INSTALLED_PATH, ROOT, load_json
+
+FILES_DIR = ROOT / "installed_files"
+
+# Not scanned for installed files: pseudo filesystems, scratch and log areas,
+# home directories, the build area and this tool's own directory.
+SCAN_EXCLUDE = {
+    "/proc", "/sys", "/dev", "/run", "/tmp", "/var/tmp", "/var/log", "/var/cache",
+    "/home", "/root", "/mnt", "/media", "/lost+found",
+}
+# Shared indexes rebuilt by many packages, and state files that change on their
+# own; they belong to no single package.
+SHARED_FILES = {"/etc/ld.so.cache", "/usr/share/info/dir", "/var/lib/systemd/timesync/clock"}
+
+SUMMARY_NAME_WIDTH = 30
+
+
+# ---------------------------------------------------------------- database
+
+def load_db() -> dict:
+    return load_json(INSTALLED_PATH)
+
+
+def rebuild_summary(db: dict) -> None:
+    pkgs = db["installed_packages"]
+    db["summary"] = {
+        "package_count": len(pkgs),
+        "installed_packages": [f"{n + ',':<{SUMMARY_NAME_WIDTH}}{e['version']}" for n, e in pkgs.items()],
+    }
+    # keep "summary" as the first key
+    for key in [k for k in db if k != "summary"]:
+        db[key] = db.pop(key)
+
+
+def _write_keeping_owner(path: Path, text: str) -> None:
+    """Atomically replace path, keeping its owner and mode (the runner runs as root)."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text)
+    if path.exists():
+        st = path.stat()
+        os.chmod(tmp, st.st_mode & 0o7777)
+        if os.geteuid() == 0:
+            os.chown(tmp, st.st_uid, st.st_gid)
+    os.replace(tmp, path)
+
+
+def save_db(db: dict) -> None:
+    rebuild_summary(db)
+    _write_keeping_owner(INSTALLED_PATH, json.dumps(db, indent=4) + "\n")
+
+
+def record_install(name: str, meta: dict, installed: dict | None) -> dict:
+    """Add or replace name's entry. An existing entry keeps its position in the list."""
+    db = load_db()
+    entry = dict(meta)
+    if installed is not None:
+        entry["installed"] = installed
+    db["installed_packages"][name] = entry
+    save_db(db)
+    return db
+
+
+# ---------------------------------------------------------------- file lists
+
+def scan_changed_since(since_ns: int, extra_exclude: set[str] = frozenset(), top: str = "/") -> list[str]:
+    """Every non-directory path under / whose ctime is >= since_ns.
+
+    ctime rather than mtime: tar -x, cp -p and install -p keep old mtimes, but
+    nothing can set a ctime back, and creating or rewriting a file updates it.
+    """
+    exclude = SCAN_EXCLUDE | extra_exclude
+    found = []
+    stack = [top]
+    while stack:
+        try:
+            it = os.scandir(stack.pop())
+        except OSError:
+            continue
+        with it:
+            for e in it:
+                try:
+                    if e.is_dir(follow_symlinks=False):
+                        if e.path not in exclude:
+                            stack.append(e.path)
+                        continue
+                    st = e.stat(follow_symlinks=False)
+                except OSError:
+                    continue
+                if st.st_ctime_ns >= since_ns and e.path not in SHARED_FILES:
+                    found.append(e.path)
+    return sorted(found)
+
+
+def list_path(name: str) -> Path:
+    return FILES_DIR / f"{name}.list"
+
+
+def read_list(path: Path) -> list[str]:
+    return [l for l in path.read_text().splitlines() if l]
+
+
+def write_list(name: str, files: list[str]) -> Path:
+    FILES_DIR.mkdir(exist_ok=True)
+    if os.geteuid() == 0:  # keep the directory owned like the rest of the tool
+        st = ROOT.stat()
+        os.chown(FILES_DIR, st.st_uid, st.st_gid)
+    path = list_path(name)
+    _write_keeping_owner(path, "".join(f + "\n" for f in files))
+    if os.geteuid() == 0:
+        st = ROOT.stat()
+        os.chown(path, st.st_uid, st.st_gid)
+    return path
+
+
+def other_owners(name: str, files: list[str]) -> dict[str, list[str]]:
+    """{other package: [files of ours it also lists]}."""
+    ours = set(files)
+    result = {}
+    if FILES_DIR.is_dir():
+        for p in sorted(FILES_DIR.glob("*.list")):
+            if p.stem != name:
+                shared = sorted(ours.intersection(read_list(p)))
+                if shared:
+                    result[p.stem] = shared
+    return result
+
+
+# ---------------------------------------------------------------- CLI
+
+def cmd_add(name: str) -> int:
+    index = load_json(INDEX_PATH)
+    if name not in index:
+        print(f"error: '{name}' is not in index.json", file=sys.stderr)
+        return 1
+    data = load_json(DB_ROOT / index[name])
+    existed = name in load_db()["installed_packages"]
+    record_install(name, data["meta"], {"date": datetime.now().isoformat(timespec="seconds"),
+                                        "files": None})
+    print(f"{'Updated' if existed else 'Added'} {name}-{data['meta']['version']} (no file list)")
+    return 0
+
+
+def cmd_owner(paths: list[str]) -> int:
+    lists = {p.stem: set(read_list(p)) for p in sorted(FILES_DIR.glob("*.list"))} if FILES_DIR.is_dir() else {}
+    status = 0
+    for raw in paths:
+        path = os.path.abspath(raw)
+        owners = [n for n, files in lists.items() if path in files]
+        if owners:
+            print(f"{path}: {', '.join(owners)}")
+        else:
+            print(f"{path}: not in any file list")
+            status = 1
+    return status
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) >= 2 and argv[0] == "add":
+        return max(cmd_add(n) for n in argv[1:])
+    if len(argv) >= 2 and argv[0] == "owner":
+        return cmd_owner(argv[1:])
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
