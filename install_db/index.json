@@ -1,7 +1,8 @@
 {
-    "hwdata": "hardware/misc/hwdata.json",
-    "iw": "network/configuration/iw.json",
-    "libnl": "network/misc/libnl.json",
+    "hwdata": "archive/hwdata.json",
+    "iw": "archive/iw.json",
+    "libnl": "archive/libnl.json",
     "linux-pam": "security/linux-pam.json",
-    "pciutils": "hardware/misc/pciutils.json"
+    "pciutils": "archive/pciutils.json",
+    "zsh": "shells/zsh.json"
 }

@@ -53,7 +53,8 @@ REQUIRED_DEPS_KEYS = {
 
 CHECKSUM_KEYS = ("md5sum", "sha256sum")
 
-ROLE_PREFIX_RE = re.compile(r"^(user|root):\s*(.*)$", re.IGNORECASE)
+# DOTALL: a command may span several lines (e.g. a heredoc)
+ROLE_PREFIX_RE = re.compile(r"^(user|root):\s*(.*)$", re.IGNORECASE | re.DOTALL)
 TRAILING_AND_RE = re.compile(r"\s&&\s*$")
 # (?<!\$) so shell variables like ${foo} are not mistaken for placeholders
 PLACEHOLDER_NAME_RE = re.compile(r"(?<!\$)\{([a-z_][a-z0-9_]*)\}")
