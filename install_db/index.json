@@ -1,5 +1,6 @@
 {
     "hwdata": "hardware/misc/hwdata.json",
+    "libnl": "network/misc/libnl.json",
     "linux-pam": "security/linux-pam.json",
     "pciutils": "hardware/misc/pciutils.json",
     "zsh": "shells/zsh.json"

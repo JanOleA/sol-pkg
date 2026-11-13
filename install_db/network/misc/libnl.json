@@ -1,0 +1,67 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/thom311/libnl/releases/download/libnl3_12_0/libnl-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "f9112ca215807fe65eecd583d8f180cc"}
+        },
+        {
+            "urls": [
+                "https://github.com/thom311/libnl/releases/download/libnl3_12_0/libnl-doc-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "befe7b001c82640f8e937c603afc7edc"}
+        }
+    ],
+    "dl_size": 5.4,
+    "inst_size": 32,
+    "meta": {
+        "version": "3.12.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --disable-static",
+        "user: make -j1",
+        "root: make install",
+        "root[optional]: mkdir -vp /usr/share/doc/libnl-{version}",
+        "root[optional]: tar -xf ../libnl-doc-{version}.tar.gz --strip-components=1 --no-same-owner -C  /usr/share/doc/libnl-{version}"
+    ],
+    "installed_programs": [
+        "genl-ctrl-list",
+        "idiag-socket-details",
+        "nl-class-add",
+        "nl-class-delete",
+        "nl-classid-lookup",
+        "nl-class-list",
+        "nl-cls-add",
+        "nl-cls-delete",
+        "nl-cls-list",
+        "nl-link-list",
+        "nl-pktloc-lookup",
+        "nl-qdisc-add",
+        "nl-qdisc-delete",
+        "nl-qdisc-list",
+        "48 other helper programs with nl-",
+        "nf- prefixes"
+    ],
+    "installed_libraries": [
+        "libnl-3.so",
+        "libnl-cli-3.so",
+        "libnl-genl-3.so",
+        "libnl-idiag-3.so",
+        "libnl-nf-3.so",
+        "libnl-route-3.so",
+        "libnl-xfrm-3.so",
+        "cli modules under /usr/lib/libnl/cli tree"
+    ],
+    "installed_directories": [
+        "/etc/libnl",
+        "/usr/include/libnl3",
+        "/usr/lib/libnl",
+        "/usr/share/doc/libnl-3.12.0"
+    ]
+}
