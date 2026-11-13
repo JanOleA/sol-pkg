@@ -1,0 +1,37 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://mj.ucw.cz/download/linux/pci/pciutils-{version}.tar.gz"
+            ], 
+            "sums": {"md5sum": "20b8e936cce9784444961088c8801f68"}
+        }
+    ],
+    "dl_size": 0.7,
+    "inst_size": 5.4,
+    "meta": {
+        "version": "3.15.0",
+        "dependencies": {
+            "required": [],
+            "recommended": ["hwdata"],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: sed -r '/INSTALL/{/PCI_IDS|update-pciids /d; s/update-pciids.8//}' -i Makefile",
+        "user: make PREFIX=/usr SHAREDIR=/usr/share/hwdata SHARED=yes",
+        "root: make PREFIX=/usr SHAREDIR=/usr/share/hwdata SHARED=yes install install-lib",
+        "root: chmod -v 755 /usr/lib/libpci.so"
+    ],
+    "installed_programs": [
+        "lspci",
+        "pcilmr",
+        "setpci"
+    ],
+    "installed_libraries": [
+        "libpci.so"
+    ],
+    "installed_directories": [
+        "/usr/include/pci"
+    ]
+}

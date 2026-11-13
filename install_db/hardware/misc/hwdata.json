@@ -2,17 +2,15 @@
     "download": [
         {
             "urls": [
-                "https://github.com/vcrhonek/hwdata/archive/v0.398/hwdata-0.398.tar.gz"
+                "https://github.com/vcrhonek/hwdata/archive/v{version}/hwdata-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "1ce78576cdde13f0e1953445a98bf173"}
+            "sums": {"md5sum": "07f1de937ff5b830280f6157221164eb"}
         }
     ],
-    "dl_size": 2.4,
-    "inst_size": 9.8,
+    "dl_size": 2.6,
+    "inst_size": 21,
     "meta": {
-        "version": "0.398",
-        "author": "",
-        "license": "",
+        "version": "0.410",
         "dependencies": {
             "required": [],
             "recommended": [],
