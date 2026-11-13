@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/libtasn1/libtasn1-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "2ee1d9f3aa66f1e308c46a283aa9a8c2"}
+        }
+    ],
+    "dl_size": 1.7,
+    "inst_size": 16.0,
+    "meta": {
+        "version": "4.21.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "gtk-doc",
+                "valgrind"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install",
+        "root[optional]: make -C doc/reference install-data-local"
+    ],
+    "installed_programs": [
+        "asn1Coding",
+        "asn1Decoding",
+        "asn1Parser"
+    ],
+    "installed_libraries": [
+        "libtasn1.so"
+    ],
+    "installed_directories": [
+        "/usr/share/gtk-doc/html/libtasn1"
+    ]
+}

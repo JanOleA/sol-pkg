@@ -22,6 +22,7 @@
         }
     },
     "installation": [
+        "user: sed -e 's|/etc/z|/etc/zsh/z|g' -i Doc/*.*",
         "user: ./configure --prefix=/usr --sysconfdir=/etc/zsh --enable-etcdir=/etc/zsh --enable-cap --enable-gdbm --enable-pcre",
         "user: make -j{build_jobs}",
         "user: makeinfo  Doc/zsh.texi --html      -o Doc/html",

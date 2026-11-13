@@ -1,7 +1,9 @@
 {
     "hwdata": "hardware/misc/hwdata.json",
     "libnl": "network/misc/libnl.json",
+    "libtasn1": "general-libraries/libtasn1.json",
     "linux-pam": "security/linux-pam.json",
+    "p11-kit": "security/p11-kit.json",
     "pciutils": "hardware/misc/pciutils.json",
     "zsh": "shells/zsh.json"
 }

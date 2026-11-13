@@ -329,6 +329,8 @@ def validate_item(name: str, path: Path, known_packages: set[str],
             hint = " (use download[*].sums instead)"
         if k == "config_files":
             hint = f" (put each file in {path.stem}/ next to {path.name}, e.g. {path.stem}/etc/foo.conf)"
+        if k == "_review":
+            hint = " (left by blfs_import.py: go through the notes, then delete the key)"
         if k == "optional_installation":
             hint = " (move these steps into 'installation' with an [optional] tag, e.g. 'user[optional]: ...')"
         errors.append(f"[{name}] unknown key '{k}'{hint}")
@@ -409,7 +411,7 @@ def validate_item(name: str, path: Path, known_packages: set[str],
 
         deps = meta.get("dependencies")
         if isinstance(deps, dict):
-            for k in sorted(set(deps) - set(REQUIRED_DEPS_KEYS)):
+            for k in sorted(set(deps) - set(REQUIRED_DEPS_KEYS) - {"runtime"}):
                 errors.append(f"[{name}] meta.dependencies: unknown key '{k}'")
             seen: dict[str, str] = {}
             for k, t in REQUIRED_DEPS_KEYS.items():
@@ -431,6 +433,17 @@ def validate_item(name: str, path: Path, known_packages: set[str],
                     seen.setdefault(dep, k)
                     if dep not in known_packages:
                         warnings.append(f"{where}: '{dep}' is not in the database or installed packages")
+            # runtime: which of the dependencies above are only needed to run the package,
+            # not to build it (so they may be installed after it)
+            rt = deps.get("runtime")
+            if rt is not None:
+                if not isinstance(rt, list):
+                    errors.append(f"[{name}] meta.dependencies.runtime must be a list")
+                else:
+                    for dep in rt:
+                        if dep not in seen:
+                            errors.append(f"[{name}] meta.dependencies.runtime: '{dep}' is not listed as "
+                                          "required, recommended or optional")
 
     if verbose:
         version = meta.get("version") if isinstance(meta, dict) else None

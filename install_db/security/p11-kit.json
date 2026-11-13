@@ -1,0 +1,59 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/p11-glue/p11-kit/releases/download/{version}/p11-kit-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "308306e889850bff08fae74ae7897a21"}
+        }
+    ],
+    "dl_size": 1.1,
+    "inst_size": 117.0,
+    "meta": {
+        "version": "0.26.5",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "libtasn1",
+                "make-ca"
+            ],
+            "optional": [
+                "gtk-doc",
+                "libxslt",
+                "nss"
+            ],
+            "runtime": [
+                "make-ca",
+                "nss"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed '20,$ d' -i trust/trust-extract-compat &&\n\ncat >> trust/trust-extract-compat << \"EOF\"\n# Copy existing anchor modifications to /etc/ssl/local\n/usr/libexec/make-ca/copy-trust-modifications\n\n# Update trust stores\n/usr/sbin/make-ca -r\nEOF",
+        "user: mkdir p11-build",
+        "user: cd    p11-build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D trust_paths=/etc/pki/anchors",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install",
+        "root: ln -sfv /usr/libexec/p11-kit/trust-extract-compat /usr/bin/update-ca-certificates",
+        "root: ln -sfv ./pkcs11/p11-kit-trust.so /usr/lib/libnssckbi.so"
+    ],
+    "installed_programs": [
+        "p11-kit",
+        "trust",
+        "update-ca-certificates"
+    ],
+    "installed_libraries": [
+        "libp11-kit.so",
+        "p11-kit-proxy.so"
+    ],
+    "installed_directories": [
+        "/etc/pkcs11",
+        "/usr/include/p11-kit-1",
+        "/usr/lib/pkcs11",
+        "/usr/libexec/p11-kit",
+        "/usr/share/gtk-doc/html/p11-kit",
+        "/usr/share/p11-kit"
+    ]
+}

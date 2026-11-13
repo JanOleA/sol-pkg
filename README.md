@@ -21,6 +21,8 @@ generate_index.py           rebuild install_db/index.json        (--check: only 
 validate_db.py              check every package                  (-v, --strict)
 runner.py                   build and install one package        (see --help)
 installed_db.py             add PKG / owner PATH...
+blfs_import.py              draft a package from a BLFS book page (see below)
+drafts/                     the drafts it writes (not in git)
 ```
 
 The runner keeps its working files in `/blfs_sources`, which also holds the
@@ -44,7 +46,7 @@ uses every feature.
 | `download` | yes | list of `{"urls": [...], "sums": {...}, "optional": bool}`; the first entry is the source tarball |
 | `dl_size`, `inst_size` | yes | sizes in MB, from the book |
 | `meta.version` | yes | the package version; everywhere else, write `{version}` |
-| `meta.dependencies` | yes | `required`, `recommended`, `optional`: lists of package names |
+| `meta.dependencies` | yes | `required`, `recommended`, `optional`: lists of package names; optionally `runtime`: which of those are only needed to run the package, not to build it |
 | `meta.license` | no | |
 | `installation` | yes | the build steps, in order (below) |
 | `max_build_jobs` | no | number, or an expression like `"{mem_gb} / 2"`; default and upper limit is nproc + 1 |
@@ -158,6 +160,43 @@ are in `/blfs_sources`, unpacks the source and runs the steps.
 `installed_db.py owner /usr/bin/zsh` shows which package lists a file, and
 `installed_db.py add PKG` records a package that was installed some other way
 (without a file list).
+
+## Drafting packages from the book
+
+`blfs_import.py` reads the BLFS HTML book in `install_db/blfs-book/` (unpacked once
+into `.book-cache/`) and writes a draft for each page you name:
+
+```
+python3 blfs_import.py wget                      # -> drafts/networking-programs/wget.json
+python3 blfs_import.py make-ca p11-kit libtasn1
+python3 blfs_import.py libsoup3 --fetch-sums     # compute md5 sums for patches (the book has none)
+python3 blfs_import.py linux-pam --diff --force  # compare with the package in install_db/
+```
+
+It takes from the page:
+- the downloads, sizes, version, dependencies (including which are runtime-only)
+  and Contents;
+- one step per command, splitting `a &&` chains;
+- test commands from text like "To test the results, issue: make check";
+- `cat > /etc/... << "EOF"` heredocs as config files;
+- the configuration section's commands too, since many are needed.
+
+It replaces the spelled-out version with `{version}` and a plain `make` with
+`make -j{build_jobs}`. The category is the book's chapter name; use
+`--category` to change it.
+
+Everything it had to guess is listed in the draft's `_review` key, e.g. why a
+step was tagged `[optional]`, notes and warnings from the page, or commands
+from the configuration section. `validate_db.py` rejects that key, so a draft
+has to be reviewed before it can be used. To finish one:
+1. Go through `_review`.
+2. Fix the steps.
+3. Delete the key.
+4. Move the draft and its config files into `install_db/`.
+5. Run `generate_index.py`.
+
+Pages with several packages (Python modules, Xorg libraries, ...) are not
+supported yet.
 
 ## Not done yet
 

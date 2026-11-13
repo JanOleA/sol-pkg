@@ -1,2 +1,4 @@
 __pycache__/
 blfs-book
+.book-cache/
+drafts/

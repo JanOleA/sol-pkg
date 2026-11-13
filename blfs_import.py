@@ -1,0 +1,712 @@
+#!/usr/bin/env python3
+"""Turn BLFS book pages into draft package files.
+
+Usage:
+    blfs_import.py PAGE... [--category NAME] [--force] [--diff] [--fetch-sums]
+
+    PAGE          a package page of the book: wget, basicnet/wget or basicnet/wget.html
+    --category    category directory for the draft (default: from the book's chapter title)
+    --force       overwrite an existing draft
+    --diff        also show how the draft differs from the package in install_db/
+    --fetch-sums  download files the book gives no checksum for (patches) and record their md5
+
+Reads the HTML book tarball in install_db/blfs-book/ (unpacked once into .book-cache/)
+and writes drafts/<category>/<name>.json, plus drafts/<category>/<name>/ for config
+files the book creates with `cat > /etc/... << "EOF"`.
+
+A draft is a starting point, not a finished package: everything the converter had
+to guess is listed under "_review" in the draft (and printed). validate_db.py
+rejects that key, so go through the list, fix what needs fixing, delete the key
+and move the draft into install_db/.
+"""
+import difflib
+import hashlib
+import html
+import json
+import re
+import sys
+import tarfile
+import urllib.request
+from html.parser import HTMLParser
+from pathlib import Path
+
+from validate_db import (
+    DB_ROOT,
+    INDEX_PATH,
+    PACKAGE_NAME_RE,
+    ROOT,
+    download_filename,
+    load_json,
+)
+
+BOOK_DIR = DB_ROOT / "blfs-book"
+CACHE_DIR = ROOT / ".book-cache"
+DRAFTS_DIR = ROOT / "drafts"
+
+VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
+# The text before a command block that suggests the block is optional
+OPTIONAL_HINT_RE = re.compile(r"\b(if you|if desired|optional(ly)?|you (can|may)|documentation)\b", re.I)
+TEST_HINT_RE = re.compile(r"\b(to test|test suite|run the tests?|tests?,? (issue|run))\b", re.I)
+SIZE_RE = re.compile(r"([\d.]+)\s*([KMG])B", re.I)
+
+
+# ---------------------------------------------------------------- a minimal DOM
+
+class Node:
+    def __init__(self, tag: str, attrs: dict, parent: "Node | None"):
+        self.tag, self.attrs, self.parent = tag, attrs, parent
+        self.children: list["Node | str"] = []
+
+    @property
+    def classes(self) -> list[str]:
+        return (self.attrs.get("class") or "").split()
+
+    def raw_text(self) -> str:
+        return "".join(c if isinstance(c, str) else c.raw_text() for c in self.children)
+
+    def text(self) -> str:
+        return re.sub(r"\s+", " ", self.raw_text()).strip()
+
+    def iter(self):
+        yield self
+        for c in self.children:
+            if isinstance(c, Node):
+                yield from c.iter()
+
+    def find_all(self, tag: str | None = None, cls: str | None = None) -> list["Node"]:
+        return [n for n in self.iter() if (tag is None or n.tag == tag) and (cls is None or cls in n.classes)]
+
+    def find(self, tag: str | None = None, cls: str | None = None) -> "Node | None":
+        found = self.find_all(tag, cls)
+        return found[0] if found else None
+
+
+class TreeBuilder(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.root = Node("#root", {}, None)
+        self.cur = self.root
+
+    def handle_starttag(self, tag, attrs):
+        node = Node(tag, dict(attrs), self.cur)
+        self.cur.children.append(node)
+        if tag not in VOID_TAGS:
+            self.cur = node
+
+    def handle_startendtag(self, tag, attrs):
+        self.cur.children.append(Node(tag, dict(attrs), self.cur))
+
+    def handle_endtag(self, tag):
+        n = self.cur
+        while n is not self.root and n.tag != tag:
+            n = n.parent
+        if n is not self.root:
+            self.cur = n.parent
+
+    def handle_data(self, data):
+        self.cur.children.append(data)
+
+
+def parse_html(text: str) -> Node:
+    b = TreeBuilder()
+    b.feed(text)
+    b.close()
+    return b.root
+
+
+# ---------------------------------------------------------------- the book
+
+def book_root() -> Path:
+    tarballs = sorted(BOOK_DIR.glob("*.tar.*"))
+    if not tarballs:
+        sys.exit(f"error: no book tarball in {BOOK_DIR} (download the HTML book there)")
+    if len(tarballs) > 1:
+        sys.exit(f"error: several book tarballs in {BOOK_DIR}; keep only one: {', '.join(t.name for t in tarballs)}")
+    dest = CACHE_DIR / tarballs[0].name.split(".tar.")[0]
+    if not (dest / "index.html").exists():
+        print(f"Unpacking {tarballs[0].name} into {dest.relative_to(ROOT)}/ ...", file=sys.stderr)
+        dest.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(tarballs[0]) as tf:
+            tf.extractall(dest, filter="data")
+        # the tarball may or may not have a top-level directory
+        if not (dest / "index.html").exists():
+            subdirs = [d for d in dest.iterdir() if d.is_dir()]
+            if len(subdirs) == 1 and (subdirs[0] / "index.html").exists():
+                for item in subdirs[0].iterdir():
+                    item.rename(dest / item.name)
+                subdirs[0].rmdir()
+    return dest
+
+
+def find_page(book: Path, page: str) -> Path:
+    page = page.removesuffix(".html")
+    if "/" in page:
+        path = book / f"{page}.html"
+        if path.is_file():
+            return path
+        sys.exit(f"error: no page {page}.html in the book")
+    hits = sorted(book.glob(f"*/{page}.html"))
+    if not hits:
+        sys.exit(f"error: no page named {page}.html in the book")
+    if len(hits) > 1:
+        sys.exit(f"error: {page}.html is in several chapters; name one: "
+                 + ", ".join(str(h.relative_to(book).with_suffix("")) for h in hits))
+    return hits[0]
+
+
+# ---------------------------------------------------------------- helpers
+
+def size_mb(text: str) -> float | None:
+    m = SIZE_RE.search(text)
+    if not m:
+        return None
+    n = float(m.group(1)) * {"K": 1 / 1024, "M": 1, "G": 1024}[m.group(2).upper()]
+    return round(n, 1) if n >= 0.1 else round(n, 2)
+
+
+def slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def version_re(version: str) -> re.Pattern:
+    return re.compile(r"(?<![0-9.])" + re.escape(version) + r"(?![0-9])")
+
+
+def flatten_blocks(node: Node) -> list[tuple[str, Node]]:
+    """The section's content in document order: ('p'|'pre'|'h'|'admon'|'list', node)."""
+    out = []
+    for c in node.children:
+        if not isinstance(c, Node):
+            continue
+        if c.tag == "pre":
+            out.append(("pre", c))
+        elif c.tag == "p":
+            out.append(("p", c))
+        elif c.tag in ("h2", "h3", "h4"):
+            out.append(("h", c))
+        elif c.tag == "div" and "admon" in c.classes:
+            out.append(("admon", c))
+        else:
+            out.extend(flatten_blocks(c))
+    return out
+
+
+def split_list(text: str) -> list[str]:
+    """'a, b and c' -> [a, b, c], leaving brace expansions like /etc/{a,b} whole."""
+    out, depth, cur, i = [], 0, "", 0
+    while i < len(text):
+        ch = text[i]
+        depth += (ch == "{") - (ch == "}")
+        if depth == 0 and (ch == "," or text.startswith(" and ", i)):
+            out.append(cur)
+            cur = ""
+            i += 1 if ch == "," else 5
+            continue
+        cur += ch
+        i += 1
+    out.append(cur)
+    return [p.strip().rstrip(".") for p in out if p.strip()]
+
+
+def step_range(first: int, last: int) -> str:
+    return f"step {first}" if first == last else f"steps {first}-{last}"
+
+
+def command_texts(p: Node) -> list[str]:
+    return [n.text() for n in p.find_all(cls="command")]
+
+
+# ---------------------------------------------------------------- shell commands
+
+HEREDOC_START_RE = re.compile(r"^cat\s+>\s*(/\S+)\s+<<\s*\"?'?(\w+)'?\"?\s*(&&)?\s*$")
+CONTROL_RE = re.compile(r"^\s*(for|while|until|if|case|function|select)\b|^\s*\(|\{\s*$|^\s*\}")
+
+
+def split_commands(text: str) -> list[str] | None:
+    """Split a command block at top-level '&&' line ends and newlines into separate
+    commands, joining '\\' continuations onto one line. None if the block has
+    constructs this simple splitter can't see through (loops, ifs, heredocs, subshells)."""
+    lines = [l.rstrip() for l in text.strip("\n").split("\n")]
+    if any("<<" in l or CONTROL_RE.search(l) for l in lines):
+        return None
+    cmds, cur = [], []
+    for line in lines:
+        if not line.strip() and not cur:
+            continue
+        if line.endswith("\\"):
+            cur.append(line[:-1].strip())
+            continue
+        if re.search(r"(\|\||\|)$", line):
+            cur.append(line.strip())
+            continue
+        cur.append(line.strip().removesuffix("&&").rstrip())
+        cmd = " ".join(p for p in cur if p)
+        if cmd:
+            cmds.append(cmd)
+        cur = []
+    if cur:
+        cmds.append(" ".join(p for p in cur if p))
+    return cmds
+
+
+def extract_config_files(text: str) -> list[tuple[str, str]]:
+    """Split a block into ('cmd', text) and ('file', '/abs/path\\0content') parts,
+    pulling out `cat > /abs/path << "EOF" ... EOF` heredocs."""
+    parts, buf = [], []
+    lines = text.strip("\n").split("\n")
+    i = 0
+    while i < len(lines):
+        m = HEREDOC_START_RE.match(lines[i].strip())
+        if m:
+            end = next((j for j in range(i + 1, len(lines)) if lines[j] == m.group(2)), None)
+            if end is not None:
+                if buf:
+                    parts.append(("cmd", "\n".join(buf)))
+                    buf = []
+                parts.append(("file", m.group(1) + "\0" + "\n".join(lines[i + 1:end]) + "\n"))
+                i = end + 1
+                continue
+        buf.append(lines[i])
+        i += 1
+    if buf and "\n".join(buf).strip():
+        parts.append(("cmd", "\n".join(buf)))
+    return parts
+
+
+# ---------------------------------------------------------------- the converter
+
+class Converter:
+    def __init__(self, page: Path, book: Path):
+        self.page, self.book = page, book
+        self.name = page.stem
+        self.doc = parse_html(page.read_text(encoding="utf-8"))
+        self.review: list[str] = []
+        self.files: dict[str, str] = {}  # path inside the files dir -> content
+
+    def note(self, msg: str) -> None:
+        self.review.append(msg)
+
+    # -- page level
+
+    def check_page(self) -> Node:
+        packages = self.doc.find_all("div", "package")
+        if len(packages) != 1:
+            what = "no package section" if not packages else f"{len(packages)} packages"
+            sys.exit(f"error: {self.page.relative_to(self.book)} has {what}; "
+                     "only single-package pages are supported")
+        if not PACKAGE_NAME_RE.match(self.name):
+            sys.exit(f"error: '{self.name}' is not a valid package name")
+        return packages[0]
+
+    def title_version(self) -> str:
+        h1 = self.doc.find("h1")
+        title = h1.text() if h1 else ""
+        m = re.search(r"-(\d[\w.+~]*)(?:\s|$)", title)
+        if not m:
+            sys.exit(f"error: cannot find a version in the page title '{title}'")
+        return m.group(1)
+
+    def chapter(self) -> str:
+        nav = self.doc.find("div", "navheader")
+        h3 = nav.find("h3") if nav else None
+        title = re.sub(r"^Chapter\s+[\d.]+\s*\.?\s*", "", h3.text() if h3 else "", flags=re.I)
+        return slug(title) or self.page.parent.name
+
+    # -- package information
+
+    def info_items(self, package: Node, heading: str) -> list[Node]:
+        """The <p> of each list item under the h3 named heading (up to the next h3)."""
+        items, seen_heading = [], False
+        for n in package.iter():
+            if n.tag == "h3":
+                if seen_heading:
+                    break
+                seen_heading = n.text().lower() == heading.lower()
+            elif seen_heading and n.tag == "p" and (n.parent.tag == "li" or "title" in n.classes):
+                items.append(n)
+        return items
+
+    def downloads(self, package: Node) -> tuple[list[dict], float | None, float | None]:
+        main = {"urls": [], "sums": {}}
+        dl_size = inst_size = None
+        for p in self.info_items(package, "Package Information"):
+            label, _, value = p.text().partition(":")
+            label = label.strip().lower()
+            link = p.find("a")
+            if label.startswith("download (") and link is not None:
+                main["urls"].append(link.attrs.get("href", "").strip())
+            elif label == "download md5 sum":
+                main["sums"]["md5sum"] = value.strip()
+            elif label == "download size":
+                dl_size = size_mb(value)
+            elif label == "estimated disk space required":
+                inst_size = size_mb(value)
+            elif label != "estimated build time":
+                self.note(f"Package Information has an entry the converter doesn't know: '{p.text()}'")
+        if not main["urls"]:
+            sys.exit("error: no download URL in Package Information")
+        if not main["sums"]:
+            self.note("the book gives no MD5 sum for the source tarball")
+        items = [main]
+
+        cur = None
+        for p in self.info_items(package, "Additional Downloads"):
+            text = p.text()
+            label, _, value = text.partition(":")
+            label_l = label.strip().lower()
+            link = p.find("a")
+            url = link.attrs.get("href", "").strip() if link is not None else None
+            if url and label_l.startswith("download ("):
+                if cur is not None and not cur["urls"]:
+                    cur["urls"].append(url)
+                elif cur is not None and download_filename(cur["urls"][0]) == download_filename(url):
+                    cur["urls"].append(url)  # another mirror
+                else:
+                    cur = {"urls": [url], "sums": {}}
+                    items.append(cur)
+            elif url and ":" in text:
+                cur = {"urls": [url], "sums": {}}
+                if not label_l.startswith("required"):
+                    cur["optional"] = True
+                    self.note(f"download '{download_filename(url)}' is marked optional (book: '{label.strip()}'); "
+                              "check that only optional steps use it")
+                items.append(cur)
+                if len(text.partition(url)[2].strip()) > 1:
+                    self.note(f"the book says about {download_filename(url)}: '{text}'")
+            elif "md5 sum" in label_l and cur is not None:
+                cur["sums"]["md5sum"] = value.strip()
+            elif re.search(r"size|estimated", label_l):
+                continue
+            elif not url and len(text) < 60 and ":" not in text:
+                # a heading such as "Optional Documentation" for the items that follow
+                cur = {"urls": [], "sums": {}}
+                if text.lower().startswith(("optional", "recommended")):
+                    cur["optional"] = True
+                items.append(cur)
+            else:
+                self.note(f"Additional Downloads text not converted: '{text}'")
+        items = [i for i in items if i["urls"]]
+        for i in items[1:]:
+            if not i["sums"]:
+                self.note(f"the book gives no checksum for {download_filename(i['urls'][0])}; "
+                          "rerun with --fetch-sums or fill in its md5sum")
+        return items, dl_size, inst_size
+
+    def dependencies(self, package: Node) -> dict:
+        deps = {"required": [], "recommended": [], "optional": []}
+        runtime = []
+        heading = ""
+        in_deps = False
+        for n in package.iter():
+            if n.tag == "h3":
+                in_deps = n.text().lower().endswith("dependencies")
+            elif not in_deps:
+                continue
+            elif n.tag == "h4":
+                heading = n.text()
+            elif n.tag == "p":
+                kind = next((c for c in n.classes if c in deps), None)
+                if kind is None:
+                    continue
+                self._deps_paragraph(n, kind, heading, deps, runtime)
+        if runtime:
+            deps["runtime"] = runtime
+        return deps
+
+    def _deps_paragraph(self, p: Node, kind: str, heading: str, deps: dict, runtime: list) -> None:
+        heading_runtime = "runtime" in heading.lower()
+        # text after each link, up to the next link, e.g. "(runtime, built after ...)"
+        links, after, cur = [], {}, None
+        for c in p.children:
+            if isinstance(c, Node) and c.tag == "a":
+                cur = c
+                links.append(c)
+                after[id(c)] = ""
+            elif cur is not None:
+                after[id(cur)] += c if isinstance(c, str) else c.raw_text()
+        depth = 0
+        for a in links:
+            ctx = after[id(a)]
+            # a link inside the parenthesised remark of the previous one ("built after X")
+            nested = depth > 0
+            depth += ctx.count("(") - ctx.count(")")
+            if "xref" not in a.classes:
+                if nested:
+                    continue
+                name = slug(re.sub(r"-\d[\w.]*$", "", a.text()))
+                if name and PACKAGE_NAME_RE.match(name) and not any(name in v for v in deps.values()):
+                    deps[kind].append(name)
+                    self.note(f"{kind} dependency '{a.text()}' is not in the book ({a.attrs.get('href')}); "
+                              f"recorded as '{name}'")
+                continue
+            href = a.attrs.get("href", "")
+            target, _, anchor = href.partition("#")
+            name = Path(target).stem
+            if anchor and anchor != name:
+                # a page with several packages (perl-modules.html#perl-http-daemon): use the anchor
+                self.note(f"{kind} dependency '{a.text()}' is on {target}, a page with several packages; "
+                          f"recorded as '{anchor}'")
+                name = anchor
+            if nested:
+                self.note(f"'{name}' is mentioned in a remark about a {kind} dependency, not added: "
+                          f"'{p.text()}'")
+                continue
+            if not PACKAGE_NAME_RE.match(name):
+                self.note(f"{kind} dependency '{a.text()}' ({href}) has no usable package name")
+                continue
+            if name == self.name or any(name in v for v in deps.values()):
+                continue
+            deps[kind].append(name)
+            if heading_runtime or "runtime" in ctx.split(")")[0].lower():
+                runtime.append(name)
+
+    # -- installation
+
+    def steps(self, section: Node, where: str, steps: list[str]) -> None:
+        """Append the section's commands to steps (so step numbers in notes are global)."""
+        last_text = ""
+        for kind, node in flatten_blocks(section):
+            if kind == "h":
+                last_text = ""
+                continue
+            if kind == "admon":
+                text = node.text()
+                text = re.sub(r"^(Note|Important|Warning|Caution|Tip)\s*", "", text)
+                self.note(f"{where} has a {node.classes[-1]} box: '{text[:300]}'")
+                continue
+            if kind == "p":
+                last_text = node.text()
+                if re.search(r"\btest", last_text, re.I):
+                    cmds = [c for c in command_texts(node) if re.search(r"test|check", c)]
+                    if cmds:
+                        tags = ["test"]
+                        if re.search(r"\b(fail|fails|failures?)\b", last_text, re.I):
+                            tags.append("may-fail")
+                        steps.append(f"user[{','.join(tags)}]: {cmds[0]}")
+                        self.note(f"test step {len(steps) - 1} written from the text: '{last_text[:300]}'")
+                continue
+            # a command block; "screen" blocks only show sample output or files
+            cls = node.classes
+            if not {"userinput", "root", "test"} & set(cls):
+                first_line = node.raw_text().strip().split("\n")[0]
+                self.note(f"{where}: a sample block ('{first_line[:80]}') was not converted")
+                continue
+            role = "root" if "root" in cls else "user"
+            tags = []
+            if "test" in cls or TEST_HINT_RE.search(last_text):
+                tags.append("test")
+            if OPTIONAL_HINT_RE.search(last_text):
+                tags.append("optional")
+            text = node.raw_text()
+            first = len(steps)
+            for part, content in extract_config_files(text):
+                if part == "file":
+                    path, body = content.split("\0", 1)
+                    rel = path.lstrip("/")
+                    arg = rel
+                    if rel in self.files and self.files[rel] != body:
+                        # the book writes this file twice (e.g. a temporary one for the tests)
+                        n = 2
+                        while f"alt{n}/{rel}" in self.files:
+                            n += 1
+                        rel = f"alt{n}/{rel}"
+                        arg = f"{rel},{path}"
+                        self.note(f"{path} is written twice with different contents; the version in "
+                                  f"step {len(steps)} is stored as {rel}. If it's only for the tests, "
+                                  "consider tagging the steps around it [test]")
+                    self.files[rel] = body
+                    steps.append(self._step(role, tags, f"{{config-file:{arg}}}"))
+                    self.note(f"step {len(steps) - 1}: {path} is written to the files directory as {rel}; "
+                              "check its contents and mode (default 644)")
+                    continue
+                cmds = split_commands(content)
+                if cmds is None:
+                    cmds = [content.strip("\n")]
+                    self.note(f"step {len(steps)} is kept as one multi-line block: check it")
+                for c in cmds:
+                    steps.append(self._step(role, tags, c))
+            if tags:
+                why = f"'{last_text[:200]}'" if last_text else "the block's class"
+                self.note(f"{step_range(first, len(steps) - 1)} tagged [{','.join(tags)}] because of {why}")
+            if where != "installation":
+                self.note(f"from the {where} section, not the installation: {step_range(first, len(steps) - 1)}; "
+                          "keep, tag or delete")
+
+    @staticmethod
+    def _step(role: str, tags: list[str], cmd: str) -> str:
+        if cmd.strip() == "make":
+            cmd = "make -j{build_jobs}"
+        return f"{role}[{','.join(tags)}]: {cmd}" if tags else f"{role}: {cmd}"
+
+    # -- contents
+
+    def contents(self) -> dict:
+        out = {}
+        content = self.doc.find("div", "content")
+        if content is None:
+            self.note("no Contents section")
+            return out
+        keys = {"program": "installed_programs", "librar": "installed_libraries", "director": "installed_directories"}
+        for seg in content.find_all("div", "seg"):
+            title = seg.find(cls="segtitle")
+            body = seg.find(cls="segbody")
+            if title is None or body is None:
+                continue
+            key = next((v for k, v in keys.items() if k in title.text().lower()), None)
+            values = []
+            for v in split_list(body.text()):
+                if v.lower() == "none":
+                    continue
+                bare = re.sub(r"\s*\([^)]*\)\s*$", "", v)
+                if bare != v:
+                    self.note(f"Contents: remark removed from '{v}'")
+                if " " in bare:
+                    self.note(f"Contents: '{bare}' is a description, not a name; fix it by hand")
+                values.append(bare)
+            if key is None:
+                if values:
+                    self.note(f"Contents entry not converted: {title.text()} {', '.join(values)}")
+                continue
+            if values:
+                out[key] = values
+        return out
+
+    # -- all together
+
+    def convert(self) -> tuple[str, dict]:
+        package = self.check_page()
+        version = self.title_version()
+        downloads, dl_size, inst_size = self.downloads(package)
+        deps = self.dependencies(package)
+
+        steps = []
+        for section_cls, where in (("installation", "installation"), ("configuration", "configuration")):
+            for section in self.doc.find_all("div", section_cls):
+                self.steps(section, where, steps)
+        if not steps:
+            self.note("no installation commands found")
+        for section in self.doc.find_all("div", "kernel"):
+            self.note("the book has a kernel configuration section; check your kernel and add a note: "
+                      f"'{section.text()[:300]}'")
+        for cls in ("using", "starting", "testing", "use"):
+            for section in self.doc.find_all("div", cls):
+                self.note(f"the book has a '{cls}' section that is not converted: '{section.text()[:200]}'")
+
+        draft = {
+            "download": downloads,
+            "dl_size": dl_size if dl_size is not None else 0,
+            "inst_size": inst_size if inst_size is not None else 0,
+            "meta": {"version": version, "dependencies": deps},
+            "installation": steps,
+        }
+        if dl_size is None or inst_size is None:
+            self.note("download or installed size not found; set dl_size / inst_size")
+        draft.update(self.contents())
+
+        # {version} instead of the spelled-out version
+        vre = version_re(version)
+        fill = lambda s: vre.sub("{version}", s)
+        for item in draft["download"]:
+            item["urls"] = [fill(u) for u in item["urls"]]
+        draft["installation"] = [fill(s) for s in draft["installation"]]
+        for k in ("installed_programs", "installed_libraries", "installed_directories"):
+            if k in draft:
+                draft[k] = [fill(x) for x in draft[k]]
+
+        if any("make -j{build_jobs}" in s for s in draft["installation"]):
+            self.note("plain 'make' was changed to 'make -j{build_jobs}'")
+        draft["_review"] = self.review
+        return self.chapter(), draft
+
+
+# ---------------------------------------------------------------- output
+
+def render(draft: dict) -> str:
+    text = json.dumps(draft, indent=4, ensure_ascii=False)
+    # "sums": {"md5sum": "..."} on one line, like the hand-written files
+    text = re.sub(r'"sums": \{\s*("[^"]+": "[^"]*")\s*\}', r'"sums": {\1}', text)
+    return text + "\n"
+
+
+def fetch_sums(draft: dict) -> None:
+    for item in draft["download"]:
+        if item["sums"]:
+            continue
+        url = item["urls"][0].replace("{version}", draft["meta"]["version"])
+        print(f"Fetching {url} for its checksum ...", file=sys.stderr)
+        req = urllib.request.Request(url, headers={"User-Agent": "blfs-import/1"})
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            item["sums"]["md5sum"] = hashlib.md5(resp.read()).hexdigest()
+        name = download_filename(url)
+        draft["_review"] = [r for r in draft["_review"] if f"no checksum for {name}" not in r]
+        draft["_review"].append(f"md5sum of {name} was computed from a download, not taken from the book")
+
+
+def show_diff(name: str, draft: dict) -> None:
+    index = load_json(INDEX_PATH)
+    if name not in index:
+        print(f"(--diff: {name} is not in install_db yet)")
+        return
+    current = load_json(DB_ROOT / index[name])
+    new = {k: v for k, v in draft.items() if k != "_review"}
+    a = render(current).splitlines(keepends=True)
+    b = render(new).splitlines(keepends=True)
+    diff = "".join(difflib.unified_diff(a, b, f"install_db/{index[name]}", "draft"))
+    print(diff or f"(--diff: the draft matches install_db/{index[name]})")
+
+
+def main(argv: list[str]) -> int:
+    pages, category, force, diff, sums = [], None, False, False, False
+    it = iter(argv)
+    for a in it:
+        if a in ("-h", "--help"):
+            print(__doc__)
+            return 0
+        elif a == "--category":
+            category = next(it, None) or sys.exit("--category needs a name")
+        elif a == "--force":
+            force = True
+        elif a == "--diff":
+            diff = True
+        elif a == "--fetch-sums":
+            sums = True
+        elif a.startswith("-"):
+            sys.exit(f"unknown option {a}")
+        else:
+            pages.append(a)
+    if not pages:
+        print(__doc__)
+        return 2
+
+    book = book_root()
+    status = 0
+    for page in pages:
+        path = find_page(book, page)
+        conv = Converter(path, book)
+        chapter, draft = conv.convert()
+        if sums:
+            fetch_sums(draft)
+        cat = category or chapter
+        out = DRAFTS_DIR / cat / f"{conv.name}.json"
+        files_dir = out.with_suffix("")
+        if out.exists() and not force:
+            print(f"error: {out.relative_to(ROOT)} exists; use --force to overwrite it", file=sys.stderr)
+            status = 1
+            continue
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(render(draft))
+        for rel, content in conv.files.items():
+            dest = files_dir / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(content)
+        print(f"\n== {conv.name}-{draft['meta']['version']}: {out.relative_to(ROOT)}"
+              f" ({len(draft['installation'])} steps, {len(conv.files)} config files)")
+        for i, r in enumerate(draft["_review"], 1):
+            print(f"  {i:2d}. {r}")
+        if diff:
+            show_diff(conv.name, draft)
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
