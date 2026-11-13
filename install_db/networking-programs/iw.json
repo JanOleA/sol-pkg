@@ -1,0 +1,30 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.kernel.org/pub/software/network/iw/iw-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "7323e43843f30068ffb6079e15e8e11a"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 4.0,
+    "meta": {
+        "version": "6.17",
+        "dependencies": {
+            "required": [
+                "libnl"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: sed -i \"/INSTALL.*gz/s/.gz//\" Makefile",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "iw"
+    ]
+}
