@@ -8,9 +8,11 @@ Errors make validation fail. Warnings (e.g. a dependency that has no package
 file yet) are printed but only fail validation with --strict.
 """
 import json
+import posixpath
 import sys
 import re
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 from generate_index import build_index, package_files_dir
 
@@ -98,6 +100,11 @@ def is_type(value, t) -> bool:
     return isinstance(value, t)
 
 
+def download_filename(url: str) -> str:
+    """The local file name for a download URL (last path component, without ?query)."""
+    return posixpath.basename(unquote(urlsplit(url).path))
+
+
 def _check_version_only(where: str, text: str, errors: list[str]) -> None:
     for pm in PLACEHOLDER_NAME_RE.finditer(text):
         if pm.group(1) != "version":
@@ -156,6 +163,14 @@ def _check_download_item(name: str, idx: int, item, errors: list[str]) -> int:
         urls = []
     for j, u in enumerate(urls):
         _check_version_only(f"{where}.urls[{j}]", u, errors)
+        if not download_filename(u) or download_filename(u) in (".", ".."):
+            errors.append(f"{where}.urls[{j}] '{u}' does not end in a file name")
+        elif urlsplit(u).scheme not in ("http", "https", "ftp"):
+            errors.append(f"{where}.urls[{j}] '{u}' must be an http, https or ftp URL")
+    names = {download_filename(u) for u in urls}
+    if len(names) > 1:
+        errors.append(f"{where}: all mirrors must have the same file name (the first URL's, "
+                      f"'{download_filename(urls[0])}', is used), got {', '.join(sorted(names))}")
     sums = item.get("sums")
     if not isinstance(sums, dict):
         errors.append(f"{where}.sums must be an object containing checksums")
@@ -181,7 +196,7 @@ def _check_optional_downloads(name: str, data: dict, warnings: list[str]) -> Non
         if not (isinstance(item, dict) and item.get("optional") is True and isinstance(item.get("urls"), list)
                 and item["urls"] and isinstance(item["urls"][0], str)):
             continue
-        fname = fill(item["urls"][0].rsplit("/", 1)[-1])
+        fname = fill(download_filename(item["urls"][0]))
         for j, cmd in enumerate(steps):
             step = parse_step(cmd) if isinstance(cmd, str) else None
             if step and "optional" not in step[1] and fname and fname in fill(step[2]):

@@ -27,7 +27,7 @@ The runner keeps its working files in `/blfs_sources`, which also holds the
 source tarballs:
 
 ```
-/blfs_sources/<tarballs, patches>   downloaded by hand for now
+/blfs_sources/<tarballs, patches>   downloaded by the runner, or by hand
 /blfs_sources/<pkg>-<ver>/          unpacked source tree (removed after install unless --keep)
 /blfs_sources/.state/<pkg>-<ver>/   progress for --resume
 /blfs_sources/.logs/<pkg>-<ver>/    one log per step: NN-user.log / NN-root.log
@@ -51,10 +51,10 @@ uses every feature.
 | `notes` | no | printed after a successful install |
 | `installed_programs`, `installed_libraries`, `installed_directories` | no | from the book's "Contents" section |
 
-**Downloads.** All downloads must be in `/blfs_sources` before an install starts,
-except those with `"optional": true`, which are only needed with `--optional`.
-The file name is taken from the first URL. Use `md5sum` (what BLFS lists) or
-`sha256sum`.
+**Downloads.** Every download is needed for an install, except those with
+`"optional": true`, which are only needed with `--optional`. The local file name
+is the last part of the URL (without any `?query`); all mirrors of one download
+must have the same file name. Use `md5sum` (what BLFS lists) or `sha256sum`.
 
 **Package names** are the file names: `shells/zsh.json` is `zsh`. Dependencies and
 `if:` tags use these names.
@@ -123,10 +123,20 @@ python3 runner.py zsh --dry-run          # show which steps run, with placeholde
 python3 runner.py zsh                    # as root
 python3 runner.py zsh --skip-tests --keep
 python3 runner.py zsh --resume           # after fixing a failed step
+python3 runner.py zsh --download-only    # just fetch the sources (no root needed)
 ```
 
-The runner checks the package with the validator, checks the downloads'
-checksums, unpacks the source and runs the steps.
+The runner checks the package with the validator, makes sure the needed sources
+are in `/blfs_sources`, unpacks the source and runs the steps.
+
+- **Missing sources are downloaded.** The runner tries each URL in turn, and a
+  file is only kept (renamed from a temporary `.part` name) once its checksum
+  matches. A file that is already there with a wrong checksum is an error:
+  delete it to download it again. `--no-download` turns downloading off.
+- **No CA certificates yet?** Until BLFS's make-ca is installed, HTTPS downloads
+  fail with a certificate error. Download the file by hand, or use
+  `--insecure-tls`. That skips the certificate check, but the checksum is still
+  verified, so a wrong file is still rejected.
 
 - **If a step fails,** the runner stops and prints the log path. You can edit the
   step in the JSON, then `--resume` continues from that step with the original
@@ -151,7 +161,6 @@ checksums, unpacks the source and runs the steps.
 
 ## Not done yet
 
-- Downloading sources; they have to be in `/blfs_sources` already.
 - Dependency resolution: dependencies are recorded but not installed or checked.
 - Steps do not read `/etc/profile`, so variables from the BLFS bash startup
   files (e.g. `XORG_PREFIX`) are not set.

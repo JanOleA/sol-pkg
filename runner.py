@@ -3,6 +3,7 @@
 
 Usage:
     runner.py PACKAGE [--optional] [--skip-tests] [--resume] [--keep] [--dry-run] [--user NAME]
+                      [--download-only | --no-download] [--insecure-tls]
 
     --optional   also run steps tagged [optional]
     --skip-tests skip steps tagged [test]
@@ -11,10 +12,16 @@ Usage:
     --keep       keep the unpacked source tree after a successful install
     --dry-run    print the steps (with placeholders filled in) and exit
     --user NAME  unprivileged user for 'user:' steps (default: builder)
+    --download-only  fetch the missing sources and exit (needs write access to
+                 SOURCES_DIR, not root)
+    --no-download    fail instead of downloading missing sources
+    --insecure-tls   don't verify HTTPS certificates when downloading (for a
+                 system without CA certificates yet); checksums are still checked
 
-Must run as root (except --dry-run). Source tarballs must already be in
-SOURCES_DIR; downloading and dependency resolution are not handled yet.
-Downloads marked "optional": true are only needed with --optional. Only one
+Must run as root (except --dry-run and --download-only). Missing sources are
+downloaded to SOURCES_DIR, trying each mirror in turn, and kept only if the
+checksum matches. Downloads marked "optional": true are only fetched and needed
+with --optional. Dependency resolution is not handled yet. Only one
 install can run at a time (SOURCES_DIR/.runner.lock). See README.md for the
 package format.
 
@@ -50,10 +57,13 @@ import os
 import pwd
 import re
 import shutil
+import ssl
 import subprocess
 import sys
 import tarfile
 import time
+import urllib.error
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
@@ -62,6 +72,7 @@ import installed_db
 from validate_db import (
     CONFIG_FILE_RE,
     DB_ROOT,
+    download_filename,
     ROOT,
     package_files_dir,
     parse_config_file_args,
@@ -79,6 +90,8 @@ LOCK_PATH = SOURCES_DIR / ".runner.lock"
 STATE_ROOT = SOURCES_DIR / ".state"
 LOGS_ROOT = SOURCES_DIR / ".logs"
 DEFAULT_BUILD_USER = "builder"
+DOWNLOAD_TIMEOUT = 60  # seconds without data before a mirror is given up on
+USER_AGENT = "blfs-package-runner/1"
 BASE_PATH = "/usr/bin:/usr/sbin"
 
 # Appended to every step. Saves cwd and every shell variable that a fresh bash
@@ -151,7 +164,11 @@ def fill_placeholders(text: str, values: dict[str, int | str]) -> str:
 
 # ---------------------------------------------------------------- sources
 
-def verify_checksum(path: Path, sums: dict) -> None:
+class ChecksumError(RunnerError):
+    pass
+
+
+def verify_checksum(path: Path, sums: dict, label: str | None = None) -> None:
     for key, algo in (("sha256sum", "sha256"), ("md5sum", "md5")):
         if key in sums:
             h = hashlib.new(algo)
@@ -159,25 +176,92 @@ def verify_checksum(path: Path, sums: dict) -> None:
                 for chunk in iter(lambda: f.read(1 << 20), b""):
                     h.update(chunk)
             if h.hexdigest() != sums[key].lower():
-                raise RunnerError(f"{key} mismatch for {path}: expected {sums[key]}, got {h.hexdigest()}")
+                raise ChecksumError(f"{key} mismatch for {label or path.name}: expected {sums[key]}, got {h.hexdigest()}")
             return
 
 
-def check_sources(data: dict, need_optional: bool) -> Path:
-    """Verify the downloads exist in SOURCES_DIR and match their checksums. Returns the main tarball."""
-    files = []
-    for i, item in enumerate(data["download"]):
-        path = SOURCES_DIR / Path(item["urls"][0]).name
-        optional = item.get("optional", False)
-        if not path.exists():
-            if not optional or need_optional:
-                raise RunnerError(f"missing source file {path} (download from {item['urls'][0]})")
+def source_path(item: dict) -> Path:
+    return SOURCES_DIR / download_filename(item["urls"][0])
+
+
+def _fetch(url: str, dest: Path, ctx: ssl.SSLContext) -> None:
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=DOWNLOAD_TIMEOUT, context=ctx) as resp, dest.open("wb") as out:
+        total = int(resp.headers.get("Content-Length") or 0)
+        done, last = 0, 0.0
+        show = sys.stdout.isatty()
+        while chunk := resp.read(1 << 16):
+            out.write(chunk)
+            done += len(chunk)
+            if show and time.monotonic() - last > 0.2:
+                last = time.monotonic()
+                size = f" / {total / 1e6:.1f} MB" if total else " MB"
+                print(f"\r    {done / 1e6:.1f}{size}", end="", flush=True)
+        if show:
+            print(f"\r    {done / 1e6:.1f} MB" + " " * 20)
+        if total and done != total:
+            raise OSError(f"connection closed after {done} of {total} bytes")
+
+
+def download(item: dict, insecure_tls: bool) -> Path:
+    """Fetch item into SOURCES_DIR, trying each mirror until one gives a file with the right checksum."""
+    path = source_path(item)
+    tmp = path.with_name(f".{path.name}.part{os.getpid()}")
+    ctx = ssl.create_default_context()
+    if insecure_tls:  # integrity still comes from the checksum
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    cert_problem = False
+    try:
+        for url in item["urls"]:
+            print(f"Downloading {url}", flush=True)
+            try:
+                _fetch(url, tmp, ctx)
+                verify_checksum(tmp, item["sums"], label=path.name)
+            except ChecksumError as e:
+                print(f"    {e}; trying the next mirror", file=sys.stderr)
+                continue
+            except (urllib.error.URLError, OSError, ValueError) as e:
+                reason = getattr(e, "reason", e)
+                if isinstance(reason, ssl.SSLCertVerificationError):
+                    cert_problem = True
+                print(f"    failed: {reason}", file=sys.stderr)
+                continue
+            os.replace(tmp, path)
+            return path
+    finally:
+        tmp.unlink(missing_ok=True)
+    hint = ""
+    if cert_problem:
+        hint = ("\n  HTTPS certificates could not be verified; probably no CA certificates are installed "
+                "(BLFS: make-ca). Either download the file by hand, or use --insecure-tls: the "
+                "checksum is still verified.")
+    raise RunnerError(f"could not download {path.name} from any mirror{hint}")
+
+
+def needed_downloads(data: dict, need_optional: bool) -> list[dict]:
+    return [item for item in data["download"] if need_optional or not item.get("optional", False)]
+
+
+def check_sources(data: dict, need_optional: bool, fetch: bool, insecure_tls: bool) -> Path:
+    """Make sure the needed downloads are in SOURCES_DIR with the right checksums,
+    downloading missing ones if fetch is set. Returns the source tarball."""
+    for item in data["download"]:
+        path = source_path(item)
+        needed = item in needed_downloads(data, need_optional)
+        if path.exists():
+            print(f"Checking {path.name} ...")
+            try:
+                verify_checksum(path, item["sums"])
+            except ChecksumError as e:
+                raise RunnerError(f"{e}\n  {path} is not the expected file; delete it to download it again")
+        elif not needed:
             print(f"note: {path.name} not present (only needed for --optional)")
-            continue
-        print(f"Checking {path.name} ...")
-        verify_checksum(path, item["sums"])
-        files.append(path)
-    return files[0]
+        elif fetch:
+            download(item, insecure_tls)
+        else:
+            raise RunnerError(f"missing source file {path} (download from {item['urls'][0]})")
+    return source_path(data["download"][0])
 
 
 def tarball_top_dir(tarball: Path) -> str:
@@ -319,6 +403,7 @@ def write_baseline(state_dir: Path, user: pwd.struct_passwd) -> None:
 
 def parse_args(argv: list[str]) -> dict:
     opts = {"optional": False, "skip_tests": False, "resume": False, "keep": False, "dry_run": False,
+            "download_only": False, "no_download": False, "insecure_tls": False,
             "user": DEFAULT_BUILD_USER, "package": None}
     it = iter(argv)
     for a in it:
@@ -335,6 +420,12 @@ def parse_args(argv: list[str]) -> dict:
             opts["keep"] = True
         elif a == "--dry-run":
             opts["dry_run"] = True
+        elif a == "--download-only":
+            opts["download_only"] = True
+        elif a == "--no-download":
+            opts["no_download"] = True
+        elif a == "--insecure-tls":
+            opts["insecure_tls"] = True
         elif a == "--user":
             opts["user"] = next(it, None) or sys.exit("--user needs a name")
         elif a.startswith("-"):
@@ -345,6 +436,8 @@ def parse_args(argv: list[str]) -> dict:
             sys.exit("only one package can be given")
     if opts["package"] is None:
         sys.exit(__doc__)
+    if opts["download_only"] and opts["no_download"]:
+        sys.exit("--download-only and --no-download contradict each other")
     return opts
 
 
@@ -417,6 +510,22 @@ def main() -> int:
             mark = f"skip ({reason})" if reason else "run"
             tags = f"[{','.join(step.tags)}]" if step.tags else ""
             print(f"  [{step.idx:2d}] {mark:22s} {step.role}{tags}: {step.body}")
+        needed = needed_downloads(data, opts["optional"])
+        print("Sources:")
+        for item in data["download"]:
+            path = source_path(item)
+            state = "present" if path.exists() else "missing" if item in needed else "missing (not needed)"
+            print(f"  {state:22s} {path}")
+        return 0
+
+    if opts["download_only"]:
+        if not SOURCES_DIR.is_dir():
+            raise RunnerError(f"{SOURCES_DIR} does not exist; create it first")
+        for item in needed_downloads(data, opts["optional"]):
+            if not source_path(item).exists():
+                download(item, opts["insecure_tls"])
+        check_sources(data, opts["optional"], fetch=False, insecure_tls=False)
+        print(f"All sources for {full} are in {SOURCES_DIR}")
         return 0
 
     if os.geteuid() != 0:
@@ -456,7 +565,8 @@ def main() -> int:
         selected = [s.idx for s in select_steps(steps, opts["optional"], opts["skip_tests"], installed)]
         pos = 0
         may_failed = []
-        tarball = check_sources(data, opts["optional"])
+        tarball = check_sources(data, opts["optional"], fetch=not opts["no_download"],
+                                insecure_tls=opts["insecure_tls"])
         src_dir = SOURCES_DIR / tarball_top_dir(tarball)
         if src_dir.exists():
             print(f"Removing old {src_dir}")
