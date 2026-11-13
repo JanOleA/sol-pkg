@@ -1,9 +1,14 @@
 {
     "hwdata": "hardware/misc/hwdata.json",
-    "libnl": "network/misc/libnl.json",
+    "libidn2": "general-libraries/libidn2.json",
+    "libnl": "networking-libraries/libnl.json",
+    "libpsl": "networking-libraries/libpsl.json",
     "libtasn1": "general-libraries/libtasn1.json",
+    "libunistring": "general-libraries/libunistring.json",
     "linux-pam": "security/linux-pam.json",
+    "make-ca": "security/make-ca.json",
     "p11-kit": "security/p11-kit.json",
     "pciutils": "hardware/misc/pciutils.json",
+    "wget": "networking-programs/wget.json",
     "zsh": "shells/zsh.json"
 }
