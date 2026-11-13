@@ -2,7 +2,7 @@
     "download": [
         {
             "urls": [
-                "https://www.zsh.org/pub/zsh-5.9.2.tar.xz"
+                "https://www.zsh.org/pub/zsh-{version}.tar.xz"
             ],
             "sums": {"md5sum": "5c8305ba85166838ef062c5e7b245820"}
         }
@@ -33,22 +33,22 @@
         "user[test]: make check",
         "root: make install",
         "root: make infodir=/usr/share/info install.info",
-        "root: make htmldir=/usr/share/doc/zsh-5.9.2/html install.html",
-        "root: install -v -m644 zsh.{html,txt} Etc/FAQ /usr/share/doc/zsh-5.9.2",
-        "root[optional]: install -v -m644 Doc/zsh.pdf /usr/share/doc/zsh-5.9.2",
+        "root: make htmldir=/usr/share/doc/zsh-{version}/html install.html",
+        "root: install -v -m644 zsh.{html,txt} Etc/FAQ /usr/share/doc/zsh-{version}",
+        "root[optional]: install -v -m644 Doc/zsh.pdf /usr/share/doc/zsh-{version}",
         "root: install -vdm755 /etc/zsh",
         "root: {config-file:etc/zsh/zprofile}",
         "root: grep -qxF /bin/zsh /etc/shells || echo /bin/zsh >> /etc/shells"
     ],
     "installed_programs": [
         "zsh",
-        "zsh-5.9.2"
+        "zsh-{version}"
     ],
     "installed_libraries": [
-        "/usr/lib/zsh/5.9.2/*"
+        "/usr/lib/zsh/{version}/*"
     ],
     "installed_directories": [
         "/usr/{lib,share}/zsh",
-        "/usr/share/doc/zsh-5.9.2"
+        "/usr/share/doc/zsh-{version}"
     ]
 }

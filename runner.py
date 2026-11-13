@@ -64,6 +64,7 @@ from validate_db import (
     INDEX_PATH,
     PLACEHOLDER_NAME_RE,
     load_installed_names,
+    expand_version,
     load_json,
     parse_step,
     validate_item,
@@ -139,7 +140,7 @@ def build_jobs(max_build_jobs, nproc: int, mem_gb: int) -> int:
     return max(1, min(limit, default))
 
 
-def fill_placeholders(text: str, values: dict[str, int]) -> str:
+def fill_placeholders(text: str, values: dict[str, int | str]) -> str:
     return PLACEHOLDER_NAME_RE.sub(lambda m: str(values.get(m.group(1), m.group(0))), text)
 
 
@@ -325,7 +326,7 @@ def load_package(name: str) -> tuple[dict, Path]:
     data = validate_item(name, path, set(index), errors, [])
     if errors:
         raise RunnerError(f"{name} does not validate:\n  " + "\n  ".join(errors))
-    return data, package_files_dir(path)
+    return expand_version(data), package_files_dir(path)
 
 
 def finish_install(name: str, data: dict, start_ns: int | None, opts: dict, may_failed: list[int]) -> None:
@@ -368,7 +369,7 @@ def main() -> int:
     full = f"{name}-{version}"
 
     nproc, mem_gb = system_nproc(), system_mem_gb()
-    values = {"nproc": nproc, "mem_gb": mem_gb,
+    values = {"nproc": nproc, "mem_gb": mem_gb, "version": version,
               "build_jobs": build_jobs(data.get("max_build_jobs"), nproc, mem_gb)}
     steps = [s._replace(body=fill_placeholders(s.body, values)) for s in parse_steps(data)]
 
@@ -483,7 +484,7 @@ def main() -> int:
     for idx in may_failed:
         print(f"warning: step {idx} failed but is marked may-fail; see {log_dir / f'{idx:02d}-{steps[idx].role}.log'}")
     for note in data.get("notes", []):
-        print(f"note: {note}")
+        print(f"note: {fill_placeholders(note, values)}")
     return 0
 
 

@@ -59,7 +59,9 @@ KNOWN_TAGS = {"optional", "test", "may-fail"}
 TRAILING_AND_RE = re.compile(r"\s&&\s*$")
 # (?<!\$) so shell variables like ${foo} are not mistaken for placeholders
 PLACEHOLDER_NAME_RE = re.compile(r"(?<!\$)\{([a-z_][a-z0-9_]*)\}")
-ALLOWED_PLACEHOLDERS = {"nproc", "mem_gb", "build_jobs"}
+ALLOWED_PLACEHOLDERS = {"nproc", "mem_gb", "build_jobs", "version"}
+# Fields outside the steps that may use {version} (and nothing else)
+VERSION_FIELDS = ("installed_programs", "installed_libraries", "installed_directories")
 # {config-file:SRC[,DEST[,MODE]]}; must be the whole command. SRC is relative to the
 # package's files directory (security/linux-pam/ for security/linux-pam.json)
 CONFIG_FILE_RE = re.compile(r"\{config-file:([^}]*)\}")
@@ -93,6 +95,43 @@ def is_type(value, t) -> bool:
     return isinstance(value, t)
 
 
+def _check_version_only(where: str, text: str, errors: list[str]) -> None:
+    for pm in PLACEHOLDER_NAME_RE.finditer(text):
+        if pm.group(1) != "version":
+            errors.append(f"{where}: only {{version}} can be used here, not '{{{pm.group(1)}}}'")
+
+
+def expand_version(data: dict) -> dict:
+    """A copy of a package with {version} filled in everywhere outside the steps
+    (download URLs, installed_* lists). Steps and notes are filled by the runner
+    along with the other placeholders."""
+    version = data["meta"]["version"]
+    fill = lambda t: PLACEHOLDER_NAME_RE.sub(lambda m: version if m.group(1) == "version" else m.group(0), t)
+    out = dict(data)
+    out["download"] = [dict(item, urls=[fill(u) for u in item["urls"]]) for item in data["download"]]
+    for k in VERSION_FIELDS:
+        if k in data:
+            out[k] = [fill(x) for x in data[k]]
+    return out
+
+
+def _warn_literal_version(name: str, data: dict, warnings: list[str]) -> None:
+    """Point out spelled-out versions that {version} could replace."""
+    version = (data.get("meta") or {}).get("version")
+    if not isinstance(version, str) or "." not in version:  # too likely to match by accident
+        return
+    pat = re.compile(r"(?<![0-9.])" + re.escape(version) + r"(?![0-9])")
+    places = []
+    for i, item in enumerate(data.get("download") or []):
+        if isinstance(item, dict):
+            places += [(f"download[{i}].urls[{j}]", u) for j, u in enumerate(item.get("urls") or [])]
+    for k in ("installation",) + VERSION_FIELDS:
+        places += [(f"{k}[{i}]", x) for i, x in enumerate(data.get(k) or [])]
+    hits = [where for where, text in places if isinstance(text, str) and pat.search(text)]
+    if hits:
+        warnings.append(f"[{name}] version {version} is spelled out in {', '.join(hits)}; use {{version}}")
+
+
 def _check_download_item(name: str, idx: int, item, errors: list[str]) -> int:
     """Object form only: {"urls": [...], "sums": {"md5sum"|"sha256sum": "..."}}. Returns URL count."""
     where = f"[{name}] download[{idx}]"
@@ -105,6 +144,8 @@ def _check_download_item(name: str, idx: int, item, errors: list[str]) -> int:
     if not isinstance(urls, list) or not urls or not all(isinstance(u, str) and u for u in urls):
         errors.append(f"{where}.urls must be a non-empty list of strings")
         urls = []
+    for j, u in enumerate(urls):
+        _check_version_only(f"{where}.urls[{j}]", u, errors)
     sums = item.get("sums")
     if not isinstance(sums, dict):
         errors.append(f"{where}.sums must be an object containing checksums")
@@ -263,6 +304,12 @@ def validate_item(name: str, path: Path, known_packages: set[str],
         for i, d in enumerate(data["installed_directories"]):
             if isinstance(d, str) and d and not d.startswith("/"):
                 errors.append(f"[{name}] installed_directories[{i}] '{d}' must be an absolute path")
+    for k in VERSION_FIELDS:
+        if isinstance(data.get(k), list):
+            for i, item in enumerate(data[k]):
+                if isinstance(item, str):
+                    _check_version_only(f"[{name}] {k}[{i}]", item, errors)
+    _warn_literal_version(name, data, warnings)
 
     # max_build_jobs: positive int, or an arithmetic expression using {nproc}/{mem_gb}
     mbj = data.get("max_build_jobs")
