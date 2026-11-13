@@ -42,9 +42,5 @@
     ],
     "installed_programs": [
         "wget"
-    ],
-    "_review": [
-        "optional dependency 'HTTP-Daemon-6.17' is on ../general/perl-modules.html, a page with several packages; recorded as 'perl-http-daemon'",
-        "optional dependency 'IO-Socket-SSL-2.099' is on ../general/perl-modules.html, a page with several packages; recorded as 'perl-io-socket-ssl'"
     ]
 }
