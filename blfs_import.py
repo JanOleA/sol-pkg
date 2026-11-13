@@ -349,8 +349,33 @@ class Converter:
             self.note("the book gives no MD5 sum for the source tarball")
         items = [main]
 
+        # "Additional Downloads", "Optional Download", "Required Additional Download",
+        # "Binary Package Information", ...: every other heading about downloads
+        headings = [h.text() for h in package.find_all("h3")
+                    if h.text() != "Package Information"
+                    and re.search(r"download|package information", h.text(), re.I)]
+        for heading in headings:
+            if heading.lower() not in ("additional downloads", "additional download"):
+                self.note(f"downloads taken from the section '{heading}'; check them")
+            heading_optional = bool(re.search(r"\boptional\b", heading, re.I))
+            self._extra_downloads(package, heading, heading_optional, items)
+        items = [i for i in items if i["urls"]]
+        for i in items[1:]:
+            if not i["sums"]:
+                self.note(f"the book gives no checksum for {download_filename(i['urls'][0])}; "
+                          "rerun with --fetch-sums or fill in its md5sum")
+        return items, dl_size, inst_size
+
+    def _extra_downloads(self, package: Node, heading: str, heading_optional: bool, items: list[dict]) -> None:
+        def new_item(urls: list[str], optional: bool) -> dict:
+            item = {"urls": urls, "sums": {}}
+            if optional:
+                item["optional"] = True
+            items.append(item)
+            return item
+
         cur = None
-        for p in self.info_items(package, "Additional Downloads"):
+        for p in self.info_items(package, heading):
             text = p.text()
             label, _, value = text.partition(":")
             label_l = label.strip().lower()
@@ -362,15 +387,18 @@ class Converter:
                 elif cur is not None and download_filename(cur["urls"][0]) == download_filename(url):
                     cur["urls"].append(url)  # another mirror
                 else:
-                    cur = {"urls": [url], "sums": {}}
-                    items.append(cur)
+                    cur = new_item([url], heading_optional)
             elif url and ":" in text:
-                cur = {"urls": [url], "sums": {}}
-                if not label_l.startswith("required"):
-                    cur["optional"] = True
+                if label_l.startswith("required"):
+                    optional = False
+                elif label_l.startswith(("optional", "recommended")):
+                    optional = True
+                else:
+                    optional = heading_optional
+                cur = new_item([url], optional)
+                if optional:
                     self.note(f"download '{download_filename(url)}' is marked optional (book: '{label.strip()}'); "
                               "check that only optional steps use it")
-                items.append(cur)
                 if len(text.partition(url)[2].strip()) > 1:
                     self.note(f"the book says about {download_filename(url)}: '{text}'")
             elif "md5 sum" in label_l and cur is not None:
@@ -379,18 +407,9 @@ class Converter:
                 continue
             elif not url and len(text) < 60 and ":" not in text:
                 # a heading such as "Optional Documentation" for the items that follow
-                cur = {"urls": [], "sums": {}}
-                if text.lower().startswith(("optional", "recommended")):
-                    cur["optional"] = True
-                items.append(cur)
+                cur = new_item([], heading_optional or text.lower().startswith(("optional", "recommended")))
             else:
-                self.note(f"Additional Downloads text not converted: '{text}'")
-        items = [i for i in items if i["urls"]]
-        for i in items[1:]:
-            if not i["sums"]:
-                self.note(f"the book gives no checksum for {download_filename(i['urls'][0])}; "
-                          "rerun with --fetch-sums or fill in its md5sum")
-        return items, dl_size, inst_size
+                self.note(f"'{heading}' text not converted: '{text}'")
 
     def dependencies(self, package: Node) -> dict:
         deps = {"required": [], "recommended": [], "optional": []}

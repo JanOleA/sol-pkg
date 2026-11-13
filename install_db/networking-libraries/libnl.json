@@ -5,6 +5,13 @@
                 "https://github.com/thom311/libnl/releases/download/libnl3_12_0/libnl-{version}.tar.gz"
             ],
             "sums": {"md5sum": "f9112ca215807fe65eecd583d8f180cc"}
+        },
+        {
+            "urls": [
+                "https://github.com/thom311/libnl/releases/download/libnl3_12_0/libnl-doc-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "befe7b001c82640f8e937c603afc7edc"},
+            "optional": true
         }
     ],
     "dl_size": 1.1,
@@ -19,7 +26,7 @@
     },
     "installation": [
         "user: ./configure --prefix=/usr --sysconfdir=/etc --disable-static",
-        "user: make -j{build_jobs}",
+        "user: make -j1",
         "user[test]: make check",
         "root: make install",
         "root[optional]: mkdir -vp /usr/share/doc/libnl-{version}",
@@ -58,15 +65,5 @@
         "/usr/include/libnl3",
         "/usr/lib/libnl",
         "/usr/share/doc/libnl-{version}"
-    ],
-    "_review": [
-        "installation has a note box: 'If the make command was executed with multiple parallel jobs enabled, it might disrupt the terminal mode and cause some “amusing” visual effects. In the worst case, this issue may cause keyboard inputs not displayed on the screen at all (but you can still run any command if you can type it correctly'",
-        "installation: a sample block ('General setup --->') was not converted",
-        "test step 2 written from the text: 'To test the results, issue: make check.'",
-        "steps 4-5 tagged [optional] because of 'If you wish to install the API documentation, as the root user:'",
-        "Contents: '48 other helper programs with nl-' is a description, not a name; fix it by hand",
-        "Contents: 'nf- prefixes' is a description, not a name; fix it by hand",
-        "Contents: 'cli modules under /usr/lib/libnl/cli tree' is a description, not a name; fix it by hand",
-        "plain 'make' was changed to 'make -j{build_jobs}'"
     ]
 }
