@@ -1,0 +1,45 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lfs-book/make-ca/archive/v{version}/make-ca-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "bf9cea2d24fc5344d4951b49f275c595"}
+        }
+    ],
+    "dl_size": 0.04,
+    "inst_size": 0.2,
+    "meta": {
+        "version": "1.16.1",
+        "dependencies": {
+            "required": [
+                "p11-kit"
+            ],
+            "recommended": [],
+            "optional": [
+                "nss"
+            ],
+            "runtime": [
+                "p11-kit",
+                "nss"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed '/mktemp/s/-t //' -i make-ca",
+        "root: make install",
+        "root: install -vdm755 /etc/ssl/local",
+        "root: /usr/sbin/make-ca -g",
+        "root: systemctl enable update-pki.timer",
+        "user: export _PIP_STANDALONE_CERT=/etc/pki/tls/certs/ca-bundle.crt",
+        "root: mkdir -pv /etc/profile.d",
+        "root: {config-file:etc/profile.d/pythoncerts.sh}"
+    ],
+    "installed_programs": [
+        "make-ca"
+    ],
+    "installed_directories": [
+        "/etc/ssl/{certs,local}",
+        "/etc/pki/{nssdb,anchors,tls/{certs,java}}"
+    ]
+}

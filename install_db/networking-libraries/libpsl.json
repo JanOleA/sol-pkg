@@ -1,0 +1,42 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/rockdaboot/libpsl/releases/download/{version}/libpsl-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "596df43f3c2a8f1d4a677b032ccbc820"}
+        }
+    ],
+    "dl_size": 7.5,
+    "inst_size": 51.0,
+    "meta": {
+        "version": "0.23.3",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "libidn2",
+                "libunistring"
+            ],
+            "optional": [
+                "gtk-doc",
+                "icu",
+                "libidn",
+                "valgrind"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "psl"
+    ],
+    "installed_libraries": [
+        "libpsl.so"
+    ]
+}

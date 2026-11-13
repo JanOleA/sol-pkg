@@ -1,0 +1,50 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/wget/wget-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "c70ba58b36f944e8ba1d655ace552881"}
+        }
+    ],
+    "dl_size": 5.0,
+    "inst_size": 38.0,
+    "meta": {
+        "version": "1.25.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "libpsl",
+                "make-ca"
+            ],
+            "optional": [
+                "gnutls",
+                "perl-http-daemon",
+                "perl-io-socket-ssl",
+                "libidn2",
+                "libproxy",
+                "valgrind"
+            ],
+            "runtime": [
+                "make-ca"
+            ]
+        }
+    },
+    "installation": [
+        "user: NEW_LINE='#if !defined OPENSSL_NO_SSL3_METHOD '",
+        "user: NEW_LINE+='&& OPENSSL_VERSION_NUMBER < 0x40000000L'",
+        "user: sed -i \"/SSL3/c $NEW_LINE\" src/openssl.c",
+        "user: unset NEW_LINE",
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --with-ssl=openssl",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "wget"
+    ],
+    "_review": [
+        "optional dependency 'HTTP-Daemon-6.17' is on ../general/perl-modules.html, a page with several packages; recorded as 'perl-http-daemon'",
+        "optional dependency 'IO-Socket-SSL-2.099' is on ../general/perl-modules.html, a page with several packages; recorded as 'perl-io-socket-ssl'"
+    ]
+}

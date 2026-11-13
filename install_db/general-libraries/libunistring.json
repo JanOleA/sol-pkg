@@ -1,0 +1,35 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/libunistring/libunistring-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "e033195d90d0803063f3fecc77148124"}
+        }
+    ],
+    "dl_size": 2.7,
+    "inst_size": 58.0,
+    "meta": {
+        "version": "1.4.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "texlive"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/libunistring-{version}",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libunistring.so"
+    ],
+    "installed_directories": [
+        "/usr/include/unistring",
+        "/usr/share/doc/libunistring-{version}"
+    ]
+}

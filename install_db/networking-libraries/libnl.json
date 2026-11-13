@@ -1,0 +1,72 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/thom311/libnl/releases/download/libnl3_12_0/libnl-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "f9112ca215807fe65eecd583d8f180cc"}
+        }
+    ],
+    "dl_size": 1.1,
+    "inst_size": 32.0,
+    "meta": {
+        "version": "3.12.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --disable-static",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install",
+        "root[optional]: mkdir -vp /usr/share/doc/libnl-{version}",
+        "root[optional]: tar -xf ../libnl-doc-{version}.tar.gz --strip-components=1 --no-same-owner -C  /usr/share/doc/libnl-{version}"
+    ],
+    "installed_programs": [
+        "genl-ctrl-list",
+        "idiag-socket-details",
+        "nl-class-add",
+        "nl-class-delete",
+        "nl-classid-lookup",
+        "nl-class-list",
+        "nl-cls-add",
+        "nl-cls-delete",
+        "nl-cls-list",
+        "nl-link-list",
+        "nl-pktloc-lookup",
+        "nl-qdisc-add",
+        "nl-qdisc-delete",
+        "nl-qdisc-list",
+        "48 other helper programs with nl-",
+        "nf- prefixes"
+    ],
+    "installed_libraries": [
+        "libnl-3.so",
+        "libnl-cli-3.so",
+        "libnl-genl-3.so",
+        "libnl-idiag-3.so",
+        "libnl-nf-3.so",
+        "libnl-route-3.so",
+        "libnl-xfrm-3.so",
+        "cli modules under /usr/lib/libnl/cli tree"
+    ],
+    "installed_directories": [
+        "/etc/libnl",
+        "/usr/include/libnl3",
+        "/usr/lib/libnl",
+        "/usr/share/doc/libnl-{version}"
+    ],
+    "_review": [
+        "installation has a note box: 'If the make command was executed with multiple parallel jobs enabled, it might disrupt the terminal mode and cause some “amusing” visual effects. In the worst case, this issue may cause keyboard inputs not displayed on the screen at all (but you can still run any command if you can type it correctly'",
+        "installation: a sample block ('General setup --->') was not converted",
+        "test step 2 written from the text: 'To test the results, issue: make check.'",
+        "steps 4-5 tagged [optional] because of 'If you wish to install the API documentation, as the root user:'",
+        "Contents: '48 other helper programs with nl-' is a description, not a name; fix it by hand",
+        "Contents: 'nf- prefixes' is a description, not a name; fix it by hand",
+        "Contents: 'cli modules under /usr/lib/libnl/cli tree' is a description, not a name; fix it by hand",
+        "plain 'make' was changed to 'make -j{build_jobs}'"
+    ]
+}

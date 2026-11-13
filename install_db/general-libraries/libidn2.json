@@ -1,0 +1,40 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/libidn/libidn2-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "a8e113e040d57a523684e141970eea7a"}
+        }
+    ],
+    "dl_size": 2.1,
+    "inst_size": 21.0,
+    "meta": {
+        "version": "2.3.8",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "libunistring"
+            ],
+            "optional": [
+                "git",
+                "gtk-doc"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "idn2"
+    ],
+    "installed_libraries": [
+        "libidn2.so"
+    ],
+    "installed_directories": [
+        "/usr/share/gtk-doc/html/libidn2"
+    ]
+}
