@@ -1,0 +1,26 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/vcrhonek/hwdata/archive/v0.398/hwdata-0.398.tar.gz"
+            ],
+            "sums": {"md5sum": "1ce78576cdde13f0e1953445a98bf173"}
+        }
+    ],
+    "dl_size": 2.4,
+    "inst_size": 9.8,
+    "meta": {
+        "version": "0.398",
+        "author": "",
+        "license": "",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-blacklist",
+        "root: make install"
+    ]
+}

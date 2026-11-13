@@ -1,0 +1,7 @@
+{
+    "package_name": "directory/subdirectory/package_name.json",
+    "hwdata": "hardware/misc/hwdata.json",
+    "pciutils": "hardware/misc/pciutils.json",
+    "libnl": "network/misc/libnl.json",
+    "iw": "network/configuration/iw.json"
+}

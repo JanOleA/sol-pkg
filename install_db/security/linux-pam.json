@@ -1,0 +1,115 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/linux-pam/linux-pam/releases/download/v1.7.2/Linux-PAM-1.7.2.tar.xz"
+            ],
+            "sums": {"md5sum": "934c26eca3fada956356a30489e86291"}
+        },
+        {
+            "urls": [
+                "https://anduin.linuxfromscratch.org/BLFS/Linux-PAM/Linux-PAM-1.7.2-docs.tar.xz"
+            ],
+            "sums": {"md5sum": "8b0c69931e4805ee5c297192c46d0e28"}
+        }
+    ],
+    "dl_size": 1,
+    "inst_size": 16,
+    "max_build_jobs": 8,
+    "meta": {
+        "version": "1.7.2",
+        "author": "",
+        "license": "",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "libnsl",
+                "libtirpc",
+                "rpcsvc-proto",
+                "Berkeley DB",
+                "libaudit",
+                "libeconf"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build &&",
+        "user: cd    build &&",
+
+        "user: meson setup .. --prefix=/usr --buildtype=release -D docdir=/usr/share/doc/Linux-PAM-1.7.2 &&",
+        "user: ninja",
+
+        "root: install -v -m755 -d /etc/pam.d &&",
+        "root: {config-file:/etc/pam.d/other-test,/etc/pam.d/other}",
+
+        "user: ninja test",
+
+        "root: rm -fv /etc/pam.d/other",
+        "root: ninja install && chmod -v 4755 /usr/sbin/unix_chkpwd",
+
+        "root: {config-file:/etc/pam.d/other}",
+        "root: {config-file:/etc/pam.d/system-account}",
+        "root: {config-file:/etc/pam.d/system-auth}",
+        "root: {config-file:/etc/pam.d/system-session}",
+        "root: {config-file:/etc/pam.d/system-password}"
+    ],
+    "optional_installation": [
+        "root: tar -C / -xvf ../../Linux-PAM-1.7.2-docs.tar.xz"
+    ],
+    "config_files": {
+        "/etc/pam.d/other-test": [
+            "auth     required       pam_deny.so",
+            "account  required       pam_deny.so",
+            "password required       pam_deny.so",
+            "session  required       pam_deny.so"
+        ],
+        "/etc/pam.d/other": [
+            "auth        required        pam_warn.so",
+            "auth        required        pam_deny.so",
+            "account     required        pam_warn.so",
+            "account     required        pam_deny.so",
+            "password    required        pam_warn.so",
+            "password    required        pam_deny.so",
+            "session     required        pam_warn.so",
+            "session     required        pam_deny.so"
+        ],
+        "/etc/pam.d/system-account": [
+            "account   required    pam_unix.so"
+        ],
+        "/etc/pam.d/system-auth": [
+            "auth      required    pam_unix.so"
+        ],
+        "/etc/pam.d/system-session": [
+            "session   required    pam_unix.so"
+        ],
+        "/etc/pam.d/system-password": [
+            "# use yescrypt hash for encryption, use shadow, and try to use any",
+            "# previously defined authentication token (chosen password) set by any",
+            "# prior module.",
+            "password  required    pam_unix.so       yescrypt shadow try_first_pass"
+        ]
+    },
+    "notes": [
+        "shadow and systemd must be reinstalled and reconfigured after configuring Linux-PAM"
+    ],
+    "installed_programs": [
+        "faillock",
+        "mkhomedir_helper",
+        "pam_namespace_helper",
+        "pam_timestamp_check",
+        "pwhistory_helper",
+        "unix_chkpwd"
+    ],
+    "installed_libraries": [
+        "libpam.so",
+        "libpamc.so",
+        "libpam_misc.so"
+    ],
+    "installed directories": [
+        "/etc/security",
+        "/usr/lib/security",
+        "/usr/include/security",
+        "/usr/share/doc/Linux-PAM-1.7.2"
+    ]
+}

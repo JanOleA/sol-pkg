@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "file1-mirror-1",
+                "file1-mirror-2"
+            ],
+            "sums": {"md5sum": "sum1", "sha256sum": "sha256sum1"}
+        },
+        {
+            "urls": [
+                "file2-mirror-1",
+                "file2-mirror-2"
+            ],
+            "sums": {"md5sum": "sum2", "sha256sum": "sha256sum2"}
+        }
+    ],
+    "dl_size": 2.4,
+    "inst_size": 9.8,
+    "max_build_jobs": 8,
+    "meta": {
+        "version": "0.398",
+        "author": "",
+        "license": "",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "notes": [
+        "These are some notes regarding the installation.",
+        "Sizes are in MB.",
+        "Default for max_build_jobs is nproc + 1.",
+        "Max build jobs can also be a string, where {nproc} and {mem_gb} can be used along with arithmetic operations.",
+        "{build_jobs} is calculated at build time based on the max_build_jobs and the current system."
+    ]
+}
