@@ -1,0 +1,50 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://sourceware.org/pub/valgrind/valgrind-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "9b819b1aa88fc5936373fc624aa75723"}
+        }
+    ],
+    "dl_size": 17.0,
+    "inst_size": 421.0,
+    "meta": {
+        "version": "3.27.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "docbook",
+                "gdb",
+                "libaio",
+                "llvm",
+                "which"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -i 's|/doc/valgrind||' docs/Makefile.in",
+        "user: ./configure --prefix=/usr --datadir=/usr/share/doc/valgrind-{version}",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "callgrind_annotate",
+        "callgrind_control",
+        "cg_annotate",
+        "cg_diff",
+        "cg_merge",
+        "ms_print",
+        "valgrind",
+        "valgrind-di-server",
+        "valgrind-listener",
+        "vgdb"
+    ],
+    "installed_directories": [
+        "/usr/lib/valgrind",
+        "/usr/libexec/valgrind",
+        "/usr/include/valgrind",
+        "/usr/share/doc/valgrind-{version}"
+    ]
+}

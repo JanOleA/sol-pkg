@@ -1,0 +1,120 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.kernel.org/pub/software/scm/git/git-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "758c02a1b621cc0868ee0a0d99573e6b"}
+        },
+        {
+            "urls": [
+                "https://www.kernel.org/pub/software/scm/git/git-manpages-{version}.tar.xz"
+            ],
+            "sums": {},
+            "optional": true
+        },
+        {
+            "urls": [
+                "https://www.kernel.org/pub/software/scm/git/git-htmldocs-{version}.tar.xz"
+            ],
+            "sums": {},
+            "optional": true
+        }
+    ],
+    "dl_size": 7.8,
+    "inst_size": 403.0,
+    "meta": {
+        "version": "2.55.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "curl",
+                "rust"
+            ],
+            "optional": [
+                "apache",
+                "fcron",
+                "gnupg",
+                "openssh",
+                "subversion",
+                "tk",
+                "valgrind",
+                "authen-sasl",
+                "perl-io-socket-ssl",
+                "xmlto",
+                "asciidoc",
+                "dblatex",
+                "docbook2x"
+            ],
+            "runtime": [
+                "fcron",
+                "gnupg",
+                "openssh",
+                "subversion",
+                "tk",
+                "perl-io-socket-ssl"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --with-gitconfig=/etc/gitconfig --with-python=python3 --with-libpcre2",
+        "user: make -j{build_jobs}",
+        "user[optional]: make html",
+        "user[optional]: make man",
+        "user[test,may-fail]: GIT_UNZIP=nonexist make test -k",
+        "root: make perllibdir=/usr/lib/perl5/5.44/site_perl install",
+        "root: make install-man",
+        "root: make htmldir=/usr/share/doc/git-{version} install-html",
+        "root[optional]: tar -xf ../git-manpages-{version}.tar.xz -C /usr/share/man --no-same-owner --no-overwrite-dir",
+        "root[optional]: mkdir -vp   /usr/share/doc/git-{version}",
+        "root[optional]: tar   -xf   ../git-htmldocs-{version}.tar.xz -C    /usr/share/doc/git-{version} --no-same-owner --no-overwrite-dir",
+        "root[optional]: find        /usr/share/doc/git-{version} -type d -exec chmod 755 {} \\;",
+        "root[optional]: find        /usr/share/doc/git-{version} -type f -exec chmod 644 {} \\;",
+        "root: mkdir -vp /usr/share/doc/git-{version}/man-pages/{html,text}",
+        "root: mv        /usr/share/doc/git-{version}/{git*.adoc,man-pages/text}",
+        "root: mv        /usr/share/doc/git-{version}/{git*.,index.,man-pages/}html",
+        "root: mkdir -vp /usr/share/doc/git-{version}/technical/{html,text}",
+        "root: mv        /usr/share/doc/git-{version}/technical/{*.adoc,text}",
+        "root: mv        /usr/share/doc/git-{version}/technical/{*.,}html",
+        "root: mkdir -vp /usr/share/doc/git-{version}/howto/{html,text}",
+        "root: mv        /usr/share/doc/git-{version}/howto/{*.adoc,text}",
+        "root: mv        /usr/share/doc/git-{version}/howto/{*.,}html",
+        "root: sed -i '/^<a href=/s|howto/|&html/|' /usr/share/doc/git-{version}/howto-index.html",
+        "root: sed -i '/^\\* link:/s|howto/|&html/|' /usr/share/doc/git-{version}/howto-index.adoc"
+    ],
+    "installed_programs": [
+        "git",
+        "git-receive-pack",
+        "git-upload-archive",
+        "git-upload-pack",
+        "git-cvsserver",
+        "git-shell",
+        "gitk",
+        "scalar"
+    ],
+    "installed_directories": [
+        "/usr/libexec/git-core",
+        "/usr/lib/perl5/5.44/site_perl/Git",
+        "/usr/share/{doc/git-{version},git-core,git-gui,gitk,gitweb}"
+    ],
+    "_review": [
+        "download 'git-manpages-2.55.0.tar.xz' is marked optional (book: 'https'); check that only optional steps use it",
+        "the book says about git-manpages-2.55.0.tar.xz: 'https://www.kernel.org/pub/software/scm/git/git-manpages-2.55.0.tar.xz (not needed if you've installed asciidoc-10.2.1, xmlto-0.0.29, and prefer to rebuild them)'",
+        "download 'git-htmldocs-2.55.0.tar.xz' is marked optional (book: 'https'); check that only optional steps use it",
+        "the book says about git-htmldocs-2.55.0.tar.xz: 'https://www.kernel.org/pub/software/scm/git/git-htmldocs-2.55.0.tar.xz and other docs (not needed if you've installed asciidoc-10.2.1 and want to rebuild the documentation).'",
+        "the book gives no checksum for git-manpages-2.55.0.tar.xz; rerun with --fetch-sums or fill in its md5sum",
+        "the book gives no checksum for git-htmldocs-2.55.0.tar.xz; rerun with --fetch-sums or fill in its md5sum",
+        "optional dependency 'Authen::SASL' is not in the book (https://metacpan.org/pod/Authen::SASL); recorded as 'authen-sasl'",
+        "optional dependency 'IO-Socket-SSL-2.099' is on perl-modules.html, a page with several packages; recorded as 'perl-io-socket-ssl'",
+        "optional dependency 'asciidoc-10.2.1' is on python-modules.html, a page with several packages; recorded as 'asciidoc'",
+        "optional dependency 'dblatex' is not in the book (https://dblatex.sourceforge.net/); recorded as 'dblatex'",
+        "optional dependency 'docbook2x' is not in the book (https://docbook2x.sourceforge.net/); recorded as 'docbook2x'",
+        "step 2 tagged [optional] because of 'If you have installed asciidoc-10.2.1 you can create the html version of the man pages and other docs:'",
+        "step 3 tagged [optional] because of 'If you have installed asciidoc-10.2.1 and xmlto-0.0.29 you can create the man pages:'",
+        "test step 4 written from the text: 'The test suite can be run in parallel mode. To run the test suite, issue: GIT_UNZIP=nonexist make test -k. The GIT_UNZIP setting prevents the test suite from using unzip, we need it because in BLFS unzip is a symlink to bsdunzip which does not satisfy the assumption of some tests cases. If any test '",
+        "step 8 tagged [optional] because of 'If you downloaded the man pages untar them as the root user:'",
+        "steps 9-12 tagged [optional] because of 'If you downloaded the html docs untar them as the root user:'",
+        "Contents: remark removed from 'git-upload-pack (hardlinked to each other)'",
+        "plain 'make' was changed to 'make -j{build_jobs}'"
+    ]
+}

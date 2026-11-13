@@ -15,8 +15,11 @@ changed while the package was being installed. It also includes files the
 package modified rather than created (e.g. /etc/shells for zsh).
 
 Usage:
-    installed_db.py add PACKAGE        record PACKAGE as installed (no file list),
-                                       e.g. for something built by hand
+    installed_db.py add PKG[=VERSION]...
+                                       record packages as installed (no file list),
+                                       e.g. ones built by hand from the book. A
+                                       package in install_db takes its meta from
+                                       there; any other needs =VERSION.
     installed_db.py owner PATH...      which package lists contain PATH
 """
 import json
@@ -150,19 +153,46 @@ def other_owners(name: str, files: list[str]) -> dict[str, list[str]]:
 
 # ---------------------------------------------------------------- CLI
 
-def cmd_add(name: str) -> int:
-    index = load_json(INDEX_PATH)
-    if name not in index:
-        print(f"error: '{name}' is not in index.json", file=sys.stderr)
-        return 1
-    data = load_json(DB_ROOT / index[name])
+def cmd_add(args: list[str]) -> int:
+    """add PKG[=VERSION]...: all are checked first, then all are recorded."""
     if not INSTALLED_PATH.exists():
         print(f"error: {INSTALLED_PATH} does not exist", file=sys.stderr)
         return 1
-    existed = name in load_db()["installed_packages"]
-    record_install(name, data["meta"], {"date": datetime.now().isoformat(timespec="seconds"),
-                                        "files": None})
-    print(f"{'Updated' if existed else 'Added'} {name}-{data['meta']['version']} (no file list)")
+    index = load_json(INDEX_PATH)
+    metas = {}
+    for arg in args:
+        name, _, version = arg.partition("=")
+        if not name:
+            print(f"error: '{arg}': no package name", file=sys.stderr)
+            return 1
+        if name in index:
+            meta = dict(load_json(DB_ROOT / index[name])["meta"])
+            if version and version != meta["version"]:
+                print(f"note: {name}: recording version {version}; install_db has {meta['version']}")
+                meta["version"] = version
+        elif version:
+            meta = {"version": version,
+                    "dependencies": {"required": [], "recommended": [], "optional": []}}
+        else:
+            print(f"error: '{name}' is not in install_db; give its version: {name}=VERSION",
+                  file=sys.stderr)
+            return 1
+        metas[name] = meta
+
+    db = load_db()
+    date = datetime.now().isoformat(timespec="seconds")
+    for name, meta in metas.items():
+        old = db["installed_packages"].get(name)
+        installed = {"date": date, "files": None}
+        # A file list from an earlier install by the runner still describes files on disk.
+        old_files = (old or {}).get("installed", {}).get("files")
+        if old_files:
+            installed["files"] = old_files
+            installed["file_count"] = old["installed"].get("file_count")
+        db["installed_packages"][name] = {**meta, "installed": installed}
+        detail = "kept the file list from the earlier install" if old_files else "no file list"
+        print(f"{'Updated' if old else 'Added'} {name}-{meta['version']} ({detail})")
+    save_db(db)
     return 0
 
 
@@ -182,7 +212,7 @@ def cmd_owner(paths: list[str]) -> int:
 
 def main(argv: list[str]) -> int:
     if len(argv) >= 2 and argv[0] == "add":
-        return max(cmd_add(n) for n in argv[1:])
+        return cmd_add(argv[1:])
     if len(argv) >= 2 and argv[0] == "owner":
         return cmd_owner(argv[1:])
     print(__doc__)

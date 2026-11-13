@@ -168,9 +168,16 @@ are in `/blfs_sources`, unpacks the source and runs the steps.
     failed attempts) and the file list.
   - prints the package's notes.
 
-`installed_db.py owner /usr/bin/zsh` shows which package lists a file, and
-`installed_db.py add PKG` records a package that was installed some other way
-(without a file list).
+`installed_db.py owner /usr/bin/zsh` shows which package lists a file.
+
+`installed_db.py add` records packages you installed some other way, e.g. by
+following the book by hand. They get no file list, but they count as installed
+for `if:` tags and dependencies:
+
+```
+python3 installed_db.py add wget                     # in install_db: meta and version from there
+python3 installed_db.py add flit-core=3.12.0 pip=25.2 # not in install_db: give the version
+```
 
 ## Drafting packages from the book
 
