@@ -1,0 +1,45 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/nghttp2/nghttp2/releases/download/v{version}/nghttp2-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "3df2b4b51caa13b76032bfd2d11d4ab2"}
+        }
+    ],
+    "dl_size": 2.0,
+    "inst_size": 29.0,
+    "meta": {
+        "version": "1.70.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "libxml2"
+            ],
+            "optional": [
+                "c-ares",
+                "jansson",
+                "libevent",
+                "sphinx",
+                "jemalloc",
+                "libev",
+                "mruby",
+                "spdylay"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static --enable-lib-only --docdir=/usr/share/doc/nghttp2-{version}",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libnghttp2.so"
+    ],
+    "installed_directories": [
+        "/usr/include/nghttp2",
+        "/usr/share/nghttp2",
+        "/usr/share/doc/nghttp2-{version}"
+    ]
+}

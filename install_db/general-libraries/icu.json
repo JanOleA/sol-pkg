@@ -1,0 +1,63 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/unicode-org/icu/releases/download/release-{version}/icu4c-{version}-sources.tgz"
+            ],
+            "sums": {"md5sum": "a7b736b570ef0e180c96a31715a00c78"}
+        }
+    ],
+    "dl_size": 27.0,
+    "inst_size": 362.0,
+    "meta": {
+        "version": "78.3",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "doxygen"
+            ]
+        }
+    },
+    "installation": [
+        "user: case $(uname -m) in\n  i?86) sed -e \"s/U_PLATFORM_IS_LINUX_BASED/__X86_64__ \\&\\& &/\" \\\n            -i source/test/intltest/ustrtest.cpp ;;\nesac",
+        "user: cd source",
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "user[test,may-fail]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "derb",
+        "escapesrc",
+        "genbrk",
+        "genccode",
+        "gencfu",
+        "gencmn",
+        "gencnval",
+        "gendict",
+        "gennorm2",
+        "genrb",
+        "gensprep",
+        "icu-config",
+        "icuexportdata",
+        "icuinfo",
+        "icupkg",
+        "makeconv",
+        "pkgdata",
+        "uconv"
+    ],
+    "installed_libraries": [
+        "libicudata.so",
+        "libicui18n.so",
+        "libicuio.so",
+        "libicutest.so",
+        "libicutu.so",
+        "libicuuc.so"
+    ],
+    "installed_directories": [
+        "/usr/include/unicode",
+        "/usr/lib/icu",
+        "/usr/share/icu"
+    ]
+}

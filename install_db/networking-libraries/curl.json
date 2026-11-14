@@ -1,0 +1,44 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://curl.se/download/curl-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "230131079987135cbe1eadb77a04af57"}
+        }
+    ],
+    "dl_size": 2.8,
+    "inst_size": 64.0,
+    "meta": {
+        "version": "8.21.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "libpsl",
+                "nghttp2"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static --with-openssl --with-ca-path=/etc/ssl/certs",
+        "user: make -j{build_jobs}",
+        "user[test,may-fail]: make test",
+        "root: make install",
+        "root: rm -rf docs/examples/.deps",
+        "root: find docs \\( -name Makefile\\* -o -name \\*.1       -o -name \\*.3       -o -name CMakeLists.txt \\) -delete",
+        "root: cp -v -R docs -T /usr/share/doc/curl-{version}"
+    ],
+    "installed_programs": [
+        "curl",
+        "curl-config",
+        "wcurl"
+    ],
+    "installed_libraries": [
+        "libcurl.so"
+    ],
+    "installed_directories": [
+        "/usr/include/curl",
+        "/usr/share/doc/curl-{version}"
+    ]
+}
