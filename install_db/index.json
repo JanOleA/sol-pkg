@@ -1,5 +1,6 @@
 {
     "curl": "networking-libraries/curl.json",
+    "gdb": "programming/gdb.json",
     "git": "programming/git.json",
     "hwdata": "hardware/misc/hwdata.json",
     "icu": "general-libraries/icu.json",
@@ -13,6 +14,7 @@
     "linux-pam": "security/linux-pam.json",
     "make-ca": "security/make-ca.json",
     "nghttp2": "networking-libraries/nghttp2.json",
+    "openssh": "security/openssh.json",
     "p11-kit": "security/p11-kit.json",
     "pciutils": "hardware/misc/pciutils.json",
     "shadow": "security/shadow.json",
