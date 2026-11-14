@@ -93,7 +93,7 @@ LOGS_ROOT = SOURCES_DIR / ".logs"
 DEFAULT_BUILD_USER = "builder"
 DOWNLOAD_TIMEOUT = 60  # seconds without data before a mirror is given up on
 USER_AGENT = "blfs-package-runner/1"
-BASE_PATH = "/usr/bin:/usr/sbin"
+BASE_PATH = "/opt/rustc/bin:/usr/bin:/usr/sbin"
 
 # Appended to every step. Saves cwd and every shell variable that a fresh bash
 # doesn't already have (listed in $__RUNNER_STATE/baseline).
