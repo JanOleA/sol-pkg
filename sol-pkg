@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""sol-pkg: build, install and query BLFS packages.
+
+Usage: sol-pkg COMMAND [ARGS...]
+
+Installing (runner.py; run as root):
+  install PKG [OPTIONS]       build and install PKG; OPTIONS: --optional, --skip-tests,
+                              --resume, --keep, --no-download, --insecure-tls, --user NAME
+  steps PKG [OPTIONS]         show which steps would run and which sources are present
+  download PKG [--optional]   only download PKG's sources (no root needed)
+
+Installed packages (installed_db.py):
+  list [PATTERN...]           installed packages; PATTERN: a glob (py*) or part of a name
+  list --outdated             installed packages whose version differs from install_db
+  info PKG...                 details of installed packages
+  files PKG                   the files PKG installed
+  owner PATH...               which package installed PATH
+  add PKG[=VERSION]...        record packages installed by hand
+
+Package database:
+  validate [-v] [--strict]    check install_db (validate_db.py)
+  index [--check]             rebuild install_db/index.json (generate_index.py)
+  import PAGE... [OPTIONS]    draft packages from the BLFS book (blfs_import.py)
+
+`sol-pkg help COMMAND` shows the full help of the script behind COMMAND.
+
+This file may be symlinked anywhere, e.g. ln -s $PWD/sol-pkg /usr/local/bin/
+"""
+import ast
+import os
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent  # resolve(): works through a symlink
+
+# command: (script, arguments put before the user's)
+COMMANDS = {
+    "install":  ("runner.py", []),
+    "steps":    ("runner.py", ["--dry-run"]),
+    "download": ("runner.py", ["--download-only"]),
+    "list":     ("installed_db.py", ["list"]),
+    "info":     ("installed_db.py", ["info"]),
+    "files":    ("installed_db.py", ["files"]),
+    "owner":    ("installed_db.py", ["owner"]),
+    "add":      ("installed_db.py", ["add"]),
+    "validate": ("validate_db.py", []),
+    "index":    ("generate_index.py", []),
+    "import":   ("blfs_import.py", []),
+}
+
+
+def run(script: str, args: list[str]) -> None:
+    """Replace this process with the script, so its exit status, Ctrl-C and
+    the runner's lock behave exactly as when it is run directly."""
+    path = str(HERE / script)
+    os.execv(sys.executable, [sys.executable, path, *args])
+
+
+def main(argv: list[str]) -> int:
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__.rstrip())
+        return 0 if argv else 2
+    cmd, args = argv[0], argv[1:]
+    if cmd == "help":
+        if len(args) == 1 and args[0] in COMMANDS:
+            script, _ = COMMANDS[args[0]]
+            print(ast.get_docstring(ast.parse((HERE / script).read_text())))
+        else:
+            print(__doc__.rstrip())
+        return 0
+    if cmd not in COMMANDS:
+        print(f"sol-pkg: unknown command '{cmd}' (sol-pkg --help lists them)", file=sys.stderr)
+        return 2
+    script, pre = COMMANDS[cmd]
+    run(script, pre + args)
+    return 0  # not reached
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -8,6 +8,7 @@ Errors make validation fail. Warnings (e.g. a dependency that has no package
 file yet) are printed but only fail validation with --strict.
 """
 import json
+import os
 import posixpath
 import sys
 import re
@@ -21,7 +22,8 @@ DB_ROOT = ROOT / "install_db"
 INDEX_PATH = DB_ROOT / "index.json"
 GROUPS_PATH = DB_ROOT / "groups.json"
 # What is installed on this system: kept outside the repo, with the system it describes.
-STATE_DIR = Path("/var/lib/lfs-installer")
+# LFS_INSTALLER_STATE points elsewhere, e.g. /mnt/lfs/var/lib/lfs-installer from the host.
+STATE_DIR = Path(os.environ.get("LFS_INSTALLER_STATE", "/var/lib/lfs-installer"))
 INSTALLED_PATH = STATE_DIR / "installed.json"
 EXAMPLE_PATH = DB_ROOT / "item_example.json"
 

@@ -14,10 +14,11 @@ install_db/
     <category>/<pkg>.json   one package
     <category>/<pkg>/       the package's config files (optional), e.g.
                             security/linux-pam/etc/pam.d/system-auth
+sol-pkg                     runs all of the scripts below; see "The sol-pkg command"
 generate_index.py           rebuild install_db/index.json        (--check: only compare)
 validate_db.py              check every package                  (-v, --strict)
 runner.py                   build and install one package        (see --help)
-installed_db.py             add PKG / owner PATH...
+installed_db.py             list, info, files, owner, add
 blfs_import.py              draft a package from a BLFS book page (see below)
 drafts/                     the drafts it writes (not in git)
 ```
@@ -46,6 +47,40 @@ On a new system, create an empty database before the first install:
 mkdir -p /var/lib/lfs-installer
 echo '{"installed_groups": [], "installed_packages": {}}' > /var/lib/lfs-installer/installed.json
 ```
+
+`LFS_INSTALLER_STATE=DIR` makes every script use DIR instead, e.g. to look at
+the LFS system from the host: `LFS_INSTALLER_STATE=/mnt/lfs/var/lib/lfs-installer`.
+
+## The sol-pkg command
+
+`sol-pkg` hands each command to the script that does the work, so it can be run
+from any directory. Link it into the `PATH` once:
+
+```
+ln -s /root/package_installer/sol-pkg /usr/local/bin/sol-pkg
+```
+
+```
+sol-pkg install zsh [--skip-tests ...]   build and install         (runner.py)
+sol-pkg steps zsh                        what would run            (runner.py --dry-run)
+sol-pkg download zsh                     only fetch the sources    (runner.py --download-only)
+
+sol-pkg list                             installed packages
+sol-pkg list py 'lib*'                   ... matching part of the name or a glob, any case
+sol-pkg list --outdated                  ... whose version differs from install_db
+sol-pkg info zsh wget                    version, dependencies, install date, options, build time
+sol-pkg files zsh                        the files zsh installed
+sol-pkg owner /usr/bin/zsh               which package installed a file
+sol-pkg add pip=25.2                     record a package installed by hand
+
+sol-pkg validate                         validate_db.py
+sol-pkg index                            generate_index.py
+sol-pkg import wget                      blfs_import.py
+sol-pkg help install                     the full help of the script behind a command
+```
+
+The examples in the rest of this file call the scripts directly; `sol-pkg`
+takes the same arguments.
 
 ## Package format
 

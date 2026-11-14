@@ -21,7 +21,19 @@ Usage:
                                        package in install_db takes its meta from
                                        there; any other needs =VERSION.
     installed_db.py owner PATH...      which package lists contain PATH
+    installed_db.py list [PATTERN...] [--outdated]
+                                       installed packages; a PATTERN is a glob
+                                       (py*) or part of a name, in any case;
+                                       --outdated: only those whose version
+                                       differs from install_db
+    installed_db.py info PKG...        details of installed packages (exit 1 if
+                                       one is not installed)
+    installed_db.py files PKG          the package's file list
+
+LFS_INSTALLER_STATE=DIR uses DIR instead of /var/lib/lfs-installer, e.g. to
+look at an LFS system from the host: /mnt/lfs/var/lib/lfs-installer.
 """
+import fnmatch
 import json
 import os
 import sys
@@ -210,11 +222,130 @@ def cmd_owner(paths: list[str]) -> int:
     return status
 
 
+def _require_db() -> dict | None:
+    if not INSTALLED_PATH.exists():
+        print(f"error: {INSTALLED_PATH} does not exist", file=sys.stderr)
+        return None
+    return load_db()
+
+
+def _db_versions() -> dict[str, str]:
+    """{package: version} for every package in install_db."""
+    index = load_json(INDEX_PATH)
+    return {n: load_json(DB_ROOT / rel)["meta"]["version"] for n, rel in index.items()}
+
+
+def _matches(name: str, patterns: list[str]) -> bool:
+    if not patterns:
+        return True
+    name = name.lower()  # base LFS has e.g. "Python"
+    for p in (p.lower() for p in patterns):
+        if any(c in p for c in "*?["):
+            if fnmatch.fnmatchcase(name, p):
+                return True
+        elif p in name:
+            return True
+    return False
+
+
+def cmd_list(args: list[str]) -> int:
+    outdated = "--outdated" in args
+    patterns = [a for a in args if a != "--outdated"]
+    db = _require_db()
+    if db is None:
+        return 1
+    available = _db_versions() if outdated else {}
+    rows = []
+    for name, entry in sorted(db["installed_packages"].items()):
+        if not _matches(name, patterns):
+            continue
+        rec = entry.get("installed")
+        new = available.get(name)
+        if outdated and (new is None or new == entry["version"]):
+            continue
+        date = rec["date"].replace("T", " ")[:16] if rec else "-"
+        files = str(rec.get("file_count", "-")) if rec and rec.get("files") else "-"
+        rows.append((name, entry["version"], new if outdated else date, files))
+    if not rows:
+        print("no matching packages" if (patterns or outdated) else "nothing installed")
+        return 1
+    head = ("NAME", "VERSION", "IN INSTALL_DB" if outdated else "INSTALLED", "FILES")
+    widths = [max(len(r[i]) for r in rows + [head]) for i in range(3)]
+    for r in [head] + rows:
+        print(f"{r[0]:<{widths[0]}}  {r[1]:<{widths[1]}}  {r[2]:<{widths[2]}}  {r[3]}".rstrip())
+    if not outdated:
+        print(f"\n{len(rows)} package{'' if len(rows) == 1 else 's'}. INSTALLED '-': recorded without a date (the base LFS system).")
+    return 0
+
+
+def _duration(seconds: int) -> str:
+    h, rest = divmod(int(seconds), 3600)
+    m, s = divmod(rest, 60)
+    return f"{h}h {m:02d}m {s:02d}s" if h else f"{m}m {s:02d}s"
+
+
+def cmd_info(names: list[str]) -> int:
+    db = _require_db()
+    if db is None:
+        return 1
+    index = load_json(INDEX_PATH)
+    status = 0
+    for i, name in enumerate(names):
+        if i:
+            print()
+        entry = db["installed_packages"].get(name)
+        in_db = load_json(DB_ROOT / index[name])["meta"]["version"] if name in index else None
+        if entry is None:
+            print(f"{name}: not installed" + (f" (install_db has {in_db})" if in_db else ""))
+            status = 1
+            continue
+        print(f"{name}-{entry['version']}")
+        if in_db is None:
+            print("  install_db:   no package file")
+        else:
+            print(f"  install_db:   {index[name]} ({in_db}{', differs' if in_db != entry['version'] else ''})")
+        for kind, deps in entry.get("dependencies", {}).items():
+            if deps:
+                print(f"  {kind + ':':<13} {', '.join(deps)}")
+        rec = entry.get("installed")
+        if not rec:
+            print("  installed:    yes, no record (the base LFS system)")
+            continue
+        print(f"  installed:    {rec['date'].replace('T', ' ')}")
+        if "optional" in rec:
+            flags = [f for f in ("optional", "skip_tests") if rec.get(f)]
+            print(f"  options:      {', '.join('--' + f.replace('_', '-') for f in flags) or 'none'}")
+        if rec.get("may_failed"):
+            print(f"  failed steps: {', '.join(map(str, rec['may_failed']))} (may-fail)")
+        if rec.get("build_seconds") is not None:
+            print(f"  build time:   {_duration(rec['build_seconds'])}")
+        if rec.get("files"):
+            print(f"  files:        {rec.get('file_count', '?')}, in {rec['files']}")
+        else:
+            print("  files:        no list (recorded with 'add')" if "optional" not in rec else "  files:        no list")
+    return status
+
+
+def cmd_files(name: str) -> int:
+    path = list_path(name)
+    if not path.exists():
+        print(f"error: no file list for '{name}' ({path})", file=sys.stderr)
+        return 1
+    sys.stdout.write(path.read_text())
+    return 0
+
+
 def main(argv: list[str]) -> int:
     if len(argv) >= 2 and argv[0] == "add":
         return cmd_add(argv[1:])
     if len(argv) >= 2 and argv[0] == "owner":
         return cmd_owner(argv[1:])
+    if argv and argv[0] == "list":
+        return cmd_list(argv[1:])
+    if len(argv) >= 2 and argv[0] == "info":
+        return cmd_info(argv[1:])
+    if len(argv) == 2 and argv[0] == "files":
+        return cmd_files(argv[1])
     print(__doc__)
     return 2
 
