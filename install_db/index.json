@@ -17,6 +17,8 @@
     "openssh": "security/openssh.json",
     "p11-kit": "security/p11-kit.json",
     "pciutils": "hardware/misc/pciutils.json",
+    "popt": "general-libraries/popt.json",
+    "rsync": "networking-programs/rsync.json",
     "shadow": "security/shadow.json",
     "systemd": "system-utilities/systemd.json",
     "valgrind": "programming/valgrind.json",

@@ -1,0 +1,44 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.samba.org/ftp/rsync/src/rsync-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "418db7651d1acf55364b0834234dbbfb"}
+        }
+    ],
+    "dl_size": 1.9,
+    "inst_size": 80.0,
+    "meta": {
+        "version": "3.5.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "popt"
+            ],
+            "optional": [
+                "doxygen",
+                "xxhash"
+            ]
+        }
+    },
+    "installation": [
+        "root: groupadd -g 48 rsyncd",
+        "root: useradd -c \"rsyncd Daemon\" -m -d /home/rsync -g rsyncd -s /bin/false -u 48 rsyncd",
+        "user: ./configure --prefix=/usr --disable-xxhash --without-included-zlib",
+        "user: make -j{build_jobs}",
+        "user[optional]: doxygen",
+        "user[test]: make check",
+        "root: make install",
+        "root[optional]: install -v -m755 -d          /usr/share/doc/rsync-{version}/api",
+        "root[optional]: install -v -m644 dox/html/*  /usr/share/doc/rsync-{version}/api",
+        "root: {config-file:etc/rsyncd.conf}"
+    ],
+    "installed_programs": [
+        "rsync",
+        "rsync-ssl"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/rsync-{version}"
+    ]
+}

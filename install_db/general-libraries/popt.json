@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftp.osuosl.org/pub/rpm/popt/releases/popt-1.x/popt-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "eaa2135fddb6eb03f2c87ee1823e5a78"}
+        }
+    ],
+    "dl_size": 0.6,
+    "inst_size": 6.9,
+    "meta": {
+        "version": "1.19",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "doxygen"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "user[optional]: sed -i 's@\\./@src/@' Doxyfile",
+        "user[optional]: doxygen",
+        "user[test]: make check",
+        "root: make install",
+        "root[optional]: install -v -m755 -d /usr/share/doc/popt-{version}",
+        "root[optional]: install -v -m644 doxygen/html/* /usr/share/doc/popt-{version}"
+    ],
+    "installed_libraries": [
+        "libpopt.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/popt-{version}"
+    ]
+}
