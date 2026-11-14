@@ -1,0 +1,59 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/gdb/gdb-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "6137ae4ffa0e7423fce956768835de1f"}
+        }
+    ],
+    "dl_size": 24.0,
+    "inst_size": 884.0,
+    "meta": {
+        "version": "17.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "six"
+            ],
+            "optional": [
+                "doxygen",
+                "gcc",
+                "guile",
+                "rust",
+                "valgrind",
+                "systemtap"
+            ],
+            "runtime": [
+                "six"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: ../configure --prefix=/usr --with-system-readline --with-system-zlib --with-python=/usr/bin/python3",
+        "user: make -j{build_jobs}",
+        "user[optional]: make -C gdb/doc doxy",
+        "user[test]: pushd gdb/testsuite",
+        "root: make -C gdb install",
+        "root: make -C gdbserver install",
+        "root[optional]: install -d /usr/share/doc/gdb-{version}",
+        "root[optional]: rm -rf gdb/doc/doxy/xml",
+        "root[optional]: cp -Rv gdb/doc/doxy /usr/share/doc/gdb-{version}"
+    ],
+    "installed_programs": [
+        "gcore",
+        "gdb",
+        "gdbserver",
+        "gdb-add-index",
+        "gstack"
+    ],
+    "installed_libraries": [
+        "libinproctrace.so"
+    ],
+    "installed_directories": [
+        "/usr/{include,share}/gdb",
+        "/usr/share/doc/gdb-{version}"
+    ]
+}

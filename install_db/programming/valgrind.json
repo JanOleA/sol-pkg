@@ -27,6 +27,8 @@
         "user: sed -i 's|/doc/valgrind||' docs/Makefile.in",
         "user: ./configure --prefix=/usr --datadir=/usr/share/doc/valgrind-{version}",
         "user: make -j{build_jobs}",
+        "user[test]: sed -e 's@prereq:.*@prereq: false@' -i {helgrind,drd}/tests/pth_cond_destroy_busy.vgtest",
+        "user[test,may-fail]: make regtest",
         "root: make install"
     ],
     "installed_programs": [

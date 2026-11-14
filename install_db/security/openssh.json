@@ -1,0 +1,94 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftp.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "a95119f402dfa0166c9dd1237239085c"}
+        }
+    ],
+    "dl_size": 2.3,
+    "inst_size": 103.0,
+    "meta": {
+        "version": "10.5p1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "gdb",
+                "linux-pam",
+                "x7app",
+                "mitkrb",
+                "libedit",
+                "libressl-portable",
+                "opensc",
+                "libsectok",
+                "net-tools",
+                "sysstat"
+            ],
+            "runtime": [
+                "net-tools",
+                "sysstat"
+            ]
+        }
+    },
+    "installation": [
+        "root: install -v -g sys -m700 -d /var/lib/sshd",
+        "root: groupadd -g 50 sshd",
+        "root: useradd  -c 'sshd PrivSep' -d /var/lib/sshd -g sshd -s /bin/false -u 50 sshd",
+        "user: ./configure --prefix=/usr --sysconfdir=/etc/ssh --with-privsep-path=/var/lib/sshd --with-default-path=/usr/bin --with-superuser-path=/usr/sbin:/usr/bin --with-pid-dir=/run",
+        "user: make -j{build_jobs}",
+        "user[test]: make -j1 tests",
+        "root: make install",
+        "root: install -v -m755    contrib/ssh-copy-id /usr/bin",
+        "root: install -v -m644    contrib/ssh-copy-id.1 /usr/share/man/man1",
+        "root: install -v -m755 -d /usr/share/doc/openssh-{version}",
+        "root: install -v -m644    INSTALL LICENCE OVERVIEW README* /usr/share/doc/openssh-{version}",
+        "root[optional]: echo \"PermitRootLogin no\" >> /etc/ssh/sshd_config",
+        "user[optional]: ssh-keygen",
+        "user[optional]: ssh-copy-id -i ~/.ssh/id_ed25519.pub REMOTE_USERNAME@REMOTE_HOSTNAME",
+        "root[optional]: echo \"PasswordAuthentication no\" >> /etc/ssh/sshd_config",
+        "root[optional]: echo \"KbdInteractiveAuthentication no\" >> /etc/ssh/sshd_config",
+        "root[optional]: sed 's@d/login@d/sshd@g' /etc/pam.d/login > /etc/pam.d/sshd",
+        "root[optional]: chmod 644 /etc/pam.d/sshd",
+        "root[optional]: echo \"UsePAM yes\" >> /etc/ssh/sshd_config",
+        "root: make install-sshd"
+    ],
+    "installed_programs": [
+        "scp",
+        "sftp",
+        "ssh",
+        "ssh-add",
+        "ssh-agent",
+        "ssh-copy-id",
+        "ssh-keygen",
+        "ssh-keyscan",
+        "sshd"
+    ],
+    "installed_directories": [
+        "/etc/ssh",
+        "/usr/share/doc/openssh-{version}",
+        "/var/lib/sshd"
+    ],
+    "_review": [
+        "'shadow' is mentioned in a remark about a optional dependency, not added: 'GDB-17.2 (for tests), Linux-PAM-1.7.2 (PAM configuration files from Shadow-4.20.2 are used to create openssh ones), Xorg Applications (or Xorg build environment, see Command Explanations), MIT Kerberos V5-1.22.2, libedit, LibreSSL Portable, OpenSC, and libsectok'",
+        "optional dependency 'Xorg build environment' is on ../x/xorg7.html, a page with several packages; recorded as 'xorg-env'",
+        "'xorg-env' is mentioned in a remark about a optional dependency, not added: 'GDB-17.2 (for tests), Linux-PAM-1.7.2 (PAM configuration files from Shadow-4.20.2 are used to create openssh ones), Xorg Applications (or Xorg build environment, see Command Explanations), MIT Kerberos V5-1.22.2, libedit, LibreSSL Portable, OpenSC, and libsectok'",
+        "optional dependency 'libedit' is not in the book (https://www.thrysoee.dk/editline/); recorded as 'libedit'",
+        "optional dependency 'LibreSSL Portable' is not in the book (https://www.libressl.org/); recorded as 'libressl-portable'",
+        "optional dependency 'OpenSC' is not in the book (https://github.com/OpenSC/OpenSC/wiki); recorded as 'opensc'",
+        "optional dependency 'libsectok' is not in the book (http://www.citi.umich.edu/projects/smartcard/sectok.html); recorded as 'libsectok'",
+        "test step 5 written from the text: 'To test the results, issue: make -j1 tests.'",
+        "step 11 tagged [optional] because of 'There are no required changes to any of these files. However, you may wish to view the /etc/ssh/ files and make any changes appropriate for the security of your system. One recommended change is that '",
+        "from the configuration section, not the installation: step 11; keep, tag or delete",
+        "steps 12-13 tagged [optional] because of 'If you want to be able to log in without typing in your password, first create ~/.ssh/id_rsa and ~/.ssh/id_rsa.pub with ssh-keygen and then copy ~/.ssh/id_rsa.pub to ~/.ssh/authorized_keys on the remo'",
+        "from the configuration section, not the installation: steps 12-13; keep, tag or delete",
+        "steps 14-15 tagged [optional] because of 'Once you've got passwordless logins working it's actually more secure than logging in with a password (as the private key is much longer than most people's passwords). If you would like to now disable'",
+        "from the configuration section, not the installation: steps 14-15; keep, tag or delete",
+        "steps 16-18 tagged [optional] because of 'If you added Linux-PAM support and you want ssh to use it then you will need to add a configuration file for sshd and enable use of LinuxPAM. Note, ssh only uses PAM to check passwords, if you've disa'",
+        "from the configuration section, not the installation: steps 16-18; keep, tag or delete",
+        "configuration has a note box: 'Changing the setting of ListenAddress in /etc/sshd/sshd_config is unsupported with the BLFS sshd systemd unit.'",
+        "from the configuration section, not the installation: step 19; keep, tag or delete",
+        "plain 'make' was changed to 'make -j{build_jobs}'"
+    ]
+}
