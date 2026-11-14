@@ -29,6 +29,7 @@
     "polkit": "security/polkit.json",
     "popt": "general-libraries/popt.json",
     "rsync": "networking-programs/rsync.json",
+    "rust": "programming/rust.json",
     "shadow": "security/shadow.json",
     "systemd": "system-utilities/systemd.json",
     "valgrind": "programming/valgrind.json",

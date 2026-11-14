@@ -1,0 +1,64 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://static.rust-lang.org/dist/rustc-{version}-src.tar.xz"
+            ],
+            "sums": {"md5sum": "c6fc3febcd3b1235cf4f00c3e05559b3"}
+        }
+    ],
+    "dl_size": 232.0,
+    "inst_size": 324.0,
+    "meta": {
+        "version": "1.97.1",
+        "dependencies": {
+            "required": [
+                "cmake",
+                "curl"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: mkdir -pv /opt/rustc-{version}",
+        "root: ln -svfn rustc-{version} /opt/rustc",
+        "user: cat << EOF > bootstrap.toml\n# See bootstrap.toml.example for more possible options,\n# and see src/bootstrap/defaults/bootstrap.dist.toml for a few options\n# automatically set when building from a release tarball\n# (unfortunately, we have to override many of them).\n\n# Tell x.py that the editors have reviewed the content of this file\n# and updated it to follow the major changes of the building system,\n# so x.py will not warn users to review that information.\nchange-id = 154587\n\n[llvm]\n# When using the system installed copy of LLVM, prefer the shared libraries\nlink-shared = true\n\n# If building the shipped LLVM source, only enable the x86 target\n# instead of all the targets supported by LLVM.\ntargets = \"X86\"\n\n[build]\ndescription = \"for BLFS 13.1\"\n\n# Omit the documentation to save time and space (the default is to build them).\ndocs = false\n\n# Only install these extended tools. Cargo, clippy, rustdoc, and rustfmt\n# are installed by a default rustup installation, and rust-src is needed\n# to build the Rust code in Linux kernel (in case you need such a kernel\n# feature).\ntools = [\"cargo\", \"clippy\", \"rustdoc\", \"rustfmt\", \"src\"]\n\n[install]\nprefix = \"/opt/rustc-{version}\"\ndocdir = \"share/doc/rustc-{version}\"\n\n[rust]\nchannel = \"stable\"\n\n# Enable the same optimizations as the official upstream build.\nlto = \"thin\"\ncodegen-units = 1\n\n# Don't build llvm-bitcode-linker which is only useful for the NVPTX\n# backend that we don't enable.\nllvm-bitcode-linker = false\n\n[target.x86_64-unknown-linux-gnu]\nllvm-config = \"/usr/bin/llvm-config\"\n\n[target.i686-unknown-linux-gnu]\nllvm-config = \"/usr/bin/llvm-config\"\nEOF",
+        "user: export LIBSSH2_SYS_USE_PKG_CONFIG=1",
+        "user: export LIBSQLITE3_SYS_USE_PKG_CONFIG=1",
+        "user: ./x.py build",
+        "user[test]: mkdir fake-git && ln -sv /usr/bin/false fake-git/git",
+        "user[test,may-fail]: PATH+=:$PWD/fake-git ./x.py test --no-fail-fast | tee rustc-testlog",
+        "root: ./x.py install",
+        "root: rm -fv /opt/rustc-{version}/share/doc/rustc-{version}/*.old",
+        "root: install -vm644 README.md /opt/rustc-{version}/share/doc/rustc-{version}",
+        "root: install -vdm755 /usr/share/zsh/site-functions",
+        "root: ln -sfv /opt/rustc/share/zsh/site-functions/_cargo /usr/share/zsh/site-functions",
+        "root: mv -v /etc/bash_completion.d/cargo /usr/share/bash-completion/completions",
+        "user: unset LIB{SSH2,SQLITE3}_SYS_USE_PKG_CONFIG",
+        "root: {config-file:etc/profile.d/rustc.sh}",
+        "user: source /etc/profile.d/rustc.sh",
+        "user: grep '^test result:' rustc-testlog | awk '{sum1 += $4; sum2 += $6} END { print sum1 \" passed; \" sum2 \" failed\" }'"
+    ],
+    "installed_programs": [
+        "cargo-clippy",
+        "cargo-fmt",
+        "cargo",
+        "clippy-driver",
+        "rust-gdb",
+        "rust-gdbgui",
+        "rust-lldb",
+        "rustc",
+        "rustdoc",
+        "rustfmt"
+    ],
+    "installed_libraries": [
+        "librustc_driver-<16-byte-hash>.so",
+        "libstd-<16-byte-hash>.so"
+    ],
+    "installed_directories": [
+        "/root/.cargo",
+        "/opt/rustc",
+        "/opt/rustc-{version}"
+    ]
+}
