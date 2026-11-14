@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://invisible-mirror.net/archives/lynx/tarballs/lynx{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "faedd64b8e3cb87ae41197340cc3016a"}
+        }
+    ],
+    "dl_size": 2.7,
+    "inst_size": 26.0,
+    "meta": {
+        "version": "2.9.3",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc/lynx --with-zlib --with-bzlib --with-ssl --with-screen=ncursesw --enable-ipv6 --enable-locale-charset --enable-nls --datadir=/usr/share/doc/lynx-{version}",
+        "user: make -j{build_jobs}",
+        "root: make install-full",
+        "root: chgrp -v -R root /usr/share/doc/lynx-{version}/lynx_doc",
+        "root: sed -e '/#LOCALE/     a LOCALE_CHARSET:TRUE' -i /etc/lynx/lynx.cfg",
+        "root: sed -e '/#DEFAULT_ED/ a DEFAULT_EDITOR:nano' -i /etc/lynx/lynx.cfg",
+        "root: sed -e '/#PERSIST/    a PERSISTENT_COOKIES:TRUE' -i /etc/lynx/lynx.cfg"
+    ],
+    "installed_programs": [
+        "lynx"
+    ],
+    "installed_directories": [
+        "/etc/lynx",
+        "/usr/share/doc/lynx-{version}"
+    ]
+}

@@ -1,4 +1,5 @@
 {
+    "brotli": "general-libraries/brotli.json",
     "cmake": "programming/cmake.json",
     "curl": "networking-libraries/curl.json",
     "docbook-xsl": "extensible-markup-language-xml/docbook-xsl.json",
@@ -21,6 +22,7 @@
     "libxslt": "general-libraries/libxslt.json",
     "linux-pam": "security/linux-pam.json",
     "llvm": "programming/llvm.json",
+    "lynx": "text-web-browsers/lynx.json",
     "make-ca": "security/make-ca.json",
     "nghttp2": "networking-libraries/nghttp2.json",
     "openssh": "security/openssh.json",
