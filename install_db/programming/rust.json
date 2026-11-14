@@ -37,7 +37,6 @@
         "root: mv -v /etc/bash_completion.d/cargo /usr/share/bash-completion/completions",
         "user: unset LIB{SSH2,SQLITE3}_SYS_USE_PKG_CONFIG",
         "root: {config-file:etc/profile.d/rustc.sh}",
-        "user: source /etc/profile.d/rustc.sh",
         "user: grep '^test result:' rustc-testlog | awk '{sum1 += $4; sum2 += $6} END { print sum1 \" passed; \" sum2 \" failed\" }'"
     ],
     "installed_programs": [
