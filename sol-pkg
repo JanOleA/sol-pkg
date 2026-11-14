@@ -53,6 +53,7 @@ def run(script: str, args: list[str]) -> None:
     """Replace this process with the script, so its exit status, Ctrl-C and
     the runner's lock behave exactly as when it is run directly."""
     path = str(HERE / script)
+    os.environ["SOL_PKG"] = "1"  # the scripts then suggest sol-pkg commands in their messages
     os.execv(sys.executable, [sys.executable, path, *args])
 
 

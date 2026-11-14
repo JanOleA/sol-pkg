@@ -12,12 +12,22 @@ Usage:
     generate_index.py --check   exit 1 if index.json is out of date (writes nothing)
 """
 import json
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DB_ROOT = ROOT / "install_db"
 INDEX_PATH = DB_ROOT / "index.json"
+
+# sol-pkg sets this when it starts one of the scripts, so messages can suggest
+# sol-pkg commands instead of the script names.
+VIA_SOL_PKG = os.environ.get("SOL_PKG") == "1"
+
+
+def how_to_run(sol_pkg: str, direct: str) -> str:
+    """The command to suggest in a message: the sol-pkg form when run through sol-pkg."""
+    return sol_pkg if VIA_SOL_PKG else direct
 
 
 def package_files_dir(package_json: Path) -> Path:
@@ -80,7 +90,7 @@ def main() -> int:
         for name in sorted(set(old) & set(index)):
             if old[name] != index[name]:
                 print(f"~ {name}: {old[name]} -> {index[name]}")
-        print("index.json is out of date; run generate_index.py")
+        print(f"index.json is out of date; run {how_to_run('sol-pkg index', 'generate_index.py')}")
         return 1
 
     if old_text != new_text:

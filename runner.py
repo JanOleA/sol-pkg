@@ -73,6 +73,7 @@ from validate_db import (
     CONFIG_FILE_RE,
     DB_ROOT,
     download_filename,
+    how_to_run,
     ROOT,
     package_files_dir,
     parse_config_file_args,
@@ -530,7 +531,8 @@ def main() -> int:
         return 0
 
     if os.geteuid() != 0:
-        raise RunnerError("must run as root (use --dry-run to just list the steps)")
+        raise RunnerError(f"must run as root (use {how_to_run(f'sol-pkg steps {name}', '--dry-run')} "
+                          "to just list the steps)")
     if not installed_db.INSTALLED_PATH.exists():
         raise RunnerError(f"{installed_db.INSTALLED_PATH} does not exist. Move the existing database "
                           "there (see README.md), or create an empty one:\n"
@@ -628,7 +630,9 @@ def main() -> int:
             print(f"\n!! step {step.idx} failed with exit status {status}", file=sys.stderr)
             print(f"   log:    {log_path}", file=sys.stderr)
             print(f"   source: {src_dir}", file=sys.stderr)
-            print(f"   fix the problem, then: {Path(sys.argv[0]).name} {name} --resume", file=sys.stderr)
+            print(f"   fix the problem, then: "
+                  f"{how_to_run(f'sol-pkg install {name} --resume', f'runner.py {name} --resume')}",
+                  file=sys.stderr)
             return 1
 
     save_progress(len(selected))  # a --resume from here only redoes the bookkeeping below

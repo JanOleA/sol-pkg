@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from generate_index import build_index, package_files_dir
+from generate_index import build_index, how_to_run, package_files_dir
 
 ROOT = Path(__file__).resolve().parent
 DB_ROOT = ROOT / "install_db"
@@ -334,7 +334,8 @@ def validate_item(name: str, path: Path, known_packages: set[str],
         if k == "config_files":
             hint = f" (put each file in {path.stem}/ next to {path.name}, e.g. {path.stem}/etc/foo.conf)"
         if k == "_review":
-            hint = " (left by blfs_import.py: go through the notes, then delete the key)"
+            hint = (f" (left by {how_to_run('sol-pkg import', 'blfs_import.py')}: "
+                    "go through the notes, then delete the key)")
         if k == "optional_installation":
             hint = " (move these steps into 'installation' with an [optional] tag, e.g. 'user[optional]: ...')"
         errors.append(f"[{name}] unknown key '{k}'{hint}")
@@ -561,7 +562,7 @@ def main() -> int:
     on_disk, dup_errors = build_index(DB_ROOT)
     errors.extend(f"[index] {e}" for e in dup_errors)
     for pkg in sorted(set(on_disk) - set(index)):
-        errors.append(f"[index] {on_disk[pkg]} is not in index.json; run generate_index.py")
+        errors.append(f"[index] {on_disk[pkg]} is not in index.json; run {how_to_run('sol-pkg index', 'generate_index.py')}")
 
     known_packages = set(index) | load_installed_names(errors)
 
