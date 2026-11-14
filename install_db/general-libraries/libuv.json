@@ -1,0 +1,37 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://dist.libuv.org/dist/v{version}/libuv-v{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "db711bbe3822dd4fe51fad0cd78baa57"}
+        }
+    ],
+    "dl_size": 1.3,
+    "inst_size": 33.0,
+    "meta": {
+        "version": "1.52.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "sphinx"
+            ]
+        }
+    },
+    "installation": [
+        "user: sh autogen.sh",
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "user[optional]: make man -C docs",
+        "user[test]: make check",
+        "root: make install",
+        "root[optional]: install -Dm644 docs/build/man/libuv.1 /usr/share/man/man1"
+    ],
+    "installed_libraries": [
+        "libuv.so"
+    ],
+    "installed_directories": [
+        "/usr/include/uv"
+    ]
+}

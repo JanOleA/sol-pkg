@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/libarchive/libarchive/releases/download/v{version}/libarchive-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "535e3afec5f61d493f0b1b9e8bcf7539"}
+        }
+    ],
+    "dl_size": 6.4,
+    "inst_size": 91.0,
+    "meta": {
+        "version": "3.8.9",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "libxml2",
+                "lzo",
+                "nettle"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install",
+        "root: ln -sfv bsdunzip /usr/bin/unzip"
+    ],
+    "installed_programs": [
+        "bsdcat",
+        "bsdcpio",
+        "bsdtar",
+        "bsdunzip",
+        "unzip"
+    ],
+    "installed_libraries": [
+        "libarchive.so"
+    ]
+}

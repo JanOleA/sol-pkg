@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.libssh2.org/download/libssh2-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "38857d10b5c5deb198d6989dacace2e6"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/libssh2-{version}-security_fixes-1.patch"
+            ],
+            "sums": {"md5sum": "523ce01f0c109b5e7e1db49f9d0bde07"}
+        }
+    ],
+    "dl_size": 1.0,
+    "inst_size": 15.0,
+    "meta": {
+        "version": "1.11.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "cmake",
+                "libgcrypt",
+                "openssh",
+                "docker"
+            ]
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../libssh2-{version}-security_fixes-1.patch",
+        "user: ./configure --prefix=/usr --disable-docker-tests --disable-static",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libssh2.so"
+    ]
+}

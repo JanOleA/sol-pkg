@@ -1,0 +1,54 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://cmake.org/files/v4.4/cmake-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "6911f0379d901db23619413f092b99ef"}
+        }
+    ],
+    "dl_size": 13.0,
+    "inst_size": 2355.2,
+    "meta": {
+        "version": "4.4.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "curl",
+                "libarchive",
+                "libuv",
+                "nghttp2"
+            ],
+            "optional": [
+                "gcc",
+                "git",
+                "mercurial",
+                "openjdk",
+                "qt6",
+                "sphinx",
+                "subversion",
+                "cppdap",
+                "jsoncpp",
+                "rhash"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -i '/\"lib64\"/s/64//' Modules/GNUInstallDirs.cmake",
+        "user: ./bootstrap --prefix=/usr --system-libs --mandir=/share/man --no-system-jsoncpp --no-system-cppdap --no-system-librhash --docdir=/share/doc/cmake-{version}",
+        "user: make -j{build_jobs}",
+        "user[test,may-fail]: bin/ctest -j$(nproc)",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "ccmake",
+        "cmake",
+        "cmake-gui",
+        "cpack",
+        "ctest"
+    ],
+    "installed_directories": [
+        "/usr/share/cmake-4.4",
+        "/usr/share/doc/cmake-{version}"
+    ]
+}
