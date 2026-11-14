@@ -1,0 +1,95 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/glib/2.88/glib-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "b61c04cfbf55b0d24fbe64e4ac9e9d56"}
+        },
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gobject-introspection/1.86/gobject-introspection-1.86.0.tar.xz"
+            ],
+            "sums": {"md5sum": "fa0f2ae76868bf35ff725f940d75ec16"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/glib-skip_warnings-1.patch"
+            ],
+            "sums": {"md5sum": "729287ad0c60b5b2d6ca9ec4a19d8cec"}
+        }
+    ],
+    "dl_size": 5.6,
+    "inst_size": 430.0,
+    "meta": {
+        "version": "2.88.3",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "docutils",
+                "libxslt",
+                "shared-mime-info",
+                "desktop-file-utils"
+            ],
+            "optional": [
+                "cairo",
+                "dbus",
+                "fuse",
+                "bindfs",
+                "gdb",
+                "gjs",
+                "gtk-doc",
+                "docbook",
+                "docbook-xsl",
+                "gi-docgen",
+                "glib-networking",
+                "Mako",
+                "markdown",
+                "sysprof"
+            ],
+            "runtime": [
+                "shared-mime-info",
+                "desktop-file-utils"
+            ]
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../glib-skip_warnings-1.patch",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D introspection=disabled -D glib_debug=disabled -D man-pages=enabled -D sysprof=disabled",
+        "user: ninja",
+        "root: ninja install",
+        "user: tar xf ../../gobject-introspection-1.86.0.tar.xz",
+        "user: meson setup gobject-introspection-1.86.0 gi-build --prefix=/usr --buildtype=release",
+        "user: ninja -C gi-build",
+        "user[test,may-fail]: ninja -C gi-build test",
+        "root: ninja -C gi-build install",
+        "user: meson configure -D introspection=enabled",
+        "user: ninja",
+        "user[optional]: sed \"/docs_dir =/s|$| / 'glib-' + meson.project_version()|\" -i ../docs/reference/meson.build",
+        "user[optional]: meson configure -D documentation=true",
+        "user[optional]: ninja",
+        "user[test,may-fail]: LC_ALL=C ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "g-ir-annotation-tool",
+        "g-ir-compiler",
+        "g-ir-doc-tool",
+        "g-ir-generate",
+        "g-ir-inspect",
+        "g-ir-scanner"
+    ],
+    "installed_libraries": [
+        "libgirepository-1.0.so",
+        "_giscanner.cpython-314-<arch>-linux-gnu.so"
+    ],
+    "installed_directories": [
+        "/usr/include/gobject-introspection-1.0",
+        "/usr/lib/girepository-1.0",
+        "/usr/lib/gobject-introspection",
+        "/usr/share/gir-1.0",
+        "/usr/share/gobject-introspection-1.0"
+    ]
+}

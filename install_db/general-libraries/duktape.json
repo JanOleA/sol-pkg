@@ -1,0 +1,29 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://duktape.org/duktape-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "b3200b02ab80125b694bae887d7c1ca6"}
+        }
+    ],
+    "dl_size": 1.0,
+    "inst_size": 25.0,
+    "meta": {
+        "version": "2.7.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: sed -i 's/-Os/-O2/' Makefile.sharedlibrary",
+        "user: make -f Makefile.sharedlibrary INSTALL_PREFIX=/usr",
+        "root: make -f Makefile.sharedlibrary INSTALL_PREFIX=/usr install"
+    ],
+    "installed_libraries": [
+        "libduktape.so",
+        "libduktaped.so"
+    ]
+}

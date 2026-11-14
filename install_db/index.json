@@ -1,7 +1,10 @@
 {
     "curl": "networking-libraries/curl.json",
+    "docbook-xsl": "extensible-markup-language-xml/docbook-xsl.json",
+    "duktape": "general-libraries/duktape.json",
     "gdb": "programming/gdb.json",
     "git": "programming/git.json",
+    "glib2": "general-libraries/glib2.json",
     "hwdata": "hardware/misc/hwdata.json",
     "icu": "general-libraries/icu.json",
     "iw": "networking-programs/iw.json",
@@ -11,6 +14,7 @@
     "libtasn1": "general-libraries/libtasn1.json",
     "libunistring": "general-libraries/libunistring.json",
     "libxml2": "general-libraries/libxml2.json",
+    "libxslt": "general-libraries/libxslt.json",
     "linux-pam": "security/linux-pam.json",
     "make-ca": "security/make-ca.json",
     "nghttp2": "networking-libraries/nghttp2.json",
