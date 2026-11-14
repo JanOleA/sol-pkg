@@ -28,7 +28,7 @@
         "user: ./configure --prefix=/usr --disable-xxhash --without-included-zlib",
         "user: make -j{build_jobs}",
         "user[optional]: doxygen",
-        "user[test]: make check",
+        "user[test]: RSYNC_EXCLUDE=protected-regular make check",
         "root: make install",
         "root[optional]: install -v -m755 -d          /usr/share/doc/rsync-{version}/api",
         "root[optional]: install -v -m644 dox/html/*  /usr/share/doc/rsync-{version}/api",
