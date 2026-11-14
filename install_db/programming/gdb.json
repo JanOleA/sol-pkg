@@ -35,7 +35,6 @@
         "user: ../configure --prefix=/usr --with-system-readline --with-system-zlib --with-python=/usr/bin/python3",
         "user: make -j{build_jobs}",
         "user[optional]: make -C gdb/doc doxy",
-        "user[test]: pushd gdb/testsuite",
         "root: make -C gdb install",
         "root: make -C gdbserver install",
         "root[optional]: install -d /usr/share/doc/gdb-{version}",
