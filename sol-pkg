@@ -15,6 +15,9 @@ Installed packages (installed_db.py):
   info PKG...                 details of installed packages
   files PKG                   the files PKG installed
   owner PATH...               which package installed PATH
+  available [PATTERN...]      packages in install_db that are not installed, with
+                              their missing required dependencies
+  available --ready           ... only those whose required dependencies are installed
   add PKG[=VERSION]...        record packages installed by hand
 
 Package database:
@@ -43,6 +46,7 @@ COMMANDS = {
     "list":     ("installed_db.py", ["list"]),
     "info":     ("installed_db.py", ["info"]),
     "files":    ("installed_db.py", ["files"]),
+    "available": ("installed_db.py", ["available"]),
     "owner":    ("installed_db.py", ["owner"]),
     "add":      ("installed_db.py", ["add"]),
     "validate": ("validate_db.py", []),

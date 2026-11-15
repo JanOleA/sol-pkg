@@ -29,6 +29,11 @@ Usage:
     installed_db.py info PKG...        details of installed packages (exit 1 if
                                        one is not installed)
     installed_db.py files PKG          the package's file list
+    installed_db.py available [PATTERN...] [--ready]
+                                       packages in install_db that are not
+                                       installed, with their missing required
+                                       dependencies; --ready: only those with
+                                       none missing
 
 LFS_INSTALLER_STATE=DIR uses DIR instead of /var/lib/lfs-installer, e.g. to
 look at an LFS system from the host: /mnt/lfs/var/lib/lfs-installer.
@@ -328,6 +333,35 @@ def cmd_info(names: list[str]) -> int:
     return status
 
 
+def cmd_available(args: list[str]) -> int:
+    ready_only = "--ready" in args
+    patterns = [a for a in args if a != "--ready"]
+    db = _require_db()
+    if db is None:
+        return 1
+    installed = set(db["installed_packages"])
+    index = load_json(INDEX_PATH)
+    rows = []
+    for name, rel in sorted(index.items()):
+        if name in installed or not _matches(name, patterns):
+            continue
+        meta = load_json(DB_ROOT / rel)["meta"]
+        missing = [d for d in meta["dependencies"].get("required", []) if d not in installed]
+        if ready_only and missing:
+            continue
+        rows.append((name, meta["version"], rel.split("/")[0], ", ".join(missing) or "-"))
+    if not rows:
+        print("no matching packages" if (patterns or ready_only) else "everything in install_db is installed")
+        return 1
+    head = ("NAME", "VERSION", "CATEGORY", "MISSING REQUIRED DEPENDENCIES")
+    widths = [max(len(r[i]) for r in rows + [head]) for i in range(3)]
+    for r in [head] + rows:
+        print(f"{r[0]:<{widths[0]}}  {r[1]:<{widths[1]}}  {r[2]:<{widths[2]}}  {r[3]}")
+    ready = sum(r[3] == "-" for r in rows)
+    print(f"\n{len(rows)} not installed" + ("" if ready_only else f", {ready} with all required dependencies installed"))
+    return 0
+
+
 def cmd_files(name: str) -> int:
     path = list_path(name)
     if not path.exists():
@@ -346,6 +380,8 @@ def main(argv: list[str]) -> int:
         return cmd_list(argv[1:])
     if len(argv) >= 2 and argv[0] == "info":
         return cmd_info(argv[1:])
+    if argv and argv[0] == "available":
+        return cmd_available(argv[1:])
     if len(argv) == 2 and argv[0] == "files":
         return cmd_files(argv[1])
     print(__doc__)

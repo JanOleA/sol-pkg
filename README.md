@@ -71,6 +71,9 @@ sol-pkg list --outdated                  ... whose version differs from install_
 sol-pkg info zsh wget                    version, dependencies, install date, options, build time
 sol-pkg files zsh                        the files zsh installed
 sol-pkg owner /usr/bin/zsh               which package installed a file
+sol-pkg available                        packages in install_db not installed yet, with
+                                         their missing required dependencies
+sol-pkg available --ready                ... only those that can be built now
 sol-pkg add pip=25.2                     record a package installed by hand
 
 sol-pkg sync                             git pull --ff-only in this directory
