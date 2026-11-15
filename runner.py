@@ -40,6 +40,7 @@ How steps run:
       test       skipped with --skip-tests
       may-fail   a failure is reported, but the install continues
       if:PKG     run only if PKG is in /var/lib/lfs-installer/installed.json
+      if-not:PKG run only if PKG is not in it
     A step runs only if all of its tags allow it.
   * {config-file:SRC[,DEST[,MODE]]} steps are done by the runner itself: it
     copies SRC from the package's files directory (security/linux-pam/ for
@@ -74,6 +75,7 @@ import installed_db
 from validate_db import (
     CONFIG_FILE_RE,
     DB_ROOT,
+    conditional_tag,
     download_filename,
     how_to_run,
     ROOT,
@@ -330,8 +332,11 @@ def skip_reason(step: Step, optional: bool, skip_tests: bool, installed: set[str
     if "test" in step.tags and skip_tests:
         return "test"
     for tag in step.tags:
-        if tag.startswith("if:") and tag[3:] not in installed:
-            return f"{tag[3:]} not installed"
+        cond = conditional_tag(tag)
+        if cond and cond[0] and cond[1] not in installed:
+            return f"{cond[1]} not installed"
+        if cond and not cond[0] and cond[1] in installed:
+            return f"{cond[1]} installed"
     return None
 
 

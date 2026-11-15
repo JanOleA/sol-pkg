@@ -20,7 +20,8 @@
         }
     },
     "installation": [
-        "user: ./configure --prefix=/usr --infodir=/usr/share/info --mandir=/usr/share/man --disable-pam --enable-socket-dir=/run/screen --with-pty-group=5 --with-system_screenrc=/etc/screenrc",
+        "user[if-not:linux-pam]: EXTRA_CONFIG=--disable-pam",
+        "user: ./configure --prefix=/usr --infodir=/usr/share/info --mandir=/usr/share/man --enable-socket-dir=/run/screen --with-pty-group=5 --with-system_screenrc=/etc/screenrc $EXTRA_CONFIG",
         "user: sed -i -e \"s%/usr/local/etc/screenrc%/etc/screenrc%\" {etc,doc}/*",
         "user: make -j{build_jobs}",
         "root: make install",

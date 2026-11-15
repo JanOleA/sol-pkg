@@ -1,0 +1,40 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://kernel.org/pub/linux/utils/usb/usbutils/usbutils-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "67a8eb4782540058d0648f83ecabdf6c"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 1.9,
+    "meta": {
+        "version": "019",
+        "dependencies": {
+            "required": [
+                "libusb"
+            ],
+            "recommended": [
+                "hwdata"
+            ],
+            "optional": [],
+            "runtime": [
+                "hwdata"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "lsusb",
+        "lsusb.py",
+        "usb-devices",
+        "usbhid-dump"
+    ]
+}

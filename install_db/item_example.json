@@ -41,6 +41,7 @@
         "user[optional]: make pdf",
         "root: make install",
         "root[optional]: tar -C /usr/share/doc/example-{version} -xf ../example-{version}-docs.tar.xz",
+        "root[if-not:bash]: echo 'no bash completion installed'",
         "root[if:bash]: install -vm644 contrib/example.bash /usr/share/bash-completion/completions/example",
         "root[may-fail]: example --selftest"
     ],

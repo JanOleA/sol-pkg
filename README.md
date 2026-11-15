@@ -106,7 +106,7 @@ is the last part of the URL (without any `?query`); all mirrors of one download
 must have the same file name. Use `md5sum` (what BLFS lists) or `sha256sum`.
 
 **Package names** are the file names: `shells/zsh.json` is `zsh`. Dependencies and
-`if:` tags use these names.
+`if:`/`if-not:` tags use these names.
 
 ## Steps
 
@@ -142,9 +142,16 @@ Each step is one string, `role[tags]: command`:
 | `test` | skipped with `--skip-tests` |
 | `may-fail` | if it fails, the install continues and the failure is recorded |
 | `if:PKG` | runs only if PKG is in `installed.json` |
+| `if-not:PKG` | runs only if PKG is not in `installed.json` |
 
 Tags combine, e.g. `user[test,may-fail]: make check`. A step runs only if
-all of its tags allow it.
+all of its tags allow it, so `[if:doxygen,if:graphviz]` needs both packages.
+`if:` and `if-not:` together choose between two versions of a step:
+
+```
+"user[if:doxygen]: ./configure --prefix=/usr --enable-docs",
+"user[if-not:doxygen]: ./configure --prefix=/usr --disable-docs",
+```
 
 ### Placeholders
 
@@ -220,7 +227,7 @@ are in `/blfs_sources`, unpacks the source and runs the steps.
 
 `installed_db.py add` records packages you installed some other way, e.g. by
 following the book by hand. They get no file list, but they count as installed
-for `if:` tags and dependencies:
+for `if:`/`if-not:` tags and dependencies:
 
 ```
 python3 installed_db.py add wget                     # in install_db: meta and version from there

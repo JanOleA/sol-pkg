@@ -1,0 +1,27 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.com/OldManProgrammer/unix-tree/-/archive/{version}/unix-tree-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "1f87820af612c03bfcc0fe7800ce0c71"}
+        }
+    ],
+    "dl_size": 0.06,
+    "inst_size": 0.8,
+    "meta": {
+        "version": "2.3.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: make -j{build_jobs}",
+        "root: make PREFIX=/usr MANDIR=/usr/share/man install"
+    ],
+    "installed_programs": [
+        "tree"
+    ]
+}

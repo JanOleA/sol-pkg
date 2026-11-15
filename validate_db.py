@@ -63,7 +63,8 @@ CHECKSUM_KEYS = ("md5sum", "sha256sum")
 # role[tag,tag]: command   (tags optional; DOTALL: a command may span several lines, e.g. a heredoc)
 STEP_RE = re.compile(r"^(user|root)(?:\[([^\]]*)\])?:\s*(.*)$", re.IGNORECASE | re.DOTALL)
 # optional: only with --optional; test: skipped with --skip-tests; may-fail: failure is
-# logged but the install continues; if:PKG (not listed here): only when PKG is installed
+# logged but the install continues; if:PKG / if-not:PKG (not listed here): only when
+# PKG is / is not installed
 KNOWN_TAGS = {"optional", "test", "may-fail"}
 TRAILING_AND_RE = re.compile(r"\s&&\s*$")
 # (?<!\$) so shell variables like ${foo} are not mistaken for placeholders
@@ -217,6 +218,15 @@ def parse_step(cmd: str) -> tuple[str, list[str], str] | None:
     return m.group(1).lower(), tags, m.group(3)
 
 
+def conditional_tag(tag: str) -> tuple[bool, str] | None:
+    """'if:PKG' -> (True, PKG), 'if-not:PKG' -> (False, PKG), anything else -> None."""
+    if tag.startswith("if:"):
+        return True, tag[3:]
+    if tag.startswith("if-not:"):
+        return False, tag[7:]
+    return None
+
+
 def _check_tags(where: str, tags: list[str], is_config_file: bool, known_packages: set[str],
                 errors: list[str], warnings: list[str]) -> None:
     seen = set()
@@ -224,14 +234,18 @@ def _check_tags(where: str, tags: list[str], is_config_file: bool, known_package
         if tag in seen:
             errors.append(f"{where}: tag '{tag}' is listed twice")
         seen.add(tag)
-        if tag.startswith("if:"):
-            pkg = tag[3:]
+        cond = conditional_tag(tag)
+        if cond:
+            pkg = cond[1]
             if not PACKAGE_NAME_RE.match(pkg):
                 errors.append(f"{where}: '{tag}' does not name a valid package")
             elif pkg not in known_packages:
                 warnings.append(f"{where}: '{tag}' refers to a package not in the database or installed packages")
         elif tag not in KNOWN_TAGS:
-            errors.append(f"{where}: unknown tag '{tag}' (allowed: {', '.join(sorted(KNOWN_TAGS))}, if:PACKAGE)")
+            errors.append(f"{where}: unknown tag '{tag}' (allowed: {', '.join(sorted(KNOWN_TAGS))}, if:PACKAGE, if-not:PACKAGE)")
+    for tag in seen:
+        if tag.startswith("if:") and f"if-not:{tag[3:]}" in seen:
+            errors.append(f"{where}: '{tag}' and 'if-not:{tag[3:]}' together: the step can never run")
     if is_config_file and "may-fail" in seen:
         errors.append(f"{where}: 'may-fail' makes no sense on a {{config-file:...}} step")
 
@@ -457,7 +471,7 @@ def validate_item(name: str, path: Path, known_packages: set[str],
         for cmd in data.get("installation", []) if isinstance(data.get("installation"), list) else []:
             step = parse_step(cmd) if isinstance(cmd, str) else None
             for tag in step[1] if step else []:
-                tag = "if" if tag.startswith("if:") else tag
+                tag = tag.split(":")[0]  # if:PKG -> if, if-not:PKG -> if-not
                 tagged[tag] = tagged.get(tag, 0) + 1
         tag_info = "".join(f", {t}={n}" for t, n in sorted(tagged.items()))
         sources = len(data["download"]) if isinstance(data.get("download"), list) else 0
