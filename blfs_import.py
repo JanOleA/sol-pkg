@@ -249,6 +249,42 @@ def split_commands(text: str) -> list[str] | None:
     return cmds
 
 
+DIR_STACK_RE = re.compile(r"^(pushd|popd)\b")
+
+
+def parallel_make(cmd: str) -> str:
+    return "make -j{build_jobs}" if cmd.strip() == "make" else cmd
+
+
+def group_dir_stack(cmds: list[str]) -> tuple[list[str], bool]:
+    """Join each `pushd ...` through its matching `popd` into one multi-line command:
+    every step is a new bash, which keeps the current directory but not pushd's
+    directory stack, so a popd in a later step would fail. Returns (commands,
+    whether a pushd or popd had no partner in this block)."""
+    out, group, depth, unmatched = [], [], 0, False
+    for c in cmds:
+        m = DIR_STACK_RE.match(c)
+        if m and m.group(1) == "pushd":
+            depth += 1
+        elif m and m.group(1) == "popd":
+            if depth == 0:
+                unmatched = True
+                out.append(c)
+                continue
+            depth -= 1
+        if depth or group:
+            group.append(parallel_make(c))
+            if depth == 0:
+                out.append("\n".join(group))
+                group = []
+        else:
+            out.append(c)
+    if group:  # a pushd without popd: keep its commands as separate steps
+        unmatched = True
+        out.extend(group)
+    return out, unmatched
+
+
 def extract_config_files(text: str) -> list[tuple[str, str]]:
     """Split a block into ('cmd', text) and ('file', '/abs/path\\0content') parts,
     pulling out `cat > /abs/path << "EOF" ... EOF` heredocs."""
@@ -542,6 +578,12 @@ class Converter:
                 if cmds is None:
                     cmds = [content.strip("\n")]
                     self.note(f"step {len(steps)} is kept as one multi-line block: check it")
+                else:
+                    cmds, unmatched = group_dir_stack(cmds)
+                    if unmatched:
+                        self.note(f"{step_range(len(steps), len(steps) + len(cmds) - 1)}: a pushd or popd has no "
+                                  "partner in the same block; the directory stack is not kept between steps, "
+                                  "so use cd instead")
                 for c in cmds:
                     steps.append(self._step(role, tags, c))
             if tags:
@@ -553,8 +595,7 @@ class Converter:
 
     @staticmethod
     def _step(role: str, tags: list[str], cmd: str) -> str:
-        if cmd.strip() == "make":
-            cmd = "make -j{build_jobs}"
+        cmd = parallel_make(cmd)
         return f"{role}[{','.join(tags)}]: {cmd}" if tags else f"{role}: {cmd}"
 
     # -- contents

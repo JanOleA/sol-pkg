@@ -242,7 +242,9 @@ python3 blfs_import.py linux-pam --diff --force  # compare with the package in i
 It takes from the page:
 - the downloads, sizes, version, dependencies (including which are runtime-only)
   and Contents;
-- one step per command, splitting `a &&` chains;
+- one step per command, splitting `a &&` chains, but keeping each
+  `pushd … popd` together in one step (the directory stack isn't kept between
+  steps);
 - test commands from text like "To test the results, issue: make check";
 - `cat > /etc/... << "EOF"` heredocs as config files;
 - the configuration section's commands too, since many are needed.
