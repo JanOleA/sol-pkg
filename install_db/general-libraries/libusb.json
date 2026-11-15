@@ -25,7 +25,7 @@
         "user: ./configure --prefix=/usr --disable-static $EXTRA_CONFIG",
         "user: make -j{build_jobs}",
         "user[optional,if:doxygen]: pushd doc\ndoxygen -u doxygen.cfg\nmake docs\npopd",
-        "user[test]: make check",
+        "user[test,if:umockdev]: make check",
         "root: make install",
         "root[optional,if:doxygen]: install -v -d -m755 /usr/share/doc/libusb-{version}/apidocs",
         "root[optional,if:doxygen]: install -v -m644    doc/api-1.0/* /usr/share/doc/libusb-{version}/apidocs"
@@ -36,12 +36,5 @@
     "installed_directories": [
         "/usr/include/libusb-1.0",
         "/usr/share/doc/libusb-{version}"
-    ],
-    "_review": [
-        "steps 2-5 tagged [optional] because of 'If Doxygen is installed and you wish to build the API documentation, issue the following commands:'",
-        "test step 6 written from the text: 'If you wish to run the tests, ensure that you have the umockdev-0.19.8 package installed and then add the --enable-tests-build switch to configure. After doing this, issue make check to run the tests.'",
-        "steps 8-9 tagged [optional] because of 'If you built the API documentation, install it using the following commands as the root user:'",
-        "the book has a kernel configuration section; check your kernel and add a note: 'Configuring Libusb To access raw USB devices (those not treated as a disk by the mass-storage driver), appropriate support must be available in the kernel. Check your kernel configuration: Device Drivers ---> [*] USB support ---> [USB_SUPPORT] <*/M> Support for Host-side USB [USB] [*] PCI based USB '",
-        "plain 'make' was changed to 'make -j{build_jobs}'"
     ]
 }
