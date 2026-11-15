@@ -73,6 +73,7 @@ sol-pkg files zsh                        the files zsh installed
 sol-pkg owner /usr/bin/zsh               which package installed a file
 sol-pkg add pip=25.2                     record a package installed by hand
 
+sol-pkg sync                             git pull --ff-only in this directory
 sol-pkg validate                         validate_db.py
 sol-pkg index                            generate_index.py
 sol-pkg import wget                      blfs_import.py

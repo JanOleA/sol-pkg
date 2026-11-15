@@ -18,6 +18,7 @@ Installed packages (installed_db.py):
   add PKG[=VERSION]...        record packages installed by hand
 
 Package database:
+  sync [GIT OPTIONS]          update this tool and its database: git pull --ff-only
   validate [-v] [--strict]    check install_db (validate_db.py)
   index [--check]             rebuild install_db/index.json (generate_index.py)
   import PAGE... [OPTIONS]    draft packages from the BLFS book (blfs_import.py)
@@ -28,6 +29,7 @@ This file may be symlinked anywhere, e.g. ln -s $PWD/sol-pkg /usr/local/bin/
 """
 import ast
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -69,6 +71,14 @@ def main(argv: list[str]) -> int:
         else:
             print(__doc__.rstrip())
         return 0
+    if cmd == "sync":
+        git = shutil.which("git")
+        if git is None:
+            print("sol-pkg: git is not installed", file=sys.stderr)
+            return 1
+        # --ff-only: if local commits and upstream have diverged, stop and say so
+        # rather than making a merge commit
+        os.execv(git, [git, "-C", str(HERE), "pull", "--ff-only", *args])
     if cmd not in COMMANDS:
         print(f"sol-pkg: unknown command '{cmd}' (sol-pkg --help lists them)", file=sys.stderr)
         return 2

@@ -1,0 +1,29 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/NixOS/patchelf/releases/download/{version}/patchelf-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "508702ca6e4ee4638fe4e6dcf8885c95"}
+        }
+    ],
+    "dl_size": 0.5,
+    "inst_size": 27.0,
+    "meta": {
+        "version": "0.19.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --docdir=/usr/share/doc/patchelf-{version}",
+        "user: make -j{build_jobs}",
+        "user[test]: LC_ALL=C make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "patchelf"
+    ]
+}
