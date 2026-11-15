@@ -5,7 +5,7 @@ Usage: sol-pkg COMMAND [ARGS...]
 
 Installing (runner.py; run as root):
   install PKG [OPTIONS]       build and install PKG; OPTIONS: --optional, --skip-tests,
-                              --resume, --keep, --no-download, --insecure-tls, --user NAME
+                              --resume, --step, --keep, --no-download, --insecure-tls, --user NAME
   steps PKG [OPTIONS]         show which steps would run and which sources are present
   download PKG [--optional]   only download PKG's sources (no root needed)
 

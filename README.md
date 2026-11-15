@@ -178,6 +178,7 @@ python3 runner.py zsh --dry-run          # show which steps run, with placeholde
 python3 runner.py zsh                    # as root
 python3 runner.py zsh --skip-tests --keep
 python3 runner.py zsh --resume           # after fixing a failed step
+python3 runner.py zsh --step             # ask before every step: run, skip, run the rest, or stop
 python3 runner.py zsh --download-only    # just fetch the sources (no root needed)
 ```
 
@@ -197,6 +198,10 @@ are in `/blfs_sources`, unpacks the source and runs the steps.
   step in the JSON, then `--resume` continues from that step with the original
   choice of `--optional`/`--skip-tests`. Editing steps is fine; adding or
   removing steps means starting over.
+- **With `--step`,** the runner shows each step and asks before running it.
+  Skipped steps are listed at the end and recorded with the install (`skipped`
+  in `installed.json`). Stopping saves the position: `--resume` starts at that
+  step, and asks again only if you pass `--step` again.
 - **After the last step,** the runner:
   - writes `/var/lib/lfs-installer/files/<pkg>.list`: every file or symlink whose ctime changed
     during the build. It skips `/proc`, `/sys`, `/dev`, `/run`, `/tmp`, `/var/tmp`,

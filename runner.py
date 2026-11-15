@@ -2,13 +2,15 @@
 """Run the installation steps of one package from install_db/.
 
 Usage:
-    runner.py PACKAGE [--optional] [--skip-tests] [--resume] [--keep] [--dry-run] [--user NAME]
-                      [--download-only | --no-download] [--insecure-tls]
+    runner.py PACKAGE [--optional] [--skip-tests] [--resume] [--step] [--keep] [--dry-run]
+                      [--user NAME] [--download-only | --no-download] [--insecure-tls]
 
     --optional   also run steps tagged [optional]
     --skip-tests skip steps tagged [test]
     --resume     continue from the step that failed last time (uses the step
                  selection of the original run)
+    --step       ask before every step: run it, skip it, run the rest without
+                 asking, or stop (continue later with --resume)
     --keep       keep the unpacked source tree after a successful install
     --dry-run    print the steps (with placeholders filled in) and exit
     --user NAME  unprivileged user for 'user:' steps (default: builder)
@@ -387,6 +389,28 @@ def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
         return proc.wait()
 
 
+STEP_PROMPT = "   run this step? [Y]es / [s]kip / run the [r]est without asking / [q]uit: "
+
+
+def ask_step() -> str:
+    """For --step: 'run', 'skip', 'rest' or 'quit'. Ctrl-C or Ctrl-D also quit."""
+    while True:
+        try:
+            answer = input(STEP_PROMPT).strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return "quit"
+        if answer in ("", "y", "yes"):
+            return "run"
+        if answer in ("s", "skip"):
+            return "skip"
+        if answer in ("r", "rest"):
+            return "rest"
+        if answer in ("q", "quit"):
+            return "quit"
+        print("   please answer y, s, r or q")
+
+
 def take_lock():
     """Allow only one install at a time: file tracking assigns every file changed
     during a build to that build. The lock is released when the process exits."""
@@ -430,7 +454,8 @@ def write_baseline(state_dir: Path, user: pwd.struct_passwd) -> None:
 # ---------------------------------------------------------------- main
 
 def parse_args(argv: list[str]) -> dict:
-    opts = {"optional": False, "skip_tests": False, "resume": False, "keep": False, "dry_run": False,
+    opts = {"optional": False, "skip_tests": False, "resume": False, "step": False, "keep": False,
+            "dry_run": False,
             "download_only": False, "no_download": False, "insecure_tls": False,
             "user": DEFAULT_BUILD_USER, "package": None}
     it = iter(argv)
@@ -444,6 +469,8 @@ def parse_args(argv: list[str]) -> dict:
             opts["skip_tests"] = True
         elif a == "--resume":
             opts["resume"] = True
+        elif a == "--step":
+            opts["step"] = True
         elif a == "--keep":
             opts["keep"] = True
         elif a == "--dry-run":
@@ -483,11 +510,12 @@ def load_package(name: str) -> tuple[dict, Path]:
 
 
 def finish_install(name: str, data: dict, start_ns: int | None, opts: dict, may_failed: list[int],
-                   build_seconds: float) -> None:
+                   skipped: list[int], build_seconds: float) -> None:
     """Write the package's file list and record it in the installed-packages database."""
     installed = {
         "date": datetime.now().isoformat(timespec="seconds"),
         "optional": opts["optional"], "skip_tests": opts["skip_tests"], "may_failed": may_failed,
+        "skipped": skipped,
         "build_seconds": int(round(build_seconds)),
         "files": None,
     }
@@ -557,6 +585,8 @@ def main() -> int:
         print(f"All sources for {full} are in {SOURCES_DIR}")
         return 0
 
+    if opts["step"] and not sys.stdin.isatty():
+        raise RunnerError("--step asks before each step, so it needs a terminal")
     if os.geteuid() != 0:
         raise RunnerError(f"must run as root (use {how_to_run(f'sol-pkg steps {name}', '--dry-run')} "
                           "to just list the steps)")
@@ -590,6 +620,7 @@ def main() -> int:
         selected = progress["selected"]
         pos = progress["pos"]
         may_failed = progress.get("may_failed", [])
+        skipped = progress.get("skipped", [])
         start_ns = progress.get("start_ns")
         build_seconds = progress.get("build_seconds", 0.0)
         if pos < len(selected):
@@ -600,6 +631,7 @@ def main() -> int:
         selected = [s.idx for s in select_steps(steps, opts["optional"], opts["skip_tests"], installed)]
         pos = 0
         may_failed = []
+        skipped = []
         tarball = check_sources(data, opts["optional"], fetch=not opts["no_download"],
                                 insecure_tls=opts["insecure_tls"])
         src_dir = SOURCES_DIR / tarball_top_dir(tarball)
@@ -630,14 +662,29 @@ def main() -> int:
         progress_path.write_text(json.dumps({
             "src_dir": str(src_dir), "total_steps": len(steps), "selected": selected, "pos": pos,
             "optional": opts["optional"], "skip_tests": opts["skip_tests"], "may_failed": may_failed,
-            "start_ns": start_ns, "build_seconds": build_seconds,
+            "skipped": skipped, "start_ns": start_ns, "build_seconds": build_seconds,
         }))
 
+    asking = opts["step"]
     for pos in range(pos, len(selected)):
         step = steps[selected[pos]]
         tags = f"[{','.join(step.tags)}]" if step.tags else ""
         print(f"\n==> [{step.idx}/{len(steps) - 1}] {step.role}{tags}: {step.body}", flush=True)
         save_progress(pos)
+        if asking:
+            answer = ask_step()
+            if answer == "quit":
+                print(f"\nStopped before step {step.idx}. Continue with: "
+                      f"{how_to_run(f'sol-pkg install {name} --resume', f'runner.py {name} --resume')}"
+                      " (add --step to keep asking)")
+                return 1
+            if answer == "skip":
+                skipped.append(step.idx)
+                save_progress(pos + 1)
+                print(f"   skipped step {step.idx}")
+                continue
+            if answer == "rest":
+                asking = False
         if CONFIG_FILE_RE.fullmatch(step.body.strip()):
             install_config_file(step.body, files_dir, step.role, user)
             continue
@@ -663,12 +710,14 @@ def main() -> int:
             return 1
 
     save_progress(len(selected))  # a --resume from here only redoes the bookkeeping below
-    finish_install(name, data, start_ns, opts, may_failed, build_seconds)
+    finish_install(name, data, start_ns, opts, may_failed, skipped, build_seconds)
 
     shutil.rmtree(state_dir)
     if not opts["keep"]:
         shutil.rmtree(src_dir)
     print(f"\n{full} installed in {format_duration(build_seconds)}. Logs: {log_dir}")
+    for idx in skipped:
+        print(f"warning: step {idx} was skipped (--step): {steps[idx].role}: {steps[idx].body}")
     for idx in may_failed:
         print(f"warning: step {idx} failed but is marked may-fail; see {log_dir / f'{idx:02d}-{steps[idx].role}.log'}")
     for note in data.get("notes", []):

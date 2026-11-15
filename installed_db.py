@@ -315,6 +315,8 @@ def cmd_info(names: list[str]) -> int:
         if "optional" in rec:
             flags = [f for f in ("optional", "skip_tests") if rec.get(f)]
             print(f"  options:      {', '.join('--' + f.replace('_', '-') for f in flags) or 'none'}")
+        if rec.get("skipped"):
+            print(f"  skipped:      steps {', '.join(map(str, rec['skipped']))} (--step)")
         if rec.get("may_failed"):
             print(f"  failed steps: {', '.join(map(str, rec['may_failed']))} (may-fail)")
         if rec.get("build_seconds") is not None:
