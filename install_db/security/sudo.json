@@ -1,0 +1,63 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.sudo.ws/dist/sudo-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "dcbf46f739ae06b076e1a11cbb271a10"}
+        }
+    ],
+    "dl_size": 5.2,
+    "inst_size": 54.0,
+    "meta": {
+        "version": "1.9.17p2",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "linux-pam",
+                "mitkrb",
+                "openldap",
+                "mail",
+                "afs",
+                "libaudit",
+                "opie",
+                "sssd"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -e 's/\\([->.a-zA-Z_]*\\)->length/ASN1_STRING_length(\\1)/' -i lib/iolog/hostcheck.c",
+        "user: ./configure --prefix=/usr --libexecdir=/usr/lib --with-secure-path --with-env-editor --docdir=/usr/share/doc/sudo-{version} --with-passprompt=\"[sudo] password for %p: \"",
+        "user: make -j{build_jobs}",
+        "user[test]: env LC_ALL=C make check |& tee make-check.log",
+        "root: make install",
+        "root: {config-file:etc/sudoers.d/00-sudo}",
+        "root[if:linux-pam]: {config-file:etc/pam.d/sudo}",
+        "root[if:linux-pam]: chmod 644 /etc/pam.d/sudo"
+    ],
+    "installed_programs": [
+        "cvtsudoers",
+        "sudo",
+        "sudo_logsrvd",
+        "sudo_sendlog",
+        "sudoedit",
+        "sudoreplay",
+        "visudo"
+    ],
+    "installed_libraries": [
+        "audit_json.so",
+        "group_file.so",
+        "libsudo_util.so",
+        "sudoers.so",
+        "sudo_intercept.so",
+        "sudo_noexec.so",
+        "system_group.so"
+    ],
+    "installed_directories": [
+        "/etc/sudoers.d",
+        "/usr/lib/sudo",
+        "/usr/share/doc/sudo-{version}",
+        "/var/lib/sudo"
+    ]
+}

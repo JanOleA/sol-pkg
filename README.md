@@ -121,6 +121,13 @@ Each step is one string, `role[tags]: command`:
 - Each step runs in its own `bash -eo pipefail`, but the current directory and
   shell variables carry over to the next step, so `cd build` or
   `export FOO=bar` keep working, also when the next step runs as the other user.
+- Each step first sources `/etc/profile` (and so `/etc/profile.d/*.sh`), like a
+  login shell. Variables that packages put there, such as `/opt/rustc/bin` in
+  `PATH` from rustc or `XORG_PREFIX`, are set without the package listing them.
+  Only variables a step changes are carried over; the rest come from the
+  profile again, for the step's own user. A carried `PATH` keeps the
+  directories the profile adds for that user (`/usr/sbin` for root). The umask
+  is always 022, whatever `umask.sh` says.
 - The source tarball is unpacked in `/blfs_sources`, and the first step starts in
   the unpacked directory, so the book's `../foo.patch` paths work as written.
 - A step may span several lines (`\n` in the JSON), e.g. for a heredoc.
@@ -254,7 +261,5 @@ supported yet.
 ## Not done yet
 
 - Dependency resolution: dependencies are recorded but not installed or checked.
-- Steps do not read `/etc/profile`, so variables from the BLFS bash startup
-  files (e.g. `XORG_PREFIX`) are not set.
 - File lists do not tell created files apart from modified ones, so they are
   not safe to use for uninstalling.

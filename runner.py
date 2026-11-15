@@ -93,10 +93,41 @@ LOGS_ROOT = SOURCES_DIR / ".logs"
 DEFAULT_BUILD_USER = "builder"
 DOWNLOAD_TIMEOUT = 60  # seconds without data before a mirror is given up on
 USER_AGENT = "blfs-package-runner/1"
-BASE_PATH = "/opt/rustc/bin:/usr/bin:/usr/sbin"
+BASE_PATH = "/usr/bin:/usr/sbin"  # until /etc/profile sets its own
+# Sourced at the start of every step, so steps see the same environment as a
+# login shell: BLFS's /etc/profile and /etc/profile.d/*.sh (e.g. /opt/rustc/bin
+# in PATH from rustc.sh, XORG_PREFIX, JAVA_HOME).
+PROFILE_PATH = "/etc/profile"
+
+# Run before every step's command.
+#  - /etc/profile may fail harmlessly (a last `[ ... ] && ...`), so it's sourced
+#    before `set -e`, and its variables are saved to $__RUNNER_STATE/profile-vars:
+#    the epilogue only carries variables a step changed, so e.g. XDG_RUNTIME_DIR
+#    (per user) is not passed from a user step to a root step.
+#  - umask 022: BLFS's umask.sh sets 002 for the build user, which would make
+#    files copied from the build tree by `make install` group-writable.
+#  - A PATH carried from an earlier step keeps it as it was, plus any directory
+#    this role's profile adds (e.g. /usr/sbin for root after a user step).
+STEP_PROLOGUE = r'''
+if [ -r "$__RUNNER_PROFILE" ]; then source "$__RUNNER_PROFILE"; fi
+umask 022
+declare -p > "$__RUNNER_STATE/profile-vars"
+__runner_profile_path=$PATH
+set -eo pipefail
+cd -- "$(<"$__RUNNER_STATE/cwd")"
+source "$__RUNNER_STATE/vars.sh"
+if [ "$PATH" != "$__runner_profile_path" ]; then
+    __runner_ifs=$IFS; IFS=:
+    for __runner_d in $__runner_profile_path; do
+        case ":$PATH:" in *":$__runner_d:"*) ;; *) PATH=$PATH:$__runner_d ;; esac
+    done
+    IFS=$__runner_ifs
+fi
+'''
 
 # Appended to every step. Saves cwd and every shell variable that a fresh bash
-# doesn't already have (listed in $__RUNNER_STATE/baseline).
+# doesn't already have (listed in $__RUNNER_STATE/baseline), unless it still has
+# the value /etc/profile gave it.
 STEP_EPILOGUE = r'''
 __runner_status=$?
 if [ "$__runner_status" -ne 0 ]; then exit "$__runner_status"; fi
@@ -105,6 +136,7 @@ pwd > "$__RUNNER_STATE/cwd"
     for __runner_v in $(compgen -v); do
         case "$__runner_v" in __runner_*|__RUNNER_*|_|BASH_*|FUNCNAME|PIPESTATUS) continue ;; esac
         grep -qxF -- "$__runner_v" "$__RUNNER_STATE/baseline" && continue
+        grep -qxF -- "$(declare -p -- "$__runner_v" 2>/dev/null)" "$__RUNNER_STATE/profile-vars" && continue
         declare -p -- "$__runner_v" 2>/dev/null || true
     done
 } > "$__RUNNER_STATE/vars.sh.tmp"
@@ -324,6 +356,7 @@ def make_env(role: str, user: pwd.struct_passwd, state_dir: Path) -> dict[str, s
         "LOGNAME": "root" if role == "root" else user.pw_name,
         "SHELL": "/bin/bash",
         "__RUNNER_STATE": str(state_dir),
+        "__RUNNER_PROFILE": PROFILE_PATH,
     }
     for k in ("TERM", "LANG", "LC_ALL"):
         if k in os.environ:
@@ -334,13 +367,7 @@ def make_env(role: str, user: pwd.struct_passwd, state_dir: Path) -> dict[str, s
 def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
                    state_dir: Path, log_path: Path) -> int:
     script = state_dir / "step.sh"
-    script.write_text(
-        "set -eo pipefail\n"
-        'cd -- "$(<"$__RUNNER_STATE/cwd")"\n'
-        'source "$__RUNNER_STATE/vars.sh"\n'
-        f"{body}\n"
-        f"{STEP_EPILOGUE}"
-    )
+    script.write_text(f"{STEP_PROLOGUE}\n{body}\n{STEP_EPILOGUE}")
     script.chmod(0o644)
     kwargs = {}
     if role == "user":
