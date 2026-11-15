@@ -1,0 +1,37 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/screen/screen-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "76c4f967284c1879f0a1423d318471b3"}
+        }
+    ],
+    "dl_size": 0.9,
+    "inst_size": 11.0,
+    "meta": {
+        "version": "5.0.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "linux-pam"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --infodir=/usr/share/info --mandir=/usr/share/man --disable-pam --enable-socket-dir=/run/screen --with-pty-group=5 --with-system_screenrc=/etc/screenrc",
+        "user: sed -i -e \"s%/usr/local/etc/screenrc%/etc/screenrc%\" {etc,doc}/*",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "root: install -m 644 etc/etcscreenrc /etc/screenrc"
+    ],
+    "installed_programs": [
+        "screen",
+        "screen-{version}"
+    ],
+    "installed_directories": [
+        "/usr/share/screen",
+        "/run/screen"
+    ]
+}
