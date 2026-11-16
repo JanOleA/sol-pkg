@@ -256,7 +256,11 @@ It takes from the page:
   `pushd … popd` together in one step (the directory stack isn't kept between
   steps);
 - test commands from text like "To test the results, issue: make check";
-- `cat > /etc/... << "EOF"` heredocs as config files;
+- `cat > /etc/... << "EOF"` heredocs as config files. A heredoc whose `EOF`
+  is not quoted and that uses `$VARIABLES` stays a shell step, since the shell
+  fills those in;
+- `export FOO=...` blocks from other sections, such as qt6's installation
+  prefix, as the first steps;
 - the configuration section's commands too, since many are needed.
 
 It replaces the spelled-out version with `{version}` and a plain `make` with

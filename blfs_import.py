@@ -219,6 +219,9 @@ def command_texts(p: Node) -> list[str]:
 # ---------------------------------------------------------------- shell commands
 
 HEREDOC_START_RE = re.compile(r"^cat\s+>\s*(/\S+)\s+<<\s*\"?'?(\w+)'?\"?\s*(&&)?\s*$")
+# `<< "EOF"` / `<< 'EOF'`: the body is taken literally; a bare `<< EOF` expands $VARS
+QUOTED_HEREDOC_RE = re.compile(r"<<\s*[\"']")
+EXPORT_LINE_RE = re.compile(r"^export\s+[A-Za-z_]\w*=\S+$")
 CONTROL_RE = re.compile(r"^\s*(for|while|until|if|case|function|select)\b|^\s*\(|\{\s*$|^\s*\}")
 
 
@@ -287,7 +290,12 @@ def group_dir_stack(cmds: list[str]) -> tuple[list[str], bool]:
 
 def extract_config_files(text: str) -> list[tuple[str, str]]:
     """Split a block into ('cmd', text) and ('file', '/abs/path\\0content') parts,
-    pulling out `cat > /abs/path << "EOF" ... EOF` heredocs."""
+    pulling out `cat > /abs/path << "EOF" ... EOF` heredocs.
+
+    A heredoc with an unquoted delimiter (`<< EOF`) whose body uses $ or `
+    is filled in by the shell (e.g. Exec=$QT6PREFIX/bin/assistant), so copying
+    it as a file would be wrong: it becomes a ('heredoc', '/abs/path\\0command')
+    part, kept as one shell step."""
     parts, buf = [], []
     lines = text.strip("\n").split("\n")
     i = 0
@@ -299,7 +307,12 @@ def extract_config_files(text: str) -> list[tuple[str, str]]:
                 if buf:
                     parts.append(("cmd", "\n".join(buf)))
                     buf = []
-                parts.append(("file", m.group(1) + "\0" + "\n".join(lines[i + 1:end]) + "\n"))
+                body = lines[i + 1:end]
+                if not QUOTED_HEREDOC_RE.search(lines[i]) and any("$" in l or "`" in l for l in body):
+                    start = lines[i].strip().removesuffix("&&").rstrip()
+                    parts.append(("heredoc", m.group(1) + "\0" + "\n".join([start, *body, lines[end]])))
+                else:
+                    parts.append(("file", m.group(1) + "\0" + "\n".join(body) + "\n"))
                 i = end + 1
                 continue
         buf.append(lines[i])
@@ -555,6 +568,13 @@ class Converter:
             text = node.raw_text()
             first = len(steps)
             for part, content in extract_config_files(text):
+                if part == "heredoc":
+                    path, cmd = content.split("\0", 1)
+                    steps.append(self._step(role, tags, cmd))
+                    self.note(f"step {len(steps) - 1} writes {path} with a heredoc that the shell fills in "
+                              "($VARIABLES), so it is kept as a shell step rather than a config file; check "
+                              "that the variables are set by then")
+                    continue
                 if part == "file":
                     path, body = content.split("\0", 1)
                     rel = path.lstrip("/")
@@ -633,13 +653,38 @@ class Converter:
 
     # -- all together
 
+    def prefix_exports(self) -> list[str]:
+        """`export FOO=...` blocks outside the installation and configuration
+        sections, e.g. qt6's "Setting the installation prefix" (QT6PREFIX). The
+        steps need them, so they become the first steps."""
+        steps = []
+        skip = {"installation", "configuration"}
+        for pre in self.doc.find_all("pre"):
+            if not {"userinput", "root"} & set(pre.classes):
+                continue
+            node, inside = pre.parent, False
+            while node is not None:
+                if skip & set(node.classes):
+                    inside = True
+                    break
+                node = node.parent
+            if inside:
+                continue
+            lines = [l.strip().removesuffix("&&").strip() for l in pre.raw_text().strip().split("\n") if l.strip()]
+            if lines and all(EXPORT_LINE_RE.match(l) for l in lines):
+                for l in lines:
+                    steps.append(self._step("user", [], l))
+                    self.note(f"step {len(steps) - 1} ('{l}') is from outside the installation section; "
+                              "the book sets it before building, check the value")
+        return steps
+
     def convert(self) -> tuple[str, dict]:
         package = self.check_page()
         version = self.title_version()
         downloads, dl_size, inst_size = self.downloads(package)
         deps = self.dependencies(package)
 
-        steps = []
+        steps = self.prefix_exports()
         for section_cls, where in (("installation", "installation"), ("configuration", "configuration")):
             for section in self.doc.find_all("div", section_cls):
                 self.steps(section, where, steps)

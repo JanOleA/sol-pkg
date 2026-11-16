@@ -1,0 +1,31 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.x.org/pub/individual/util/util-macros-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "5f683a1966834b0a6ae07b3680bcb863"}
+        }
+    ],
+    "dl_size": 0.08,
+    "inst_size": 0.5,
+    "meta": {
+        "version": "1.20.2",
+        "dependencies": {
+            "required": [
+                "xorg-env"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: : \"${XORG_CONFIG:?is not set: create /etc/profile.d/xorg.sh (see the Xorg build environment page in the book)}\"",
+        "user: ./configure $XORG_CONFIG",
+        "root: make install"
+    ],
+    "installed_directories": [
+        "$XORG_PREFIX/share/pkgconfig",
+        "$XORG_PREFIX/share/util-macros"
+    ]
+}
