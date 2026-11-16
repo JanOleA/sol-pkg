@@ -1,0 +1,57 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.cairographics.org/releases/cairo-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "db575fb41bbda127e0147e401f36f8ac"}
+        }
+    ],
+    "dl_size": 31.0,
+    "inst_size": 95.0,
+    "meta": {
+        "version": "1.18.4",
+        "dependencies": {
+            "required": [
+                "libpng",
+                "pixman"
+            ],
+            "recommended": [
+                "fontconfig",
+                "glib2",
+                "x7lib"
+            ],
+            "optional": [
+                "gs",
+                "gtk-doc",
+                "libdrm",
+                "librsvg",
+                "libxml2",
+                "lzo",
+                "poppler",
+                "valgrind",
+                "gtk",
+                "libspectre"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "cairo-trace"
+    ],
+    "installed_libraries": [
+        "libcairo.so",
+        "libcairo-gobject.so",
+        "libcairo-script-interpreter.so"
+    ],
+    "installed_directories": [
+        "/usr/include/cairo",
+        "/usr/lib/cairo"
+    ]
+}

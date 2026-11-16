@@ -1,0 +1,63 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/{version}/fontconfig-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "ce819e229ca6fb7d1be47a192d6681a3"}
+        }
+    ],
+    "dl_size": 1.2,
+    "inst_size": 27.0,
+    "meta": {
+        "version": "2.18.3",
+        "dependencies": {
+            "required": [
+                "freetype2"
+            ],
+            "recommended": [],
+            "optional": [
+                "bubblewrap",
+                "curl",
+                "libarchive",
+                "json-c",
+                "docbook-utils",
+                "libxml2",
+                "texlive"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-docs --docdir=/usr/share/doc/fontconfig-{version}",
+        "user: make -j{build_jobs}",
+        "user[test,may-fail]: make check",
+        "root: make install",
+        "root[optional]: install -v -dm755 /usr/share/{man/man{1,3,5},doc/fontconfig-{version}}",
+        "root[optional]: install -v -m644 fc-*/*.1         /usr/share/man/man1",
+        "root[optional]: install -v -m644 doc/*.3          /usr/share/man/man3",
+        "root[optional]: install -v -m644 doc/fonts-conf.5 /usr/share/man/man5",
+        "root[optional]: install -v -m644 doc/*.{pdf,sgml,txt,html} /usr/share/doc/fontconfig-{version}"
+    ],
+    "installed_programs": [
+        "fc-cache",
+        "fc-cat",
+        "fc-conflist",
+        "fc-list",
+        "fc-match",
+        "fc-pattern",
+        "fc-query",
+        "fc-scan",
+        "fc-validate"
+    ],
+    "installed_libraries": [
+        "libfontconfig.so"
+    ],
+    "installed_directories": [
+        "/etc/fonts",
+        "/usr/include/fontconfig",
+        "/usr/share/doc/fontconfig-{version}",
+        "/usr/share/fontconfig",
+        "/usr/share/xml/fontconfig",
+        "/var/cache/fontconfig"
+    ]
+}

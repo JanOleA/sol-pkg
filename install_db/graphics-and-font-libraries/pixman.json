@@ -1,0 +1,37 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.cairographics.org/releases/pixman-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "c08173c8e1d2cc79428d931c13ffda59"}
+        }
+    ],
+    "dl_size": 0.8,
+    "inst_size": 28.0,
+    "meta": {
+        "version": "0.46.4",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "libpng",
+                "gtk3"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libpixman-1.so"
+    ],
+    "installed_directories": [
+        "/usr/include/pixman-1"
+    ]
+}

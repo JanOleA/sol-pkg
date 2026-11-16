@@ -460,8 +460,14 @@ class Converter:
             elif re.search(r"size|estimated", label_l):
                 continue
             elif not url and len(text) < 60 and ":" not in text:
-                # a heading such as "Optional Documentation" for the items that follow
-                cur = new_item([], heading_optional or text.lower().startswith(("optional", "recommended")))
+                # a heading such as "Optional Documentation" for the items that follow;
+                # documentation is never needed to build, e.g. freetype's "Additional Documentation"
+                optional = heading_optional or text.lower().startswith(("optional", "recommended")) \
+                    or "documentation" in text.lower()
+                cur = new_item([], optional)
+                if optional and not heading_optional:
+                    self.note(f"the downloads under '{text}' are marked optional; check that only "
+                              "optional steps use them")
             else:
                 self.note(f"'{heading}' text not converted: '{text}'")
 
@@ -645,6 +651,11 @@ class Converter:
                 bare = re.sub(r"\s*\([^)]*\)\s*$", "", v)
                 if bare != v:
                     self.note(f"Contents: remark removed from '{v}'")
+                # "/usr/include/foo and optionally /usr/share/doc/foo-1.0"
+                m = re.match(r"(optionally|if enabled|possibly)\s+(.*)", bare, re.I)
+                if m:
+                    bare = m.group(2)
+                    self.note(f"Contents: '{bare}' is only there in some builds (book: '{m.group(1)}')")
                 if " " in bare:
                     self.note(f"Contents: '{bare}' is a description, not a name; fix it by hand")
                 values.append(bare)

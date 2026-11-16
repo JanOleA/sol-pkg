@@ -1,0 +1,72 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/harfbuzz/harfbuzz/releases/download/{version}/harfbuzz-{version}.tar.xz"
+            ],
+            "sums": {
+                "md5sum": "4baccda978c92e5f27702ed8b3ceefa7"
+            }
+        }
+    ],
+    "dl_size": 19.0,
+    "inst_size": 179.0,
+    "meta": {
+        "version": "14.3.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "freetype2",
+                "glib2",
+                "graphite2",
+                "icu"
+            ],
+            "optional": [
+                "cairo",
+                "git",
+                "gtk-doc",
+                "glew",
+                "mesa",
+                "glfw",
+                "fonttools",
+                "ragel",
+                "wasm-micro-runtime"
+            ]
+        },
+        "rebuilds": [
+            "cairo"
+        ]
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user[if:graphite2]: EXTRA_CONFIG=\"-D graphite2=enabled\"",
+        "user: meson setup .. --prefix=/usr --buildtype=release $EXTRA_CONFIG",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "hb-info",
+        "hb-raster",
+        "hb-shape",
+        "hb-subset",
+        "hb-vector",
+        "hb-view"
+    ],
+    "installed_libraries": [
+        "libharfbuzz.so",
+        "libharfbuzz-cairo.so",
+        "libharfbuzz-gobject.so",
+        "libharfbuzz-gpu.so",
+        "libharfbuzz-icu.so",
+        "libharfbuzz-raster.so",
+        "libharfbuzz-subset.so",
+        "libharfbuzz-vector.so"
+    ],
+    "installed_directories": [
+        "/usr/include/harfbuzz",
+        "/usr/lib/cmake/harfbuzz",
+        "/usr/share/gtk-doc/html/harfbuzz"
+    ]
+}

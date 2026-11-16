@@ -1,0 +1,61 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://downloads.sourceforge.net/freetype/freetype-{version}.tar.xz"
+            ],
+            "sums": {
+                "md5sum": "5e78e6fdce5a61d3075e4c25e9852f84"
+            }
+        },
+        {
+            "urls": [
+                "https://downloads.sourceforge.net/freetype/freetype-doc-{version}.tar.xz"
+            ],
+            "sums": {
+                "md5sum": "a9a92aa403d7c1b4eed6ee452dc23305"
+            },
+            "optional": true
+        }
+    ],
+    "dl_size": 2.6,
+    "inst_size": 51.0,
+    "meta": {
+        "version": "2.14.3",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "harfbuzz",
+                "libpng"
+            ],
+            "optional": [
+                "brotli",
+                "librsvg",
+                "docwriter"
+            ],
+            "runtime": [
+                "harfbuzz"
+            ]
+        }
+    },
+    "installation": [
+        "user[optional]: tar -xf ../freetype-doc-{version}.tar.xz --strip-components=2 -C docs",
+        "user: sed -ri \"s:.*(AUX_MODULES.*valid):\\1:\" modules.cfg",
+        "user: sed -r \"s:.*(#.*SUBPIXEL_RENDERING) .*:\\1:\" -i include/freetype/config/ftoption.h",
+        "user: ./configure --prefix=/usr --disable-static --enable-freetype-config --with-harfbuzz=dynamic",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "root[optional]: cp -v -R docs -T /usr/share/doc/freetype-{version}",
+        "root[optional]: rm -v /usr/share/doc/freetype-{version}/freetype-config.1"
+    ],
+    "installed_programs": [
+        "freetype-config"
+    ],
+    "installed_libraries": [
+        "libfreetype.so"
+    ],
+    "installed_directories": [
+        "/usr/include/freetype2",
+        "/usr/share/doc/freetype-{version}"
+    ]
+}

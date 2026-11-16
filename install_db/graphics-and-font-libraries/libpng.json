@@ -1,0 +1,47 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://downloads.sourceforge.net/libpng/libpng-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "c6c372a9d7754c66e0b77a8d34987a3b"}
+        },
+        {
+            "urls": [
+                "https://downloads.sourceforge.net/sourceforge/libpng-apng/libpng-{version}-apng.patch.gz"
+            ],
+            "sums": {"md5sum": "1eef1ddd6def88814d1a65ce1f4dceb9"}
+        }
+    ],
+    "dl_size": 1.1,
+    "inst_size": 17.0,
+    "meta": {
+        "version": "1.6.58",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: zcat ../libpng-{version}-apng.patch.gz | patch -p1",
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install",
+        "root: install -vDm644 README libpng-manual.txt -t /usr/share/doc/libpng-{version}"
+    ],
+    "installed_programs": [
+        "libpng-config",
+        "libpng16-config",
+        "pngfix",
+        "png-fix-itxt"
+    ],
+    "installed_libraries": [
+        "libpng.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libpng16",
+        "/usr/share/doc/libpng-{version}"
+    ]
+}

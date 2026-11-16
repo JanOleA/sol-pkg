@@ -1,0 +1,61 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/silnrsi/graphite/releases/download/{version}/graphite2-{version}.tgz"
+            ],
+            "sums": {
+                "md5sum": "1bccb985a7da01092bfb53bb5041e836"
+            }
+        }
+    ],
+    "dl_size": 6.3,
+    "inst_size": 30.0,
+    "meta": {
+        "version": "1.3.14",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [],
+            "optional": [
+                "freetype2",
+                "silgraphite",
+                "harfbuzz",
+                "asciidoc",
+                "doxygen",
+                "texlive",
+                "dblatex",
+                "fonttools",
+                "graphite-font"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -i '/cmptest/d' tests/CMakeLists.txt",
+        "user: sed -i '/cmake_policy(SET CMP0012 NEW)/d' CMakeLists.txt",
+        "user: sed -i 's/PythonInterp/Python3/' CMakeLists.txt",
+        "user: find . -name CMakeLists.txt | xargs sed -i 's/VERSION 2.8.0 FATAL_ERROR/VERSION 4.0.0/'",
+        "user: sed -i '/Font.h/i #include <cstdint>' tests/featuremap/featuremaptest.cpp",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr ..",
+        "user: make -j{build_jobs}",
+        "user[optional,if:asciidoc,if:doxygen,if:texlive]: make docs",
+        "user[test,may-fail]: make test",
+        "root: make install",
+        "root[optional,if:asciidoc,if:doxygen,if:texlive]: install -v -d -m755 /usr/share/doc/graphite2-{version}",
+        "root[optional,if:asciidoc,if:doxygen,if:texlive]: cp      -v -f    doc/{GTF,manual}.html /usr/share/doc/graphite2-{version}",
+        "root[optional,if:asciidoc,if:doxygen,if:texlive,if:dblatex]: cp      -v -f    doc/{GTF,manual}.pdf /usr/share/doc/graphite2-{version}"
+    ],
+    "installed_programs": [
+        "gr2fonttest"
+    ],
+    "installed_libraries": [
+        "libgraphite2.so"
+    ],
+    "installed_directories": [
+        "/usr/{include,share}/graphite2",
+        "/usr/share/doc/graphite2-{version}"
+    ]
+}
