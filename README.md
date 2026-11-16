@@ -18,7 +18,8 @@ sol-pkg                     runs all of the scripts below; see "The sol-pkg comm
 generate_index.py           rebuild install_db/index.json        (--check: only compare)
 validate_db.py              check every package                  (-v, --strict)
 runner.py                   build and install one package        (see --help)
-installed_db.py             list, info, files, owner, add
+installed_db.py             list, info, files, owner, add, available
+deps.py                     dependencies of packages, in build order (sol-pkg deps)
 blfs_import.py              draft a package from a BLFS book page (see below)
 drafts/                     the drafts it writes (not in git)
 ```
@@ -74,6 +75,8 @@ sol-pkg owner /usr/bin/zsh               which package installed a file
 sol-pkg available                        packages in install_db not installed yet, with
                                          their missing required dependencies
 sol-pkg available --ready                ... only those that can be built now
+sol-pkg deps git                         what installing git takes, in build order
+sol-pkg deps git --no-recommended --with doxygen
 sol-pkg add pip=25.2                     record a package installed by hand
 
 sol-pkg sync                             git pull --ff-only in this directory
@@ -86,6 +89,26 @@ sol-pkg help install                     the full help of the script behind a co
 The examples in the rest of this file call the scripts directly; `sol-pkg`
 takes the same arguments.
 
+## Dependencies
+
+`sol-pkg deps PKG` (deps.py) lists what installing PKG takes, in the order to
+install it, and why each package is there:
+
+- required dependencies are always pulled in, recommended ones unless
+  `--no-recommended`, optional ones only when named with `--with a,b`;
+- installed packages are skipped (and not looked into); a version that
+  differs from install_db is reported;
+- a dependency also listed under `runtime` is placed after the package that
+  needs it, which also resolves the usual runtime cycles;
+- a cycle through build dependencies is reported instead of a plan; break it
+  as the book describes, e.g. with `--no-recommended` for the first build;
+- dependencies that are not in install_db are listed: write a package for
+  them, or record them with `sol-pkg add NAME=VERSION`.
+
+A package with `"download": []` has no source: its steps run in an empty
+directory. That suits setup pages such as the Xorg build environment
+(`xorg-env`), so packages can depend on them.
+
 ## Package format
 
 See [install_db/item_example.json](install_db/item_example.json) for a package that
@@ -93,7 +116,7 @@ uses every feature.
 
 | key | required | meaning |
 |---|---|---|
-| `download` | yes | list of `{"urls": [...], "sums": {...}, "optional": bool}`; the first entry is the source tarball |
+| `download` | yes | list of `{"urls": [...], "sums": {...}, "optional": bool}`; the first entry is the source tarball. May be `[]` for a package that only runs steps, e.g. one that installs config files |
 | `dl_size`, `inst_size` | yes | sizes in MB, from the book |
 | `meta.version` | yes | the package version; everywhere else, write `{version}` |
 | `meta.dependencies` | yes | `required`, `recommended`, `optional`: lists of package names; optionally `runtime`: which of those are only needed to run the package, not to build it |
@@ -282,6 +305,7 @@ supported yet.
 
 ## Not done yet
 
-- Dependency resolution: dependencies are recorded but not installed or checked.
+- Installing dependencies: `sol-pkg deps` works out the order, but each
+  package is still installed with its own `sol-pkg install`.
 - File lists do not tell created files apart from modified ones, so they are
   not safe to use for uninstalling.

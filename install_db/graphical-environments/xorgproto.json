@@ -1,0 +1,40 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://xorg.freedesktop.org/archive/individual/proto/xorgproto-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "15534fa6fb13a6a70afe7561c1424f3c"}
+        }
+    ],
+    "dl_size": 0.7,
+    "inst_size": 8.4,
+    "meta": {
+        "version": "2025.1",
+        "dependencies": {
+            "required": [
+                "util-macros"
+            ],
+            "recommended": [],
+            "optional": [
+                "fop",
+                "libxslt",
+                "xmlto",
+                "asciidoc"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=$XORG_PREFIX ..",
+        "user: ninja",
+        "root: ninja install",
+        "root: mv -v $XORG_PREFIX/share/doc/xorgproto{,-{version}}"
+    ],
+    "installed_directories": [
+        "$XORG_PREFIX/include/GL",
+        "$XORG_PREFIX/include/X11",
+        "$XORG_PREFIX/share/doc/xorgproto-{version}"
+    ]
+}

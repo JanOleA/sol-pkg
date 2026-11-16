@@ -18,6 +18,8 @@ Installed packages (installed_db.py):
   available [PATTERN...]      packages in install_db that are not installed, with
                               their missing required dependencies
   available --ready           ... only those whose required dependencies are installed
+  deps PKG... [OPTIONS]       what installing PKG takes, in build order (deps.py);
+                              OPTIONS: --no-recommended, --with PKG[,PKG...]
   add PKG[=VERSION]...        record packages installed by hand
 
 Package database:
@@ -49,6 +51,7 @@ COMMANDS = {
     "available": ("installed_db.py", ["available"]),
     "owner":    ("installed_db.py", ["owner"]),
     "add":      ("installed_db.py", ["add"]),
+    "deps":     ("deps.py", []),
     "validate": ("validate_db.py", []),
     "index":    ("generate_index.py", []),
     "import":   ("blfs_import.py", []),

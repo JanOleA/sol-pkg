@@ -1,0 +1,22 @@
+{
+    "download": [],
+    "dl_size": 0,
+    "inst_size": 0,
+    "meta": {
+        "version": "13.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "sudo"
+            ]
+        }
+    },
+    "installation": [
+        "root: {config-file:etc/profile.d/xorg.sh}",
+        "root[if:sudo]: {config-file:etc/sudoers.d/xorg,/etc/sudoers.d/xorg,440}"
+    ],
+    "notes": [
+        "XORG_PREFIX=/usr. Builds started from now on get XORG_PREFIX and XORG_CONFIG from /etc/profile.d/xorg.sh; log in again for your own shell."
+    ]
+}

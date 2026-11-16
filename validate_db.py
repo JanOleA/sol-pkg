@@ -392,8 +392,6 @@ def validate_item(name: str, path: Path, known_packages: set[str],
     # download
     total_urls = 0
     if isinstance(data.get("download"), list):
-        if not data["download"]:
-            errors.append(f"[{name}] 'download' must not be empty")
         for i, item in enumerate(data["download"]):
             total_urls += _check_download_item(name, i, item, errors)
     _check_optional_downloads(name, data, warnings)

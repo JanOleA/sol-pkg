@@ -280,9 +280,10 @@ def needed_downloads(data: dict, need_optional: bool) -> list[dict]:
     return [item for item in data["download"] if need_optional or not item.get("optional", False)]
 
 
-def check_sources(data: dict, need_optional: bool, fetch: bool, insecure_tls: bool) -> Path:
+def check_sources(data: dict, need_optional: bool, fetch: bool, insecure_tls: bool) -> Path | None:
     """Make sure the needed downloads are in SOURCES_DIR with the right checksums,
-    downloading missing ones if fetch is set. Returns the source tarball."""
+    downloading missing ones if fetch is set. Returns the source tarball, or None
+    for a package without downloads (e.g. one that only installs config files)."""
     for item in data["download"]:
         path = source_path(item)
         needed = item in needed_downloads(data, need_optional)
@@ -298,7 +299,7 @@ def check_sources(data: dict, need_optional: bool, fetch: bool, insecure_tls: bo
             download(item, insecure_tls)
         else:
             raise RunnerError(f"missing source file {path} (download from {item['urls'][0]})")
-    return source_path(data["download"][0])
+    return source_path(data["download"][0]) if data["download"] else None
 
 
 def tarball_top_dir(tarball: Path) -> str:
@@ -573,7 +574,7 @@ def main() -> int:
             tags = f"[{','.join(step.tags)}]" if step.tags else ""
             print(f"  [{step.idx:2d}] {mark:22s} {step.role}{tags}: {step.body}")
         needed = needed_downloads(data, opts["optional"])
-        print("Sources:")
+        print("Sources:" if data["download"] else "Sources: none (the steps run in an empty directory)")
         for item in data["download"]:
             path = source_path(item)
             state = "present" if path.exists() else "missing" if item in needed else "missing (not needed)"
@@ -639,16 +640,20 @@ def main() -> int:
         skipped = []
         tarball = check_sources(data, opts["optional"], fetch=not opts["no_download"],
                                 insecure_tls=opts["insecure_tls"])
-        src_dir = SOURCES_DIR / tarball_top_dir(tarball)
+        # no downloads: the steps run in an empty directory, removed like a source tree
+        src_dir = SOURCES_DIR / (tarball_top_dir(tarball) if tarball else full)
         if src_dir.exists():
             print(f"Removing old {src_dir}")
             shutil.rmtree(src_dir)
         if state_dir.exists():
             shutil.rmtree(state_dir)
-        print(f"Unpacking {tarball.name}")
-        subprocess.run(["tar", "--no-same-owner", "-xf", str(tarball), "-C", str(SOURCES_DIR)], check=True)
-        if not src_dir.is_dir():
-            raise RunnerError(f"expected {src_dir} after unpacking {tarball.name}")
+        if tarball is None:
+            src_dir.mkdir()
+        else:
+            print(f"Unpacking {tarball.name}")
+            subprocess.run(["tar", "--no-same-owner", "-xf", str(tarball), "-C", str(SOURCES_DIR)], check=True)
+            if not src_dir.is_dir():
+                raise RunnerError(f"expected {src_dir} after unpacking {tarball.name}")
         state_dir.mkdir(parents=True)
         (state_dir / "cwd").write_text(f"{src_dir}\n")
         (state_dir / "vars.sh").write_text("")

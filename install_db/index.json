@@ -19,6 +19,7 @@
     "libunistring": "general-libraries/libunistring.json",
     "libusb": "general-libraries/libusb.json",
     "libuv": "general-libraries/libuv.json",
+    "libXau": "graphical-environments/libXau.json",
     "libxml2": "general-libraries/libxml2.json",
     "libxslt": "general-libraries/libxslt.json",
     "linux-pam": "security/linux-pam.json",
@@ -44,5 +45,7 @@
     "valgrind": "programming/valgrind.json",
     "wget": "networking-programs/wget.json",
     "wpa_supplicant": "networking-programs/wpa_supplicant.json",
+    "xorg-env": "graphical-environments/xorg-env.json",
+    "xorgproto": "graphical-environments/xorgproto.json",
     "zsh": "shells/zsh.json"
 }

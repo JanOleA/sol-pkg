@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.x.org/pub/individual/lib/libXau-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "4c9f81acf00b62e5de56a912691bd737"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 2.9,
+    "meta": {
+        "version": "1.0.12",
+        "dependencies": {
+            "required": [
+                "xorgproto"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: export TESTPREFIX=/opt/qt6",
+        "user: echo 'testprefix:'",
+        "user: echo $TESTPREFIX",
+        "user: echo 'root prefix:'",
+        "root: echo $TESTPREFIX",
+        "user: ./configure $XORG_CONFIG",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libXau.so"
+    ]
+}
