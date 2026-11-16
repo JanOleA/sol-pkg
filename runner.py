@@ -616,8 +616,8 @@ def main() -> int:
         progress = json.loads(progress_path.read_text())
         if progress["total_steps"] != len(steps):
             raise RunnerError(
-                f"{name} now has {len(steps)} steps but had {progress['total_steps']} when this "
-                "build started; editing steps is fine, adding or removing them is not. Start over without --resume.")
+                f"{name} now has {len(steps)} steps but had {progress['total_steps']} when this build started;"
+                "Resume works with edited steps, but not with a changed number of total steps. Try again without --resume.")
         if (opts["optional"], opts["skip_tests"]) != (progress["optional"], progress["skip_tests"]):
             print("note: resuming with the --optional/--skip-tests choice of the original run")
         opts["optional"], opts["skip_tests"] = progress["optional"], progress["skip_tests"]
