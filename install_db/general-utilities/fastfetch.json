@@ -1,0 +1,30 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/fastfetch-cli/fastfetch/releases/download/{version}/fastfetch-linux-amd64.tar.gz"
+            ],
+            "sums": {"sha256sum": "abf5c99a3702cce8d3c7fa2cccd3ac205076ae0f2e45bced24a42a68821702d6"}
+        }
+    ],
+    "dl_size": 0,
+    "inst_size": 0,
+    "meta": {
+        "version": "2.71.0",
+        "dependencies": {
+            "required": ["cmake"],
+            "recommended": ["pkgconf"],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir -p build",
+        "user: cd build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: cmake --build . --target fastfetch",
+        "root: cmake --install ."
+    ],
+    "installed_programs": [
+        "fastfetch"
+    ]
+}
