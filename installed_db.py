@@ -316,7 +316,7 @@ def cmd_info(names: list[str]) -> int:
         if not rec:
             print("  installed:    yes, no record (the base LFS system)")
             continue
-        print(f"  installed:    {rec['date'].replace('T', ' ')}")
+        print(f"  installed:    {rec['date'].replace('T', ' ')}" + (f" ({rec['reason']})" if rec.get("reason") else ""))
         if "optional" in rec:
             flags = [f for f in ("optional", "skip_tests") if rec.get(f)]
             print(f"  options:      {', '.join('--' + f.replace('_', '-') for f in flags) or 'none'}")

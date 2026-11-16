@@ -4,6 +4,7 @@
 Usage:
     runner.py PACKAGE [--optional] [--skip-tests] [--resume] [--step] [--keep] [--dry-run]
                       [--user NAME] [--download-only | --no-download] [--insecure-tls]
+                      [--with-deps [--yes] [--no-recommended] [--with PKG,...]]
 
     --optional   also run steps tagged [optional]
     --skip-tests skip steps tagged [test]
@@ -12,6 +13,13 @@ Usage:
     --step       ask before every step: run it, skip it, run the rest without
                  asking, or stop (continue later with --resume)
     --keep       keep the unpacked source tree after a successful install
+    --with-deps  first install the dependencies that are not installed yet, in
+                 build order (see deps.py): required, recommended (unless
+                 --no-recommended) and the optional ones named with --with.
+                 Shows the plan and asks first (--yes: don't ask). All sources
+                 are fetched before anything is built. --optional applies only
+                 to PACKAGE; the other options to every package. If a package
+                 fails, fix it and rerun with --with-deps --resume.
     --dry-run    print the steps (with placeholders filled in) and exit
     --user NAME  unprivileged user for 'user:' steps (default: builder)
     --download-only  fetch the missing sources and exit (needs write access to
@@ -71,6 +79,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
 
+import deps
 import installed_db
 from validate_db import (
     CONFIG_FILE_RE,
@@ -463,7 +472,9 @@ def parse_args(argv: list[str]) -> dict:
     opts = {"optional": False, "skip_tests": False, "resume": False, "step": False, "keep": False,
             "dry_run": False,
             "download_only": False, "no_download": False, "insecure_tls": False,
-            "user": DEFAULT_BUILD_USER, "package": None}
+            "user": DEFAULT_BUILD_USER, "package": None,
+            "with_deps": False, "yes": False, "no_recommended": False, "with": set(),
+            "reason": "requested"}
     it = iter(argv)
     for a in it:
         if a in ("-h", "--help"):
@@ -489,6 +500,17 @@ def parse_args(argv: list[str]) -> dict:
             opts["insecure_tls"] = True
         elif a == "--user":
             opts["user"] = next(it, None) or sys.exit("--user needs a name")
+        elif a == "--with-deps":
+            opts["with_deps"] = True
+        elif a == "--yes":
+            opts["yes"] = True
+        elif a == "--no-recommended":
+            opts["no_recommended"] = True
+        elif a == "--with":
+            value = next(it, None) or sys.exit("--with needs package names, e.g. --with doxygen,graphviz")
+            opts["with"] |= {v.strip() for v in value.split(",") if v.strip()}
+        elif a == "--reason":  # set by --with-deps for each dependency it installs
+            opts["reason"] = next(it, None) or sys.exit("--reason needs a text")
         elif a.startswith("-"):
             sys.exit(f"unknown option {a}")
         elif opts["package"] is None:
@@ -499,6 +521,8 @@ def parse_args(argv: list[str]) -> dict:
         sys.exit(__doc__)
     if opts["download_only"] and opts["no_download"]:
         sys.exit("--download-only and --no-download contradict each other")
+    if not opts["with_deps"] and (opts["yes"] or opts["no_recommended"] or opts["with"]):
+        sys.exit("--yes, --no-recommended and --with only work with --with-deps")
     return opts
 
 
@@ -522,6 +546,7 @@ def finish_install(name: str, data: dict, start_ns: int | None, opts: dict, may_
         "date": datetime.now().isoformat(timespec="seconds"),
         "optional": opts["optional"], "skip_tests": opts["skip_tests"], "may_failed": may_failed,
         "skipped": skipped,
+        "reason": opts["reason"],
         "build_seconds": int(round(build_seconds)),
         "files": None,
     }
@@ -551,8 +576,116 @@ def finish_install(name: str, data: dict, start_ns: int | None, opts: dict, may_
     print(f"Recorded {name}-{data['meta']['version']} in {installed_db.INSTALLED_PATH}")
 
 
+def fetch_sources(full: str, data: dict, optional: bool, insecure_tls: bool) -> None:
+    """--download-only: fetch what is missing, then check every needed file."""
+    if not SOURCES_DIR.is_dir():
+        raise RunnerError(f"{SOURCES_DIR} does not exist; create it first")
+    for item in needed_downloads(data, optional):
+        if not source_path(item).exists():
+            download(item, insecure_tls)
+    check_sources(data, optional, fetch=False, insecure_tls=False)
+    print(f"All sources for {full} are in {SOURCES_DIR}")
+
+
+def check_can_install(opts: dict, name: str) -> None:
+    if opts["step"] and not sys.stdin.isatty():
+        raise RunnerError("--step asks before each step, so it needs a terminal")
+    if os.geteuid() != 0:
+        raise RunnerError(f"must run as root (use {how_to_run(f'sol-pkg steps {name}', '--dry-run')} "
+                          "to just list the steps)")
+    if not installed_db.INSTALLED_PATH.exists():
+        raise RunnerError(f"{installed_db.INSTALLED_PATH} does not exist. Move the existing database "
+                          "there (see README.md), or create an empty one:\n"
+                          f"  mkdir -p {installed_db.STATE_DIR}\n"
+                          f"  echo '{{\"installed_groups\": [], \"installed_packages\": {{}}}}' > {installed_db.INSTALLED_PATH}")
+
+
+def install_with_deps(opts: dict) -> int:
+    """--with-deps: resolve, confirm, fetch every source, then run this script once
+    per package (so each sees what the previous ones installed, e.g. for if: tags)."""
+    name = opts["package"]
+    if not installed_db.INSTALLED_PATH.exists():
+        check_can_install(opts, name)  # explains how to create it
+    installed = installed_db.load_db()["installed_packages"]
+    if name not in load_json(INDEX_PATH):
+        raise RunnerError(f"package '{name}' is not in index.json")
+    plan = deps.resolve([name], installed, recommended=not opts["no_recommended"],
+                        with_optional=frozenset(opts["with"]))
+    deps.print_plan([name], plan)
+    if not plan.ok:
+        print("\nNothing was installed.")
+        return 1
+    if not plan.order or opts["dry_run"]:
+        return 0
+
+    packages = {n: load_package(n)[0] for n in plan.order}
+    full = {n: f"{n}-{d['meta']['version']}" for n, d in packages.items()}
+    wants_optional = {n: opts["optional"] and n == name for n in plan.order}
+
+    if opts["download_only"]:
+        for n in plan.order:
+            fetch_sources(full[n], packages[n], wants_optional[n], opts["insecure_tls"])
+        return 0
+
+    check_can_install(opts, name)
+    resumable = [n for n in plan.order if (STATE_ROOT / full[n] / "progress.json").exists()]
+    if opts["resume"]:
+        if resumable:
+            print(f"\nResuming {', '.join(full[n] for n in resumable)} where it stopped.")
+        else:
+            print("\nnote: nothing to resume; starting each package from the beginning")
+    elif resumable:
+        print(f"\nnote: {', '.join(full[n] for n in resumable)} stopped partway last time; it starts "
+              "over (use --resume to continue it instead)")
+
+    if not opts["yes"]:
+        if not sys.stdin.isatty():
+            raise RunnerError("--with-deps asks before it starts; without a terminal, add --yes")
+        try:
+            answer = input(f"\nInstall these {len(plan.order)} packages? [y/N] ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            answer = ""
+        if answer not in ("y", "yes"):
+            print("Nothing was installed.")
+            return 1
+
+    lock = take_lock()  # noqa: F841 (held until exit; the runs below skip taking it)
+    if not opts["no_download"]:
+        print("\nFetching sources ...")
+        for n in plan.order:
+            fetch_sources(full[n], packages[n], wants_optional[n], opts["insecure_tls"])
+
+    common = [flag for flag, key in (("--skip-tests", "skip_tests"), ("--step", "step"), ("--keep", "keep"),
+                                     ("--no-download", "no_download"), ("--insecure-tls", "insecure_tls"))
+              if opts[key]] + ["--user", opts["user"]]
+    env = dict(os.environ, __RUNNER_PARENT_LOCK=str(os.getpid()))
+    start = time.monotonic()
+    for i, n in enumerate(plan.order, 1):
+        print(f"\n{'=' * 70}\n[{i}/{len(plan.order)}] {full[n]}  ({plan.reason[n]})\n{'=' * 70}", flush=True)
+        args = [sys.executable, str(Path(__file__).resolve()), n, *common, "--reason", plan.reason[n]]
+        if wants_optional[n]:
+            args.append("--optional")
+        if opts["resume"] and n in resumable:
+            args.append("--resume")
+        status = subprocess.run(args, env=env).returncode
+        if status != 0:
+            done = plan.order[:i - 1]
+            print(f"\n!! {full[n]} did not install ({i - 1} of {len(plan.order)} packages done"
+                  f"{': ' + ', '.join(done) if done else ''}).", file=sys.stderr)
+            print(f"   fix the problem, then: "
+                  f"{how_to_run(f'sol-pkg install {name} --with-deps --resume', f'runner.py {name} --with-deps --resume')}",
+                  file=sys.stderr)
+            return status
+    count = f"{len(plan.order)} package{'' if len(plan.order) == 1 else 's'}"
+    print(f"\nInstalled {count} for {name} in {format_duration(time.monotonic() - start)}: "
+          f"{', '.join(plan.order)}")
+    return 0
+
+
 def main() -> int:
     opts = parse_args(sys.argv[1:])
+    if opts["with_deps"]:
+        return install_with_deps(opts)
     name = opts["package"]
     data, files_dir = load_package(name)
     version = data["meta"]["version"]
@@ -582,26 +715,12 @@ def main() -> int:
         return 0
 
     if opts["download_only"]:
-        if not SOURCES_DIR.is_dir():
-            raise RunnerError(f"{SOURCES_DIR} does not exist; create it first")
-        for item in needed_downloads(data, opts["optional"]):
-            if not source_path(item).exists():
-                download(item, opts["insecure_tls"])
-        check_sources(data, opts["optional"], fetch=False, insecure_tls=False)
-        print(f"All sources for {full} are in {SOURCES_DIR}")
+        fetch_sources(full, data, opts["optional"], opts["insecure_tls"])
         return 0
 
-    if opts["step"] and not sys.stdin.isatty():
-        raise RunnerError("--step asks before each step, so it needs a terminal")
-    if os.geteuid() != 0:
-        raise RunnerError(f"must run as root (use {how_to_run(f'sol-pkg steps {name}', '--dry-run')} "
-                          "to just list the steps)")
-    if not installed_db.INSTALLED_PATH.exists():
-        raise RunnerError(f"{installed_db.INSTALLED_PATH} does not exist. Move the existing database "
-                          "there (see README.md), or create an empty one:\n"
-                          f"  mkdir -p {installed_db.STATE_DIR}\n"
-                          f"  echo '{{\"installed_groups\": [], \"installed_packages\": {{}}}}' > {installed_db.INSTALLED_PATH}")
-    lock = take_lock()  # noqa: F841 (held until exit)
+    check_can_install(opts, name)
+    # with --with-deps, the parent runner holds the lock for the whole run
+    lock = None if os.environ.get("__RUNNER_PARENT_LOCK") else take_lock()  # noqa: F841
     try:
         user = pwd.getpwnam(opts["user"])
     except KeyError:
@@ -714,9 +833,10 @@ def main() -> int:
             print(f"\n!! step {step.idx} failed with exit status {status}", file=sys.stderr)
             print(f"   log:    {log_path}", file=sys.stderr)
             print(f"   source: {src_dir}", file=sys.stderr)
-            print(f"   fix the problem, then: "
-                  f"{how_to_run(f'sol-pkg install {name} --resume', f'runner.py {name} --resume')}",
-                  file=sys.stderr)
+            if not os.environ.get("__RUNNER_PARENT_LOCK"):  # --with-deps prints its own hint
+                print(f"   fix the problem, then: "
+                      f"{how_to_run(f'sol-pkg install {name} --resume', f'runner.py {name} --resume')}",
+                      file=sys.stderr)
             return 1
 
     save_progress(len(selected))  # a --resume from here only redoes the bookkeeping below

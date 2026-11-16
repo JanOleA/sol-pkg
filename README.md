@@ -105,6 +105,20 @@ install it, and why each package is there:
 - dependencies that are not in install_db are listed: write a package for
   them, or record them with `sol-pkg add NAME=VERSION`.
 
+`sol-pkg install PKG --with-deps` installs that plan:
+
+- it shows the plan and asks once (`--yes` doesn't ask; needed without a
+  terminal), and takes `--no-recommended` and `--with` like `deps`;
+- it fetches and checks every package's sources before building anything;
+- it runs the runner once per package, so `if:` tags see what was installed
+  earlier in the same run. `--optional` applies only to PKG; `--skip-tests`,
+  `--step`, `--keep`, `--no-download`, `--insecure-tls` and `--user` to all;
+- it stops at the first failure. Fix it, then rerun with `--with-deps
+  --resume`: finished packages are installed by then and drop out of the plan,
+  and the one that failed continues where it stopped;
+- each install record says why the package was installed: `"reason":
+  "requested"` or e.g. `"recommended by git"` (`sol-pkg info` shows it).
+
 A package with `"download": []` has no source: its steps run in an empty
 directory. That suits setup pages such as the Xorg build environment
 (`xorg-env`), so packages can depend on them.
@@ -213,6 +227,7 @@ python3 runner.py zsh                    # as root
 python3 runner.py zsh --skip-tests --keep
 python3 runner.py zsh --resume           # after fixing a failed step
 python3 runner.py zsh --step             # ask before every step: run, skip, run the rest, or stop
+python3 runner.py git --with-deps        # install git's missing dependencies first, then git
 python3 runner.py zsh --download-only    # just fetch the sources (no root needed)
 ```
 
@@ -305,7 +320,5 @@ supported yet.
 
 ## Not done yet
 
-- Installing dependencies: `sol-pkg deps` works out the order, but each
-  package is still installed with its own `sol-pkg install`.
 - File lists do not tell created files apart from modified ones, so they are
   not safe to use for uninstalling.
