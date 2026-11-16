@@ -71,6 +71,9 @@ TRAILING_AND_RE = re.compile(r"\s&&\s*$")
 PLACEHOLDER_NAME_RE = re.compile(r"(?<!\$)\{([a-z_][a-z0-9_]*)\}")
 ALLOWED_PLACEHOLDERS = {"nproc", "mem_gb", "build_jobs", "version"}
 # Fields outside the steps that may use {version} (and nothing else)
+# An absolute path, or one under an environment variable the book uses for a
+# prefix, e.g. $XORG_PREFIX/share/util-macros or ${QT6DIR}/bin
+ABS_DIR_RE = re.compile(r"^(/|\$[A-Za-z_]\w*/|\$\{[A-Za-z_]\w*\}/)")
 VERSION_FIELDS = ("installed_programs", "installed_libraries", "installed_directories")
 # {config-file:SRC[,DEST[,MODE]]}; must be the whole command. SRC is relative to the
 # package's files directory (security/linux-pam/ for security/linux-pam.json)
@@ -367,8 +370,9 @@ def validate_item(name: str, path: Path, known_packages: set[str],
                     errors.append(f"[{name}] {k}[{i}] must be a non-empty string")
     if isinstance(data.get("installed_directories"), list):
         for i, d in enumerate(data["installed_directories"]):
-            if isinstance(d, str) and d and not d.startswith("/"):
-                errors.append(f"[{name}] installed_directories[{i}] '{d}' must be an absolute path")
+            if isinstance(d, str) and d and not ABS_DIR_RE.match(d):
+                errors.append(f"[{name}] installed_directories[{i}] '{d}' must be an absolute path "
+                              "(or start with a variable such as $XORG_PREFIX/)")
     for k in VERSION_FIELDS:
         if isinstance(data.get(k), list):
             for i, item in enumerate(data[k]):
