@@ -2,12 +2,15 @@
 """Work out what installing packages takes: their dependencies, in build order.
 
 Usage:
-    deps.py PKG... [--no-recommended] [--with PKG[,PKG...]]...
+    deps.py PKG... [--no-recommended] [--with PKG[,PKG...]]... [--rebuilds]
 
     --no-recommended   leave out recommended dependencies (pulled in by default,
                        as BLFS asks for them "for a clean and trouble-free build")
     --with PKG,...     also pull in these optional dependencies wherever a
                        package lists them; may be given several times
+    --rebuilds         also rebuild installed packages outside the plan that a
+                       planned package lists in meta.rebuilds (otherwise they
+                       are only marked; see `sol-pkg list --needs-rebuild`)
 
 Which dependencies are pulled in:
   * required: always; recommended: unless --no-recommended; optional: only
@@ -19,9 +22,13 @@ Which dependencies are pulled in:
     the package, so it is installed after the package instead of before.
     That also resolves the usual runtime cycles (A needs B to run, B needs
     A to build).
-  * A cycle through build dependencies cannot be ordered; it is reported
-    and nothing is planned. The book resolves those in its text, e.g. "build
-    A without B first, then rebuild A".
+  * A cycle through build dependencies is broken where the book allows it:
+    if A needs B and B's meta.rebuilds lists A, A is built first without B,
+    then B, then A is rebuilt. Other cycles are reported, nothing is planned.
+  * Rebuilds: when a planned package lists in meta.rebuilds a package that is
+    installed by then and part of this plan (or one of its installed
+    dependencies), that package is rebuilt right after it. Other installed
+    packages it lists are only marked, unless --rebuilds.
 
 Exit status: 0 if everything can be planned, 1 if a package is missing from
 install_db, or a cycle was found.
@@ -43,6 +50,14 @@ class Plan:
     missing: dict[str, list[str]] = field(default_factory=dict)  # not in install_db -> wanted by
     cycle: list[str] | None = None                              # a build cycle, first == last
     versions: dict[str, str] = field(default_factory=dict)      # pkg -> install_db version
+    built_without: dict[str, list[str]] = field(default_factory=dict)  # pkg -> deps it is built without first
+    rebuilds: dict[str, list[str]] = field(default_factory=dict)  # pkg -> packages rebuilt right after it
+    marks: dict[str, list[str]] = field(default_factory=dict)   # pkg -> installed packages only marked
+
+    @property
+    def walk(self) -> set[str]:
+        """Every package this plan installs or depends on: rebuilds of these are part of the run."""
+        return set(self.order) | set(self.installed)
 
     @property
     def ok(self) -> bool:
@@ -54,18 +69,50 @@ class _Cycle(Exception):
 
 
 def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = True,
-            with_optional: frozenset[str] = frozenset()) -> Plan:
+            with_optional: frozenset[str] = frozenset(), rebuild_installed: bool = False) -> Plan:
     """installed: the installed_packages object of installed.json."""
     index = load_json(INDEX_PATH)
-    plan = Plan()
     metas: dict[str, dict] = {}
+    deferred: set[tuple[str, str]] = set()  # (A, B): A is built without B first, B after it
+    while True:
+        plan = _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred)
+        if plan.cycle is None:
+            break
+        # break the cycle at an edge A -> B where B's meta.rebuilds lists A
+        cyc = plan.cycle
+        edge = next(((a, b) for a, b in zip(cyc, cyc[1:])
+                     if a in metas.get(b, {}).get("rebuilds", []) and (a, b) not in deferred), None)
+        if edge is None:
+            return plan
+        deferred.add(edge)
+    _predict_rebuilds(plan, installed, metas, rebuild_installed)
+    return plan
+
+
+def _predict_rebuilds(plan: Plan, installed: dict[str, dict], metas: dict[str, dict],
+                      rebuild_installed: bool) -> None:
+    """Which rebuilds the install will do (the runner applies the same rule as it goes)."""
+    present = set(installed)
+    for n in plan.order:
+        present.add(n)
+        for r in metas[n].get("rebuilds", []):
+            if r not in present or r == n:
+                continue
+            if r in plan.walk or rebuild_installed:
+                plan.rebuilds.setdefault(n, []).append(r)
+            else:
+                plan.marks.setdefault(n, []).append(r)
+
+
+def _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred) -> Plan:
+    plan = Plan()
     state: dict[str, str] = {}   # "visiting" while its build deps are being placed, then "done"
     stack: list[str] = []
 
     def meta(name: str) -> dict:
         if name not in metas:
             metas[name] = load_json(DB_ROOT / index[name])["meta"]
-            plan.versions[name] = metas[name]["version"]
+        plan.versions[name] = metas[name]["version"]
         return metas[name]
 
     def wanted(name: str) -> list[tuple[str, str, bool]]:
@@ -101,6 +148,9 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
         for dep, kind, runtime_only in wanted(name):
             if runtime_only:
                 after.append((dep, f"{kind} at runtime by {name}"))
+            elif (name, dep) in deferred:
+                plan.built_without.setdefault(name, []).append(dep)
+                after.append((dep, f"{kind} by {name}"))
             else:
                 visit(dep, f"{kind} by {name}")
         stack.pop()
@@ -129,7 +179,13 @@ def print_plan(targets: list[str], plan: Plan) -> None:
         width = max(len(f"{n} {plan.versions[n]}") for n in plan.order)
         print(f"To install {', '.join(targets)}:")
         for i, n in enumerate(plan.order, 1):
-            print(f"  {i:3d}. {f'{n} {plan.versions[n]}':<{width}}  {plan.reason[n]}")
+            without = f"; built without {', '.join(plan.built_without[n])} first" if n in plan.built_without else ""
+            print(f"  {i:3d}. {f'{n} {plan.versions[n]}':<{width}}  {plan.reason[n]}{without}")
+            for r in plan.rebuilds.get(n, []):
+                print(f"       {'':<{width}}  then rebuild {r} ({n} lists it in meta.rebuilds)")
+        for n, rs in plan.marks.items():
+            print(f"note: {n} lists {', '.join(rs)} in meta.rebuilds; {'it is' if len(rs) == 1 else 'they are'} "
+                  "installed and will be marked as needing a rebuild (--rebuilds: rebuild in this run)")
     else:
         print(f"Nothing to install: {', '.join(targets)} {'is' if len(targets) == 1 else 'are'} installed.")
     names = sorted(n for n in plan.installed if n not in targets)
@@ -144,7 +200,7 @@ def print_plan(targets: list[str], plan: Plan) -> None:
 
 
 def main(argv: list[str]) -> int:
-    targets, recommended, with_optional = [], True, set()
+    targets, recommended, with_optional, rebuild_installed = [], True, set(), False
     it = iter(argv)
     for a in it:
         if a in ("-h", "--help"):
@@ -152,6 +208,8 @@ def main(argv: list[str]) -> int:
             return 0
         if a == "--no-recommended":
             recommended = False
+        elif a == "--rebuilds":
+            rebuild_installed = True
         elif a == "--with":
             value = next(it, None)
             if not value:
@@ -178,7 +236,7 @@ def main(argv: list[str]) -> int:
         print(f"error: not in install_db: {', '.join(unknown)}", file=sys.stderr)
         return 1
 
-    plan = resolve(targets, installed, recommended, frozenset(with_optional))
+    plan = resolve(targets, installed, recommended, frozenset(with_optional), rebuild_installed)
     print_plan(targets, plan)
     return 0 if plan.ok else 1
 

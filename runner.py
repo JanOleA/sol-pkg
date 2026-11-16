@@ -4,7 +4,7 @@
 Usage:
     runner.py PACKAGE [--optional] [--skip-tests] [--resume] [--step] [--keep] [--dry-run]
                       [--user NAME] [--download-only | --no-download] [--insecure-tls]
-                      [--with-deps [--yes] [--no-recommended] [--with PKG,...]]
+                      [--with-deps [--yes] [--no-recommended] [--with PKG,...] [--rebuilds]]
 
     --optional   also run steps tagged [optional]
     --skip-tests skip steps tagged [test]
@@ -20,6 +20,10 @@ Usage:
                  are fetched before anything is built. --optional applies only
                  to PACKAGE; the other options to every package. If a package
                  fails, fix it and rerun with --with-deps --resume.
+                 Packages that an installed package lists in meta.rebuilds
+                 are rebuilt right after it if they are part of this plan or
+                 its installed dependencies; others are only marked
+                 (--rebuilds: rebuild those too).
     --dry-run    print the steps (with placeholders filled in) and exit
     --user NAME  unprivileged user for 'user:' steps (default: builder)
     --download-only  fetch the missing sources and exit (needs write access to
@@ -473,7 +477,7 @@ def parse_args(argv: list[str]) -> dict:
             "dry_run": False,
             "download_only": False, "no_download": False, "insecure_tls": False,
             "user": DEFAULT_BUILD_USER, "package": None,
-            "with_deps": False, "yes": False, "no_recommended": False, "with": set(),
+            "with_deps": False, "yes": False, "no_recommended": False, "with": set(), "rebuilds": False,
             "reason": "requested"}
     it = iter(argv)
     for a in it:
@@ -506,6 +510,8 @@ def parse_args(argv: list[str]) -> dict:
             opts["yes"] = True
         elif a == "--no-recommended":
             opts["no_recommended"] = True
+        elif a == "--rebuilds":
+            opts["rebuilds"] = True
         elif a == "--with":
             value = next(it, None) or sys.exit("--with needs package names, e.g. --with doxygen,graphviz")
             opts["with"] |= {v.strip() for v in value.split(",") if v.strip()}
@@ -521,8 +527,8 @@ def parse_args(argv: list[str]) -> dict:
         sys.exit(__doc__)
     if opts["download_only"] and opts["no_download"]:
         sys.exit("--download-only and --no-download contradict each other")
-    if not opts["with_deps"] and (opts["yes"] or opts["no_recommended"] or opts["with"]):
-        sys.exit("--yes, --no-recommended and --with only work with --with-deps")
+    if not opts["with_deps"] and (opts["yes"] or opts["no_recommended"] or opts["with"] or opts["rebuilds"]):
+        sys.exit("--yes, --no-recommended, --with and --rebuilds only work with --with-deps")
     return opts
 
 
@@ -574,6 +580,10 @@ def finish_install(name: str, data: dict, start_ns: int | None, opts: dict, may_
                   f"(overwritten or modified), e.g. {shared[0]}")
     installed_db.record_install(name, data["meta"], installed)
     print(f"Recorded {name}-{data['meta']['version']} in {installed_db.INSTALLED_PATH}")
+    marked = installed_db.mark_rebuilds(name, data["meta"].get("rebuilds", []))
+    if marked and not os.environ.get("__RUNNER_PARENT_LOCK"):  # --with-deps reports these itself
+        print(f"note: {', '.join(marked)} should be rebuilt now that {name} is installed; "
+              f"'{how_to_run('sol-pkg list --needs-rebuild', 'installed_db.py list --needs-rebuild')}' lists them")
 
 
 def fetch_sources(full: str, data: dict, optional: bool, insecure_tls: bool) -> None:
@@ -610,7 +620,7 @@ def install_with_deps(opts: dict) -> int:
     if name not in load_json(INDEX_PATH):
         raise RunnerError(f"package '{name}' is not in index.json")
     plan = deps.resolve([name], installed, recommended=not opts["no_recommended"],
-                        with_optional=frozenset(opts["with"]))
+                        with_optional=frozenset(opts["with"]), rebuild_installed=opts["rebuilds"])
     deps.print_plan([name], plan)
     if not plan.ok:
         print("\nNothing was installed.")
@@ -659,26 +669,52 @@ def install_with_deps(opts: dict) -> int:
                                      ("--no-download", "no_download"), ("--insecure-tls", "insecure_tls"))
               if opts[key]] + ["--user", opts["user"]]
     env = dict(os.environ, __RUNNER_PARENT_LOCK=str(os.getpid()))
+    index = load_json(INDEX_PATH)
+    walk = plan.walk
+    # (package, the package that triggered it): each rebuild runs at most once per
+    # trigger, so two packages that list each other in meta.rebuilds can't loop
+    rebuilt: set[tuple[str, str]] = set()
+    queue = [(n, plan.reason[n], False) for n in plan.order]
+    done: list[str] = []
     start = time.monotonic()
-    for i, n in enumerate(plan.order, 1):
-        print(f"\n{'=' * 70}\n[{i}/{len(plan.order)}] {full[n]}  ({plan.reason[n]})\n{'=' * 70}", flush=True)
-        args = [sys.executable, str(Path(__file__).resolve()), n, *common, "--reason", plan.reason[n]]
-        if wants_optional[n]:
+    while queue:
+        n, why, is_rebuild = queue.pop(0)
+        label = "rebuild" if is_rebuild else f"{plan.order.index(n) + 1}/{len(plan.order)}"
+        print(f"\n{'=' * 70}\n[{label}] {n}  ({why})\n{'=' * 70}", flush=True)
+        args = [sys.executable, str(Path(__file__).resolve()), n, *common, "--reason",
+                installed.get(n, {}).get("installed", {}).get("reason", why) if is_rebuild else why]
+        if wants_optional.get(n):
             args.append("--optional")
-        if opts["resume"] and n in resumable:
+        if opts["resume"] and n in resumable and not is_rebuild:
             args.append("--resume")
+            resumable.remove(n)
         status = subprocess.run(args, env=env).returncode
         if status != 0:
-            done = plan.order[:i - 1]
-            print(f"\n!! {full[n]} did not install ({i - 1} of {len(plan.order)} packages done"
-                  f"{': ' + ', '.join(done) if done else ''}).", file=sys.stderr)
+            print(f"\n!! {n} did not {'rebuild' if is_rebuild else 'install'} "
+                  f"({len(done)} done{': ' + ', '.join(done) if done else ''}).", file=sys.stderr)
             print(f"   fix the problem, then: "
                   f"{how_to_run(f'sol-pkg install {name} --with-deps --resume', f'runner.py {name} --with-deps --resume')}",
                   file=sys.stderr)
+            if is_rebuild:
+                print(f"   ({n} stays marked as needing a rebuild until it is reinstalled)", file=sys.stderr)
             return status
-    count = f"{len(plan.order)} package{'' if len(plan.order) == 1 else 's'}"
-    print(f"\nInstalled {count} for {name} in {format_duration(time.monotonic() - start)}: "
-          f"{', '.join(plan.order)}")
+        done.append(f"{n} (rebuilt)" if is_rebuild else n)
+        # what installing n marked for a rebuild: do those now, before anything
+        # that might need the rebuilt version
+        now = installed_db.load_db()["installed_packages"]
+        triggered = [p for p, e in now.items()
+                     if n in e.get("needs_rebuild", []) and (p, n) not in rebuilt and p in index
+                     and (p in walk or opts["rebuilds"])]
+        for p in reversed(triggered):
+            rebuilt.add((p, n))
+            queue.insert(0, (p, f"rebuild after {n}", True))
+        left = [p for p, e in now.items() if n in e.get("needs_rebuild", []) and p not in triggered]
+        if left:
+            print(f"note: {', '.join(left)} marked as needing a rebuild now that {n} is installed "
+                  f"('{how_to_run('sol-pkg list --needs-rebuild', 'installed_db.py list --needs-rebuild')}')")
+        installed = now
+    count = f"{len(done)} package{'' if len(done) == 1 else 's'}"
+    print(f"\nInstalled {count} for {name} in {format_duration(time.monotonic() - start)}: {', '.join(done)}")
     return 0
 
 

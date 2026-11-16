@@ -222,6 +222,11 @@ HEREDOC_START_RE = re.compile(r"^cat\s+>\s*(/\S+)\s+<<\s*\"?'?(\w+)'?\"?\s*(&&)?
 # `<< "EOF"` / `<< 'EOF'`: the body is taken literally; a bare `<< EOF` expands $VARS
 QUOTED_HEREDOC_RE = re.compile(r"<<\s*[\"']")
 EXPORT_LINE_RE = re.compile(r"^export\s+[A-Za-z_]\w*=\S+$")
+# sentences about rebuilding one package after another, or cycles
+_IN_SENTENCE = r"(?:[^.]|\.(?=\S))*"  # up to the end of the sentence; dots in versions are fine
+REBUILD_HINT_RE = re.compile(rf"\b(re-?build|re-?install|re-?compil)\w*\b{_IN_SENTENCE}\b(after|once|when|before)\b|"
+                             rf"\b(after|once|when|before)\b{_IN_SENTENCE}\b(re-?build|re-?install|re-?compil)\w*\b|"
+                             r"circular dependenc", re.I)
 CONTROL_RE = re.compile(r"^\s*(for|while|until|if|case|function|select)\b|^\s*\(|\{\s*$|^\s*\}")
 
 
@@ -678,6 +683,27 @@ class Converter:
                               "the book sets it before building, check the value")
         return steps
 
+    def rebuild_hints(self) -> None:
+        """Notes for sentences that say to rebuild a package after another, or
+        mention a cycle: candidates for meta.rebuilds, which the importer can't
+        fill in itself (the wording, and which package it belongs on, vary)."""
+        seen = set()
+        for para in self.doc.find_all("p"):
+            node, in_contents = para.parent, False
+            while node is not None:
+                if "content" in node.classes:
+                    in_contents = True
+                    break
+                node = node.parent
+            if in_contents:
+                continue
+            for sentence in re.split(r"(?<=[.!?])\s+", para.text()):
+                if REBUILD_HINT_RE.search(sentence) and sentence not in seen:
+                    seen.add(sentence)
+                    self.note(f"the book mentions a rebuild or a cycle: '{sentence[:300]}'. If installing "
+                              "package B means package A must be rebuilt, add A to B's meta.rebuilds (in "
+                              "B's file); that also lets the resolver break an A <-> B cycle")
+
     def convert(self) -> tuple[str, dict]:
         package = self.check_page()
         version = self.title_version()
@@ -693,6 +719,7 @@ class Converter:
         for section in self.doc.find_all("div", "kernel"):
             self.note("the book has a kernel configuration section; check your kernel and add a note: "
                       f"'{section.text()[:300]}'")
+        self.rebuild_hints()
         for cls in ("using", "starting", "testing", "use"):
             for section in self.doc.find_all("div", cls):
                 self.note(f"the book has a '{cls}' section that is not converted: '{section.text()[:200]}'")

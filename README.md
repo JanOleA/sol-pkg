@@ -77,6 +77,8 @@ sol-pkg available                        packages in install_db not installed ye
 sol-pkg available --ready                ... only those that can be built now
 sol-pkg deps git                         what installing git takes, in build order
 sol-pkg deps git --no-recommended --with doxygen
+sol-pkg list --needs-rebuild             packages to rebuild since a package listing them in
+                                         meta.rebuilds was installed
 sol-pkg add pip=25.2                     record a package installed by hand
 
 sol-pkg sync                             git pull --ff-only in this directory
@@ -100,8 +102,8 @@ install it, and why each package is there:
   differs from install_db is reported;
 - a dependency also listed under `runtime` is placed after the package that
   needs it, which also resolves the usual runtime cycles;
-- a cycle through build dependencies is reported instead of a plan; break it
-  as the book describes, e.g. with `--no-recommended` for the first build;
+- a cycle through build dependencies is broken where `meta.rebuilds` allows
+  it (below); other cycles are reported instead of a plan;
 - dependencies that are not in install_db are listed: write a package for
   them, or record them with `sol-pkg add NAME=VERSION`.
 
@@ -119,6 +121,34 @@ install it, and why each package is there:
 - each install record says why the package was installed: `"reason":
   "requested"` or e.g. `"recommended by git"` (`sol-pkg info` shows it).
 
+### Rebuilds
+
+Some packages add features to ones built before them, and the book says to
+rebuild those: Shadow and systemd after Linux-PAM, Mesa after Vulkan-Loader,
+cairo after HarfBuzz. List them in the *triggering* package's `meta.rebuilds`:
+
+```
+linux-pam.json:   "rebuilds": ["shadow", "systemd"]
+harfbuzz.json:    "rebuilds": ["cairo"]
+```
+
+- After an install, the runner marks the listed packages that are installed
+  as needing a rebuild (`"needs_rebuild": ["linux-pam"]` in installed.json).
+  `sol-pkg list --needs-rebuild` shows them; reinstalling one clears its mark.
+- `--with-deps` rebuilds a marked package right after the package that
+  marked it, if it is part of the plan or one of the installed packages the
+  plan depends on, so the rebuilt version is there for what comes next.
+  Others are only marked, unless `--rebuilds`. `sol-pkg deps` shows the
+  rebuilds and marks it expects.
+- The resolver uses the same entries to break cycles: cairo recommends
+  harfbuzz and harfbuzz recommends cairo, but since harfbuzz rebuilds cairo,
+  the plan is cairo (built without harfbuzz), harfbuzz, cairo again. Steps
+  tagged `if-not:harfbuzz` / `if:harfbuzz` pick the right options for each
+  build.
+- The importer can't fill `rebuilds` in, but it adds a `_review` note for
+  each sentence in the book about rebuilding a package after another, or
+  about a cycle.
+
 A package with `"download": []` has no source: its steps run in an empty
 directory. That suits setup pages such as the Xorg build environment
 (`xorg-env`), so packages can depend on them.
@@ -135,6 +165,7 @@ uses every feature.
 | `meta.version` | yes | the package version; everywhere else, write `{version}` |
 | `meta.dependencies` | yes | `required`, `recommended`, `optional`: lists of package names; optionally `runtime`: which of those are only needed to run the package, not to build it |
 | `meta.license` | no | |
+| `meta.rebuilds` | no | installed packages to rebuild once this one is installed, e.g. `["shadow", "systemd"]` for linux-pam (see [Dependencies](#dependencies)) |
 | `installation` | yes | the build steps, in order (below) |
 | `max_build_jobs` | no | number, or an expression like `"{mem_gb} / 2"`; default and upper limit is nproc + 1 |
 | `notes` | no | printed after a successful install |

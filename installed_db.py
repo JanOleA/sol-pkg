@@ -21,11 +21,13 @@ Usage:
                                        package in install_db takes its meta from
                                        there; any other needs =VERSION.
     installed_db.py owner PATH...      which package lists contain PATH
-    installed_db.py list [PATTERN...] [--outdated]
+    installed_db.py list [PATTERN...] [--outdated | --needs-rebuild]
                                        installed packages; a PATTERN is a glob
                                        (py*) or part of a name, in any case;
                                        --outdated: only those whose version
-                                       differs from install_db
+                                       differs from install_db; --needs-rebuild:
+                                       only those to rebuild because a package
+                                       that lists them in "rebuilds" was installed
     installed_db.py info PKG...        details of installed packages (exit 1 if
                                        one is not installed)
     installed_db.py files PKG          the package's file list
@@ -107,6 +109,24 @@ def record_install(name: str, meta: dict, installed: dict | None) -> dict:
     db["installed_packages"][name] = entry
     save_db(db)
     return db
+
+
+def mark_rebuilds(name: str, targets: list[str]) -> list[str]:
+    """After installing name: mark the installed ones among targets (its
+    meta.rebuilds) as needing a rebuild. The mark ("needs_rebuild": [name, ...])
+    goes away when the package is installed again (its entry is replaced)."""
+    db = load_db()
+    pkgs = db["installed_packages"]
+    marked = []
+    for t in targets:
+        if t in pkgs and t != name:
+            needs = pkgs[t].setdefault("needs_rebuild", [])
+            if name not in needs:
+                needs.append(name)
+            marked.append(t)
+    if marked:
+        save_db(db)
+    return marked
 
 
 # ---------------------------------------------------------------- file lists
@@ -255,7 +275,11 @@ def _matches(name: str, patterns: list[str]) -> bool:
 
 def cmd_list(args: list[str]) -> int:
     outdated = "--outdated" in args
-    patterns = [a for a in args if a != "--outdated"]
+    rebuild = "--needs-rebuild" in args
+    patterns = [a for a in args if a not in ("--outdated", "--needs-rebuild")]
+    if outdated and rebuild:
+        print("error: --outdated and --needs-rebuild can't be combined", file=sys.stderr)
+        return 2
     db = _require_db()
     if db is None:
         return 1
@@ -268,17 +292,21 @@ def cmd_list(args: list[str]) -> int:
         new = available.get(name)
         if outdated and (new is None or new == entry["version"]):
             continue
+        if rebuild and not entry.get("needs_rebuild"):
+            continue
         date = rec["date"].replace("T", " ")[:16] if rec else "-"
         files = str(rec.get("file_count", "-")) if rec and rec.get("files") else "-"
-        rows.append((name, entry["version"], new if outdated else date, files))
+        third = new if outdated else ", ".join(entry["needs_rebuild"]) if rebuild else date
+        rows.append((name, entry["version"], third, files))
     if not rows:
-        print("no matching packages" if (patterns or outdated) else "nothing installed")
+        print("nothing needs a rebuild" if rebuild and not patterns else
+              "no matching packages" if (patterns or outdated) else "nothing installed")
         return 1
-    head = ("NAME", "VERSION", "IN INSTALL_DB" if outdated else "INSTALLED", "FILES")
+    head = ("NAME", "VERSION", "IN INSTALL_DB" if outdated else "REBUILD AFTER" if rebuild else "INSTALLED", "FILES")
     widths = [max(len(r[i]) for r in rows + [head]) for i in range(3)]
     for r in [head] + rows:
         print(f"{r[0]:<{widths[0]}}  {r[1]:<{widths[1]}}  {r[2]:<{widths[2]}}  {r[3]}".rstrip())
-    if not outdated:
+    if not outdated and not rebuild:
         print(f"\n{len(rows)} package{'' if len(rows) == 1 else 's'}. INSTALLED '-': recorded without a date (the base LFS system).")
     return 0
 
@@ -312,6 +340,9 @@ def cmd_info(names: list[str]) -> int:
         for kind, deps in entry.get("dependencies", {}).items():
             if deps:
                 print(f"  {kind + ':':<13} {', '.join(deps)}")
+        if entry.get("needs_rebuild"):
+            print(f"  rebuild:      needed, {' and '.join(entry['needs_rebuild'])} "
+                  f"{'was' if len(entry['needs_rebuild']) == 1 else 'were'} installed after it")
         rec = entry.get("installed")
         if not rec:
             print("  installed:    yes, no record (the base LFS system)")

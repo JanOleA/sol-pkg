@@ -50,6 +50,10 @@ REQUIRED_META_KEYS = {
 
 OPTIONAL_META_KEYS = {
     "license": str,
+    # installed packages the book says to rebuild once this one is installed,
+    # e.g. linux-pam: shadow, systemd; harfbuzz: cairo (which also breaks the
+    # cairo <-> harfbuzz cycle: cairo is built first without it)
+    "rebuilds": list,
 }
 
 REQUIRED_DEPS_KEYS = {
@@ -429,6 +433,18 @@ def validate_item(name: str, path: Path, known_packages: set[str],
             errors.append(f"[{name}] meta: unknown key '{k}'{hint}")
         if isinstance(meta.get("version"), str) and not meta["version"]:
             errors.append(f"[{name}] meta.version must not be empty")
+        if isinstance(meta.get("rebuilds"), list):
+            seen_rebuilds = set()
+            for r in meta["rebuilds"]:
+                if not isinstance(r, str) or not PACKAGE_NAME_RE.match(r):
+                    errors.append(f"[{name}] meta.rebuilds: '{r}' is not a valid package name")
+                elif r == name:
+                    errors.append(f"[{name}] meta.rebuilds: a package cannot rebuild itself")
+                elif r in seen_rebuilds:
+                    errors.append(f"[{name}] meta.rebuilds: '{r}' is listed twice")
+                elif r not in known_packages:
+                    warnings.append(f"[{name}] meta.rebuilds: '{r}' is not in the database or installed packages")
+                seen_rebuilds.add(r)
 
         deps = meta.get("dependencies")
         if isinstance(deps, dict):

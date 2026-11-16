@@ -6,7 +6,7 @@ Usage: sol-pkg COMMAND [ARGS...]
 Installing (runner.py; run as root):
   install PKG [OPTIONS]       build and install PKG; OPTIONS: --optional, --skip-tests,
                               --resume, --step, --keep, --with-deps (--yes,
-                              --no-recommended, --with PKG,...), --no-download,
+                              --no-recommended, --with PKG,..., --rebuilds), --no-download,
                               --insecure-tls, --user NAME
   steps PKG [OPTIONS]         show which steps would run and which sources are present
   download PKG [--optional]   only download PKG's sources (no root needed)
@@ -14,6 +14,7 @@ Installing (runner.py; run as root):
 Installed packages (installed_db.py):
   list [PATTERN...]           installed packages; PATTERN: a glob (py*) or part of a name
   list --outdated             installed packages whose version differs from install_db
+  list --needs-rebuild        installed packages marked for a rebuild (meta.rebuilds)
   info PKG...                 details of installed packages
   files PKG                   the files PKG installed
   owner PATH...               which package installed PATH
@@ -21,7 +22,7 @@ Installed packages (installed_db.py):
                               their missing required dependencies
   available --ready           ... only those whose required dependencies are installed
   deps PKG... [OPTIONS]       what installing PKG takes, in build order (deps.py);
-                              OPTIONS: --no-recommended, --with PKG[,PKG...]
+                              OPTIONS: --no-recommended, --with PKG[,PKG...], --rebuilds
   add PKG[=VERSION]...        record packages installed by hand
 
 Package database:

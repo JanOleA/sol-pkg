@@ -29,7 +29,11 @@
                 "libaudit",
                 "libeconf"
             ]
-        }
+        },
+        "rebuilds": [
+            "shadow",
+            "systemd"
+        ]
     },
     "installation": [
         "user: mkdir build",
