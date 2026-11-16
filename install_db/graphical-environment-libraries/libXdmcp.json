@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.x.org/pub/individual/lib/libXdmcp-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "ce0af51de211e4c99a111e64ae1df290"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 3.0,
+    "meta": {
+        "version": "1.1.5",
+        "dependencies": {
+            "required": [
+                "xorgproto"
+            ],
+            "recommended": [],
+            "optional": [
+                "xmlto",
+                "fop",
+                "libxslt",
+                "xorg-sgml-doctools"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure $XORG_CONFIG --docdir='${datadir}'/doc/libXdmcp-{version}",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libXdmcp.so"
+    ],
+    "installed_directories": [
+        "$XORG_PREFIX/share/doc/libXdmcp-{version}"
+    ]
+}

@@ -1,0 +1,34 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://xorg.freedesktop.org/archive/individual/proto/xcb-proto-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "c415553d2ee1a8cea43c3234a079b53f"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 1.3,
+    "meta": {
+        "version": "1.17.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "xorg-env"
+            ],
+            "optional": [
+                "libxml2"
+            ]
+        }
+    },
+    "installation": [
+        "user: PYTHON=python3 ./configure $XORG_CONFIG",
+        "user[test,if:libxml2]: make check",
+        "root: make install",
+        "root[optional]: rm -f $XORG_PREFIX/lib/pkgconfig/xcb-proto.pc"
+    ],
+    "installed_directories": [
+        "$XORG_PREFIX/share/xcb",
+        "$XORG_PREFIX/lib/python3.14/site-packages/xcbgen"
+    ]
+}
