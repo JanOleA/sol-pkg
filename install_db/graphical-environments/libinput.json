@@ -1,0 +1,61 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/libinput/libinput/-/archive/{version}/libinput-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "022aa3838b0cf8b932c0e4a4dbeac150"}
+        }
+    ],
+    "dl_size": 1.2,
+    "inst_size": 15.0,
+    "meta": {
+        "version": "1.31.3",
+        "dependencies": {
+            "required": [
+                "libevdev",
+                "mtdev"
+            ],
+            "recommended": [],
+            "optional": [
+                "valgrind",
+                "gtk3",
+                "libunwind",
+                "libwacom",
+                "doxygen",
+                "graphviz",
+                "lua",
+                "recommonmark",
+                "sphinx_rtd_theme",
+                "pyparsing",
+                "pytest",
+                "check"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=$XORG_PREFIX --buildtype=release -D debug-gui=false -D tests=false -D libwacom=false -D udev-dir=/usr/lib/udev",
+        "user: ninja",
+        "user[test]: meson configure -D tests=true && ninja test",
+        "root: ninja install",
+        "root[optional]: install -v -dm755      /usr/share/doc/libinput-{version}/html",
+        "root[optional]: cp -rv Documentation/* /usr/share/doc/libinput-{version}/html"
+    ],
+    "installed_programs": [
+        "libinput"
+    ],
+    "installed_libraries": [
+        "libinput.so"
+    ],
+    "installed_directories": [
+        "/etc/libinput",
+        "$XORG_PREFIX/libexec/libinput",
+        "$XORG_PREFIX/share/libinput",
+        "$XORG_PREFIX/share/doc/libinput-{version}"
+    ],
+    "notes": [
+        "Certain Kernel configurations are required. Check the book page: https://www.linuxfromscratch.org/blfs/view/stable-systemd/x/x7driver.html"
+    ]
+}

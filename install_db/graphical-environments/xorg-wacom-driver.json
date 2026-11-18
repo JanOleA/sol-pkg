@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/linuxwacom/xf86-input-wacom/releases/download/xf86-input-wacom-{version}/xf86-input-wacom-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "e22300fe7cf162fa2b1a6e64ef7341f3"}
+        }
+    ],
+    "dl_size": 0.7,
+    "inst_size": 6.4,
+    "meta": {
+        "version": "1.2.4",
+        "dependencies": {
+            "required": [
+                "xorg-server"
+            ],
+            "recommended": [],
+            "optional": [
+                "doxygen",
+                "graphviz"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure $XORG_CONFIG",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "isdv4-serial-debugger",
+        "isdv4-serial-inputattach",
+        "xsetwacom"
+    ],
+    "notes": [
+        "Certain Kernel configurations are required. Check the book page: https://www.linuxfromscratch.org/blfs/view/stable-systemd/x/x7driver.html"
+    ]
+}

@@ -1,0 +1,45 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.freedesktop.org/software/libevdev/libevdev-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "4202ff132e3efe95fe9ca2c4f8f119f7"}
+        }
+    ],
+    "dl_size": 0.5,
+    "inst_size": 5.0,
+    "meta": {
+        "version": "1.13.6",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "doxygen",
+                "valgrind",
+                "check"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=$XORG_PREFIX --buildtype=release -D documentation=disabled -D tests=disabled",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "libevdev-tweak-device",
+        "mouse-dpi-tool",
+        "touchpad-edge-detector"
+    ],
+    "installed_libraries": [
+        "libevdev.so"
+    ],
+    "installed_directories": [
+        "$XORG_PREFIX/include/libevdev-1.0"
+    ],
+    "notes": [
+        "Certain Kernel configurations are required. Check the book page: https://www.linuxfromscratch.org/blfs/view/stable-systemd/x/x7driver.html"
+    ]
+}

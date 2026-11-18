@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.x.org/pub/individual/driver/xf86-input-synaptics-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "017383c13a0d0f4cb320be477ab25513"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 5.3,
+    "meta": {
+        "version": "1.10.0",
+        "dependencies": {
+            "required": [
+                "libevdev",
+                "xorg-server"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure $XORG_CONFIG",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "synclient",
+        "syndaemon"
+    ]
+}

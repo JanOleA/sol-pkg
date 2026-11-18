@@ -1,0 +1,29 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.x.org/pub/individual/driver/xf86-input-libinput-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "f8d0fb6987d843e688d597c2b66ec824"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 3.9,
+    "meta": {
+        "version": "1.5.0",
+        "dependencies": {
+            "required": [
+                "libinput",
+                "xorg-server"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure $XORG_CONFIG",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ]
+}

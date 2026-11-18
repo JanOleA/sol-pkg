@@ -1,0 +1,29 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.x.org/pub/individual/driver/xf86-input-evdev-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "faa89be0ef86aebd6fd0a03eed23839c"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 3.7,
+    "meta": {
+        "version": "2.11.0",
+        "dependencies": {
+            "required": [
+                "libevdev",
+                "mtdev",
+                "xorg-server"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure $XORG_CONFIG",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ]
+}
