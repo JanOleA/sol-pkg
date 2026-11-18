@@ -1,0 +1,61 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://mesa.freedesktop.org/archive/mesa-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "1a3ea044abc823e2db8c6041e5adcc4f"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/mesa-add_xdemos-5.patch"
+            ],
+            "sums": {"md5sum": "03458f7d5bd20fe185a1c62ec122ca10"}
+        }
+    ],
+    "dl_size": 75.0,
+    "inst_size": 1228.8,
+    "meta": {
+        "version": "26.1.7",
+        "dependencies": {
+            "required": [
+                "x7lib",
+                "libdrm",
+                "Mako",
+                "PyYAML"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../mesa-add_xdemos-5.patch",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=$XORG_PREFIX --buildtype=release -D platforms=x11,wayland -D gallium-drivers=auto -D vulkan-drivers=auto -D valgrind=disabled -D video-codecs=all -D libunwind=disabled",
+        "user: ninja",
+        "user[test]: meson configure -D build-tests=true",
+        "user[test]: ninja test",
+        "root: ninja install",
+        "root[optional]: cp -rv ../docs -T /usr/share/doc/mesa-{version}"
+    ],
+    "installed_programs": [
+        "glxgears",
+        "glxinfo"
+    ],
+    "installed_libraries": [
+        "libEGL.so",
+        "libGL.so",
+        "libGLESv1_CM.so",
+        "libGLESv2.so",
+        "libgbm.so",
+        "libgallium-{version}.so"
+    ],
+    "installed_directories": [
+        "$XORG_PREFIX/include/{EGL,GLES,GLES2,GLES3,KHR}",
+        "$XORG_PREFIX/lib/{dri,gbm}",
+        "$XORG_PREFIX/share/drirc.d",
+        "$XORG_PREFIX/share/vulkan",
+        "/usr/share/doc/mesa-{version}"
+    ]
+}

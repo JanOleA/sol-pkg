@@ -1,0 +1,31 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/yaml/libyaml/releases/download/{version}/yaml-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "bb15429d8fb787e7d3f1c83ae129a999"}
+        }
+    ],
+    "dl_size": 0.6,
+    "inst_size": 6.4,
+    "meta": {
+        "version": "0.2.5",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "doxygen"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libyaml.so"
+    ]
+}
