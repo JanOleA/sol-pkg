@@ -1,0 +1,52 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/hughsie/libgusb/releases/download/{version}/libgusb-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "354a3227334991ea4e924843c144bd82"}
+        }
+    ],
+    "dl_size": 0.05,
+    "inst_size": 5.0,
+    "meta": {
+        "version": "0.4.9",
+        "dependencies": {
+            "required": [
+                "json-glib",
+                "libusb"
+            ],
+            "recommended": [
+                "glib2",
+                "hwdata",
+                "vala"
+            ],
+            "optional": [
+                "gi-docgen",
+                "umockdev"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D docs=false",
+        "user: ninja",
+        "user[optional,if:gi-docgen]: sed -E \"/output|install_dir/s/('libgusb)'/\\1-{version}'/\" -i ../docs/meson.build",
+        "user[optional,if:gi-docgen]: meson configure -D docs=true",
+        "user[optional,if:gi-docgen]: ninja",
+        "user[test]: sed -e 's/pkg_resources/packaging.version/' -e 's/parse_version/parse/g' -i ../contrib/generate-version-script.py",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "gusbcmd"
+    ],
+    "installed_libraries": [
+        "libgusb.so"
+    ],
+    "installed_directories": [
+        "/usr/include/gusb-1",
+        "/usr/share/doc/libgusb-{version}"
+    ]
+}

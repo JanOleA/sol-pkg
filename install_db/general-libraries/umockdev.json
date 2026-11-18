@@ -1,0 +1,50 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/martinpitt/umockdev/releases/download/{version}/umockdev-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "7f94b1bc1bcb16165ebe4773a40642d6"}
+        }
+    ],
+    "dl_size": 0.5,
+    "inst_size": 8.2,
+    "meta": {
+        "version": "0.19.8",
+        "dependencies": {
+            "required": [
+                "libgudev",
+                "libpcap",
+                "vala"
+            ],
+            "recommended": [],
+            "optional": [
+                "gtk-doc",
+                "pygobject3",
+                "valgrind",
+                "which",
+                "libgphoto2"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "umockdev-record",
+        "umockdev-run",
+        "umockdev-wrapper"
+    ],
+    "installed_libraries": [
+        "libumockdev-preload.so",
+        "libumockdev.so"
+    ],
+    "installed_directories": [
+        "/usr/include/umockdev-1.0"
+    ]
+}
