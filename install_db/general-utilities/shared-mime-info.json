@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/xdg/shared-mime-info/-/archive/{version}/shared-mime-info-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "5f8baa7bac254ea9e65782f754a2880b"}
+        }
+    ],
+    "dl_size": 8.5,
+    "inst_size": 32.0,
+    "meta": {
+        "version": "2.5.1",
+        "dependencies": {
+            "required": [
+                "glib2",
+                "libxml2"
+            ],
+            "recommended": [],
+            "optional": [
+                "git",
+                "xmlto"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D update-mimedb=true -D build-tests=false -D build-spec=false ..",
+        "user: ninja",
+        "root: ninja install",
+        "user[test]: meson configure -D build-tests=true",
+        "user[test]: ninja test"
+    ],
+    "installed_programs": [
+        "update-mime-database"
+    ],
+    "installed_directories": [
+        "/usr/share/mime"
+    ]
+}
