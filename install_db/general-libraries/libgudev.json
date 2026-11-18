@@ -1,0 +1,40 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/libgudev/{version}/libgudev-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "46da30a1c69101c3a13fa660d9ab7b73"}
+        }
+    ],
+    "dl_size": 0.03,
+    "inst_size": 2.0,
+    "meta": {
+        "version": "238",
+        "dependencies": {
+            "required": [
+                "glib2"
+            ],
+            "recommended": [],
+            "optional": [
+                "gtk-doc",
+                "umockdev"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[test,may-fail]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libgudev-1.0.so"
+    ],
+    "installed_directories": [
+        "/usr/include/gudev-1.0",
+        "/usr/share/gtk-doc/html/gudev"
+    ]
+}

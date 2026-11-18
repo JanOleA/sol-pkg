@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.tcpdump.org/release/libpcap-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "f49b1c1877dcbb3b7f5147429aa047f9"}
+        }
+    ],
+    "dl_size": 0.9,
+    "inst_size": 11.0,
+    "meta": {
+        "version": "1.10.6",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "bluez",
+                "libnl",
+                "libusb",
+                "dag",
+                "septel"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "user: sed -i '/INSTALL_DATA.*libpcap.a\\|RANLIB.*libpcap.a/ s/^/#/' Makefile",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "pcap-config"
+    ],
+    "installed_libraries": [
+        "libpcap.so"
+    ],
+    "installed_directories": [
+        "/usr/include/pcap"
+    ]
+}

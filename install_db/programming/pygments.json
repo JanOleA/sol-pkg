@@ -1,0 +1,34 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/P/Pygments/pygments-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "358297d0a1db8e4beff8eebc0620960e"}
+        }
+    ],
+    "dl_size": 4.8,
+    "inst_size": 84.0,
+    "meta": {
+        "version": "2.20.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user Pygments",
+        "user[test]: python3 -m venv --system-site-packages testenv",
+        "user[test]: testenv/bin/pip3 install wcag-contrast-ratio",
+        "user[test,if:pytest]: testenv/bin/python -m pytest"
+    ],
+    "installed_programs": [
+        "pygmentize"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/pygments",
+        "/usr/lib/python3.14/site-packages/Pygments-{version}.dist-info"
+    ]
+}

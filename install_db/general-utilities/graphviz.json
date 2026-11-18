@@ -1,0 +1,89 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.com/graphviz/graphviz/-/archive/{version}/graphviz-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "ec7f236467bcaeb57b69601d4913c5b7"}
+        }
+    ],
+    "dl_size": 35.0,
+    "inst_size": 198.0,
+    "meta": {
+        "version": "15.1.1",
+        "dependencies": {
+            "required": ["cmake"],
+            "recommended": [
+                "pango",
+                "x7lib",
+                "fontconfig",
+                "libpng"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: sed '/ORIGIN/d' -i lib/CMakeLists.txt",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: sed -i '/GZIP/s/:.*$/=/' CMakeCache.txt",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "acyclic",
+        "bcomps",
+        "ccomps",
+        "circo",
+        "cluster",
+        "dijkstra",
+        "dot",
+        "dot2gxl",
+        "dot_builtins",
+        "dot_sandbox",
+        "edgepaint",
+        "fdp",
+        "gc",
+        "gml2gv",
+        "graphml2gv",
+        "gv2gml",
+        "gv2gxl",
+        "gvcolor",
+        "gvedit",
+        "gvgen",
+        "gvmap",
+        "gvmap.sh",
+        "gvpack",
+        "gvpr",
+        "gxl2dot",
+        "gxl2gv",
+        "mm2gv",
+        "neato",
+        "nop",
+        "osage",
+        "patchwork",
+        "prune",
+        "sccmap",
+        "sfdp",
+        "tred",
+        "twopi",
+        "unflatten",
+        "vimdot"
+    ],
+    "installed_libraries": [
+        "libcdt.so",
+        "libcgraph.so",
+        "libgvc.so",
+        "libgvpr.so",
+        "libpathplan.so",
+        "libxdot.so",
+        "several plugins in /usr/lib/graphviz/"
+    ],
+    "installed_directories": [
+        "/usr/include/graphviz",
+        "/usr/lib/graphviz",
+        "/usr/lib/cmake/graphviz",
+        "/usr/share/graphviz"
+    ]
+}

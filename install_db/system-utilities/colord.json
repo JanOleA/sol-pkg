@@ -1,0 +1,71 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.freedesktop.org/software/colord/releases/colord-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "4d17dea7fe5460c2ea16aee64dca2ecb"}
+        }
+    ],
+    "dl_size": 1.8,
+    "inst_size": 22.0,
+    "meta": {
+        "version": "1.4.8",
+        "dependencies": {
+            "required": [
+                "dbus",
+                "glib2",
+                "lcms2",
+                "libgudev",
+                "libgusb",
+                "polkit"
+            ],
+            "recommended": [
+                "vala"
+            ],
+            "optional": [
+                "gnome-desktop",
+                "colord-gtk",
+                "docbook5",
+                "docbook-xsl-ns",
+                "libxslt",
+                "gtk-doc",
+                "sane",
+                "argyllcms",
+                "bash-completion"
+            ]
+        }
+    },
+    "installation": [
+        "root: groupadd -g 71 colord",
+        "root: useradd -c \"Color Daemon Owner\" -d /var/lib/colord -u 71 -g colord -s /bin/false colord",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D daemon_user=colord -D vapi=true -D systemd=true -D libcolordcompat=true -D argyllcms_sensor=false -D bash_completion=false -D docs=false -D man=false",
+        "user: ninja",
+        "user[if:docbook5,if:docbook-xsl-ns,if:libxslt]: meson configure -D man=true",
+        "user[if:docbook5,if:docbook-xsl-ns,if:libxslt]: ninja",
+        "root: ninja install",
+        "user[test,may-fail]: ninja test"
+    ],
+    "installed_programs": [
+        "cd-create-profile",
+        "cd-fix-profile",
+        "cd-iccdump",
+        "cd-it8",
+        "colormgr"
+    ],
+    "installed_libraries": [
+        "libcolord.so",
+        "libcolordcompat.so",
+        "libcolordprivate.so",
+        "libcolorhug.so"
+    ],
+    "installed_directories": [
+        "/usr/include/colord-1",
+        "/usr/lib/colord-{plugins,sensors}",
+        "/usr/share/color{d}",
+        "/usr/share/gtk-doc/html/colord",
+        "/var/lib/colord"
+    ]
+}

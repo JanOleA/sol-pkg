@@ -1,0 +1,33 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/i/iniconfig/iniconfig-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "5c1d9c21275feb3da71400bf716edd72"}
+        }
+    ],
+    "dl_size": 0.02,
+    "inst_size": 0.3,
+    "meta": {
+        "version": "2.3.0",
+        "dependencies": {
+            "required": [
+                "setuptools_scm"
+            ],
+            "recommended": [],
+            "optional": [
+                "pytest"
+            ]
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user iniconfig",
+        "user[test,if:pytest]: pytest"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/iniconfig",
+        "/usr/lib/python3.14/site-packages/iniconfig-{version}.dist-info"
+    ]
+}

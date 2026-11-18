@@ -1,0 +1,51 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/p/pytest/pytest-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "31f635913c0b1bce9438be52d44398a8"}
+        }
+    ],
+    "dl_size": 1.6,
+    "inst_size": 49.0,
+    "meta": {
+        "version": "9.1.1",
+        "dependencies": {
+            "required": [
+                "iniconfig",
+                "pluggy",
+                "pygments"
+            ],
+            "recommended": [
+                "setuptools_scm"
+            ],
+            "optional": [
+                "requests",
+                "argcomplete",
+                "attrs",
+                "hypothesis",
+                "mock",
+                "xmlschema"
+            ]
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user pytest",
+        "user: python3 -m venv --system-site-packages testenv",
+        "user: source testenv/bin/activate",
+        "user: pip3 install pytest[dev]",
+        "user: python3 /usr/bin/pytest",
+        "user: deactivate"
+    ],
+    "installed_programs": [
+        "pytest",
+        "py.test"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/_pytest",
+        "/usr/lib/python3.14/site-packages/pytest",
+        "/usr/lib/python3.14/site-packages/pytest-{version}.dist-info"
+    ]
+}

@@ -1,0 +1,62 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/vala/0.56/vala-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "a2dc825de503fad703584cfb0ed50302"}
+        }
+    ],
+    "dl_size": 3.8,
+    "inst_size": 160.0,
+    "meta": {
+        "version": "0.56.19",
+        "dependencies": {
+            "required": [
+                "glib2"
+            ],
+            "recommended": [
+                "graphviz"
+            ],
+            "optional": [
+                "dbus",
+                "libxslt",
+                "help2man",
+                "jing",
+                "weasyprint"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "vala",
+        "vala-0.56",
+        "valac",
+        "valadoc",
+        "vala-gen-introspect",
+        "vapigen",
+        "valac-0.56",
+        "valadoc-0.56",
+        "vala-gen-introspect-0.56",
+        "vapigen-0.56"
+    ],
+    "installed_libraries": [
+        "libvala-0.56.so",
+        "libvaladoc-0.56.so"
+    ],
+    "installed_directories": [
+        "/usr/include/vala-0.56",
+        "/usr/include/valadoc-0.56",
+        "/usr/lib/vala-0.56",
+        "/usr/lib/valadoc-0.56",
+        "/usr/share/vala",
+        "/usr/share/vala-0.56",
+        "/usr/share/valadoc-0.56",
+        "/usr/share/devhelp/books/vala-0.56"
+    ]
+}

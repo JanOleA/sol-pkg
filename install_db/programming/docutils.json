@@ -1,0 +1,42 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/d/docutils/docutils-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "39d10acfd1fc81b87f5de84418b88be9"}
+        }
+    ],
+    "dl_size": 2.2,
+    "inst_size": 15.0,
+    "meta": {
+        "version": "0.23",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: for f in /usr/bin/rst*.py; do\n  rm -fv /usr/bin/$(basename $f .py)\ndone",
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user docutils",
+        "user[test]: test/alltests.py"
+    ],
+    "installed_programs": [
+        "docutils",
+        "rst2html4",
+        "rst2html5",
+        "rst2html",
+        "rst2latex",
+        "rst2man",
+        "rst2odt",
+        "rst2pseudoxml",
+        "rst2s5",
+        "rst2xetex",
+        "rst2xml"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/docutils{,-{version}.dist-info}"
+    ]
+}
