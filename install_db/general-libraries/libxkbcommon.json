@@ -40,7 +40,7 @@
         "user: cd    build",
         "user: meson setup .. --prefix=/usr --buildtype=release -D enable-docs=false",
         "user: ninja",
-        "user[test]: ninja test",
+        "user[test,if:xvfb,if:xkeyboard-config]: ninja test",
         "root: ninja install"
     ],
     "installed_programs": [
