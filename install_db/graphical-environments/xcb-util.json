@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://xcb.freedesktop.org/dist/xcb-util-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "34d749eab0fd0ffd519ac64798d79847"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 2.6,
+    "meta": {
+        "version": "0.4.1",
+        "dependencies": {
+            "required": [
+                "libxcb"
+            ],
+            "recommended": [],
+            "optional": [
+                "doxygen"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure $XORG_CONFIG",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libxcb-util.so"
+    ]
+}
