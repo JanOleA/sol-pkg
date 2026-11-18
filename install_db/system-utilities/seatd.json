@@ -1,0 +1,31 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/kennylevinsen/seatd/archive/{version}/seatd-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "c1cc200188d31214b88af015b1f19f7b"}
+        }
+    ],
+    "dl_size": 0.04,
+    "inst_size": 4.0,
+    "meta": {
+        "version": "0.9.3",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D server=disabled -D libseat-seatd=disabled ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libseat.so"
+    ]
+}

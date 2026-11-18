@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/emersion/libdisplay-info/-/releases/{version}/downloads/libdisplay-info-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "af9f07493bd5ff560a98b95ea4c5c129"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 3.8,
+    "meta": {
+        "version": "0.4.0",
+        "dependencies": {
+            "required": [
+                "hwdata"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "di-edid-decode"
+    ],
+    "installed_libraries": [
+        "libdisplay-info.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libdisplay-info"
+    ]
+}

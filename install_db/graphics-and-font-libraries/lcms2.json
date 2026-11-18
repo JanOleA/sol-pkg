@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/mm2/Little-CMS/releases/download/lcms{version}/lcms2-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "541978f73749499e9e0277bfe5a3c868"}
+        }
+    ],
+    "dl_size": 5.5,
+    "inst_size": 17.0,
+    "meta": {
+        "version": "2.19.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "libjpeg",
+                "tiff"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "jpgicc",
+        "linkicc",
+        "psicc",
+        "tificc",
+        "transicc"
+    ],
+    "installed_libraries": [
+        "liblcms2.so"
+    ]
+}

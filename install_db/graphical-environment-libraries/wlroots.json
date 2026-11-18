@@ -1,0 +1,52 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/wlroots/wlroots/-/archive/{version}/wlroots-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "03634ea5be3d116490630c955355610c"}
+        }
+    ],
+    "dl_size": 0.5,
+    "inst_size": 19.0,
+    "meta": {
+        "version": "0.20.2",
+        "dependencies": {
+            "required": [
+                "libdrm",
+                "libxkbcommon",
+                "pixman",
+                "wayland",
+                "wayland-protocols"
+            ],
+            "recommended": [
+                "mesa",
+                "hwdata",
+                "libdisplay-info",
+                "libliftoff",
+                "libinput",
+                "lcms2",
+                "seatd",
+                "vulkan-loader",
+                "glslang",
+                "xcb-utilities",
+                "x7lib",
+                "xwayland"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release --wrap-mode=nofallback ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libwlroots-0.20.so"
+    ],
+    "installed_directories": [
+        "/usr/include/wlroots-0.20"
+    ]
+}

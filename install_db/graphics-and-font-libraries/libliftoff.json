@@ -1,0 +1,33 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/emersion/libliftoff/-/archive/v{version}/libliftoff-v{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "e26483537eea0db5469b71c783189f74"}
+        }
+    ],
+    "dl_size": 0.04,
+    "inst_size": 9.0,
+    "meta": {
+        "version": "0.5.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "libdrm"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libliftoff.so"
+    ]
+}
