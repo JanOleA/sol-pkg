@@ -1,0 +1,33 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://downloads.sourceforge.net/libtirpc/libtirpc-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "74f97df306b8d6149d3d9898a1d44c6e"}
+        }
+    ],
+    "dl_size": 0.5,
+    "inst_size": 6.8,
+    "meta": {
+        "version": "1.3.7",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "mitkrb"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --disable-static --disable-gssapi",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libtirpc.so"
+    ],
+    "installed_directories": [
+        "/usr/include/tirpc"
+    ]
+}

@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/libepoxy/1.5/libepoxy-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "10c635557904aed5239a4885a7c4efb7"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 13.0,
+    "meta": {
+        "version": "1.5.10",
+        "dependencies": {
+            "required": [
+                "mesa"
+            ],
+            "recommended": [],
+            "optional": [
+                "doxygen"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libepoxy.so"
+    ],
+    "installed_directories": [
+        "/usr/include/epoxy"
+    ]
+}

@@ -1,0 +1,31 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://bitmath.org/code/mtdev/mtdev-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "483ed7fdf7c1e7b7375c05a62848cce7"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 2.5,
+    "meta": {
+        "version": "1.1.7",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "mtdev-test"
+    ],
+    "installed_libraries": [
+        "libmtdev.so"
+    ]
+}
