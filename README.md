@@ -15,7 +15,7 @@ install_db/
                             security/linux-pam/etc/pam.d/system-auth
 sol-pkg                     runs all of the scripts below; see "The sol-pkg command"
 generate_index.py           list every package and its file      (the tools build this index on demand)
-validate_db.py              check every package                  (-v, --strict)
+validate_db.py              check every package                  (-v, --strict, --no-optional)
 runner.py                   build and install one package        (see --help)
 installed_db.py             list, info, files, owner, add, available
 deps.py                     dependencies of packages, in build order (sol-pkg deps)

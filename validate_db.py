@@ -2,10 +2,14 @@
 """Validate the package database in install_db/.
 
 Usage:
-    validate_db.py [-v|--verbose] [--strict]
+    validate_db.py [-v|--verbose] [--strict] [--no-optional]
 
 Errors make validation fail. Warnings (e.g. a dependency that has no package
 file yet) are printed but only fail validation with --strict.
+
+    --no-optional   leave out the warnings about optional dependencies that
+                    have no package file (most packages list many you'll never
+                    install); only their number is shown
 """
 import json
 import os
@@ -573,10 +577,15 @@ def validate_groups(known_packages: set[str], errors: list[str], warnings: list[
                     warnings.append(f"{where}: '{m}' is not in the database or installed packages")
 
 
+# "[pkg] meta.dependencies.optional: 'x' is not in the database or installed packages"
+OPTIONAL_DEP_WARNING_RE = re.compile(r"^\[[^\]]+\] meta\.dependencies\.optional: ")
+
+
 def main() -> int:
     args = sys.argv[1:]
     verbose = any(a in ("-v", "--verbose") for a in args)
     strict = "--strict" in args
+    no_optional = "--no-optional" in args
 
     errors: list[str] = []
     warnings: list[str] = []
@@ -604,6 +613,10 @@ def main() -> int:
 
     validate_groups(known_packages, errors, warnings)
 
+    hidden = 0
+    if no_optional:
+        kept = [w for w in warnings if not OPTIONAL_DEP_WARNING_RE.match(w)]
+        hidden, warnings = len(warnings) - len(kept), kept
     if warnings:
         print("Warnings:")
         for w in warnings:
@@ -616,7 +629,8 @@ def main() -> int:
         for e in errors:
             print("- " + e)
         print()
-    print(f"Validation: {'FAIL' if failed else 'PASS'} ({len(errors)} errors, {len(warnings)} warnings)")
+    hidden_note = f", {hidden} about optional dependencies not shown" if hidden else ""
+    print(f"Validation: {'FAIL' if failed else 'PASS'} ({len(errors)} errors, {len(warnings)} warnings{hidden_note})")
     return 1 if failed else 0
 
 

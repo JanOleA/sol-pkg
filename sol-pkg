@@ -28,6 +28,7 @@ Installed packages (installed_db.py):
 Package database:
   sync [GIT OPTIONS]          update this tool and its database: git pull --ff-only
   validate [-v] [--strict]    check install_db (validate_db.py)
+           [--no-optional]    hide warnings about optional deps without a package file
   index                       list every package file in install_db (generate_index.py)
   import PAGE... [OPTIONS]    draft packages from the BLFS book (blfs_import.py)
 
