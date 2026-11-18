@@ -1,0 +1,59 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lfs-book/libxkbcommon/archive/v{version}/libxkbcommon-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "07f838f575d62c267cfc53eaf5ee739b"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/libxkbcommon-{version}-upstream_fix-1.patch"
+            ],
+            "sums": {"md5sum": "aba273b7ce6ef1ce8c17491f81aadce6"}
+        }
+    ],
+    "dl_size": 1.2,
+    "inst_size": 45.0,
+    "meta": {
+        "version": "1.13.2",
+        "dependencies": {
+            "required": [
+                "xkeyboard-config"
+            ],
+            "recommended": [
+                "libxcb",
+                "wayland",
+                "wayland-protocols"
+            ],
+            "optional": [
+                "doxygen"
+            ],
+            "runtime": [
+                "xkeyboard-config"
+            ]
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../libxkbcommon-{version}-upstream_fix-1.patch",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D enable-docs=false",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "xkbcli"
+    ],
+    "installed_libraries": [
+        "libxkbcommon.so",
+        "libxkbcommon-x11.so",
+        "libxkbregistry.so"
+    ],
+    "installed_directories": [
+        "/usr/include/xkbcommon",
+        "/usr/libexec/xkbcommon",
+        "/usr/share/doc/libxkbcommon-{version}"
+    ]
+}
