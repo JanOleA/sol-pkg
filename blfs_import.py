@@ -4,7 +4,11 @@
 Usage:
     blfs_import.py PAGE... [--category NAME] [--force] [--diff] [--fetch-sums]
 
-    PAGE          a package page of the book: wget, basicnet/wget or basicnet/wget.html
+    PAGE          a package page of the book: wget, basicnet/wget or basicnet/wget.html.
+                  A page with several packages (x7driver, python-modules, perl-modules,
+                  ...) gives one draft per package, named after its anchor in the book;
+                  for just one of them use x7driver#libinput, or the anchor alone:
+                  libinput
     --category    category directory for the draft (default: from the book's chapter title)
     --force       overwrite an existing draft
     --diff        also show how the draft differs from the package in install_db/
@@ -138,20 +142,52 @@ def book_root() -> Path:
     return dest
 
 
-def find_page(book: Path, page: str) -> Path:
+def package_sections(doc: "Node") -> list[tuple[str, "Node"]]:
+    """(anchor, section) for each package of a page with several (x7driver,
+    python-modules, ...): a sect2 with its own package block. [] for a normal page."""
+    out = []
+    for sect in doc.find_all("div", "sect2"):
+        h2 = sect.find("h2")
+        anchor = h2.find("a") if h2 else None
+        if anchor is not None and sect.find("div", "package") is not None:
+            out.append((anchor.attrs.get("id", ""), sect))
+    return out
+
+
+SECTION_ANCHOR_RE = re.compile(r'<h2 class="sect2">\s*<a id="([^"]+)"')
+
+
+def find_section(book: Path, name: str) -> Path | None:
+    """The page with a package section whose anchor is name (libinput -> x/x7driver.html)."""
+    for path in sorted(book.glob("*/*.html")):
+        text = path.read_text(encoding="utf-8")
+        if name in SECTION_ANCHOR_RE.findall(text) and text.count('<div class="package"') > 1:
+            return path
+    return None
+
+
+def find_page(book: Path, page: str) -> tuple[Path, str | None]:
+    """(page, the one package section to convert, or None for all of them).
+    page: wget, basicnet/wget, wget.html, x7driver#libinput, or a section's
+    anchor alone (libinput), looked up when no page has that name."""
+    page, _, section = page.removesuffix(".html").partition("#")
     page = page.removesuffix(".html")
     if "/" in page:
         path = book / f"{page}.html"
         if path.is_file():
-            return path
+            return path, section or None
         sys.exit(f"error: no page {page}.html in the book")
     hits = sorted(book.glob(f"*/{page}.html"))
+    if not hits and not section:
+        path = find_section(book, page)
+        if path is not None:
+            return path, page
     if not hits:
-        sys.exit(f"error: no page named {page}.html in the book")
+        sys.exit(f"error: no page or package section named {page} in the book")
     if len(hits) > 1:
         sys.exit(f"error: {page}.html is in several chapters; name one: "
                  + ", ".join(str(h.relative_to(book).with_suffix("")) for h in hits))
-    return hits[0]
+    return hits[0], section or None
 
 
 # ---------------------------------------------------------------- helpers
@@ -182,7 +218,7 @@ def flatten_blocks(node: Node) -> list[tuple[str, Node]]:
             out.append(("pre", c))
         elif c.tag == "p":
             out.append(("p", c))
-        elif c.tag in ("h2", "h3", "h4"):
+        elif c.tag in ("h2", "h3", "h4", "h5"):
             out.append(("h", c))
         elif c.tag == "div" and "admon" in c.classes:
             out.append(("admon", c))
@@ -330,10 +366,17 @@ def extract_config_files(text: str) -> list[tuple[str, str]]:
 # ---------------------------------------------------------------- the converter
 
 class Converter:
-    def __init__(self, page: Path, book: Path):
+    def __init__(self, page: Path, book: Path, doc: Node | None = None,
+                 section: tuple[str, Node] | None = None):
+        """section: (anchor, node) to convert one package of a page with several."""
         self.page, self.book = page, book
-        self.name = page.stem
-        self.doc = parse_html(page.read_text(encoding="utf-8"))
+        self.doc = doc or parse_html(page.read_text(encoding="utf-8"))
+        # everything about the package is looked up inside scope; in a section,
+        # its headings are one level lower (h4 instead of h3, h5 instead of h4)
+        if section is None:
+            self.name, self.scope, self.h_sec, self.h_sub = page.stem, self.doc, "h3", "h4"
+        else:
+            (self.name, self.scope), self.h_sec, self.h_sub = section, "h4", "h5"
         self.review: list[str] = []
         self.files: dict[str, str] = {}  # path inside the files dir -> content
 
@@ -343,19 +386,21 @@ class Converter:
     # -- page level
 
     def check_page(self) -> Node:
-        packages = self.doc.find_all("div", "package")
+        packages = self.scope.find_all("div", "package")
         if len(packages) != 1:
             what = "no package section" if not packages else f"{len(packages)} packages"
-            sys.exit(f"error: {self.page.relative_to(self.book)} has {what}; "
-                     "only single-package pages are supported")
+            sys.exit(f"error: {self.page.relative_to(self.book)} has {what} and no sections "
+                     "with one package each; the converter can't split it")
         if not PACKAGE_NAME_RE.match(self.name):
             sys.exit(f"error: '{self.name}' is not a valid package name")
         return packages[0]
 
     def title_version(self) -> str:
-        h1 = self.doc.find("h1")
-        title = h1.text() if h1 else ""
-        m = re.search(r"-(\d[\w.+~]*)(?:\s|$)", title)
+        h = self.scope.find("h1" if self.scope is self.doc else "h2")
+        title = h.text() if h else ""
+        # "Xorg Evdev Driver-2.11.0", "LWP (libwww-perl-6.83)", or with a space: "libevdev 1.13.6"
+        m = (re.search(r"-(\d[\w.+~]*)(?:[\s)]|$)", title)
+             or re.search(r"\s(\d[\w.+~]*)\s*$", title))
         if not m:
             sys.exit(f"error: cannot find a version in the page title '{title}'")
         return m.group(1)
@@ -369,10 +414,10 @@ class Converter:
     # -- package information
 
     def info_items(self, package: Node, heading: str) -> list[Node]:
-        """The <p> of each list item under the h3 named heading (up to the next h3)."""
+        """The <p> of each list item under the heading named heading (up to the next one)."""
         items, seen_heading = [], False
         for n in package.iter():
-            if n.tag == "h3":
+            if n.tag == self.h_sec:
                 if seen_heading:
                     break
                 seen_heading = n.text().lower() == heading.lower()
@@ -405,7 +450,7 @@ class Converter:
 
         # "Additional Downloads", "Optional Download", "Required Additional Download",
         # "Binary Package Information", ...: every other heading about downloads
-        headings = [h.text() for h in package.find_all("h3")
+        headings = [h.text() for h in package.find_all(self.h_sec)
                     if h.text() != "Package Information"
                     and re.search(r"download|package information", h.text(), re.I)]
         for heading in headings:
@@ -477,11 +522,11 @@ class Converter:
         heading = ""
         in_deps = False
         for n in package.iter():
-            if n.tag == "h3":
+            if n.tag == self.h_sec:
                 in_deps = n.text().lower().endswith("dependencies")
             elif not in_deps:
                 continue
-            elif n.tag == "h4":
+            elif n.tag == self.h_sub:
                 heading = n.text()
             elif n.tag == "p":
                 kind = next((c for c in n.classes if c in deps), None)
@@ -522,9 +567,8 @@ class Converter:
             target, _, anchor = href.partition("#")
             name = Path(target).stem
             if anchor and anchor != name:
-                # a page with several packages (perl-modules.html#perl-http-daemon): use the anchor
-                self.note(f"{kind} dependency '{a.text()}' is on {target}, a page with several packages; "
-                          f"recorded as '{anchor}'")
+                # a page with several packages (perl-modules.html#perl-http-daemon): the
+                # anchor is the package's name, as when that page is imported
                 name = anchor
             if nested:
                 self.note(f"'{name}' is mentioned in a remark about a {kind} dependency, not added: "
@@ -633,7 +677,7 @@ class Converter:
 
     def contents(self) -> dict:
         out = {}
-        content = self.doc.find("div", "content")
+        content = self.scope.find("div", "content")
         if content is None:
             self.note("no Contents section")
             return out
@@ -652,7 +696,7 @@ class Converter:
                 if bare != v:
                     self.note(f"Contents: remark removed from '{v}'")
                 # "/usr/include/foo and optionally /usr/share/doc/foo-1.0"
-                m = re.match(r"(optionally|if enabled|possibly)\s+(.*)", bare, re.I)
+                m = re.match(r"\(?(optionally|if enabled|possibly)\)?\s+(.*)", bare, re.I)
                 if m:
                     bare = m.group(2)
                     self.note(f"Contents: '{bare}' is only there in some builds (book: '{m.group(1)}')")
@@ -675,7 +719,7 @@ class Converter:
         steps need them, so they become the first steps."""
         steps = []
         skip = {"installation", "configuration"}
-        for pre in self.doc.find_all("pre"):
+        for pre in self.scope.find_all("pre"):
             if not {"userinput", "root"} & set(pre.classes):
                 continue
             node, inside = pre.parent, False
@@ -699,7 +743,7 @@ class Converter:
         mention a cycle: candidates for meta.rebuilds, which the importer can't
         fill in itself (the wording, and which package it belongs on, vary)."""
         seen = set()
-        for para in self.doc.find_all("p"):
+        for para in self.scope.find_all("p"):
             node, in_contents = para.parent, False
             while node is not None:
                 if "content" in node.classes:
@@ -723,16 +767,16 @@ class Converter:
 
         steps = self.prefix_exports()
         for section_cls, where in (("installation", "installation"), ("configuration", "configuration")):
-            for section in self.doc.find_all("div", section_cls):
+            for section in self.scope.find_all("div", section_cls):
                 self.steps(section, where, steps)
         if not steps:
             self.note("no installation commands found")
-        for section in self.doc.find_all("div", "kernel"):
+        for section in self.scope.find_all("div", "kernel"):
             self.note("the book has a kernel configuration section; check your kernel and add a note: "
                       f"'{section.text()[:300]}'")
         self.rebuild_hints()
         for cls in ("using", "starting", "testing", "use"):
-            for section in self.doc.find_all("div", cls):
+            for section in self.scope.find_all("div", cls):
                 self.note(f"the book has a '{cls}' section that is not converted: '{section.text()[:200]}'")
 
         draft = {
@@ -823,9 +867,23 @@ def main(argv: list[str]) -> int:
 
     book = book_root()
     status = 0
+    jobs = []
     for page in pages:
-        path = find_page(book, page)
-        conv = Converter(path, book)
+        path, only = find_page(book, page)
+        doc = parse_html(path.read_text(encoding="utf-8"))
+        sections = package_sections(doc)
+        if only is not None:
+            match = [sec for sec in sections if sec[0] == only]
+            if not match:
+                sys.exit(f"error: {path.relative_to(book)} has no package section '{only}'"
+                         + (f"; it has: {', '.join(a for a, _ in sections)}" if sections else ""))
+            sections = match
+        elif sections:
+            print(f"{path.relative_to(book)} has {len(sections)} packages: "
+                  f"{', '.join(a for a, _ in sections)}", file=sys.stderr)
+        jobs += [Converter(path, book, doc, sec) for sec in sections] or [Converter(path, book, doc)]
+
+    for conv in jobs:
         chapter, draft = conv.convert()
         if sums:
             fetch_sums(draft)

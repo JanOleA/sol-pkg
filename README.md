@@ -350,8 +350,18 @@ has to be reviewed before it can be used. To finish one:
 4. Move the draft and its config files into `install_db/`. The tools find it
    there by its file name; there is no index file to update.
 
-Pages with several packages (Python modules, Xorg libraries, ...) are not
-supported yet.
+Some pages have several packages, each in its own section: `x7driver` (the
+Xorg input drivers), `python-modules`, `python-dependencies`, `perl-modules`
+and `perl-deps`. Each section becomes its own draft, named after its anchor in
+the book (`x7driver.html#libinput` -> `libinput`). That is also the name other
+pages' dependency lists use for it, so the drafts refer to each other
+correctly. To import:
+- every package on the page: `sol-pkg import x7driver`;
+- one of them: `sol-pkg import x7driver#libinput`, or `sol-pkg import libinput`
+  (when no page has that name, the importer looks for a section).
+
+Pages that build many tarballs in one loop (`x7lib`, `x7app`, `x7font`, KDE
+Frameworks, Plasma) are a different shape and are not supported yet.
 
 ## Not done yet
 
