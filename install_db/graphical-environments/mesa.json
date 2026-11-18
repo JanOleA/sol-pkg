@@ -24,7 +24,17 @@
                 "Mako",
                 "PyYAML"
             ],
-            "recommended": [],
+            "recommended": [
+                "glslang",
+                "libva",
+                "llvm",
+                "wayland-protocols",
+                "spirv-llvm-translator",
+                "vulkan-loader",
+                "cbindgen",
+                "make-ca",
+                "rust-bindgen"
+            ],
             "optional": []
         }
     },
