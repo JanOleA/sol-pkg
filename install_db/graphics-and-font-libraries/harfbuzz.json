@@ -32,10 +32,7 @@
                 "ragel",
                 "wasm-micro-runtime"
             ]
-        },
-        "rebuilds": [
-            "cairo"
-        ]
+        }
     },
     "installation": [
         "user: mkdir build",

@@ -19,6 +19,7 @@
             "recommended": [
                 "fontconfig",
                 "glib2",
+                "harfbuzz",
                 "x7lib"
             ],
             "optional": [
@@ -33,7 +34,10 @@
                 "gtk",
                 "libspectre"
             ]
-        }
+        },
+        "rebuilds": [
+            "harfbuzz"
+        ]
     },
     "installation": [
         "user: mkdir build",

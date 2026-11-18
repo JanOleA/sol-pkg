@@ -307,7 +307,7 @@ def cmd_list(args: list[str]) -> int:
     for r in [head] + rows:
         print(f"{r[0]:<{widths[0]}}  {r[1]:<{widths[1]}}  {r[2]:<{widths[2]}}  {r[3]}".rstrip())
     if not outdated and not rebuild:
-        print(f"\n{len(rows)} package{'' if len(rows) == 1 else 's'}. INSTALLED '-': recorded without a date (the base LFS system).")
+        print(f"\n{len(rows)} package{'' if len(rows) == 1 else 's'}.")
     return 0
 
 
