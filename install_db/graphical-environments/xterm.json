@@ -1,0 +1,46 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://invisible-mirror.net/archives/xterm/xterm-{version}.tgz"
+            ],
+            "sums": {"md5sum": "08193f9b11db32c37aad00be4e386933"}
+        }
+    ],
+    "dl_size": 1.6,
+    "inst_size": 15.0,
+    "meta": {
+        "version": "411",
+        "dependencies": {
+            "required": [
+                "luit",
+                "noto-sans"
+            ],
+            "recommended": [],
+            "optional": [
+                "emacs",
+                "valgrind",
+                "man2html"
+            ],
+            "runtime": [
+                "noto-sans"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -i '/v0/{n;s/new:/new:kb=^?:/}' termcap",
+        "user: printf '\\tkbs=\\\\177,\\n' >> terminfo",
+        "user: TERMINFO=/usr/share/terminfo ./configure $XORG_CONFIG --with-app-defaults=/etc/X11/app-defaults",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "root: mkdir -pv /usr/share/applications",
+        "root: cp -v *.desktop /usr/share/applications/",
+        "root: cat >> /etc/X11/app-defaults/XTerm << \"EOF\"\n*VT100*locale: true\n*VT100*faceName: Monospace\n*VT100*faceSize: 10\n*backarrowKeyIsErase: true\n*ptyInitialErase: true\nEOF"
+    ],
+    "installed_programs": [
+        "koi8rxterm",
+        "resize",
+        "uxterm",
+        "xterm"
+    ]
+}

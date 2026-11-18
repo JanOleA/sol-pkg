@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.x.org/pub/individual/app/xinit-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "e7430a710261c9129b1280f26cb159a5"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 1.4,
+    "meta": {
+        "version": "1.4.4",
+        "dependencies": {
+            "required": [
+                "x7lib"
+            ],
+            "recommended": [
+                "twm",
+                "xclock",
+                "xterm"
+            ],
+            "optional": [],
+            "runtime": [
+                "twm",
+                "xclock",
+                "xterm"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure $XORG_CONFIG --with-xinitdir=/etc/X11/app-defaults",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "root: ldconfig"
+    ],
+    "installed_programs": [
+        "xinit",
+        "startx"
+    ]
+}

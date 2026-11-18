@@ -1,0 +1,30 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.x.org/pub/individual/app/xclock-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "73ae5b4b4b839e13891f9c7d6970b150"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 2.0,
+    "meta": {
+        "version": "1.2.1",
+        "dependencies": {
+            "required": [
+                "x7lib"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure $XORG_CONFIG",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "xclock"
+    ]
+}
