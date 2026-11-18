@@ -167,7 +167,7 @@ uses every feature.
 | `download` | yes | list of `{"urls": [...], "sums": {...}, "optional": bool}`; the first entry is the source tarball. May be `[]` for a package that only runs steps, e.g. one that installs config files |
 | `dl_size`, `inst_size` | yes | sizes in MB, from the book |
 | `meta.version` | yes | the package version; everywhere else, write `{version}` |
-| `meta.dependencies` | yes | `required`, `recommended`, `optional`: lists of package names; optionally `runtime`: which of those are only needed to run the package, not to build it |
+| `meta.dependencies` | yes | `required`, `recommended`, `optional`: lists of package names; optionally `runtime`: which of those are only needed to run the package, not to build it, or that the book says to install after it (cups's "Required (Postinstall)" cups-filters); these are installed after the package |
 | `meta.license` | no | |
 | `meta.rebuilds` | no | installed packages to rebuild once this one is installed, e.g. `["shadow", "systemd"]` for linux-pam (see [Dependencies](#dependencies)) |
 | `installation` | yes | the build steps, in order (below) |

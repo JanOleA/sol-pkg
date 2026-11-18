@@ -365,6 +365,11 @@ def extract_config_files(text: str) -> list[tuple[str, str]]:
 
 # ---------------------------------------------------------------- the converter
 
+# a dependency that is installed after the package, not before: "Required (Runtime)",
+# "Recommended (at run time)", "(runtime)" after a link, and cups's "Required (Postinstall)"
+RUNTIME_RE = re.compile(r"\brun[\s-]?time\b|\bpost-?install", re.I)
+
+
 class Converter:
     def __init__(self, page: Path, book: Path, doc: Node | None = None,
                  section: tuple[str, Node] | None = None):
@@ -567,7 +572,7 @@ class Converter:
         return False
 
     def _deps_paragraph(self, p: Node, kind: str, heading: str, deps: dict, runtime: list) -> None:
-        heading_runtime = "runtime" in heading.lower()
+        heading_runtime = RUNTIME_RE.search(heading) is not None
         # text after each link, up to the next link, e.g. "(runtime, built after ...)"
         links, after, cur = [], {}, None
         for c in p.children:
@@ -618,7 +623,7 @@ class Converter:
             if name == self.name or any(name in v for v in deps.values()):
                 continue
             deps[kind].append(name)
-            if heading_runtime or "runtime" in ctx.split(")")[0].lower():
+            if heading_runtime or RUNTIME_RE.search(ctx.split(")")[0]):
                 runtime.append(name)
 
     # -- installation

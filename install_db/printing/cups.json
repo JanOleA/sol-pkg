@@ -30,6 +30,11 @@
                 "python2",
                 "gutenprint",
                 "hplip"
+            ],
+            "runtime": [
+                "cups-filters",
+                "gutenprint",
+                "hplip"
             ]
         }
     },

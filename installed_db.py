@@ -377,7 +377,9 @@ def cmd_available(args: list[str]) -> int:
         if name in installed or not _matches(name, patterns):
             continue
         meta = load_json(DB_ROOT / rel)["meta"]
-        missing = [d for d in meta["dependencies"].get("required", []) if d not in installed]
+        deps = meta["dependencies"]
+        # runtime ones are installed after the package (cups-filters after cups)
+        missing = [d for d in deps.get("required", []) if d not in installed and d not in deps.get("runtime", [])]
         if ready_only and missing:
             continue
         rows.append((name, meta["version"], rel.split("/")[0], ", ".join(missing) or "-"))
