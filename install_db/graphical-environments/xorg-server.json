@@ -1,0 +1,71 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.x.org/pub/individual/xserver/xorg-server-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "19c2d104a6c9ba85b4896ef75b2d1084"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/xorg-server-{version}-tearfree_backport-1.patch"
+            ],
+            "sums": {"md5sum": "62e7d5363dcb72a39b8fea883b8259fc"},
+            "optional": true
+        }
+    ],
+    "dl_size": 4.9,
+    "inst_size": 199.0,
+    "meta": {
+        "version": "21.1.24",
+        "dependencies": {
+            "required": [
+                "libxcvt",
+                "pixman",
+                "x7font",
+                "xkeyboard-config"
+            ],
+            "recommended": [
+                "libepoxy",
+                "libtirpc",
+                "xorg-libinput-driver"
+            ],
+            "optional": [],
+            "runtime": [
+                "libtirpc",
+                "xorg-libinput-driver"
+            ]
+        }
+    },
+    "installation": [
+        "user[optional]: patch -Np1 -i ../xorg-server-{version}-tearfree_backport-1.patch",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=$XORG_PREFIX --localstatedir=/var -D glamor=true -D xkb_output_dir=/var/lib/xkb",
+        "user: ninja",
+        "root: ldconfig",
+        "user[test,may-fail]: ninja test",
+        "root: ninja install",
+        "root: mkdir -pv /etc/X11/xorg.conf.d"
+    ],
+    "installed_programs": [
+        "gtf",
+        "X",
+        "Xnest",
+        "Xorg",
+        "Xvfb",
+        "Xephyr"
+    ],
+    "installed_libraries": [
+        "$XORG_PREFIX/lib/xorg/modules/"
+    ],
+    "installed_directories": [
+        "/etc/X11/xorg.conf.d",
+        "$XORG_PREFIX/include/xorg",
+        "$XORG_PREFIX/lib/xorg",
+        "$XORG_PREFIX/share/X11/xorg.conf.d"
+    ],
+    "notes": [
+        "Certain Kernel configurations are required. Check the book page: https://www.linuxfromscratch.org/blfs/view/stable-systemd/x/x7driver.html"
+    ]
+}
