@@ -1,0 +1,91 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/OpenPrinting/cups/releases/download/v{version}/cups-{version}-source.tar.gz"
+            ],
+            "sums": {"md5sum": "06b7a3921812988cdb3198ff74ae381d"}
+        }
+    ],
+    "dl_size": 7.6,
+    "inst_size": 134.0,
+    "meta": {
+        "version": "2.4.19",
+        "dependencies": {
+            "required": [
+                "gnutls",
+                "cups-filters"
+            ],
+            "recommended": [
+                "colord",
+                "dbus",
+                "libusb",
+                "linux-pam",
+                "xdg-utils"
+            ],
+            "optional": [
+                "avahi",
+                "libpaper",
+                "php",
+                "python2",
+                "gutenprint",
+                "hplip"
+            ]
+        }
+    },
+    "installation": [
+        "root: useradd -c \"Print Service User\" -d /var/spool/cups -g lp -s /bin/false -u 9 lp",
+        "root: groupadd -g 19 lpadmin",
+        "user[if-not:xdg-utils]: sed -i 's#@CUPS_HTMLVIEW@#firefox#' desktop/cups.desktop.in",
+        "user: sed -i '/& ipp->prev)/s/prev/& \\&\\& ipp->prev->next == *attr/' cups/ipp.c",
+        "user: ./configure --libdir=/usr/lib --with-rundir=/run/cups --with-system-groups=lpadmin --with-docdir=/usr/share/cups/doc-{version}",
+        "user: make -j{build_jobs}",
+        "user[test,may-fail]: LC_ALL=C make -k check",
+        "root: make install",
+        "root: ln -svnf ../cups/doc-{version} /usr/share/doc/cups-{version}",
+        "root: echo \"ServerName /run/cups/cups.sock\" > /etc/cups/client.conf",
+        "root: {config-file:etc/pam.d/cups}",
+        "root: systemctl enable cups"
+    ],
+    "installed_programs": [
+        "cancel",
+        "cupsaccept",
+        "cups-config",
+        "cupsctl",
+        "cupsd",
+        "cupsdisable",
+        "cupsenable",
+        "cupsfilter",
+        "cupsreject",
+        "cupstestppd",
+        "ippeveprinter",
+        "ippfind",
+        "ipptool",
+        "lp",
+        "lpadmin",
+        "lpc",
+        "lpinfo",
+        "lpmove",
+        "lpoptions",
+        "lpq",
+        "lpr",
+        "lprm",
+        "lpstat",
+        "ppdc",
+        "ppdhtml",
+        "ppdi",
+        "ppdmerge",
+        "ppdpo"
+    ],
+    "installed_libraries": [
+        "libcupsimage.so",
+        "libcups.so"
+    ],
+    "installed_directories": [
+        "/etc/cups",
+        "/usr/{include,lib,share}/cups",
+        "/usr/share/doc/cups-{version}",
+        "/run/cups",
+        "/var/{cache,log,spool}/cups"
+    ]
+}
