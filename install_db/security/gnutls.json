@@ -1,0 +1,69 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "a97671c1839340c6b43c23ccb3237180"}
+        }
+    ],
+    "dl_size": 7.0,
+    "inst_size": 336.0,
+    "meta": {
+        "version": "3.8.13",
+        "dependencies": {
+            "required": [
+                "nettle"
+            ],
+            "recommended": [
+                "make-ca",
+                "libunistring",
+                "libtasn1",
+                "p11-kit"
+            ],
+            "optional": [
+                "brotli",
+                "doxygen",
+                "gtk-doc",
+                "libidn",
+                "libidn2",
+                "libseccomp",
+                "net-tools",
+                "texlive",
+                "tl-installer",
+                "valgrind",
+                "autogen",
+                "cmocka",
+                "leancrypto",
+                "trousers"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --docdir=/usr/share/doc/gnutls-{version} --with-default-trust-store-pkcs11=\"pkcs11:\"",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "certtool",
+        "danetool",
+        "gnutls-cli",
+        "gnutls-cli-debug",
+        "gnutls-serv",
+        "ocsptool",
+        "p11tool",
+        "psktool",
+        "srptool"
+    ],
+    "installed_libraries": [
+        "libgnutls.so",
+        "libgnutls-dane.so",
+        "libgnutlsxx.so",
+        "libgnutls-openssl.so"
+    ],
+    "installed_directories": [
+        "/usr/include/gnutls",
+        "/usr/share/doc/gnutls-{version}"
+    ]
+}

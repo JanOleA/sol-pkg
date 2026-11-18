@@ -1,0 +1,46 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://pagure.io/xmlto/archive/{version}/xmlto-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "556f2642cdcd005749bd4c08bc621c37"}
+        }
+    ],
+    "dl_size": 0.06,
+    "inst_size": 1.9,
+    "meta": {
+        "version": "0.0.29",
+        "dependencies": {
+            "required": [
+                "docbook",
+                "docbook-xsl",
+                "libxslt"
+            ],
+            "recommended": [],
+            "optional": [
+                "fop",
+                "dblatex",
+                "passivetex",
+                "links",
+                "lynx",
+                "w3m",
+                "elinks"
+            ]
+        }
+    },
+    "installation": [
+        "user: autoreconf -fiv",
+        "user: LINKS=\"/usr/bin/links\" ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "xmlif",
+        "xmlto"
+    ],
+    "installed_directories": [
+        "/usr/share/xmlto"
+    ]
+}
