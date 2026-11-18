@@ -75,7 +75,9 @@ import shutil
 import ssl
 import subprocess
 import sys
+import stat
 import tarfile
+import zipfile
 import time
 import urllib.error
 import urllib.request
@@ -315,15 +317,51 @@ def check_sources(data: dict, need_optional: bool, fetch: bool, insecure_tls: bo
     return source_path(data["download"][0]) if data["download"] else None
 
 
-def tarball_top_dir(tarball: Path) -> str:
-    with tarfile.open(tarball) as tf:
+def source_layout(archive: Path, full: str) -> tuple[Path, Path]:
+    """(the source tree, the directory to unpack into) for the package's source archive.
+    A tarball, or a zip with one top-level directory, unpacks into SOURCES_DIR as
+    that directory. A zip without one (docbook-xml-4.5.zip has its files at the
+    top) unpacks into SOURCES_DIR/<name>-<version>, as the book does with
+    `python3 -m zipfile -e <name>.zip <name>`."""
+    if zipfile.is_zipfile(archive):
+        with zipfile.ZipFile(archive) as zf:
+            names = [n.removeprefix("./") for n in zf.namelist()]
+        if not names:
+            raise RunnerError(f"{archive} is empty")
+        tops = {n.split("/")[0] for n in names}
+        top = tops.pop() if len(tops) == 1 else ""
+        if top and top not in (".", "..") and all(n.startswith(top + "/") for n in names):
+            return SOURCES_DIR / top, SOURCES_DIR
+        return SOURCES_DIR / full, SOURCES_DIR / full
+    with tarfile.open(archive) as tf:
         member = tf.next()
         if member is None:
-            raise RunnerError(f"{tarball} is empty")
+            raise RunnerError(f"{archive} is empty")
         top = member.name.removeprefix("./").split("/")[0]
     if not top or top in (".", ".."):
-        raise RunnerError(f"cannot determine top-level directory of {tarball}")
-    return top
+        raise RunnerError(f"cannot determine top-level directory of {archive}")
+    return SOURCES_DIR / top, SOURCES_DIR
+
+
+def unpack(archive: Path, dest: Path) -> None:
+    print(f"Unpacking {archive.name}")
+    if not zipfile.is_zipfile(archive):
+        subprocess.run(["tar", "--no-same-owner", "-xf", str(archive), "-C", str(dest)], check=True)
+        return
+    dest.mkdir(exist_ok=True)
+    with zipfile.ZipFile(archive) as zf:  # extract() drops absolute paths and ".." itself
+        for info in zf.infolist():
+            mode = info.external_attr >> 16  # Unix mode, if the zip was made on Unix
+            if stat.S_ISLNK(mode):
+                target = dest / info.filename
+                if info.filename.startswith("/") or not target.resolve().is_relative_to(dest.resolve()):
+                    raise RunnerError(f"{archive.name}: '{info.filename}' would be unpacked outside {dest}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                os.symlink(zf.read(info).decode(), target)
+                continue
+            path = zf.extract(info, dest)
+            if mode & 0o777 and not info.is_dir():
+                os.chmod(path, mode & 0o777)
 
 
 # ---------------------------------------------------------------- steps
@@ -859,7 +897,7 @@ def main() -> int:
         tarball = check_sources(data, opts["optional"], fetch=not opts["no_download"],
                                 insecure_tls=opts["insecure_tls"])
         # no downloads: the steps run in an empty directory, removed like a source tree
-        src_dir = SOURCES_DIR / (tarball_top_dir(tarball) if tarball else full)
+        src_dir, unpack_into = source_layout(tarball, full) if tarball else (SOURCES_DIR / full, None)
         if src_dir.exists():
             print(f"Removing old {src_dir}")
             shutil.rmtree(src_dir)
@@ -868,8 +906,7 @@ def main() -> int:
         if tarball is None:
             src_dir.mkdir()
         else:
-            print(f"Unpacking {tarball.name}")
-            subprocess.run(["tar", "--no-same-owner", "-xf", str(tarball), "-C", str(SOURCES_DIR)], check=True)
+            unpack(tarball, unpack_into)
             if not src_dir.is_dir():
                 raise RunnerError(f"expected {src_dir} after unpacking {tarball.name}")
         state_dir.mkdir(parents=True)

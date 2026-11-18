@@ -206,6 +206,10 @@ Each step is one string, `role[tags]: command`:
   is always 022, whatever `umask.sh` says.
 - The source tarball is unpacked in `/blfs_sources`, and the first step starts in
   the unpacked directory, so the book's `../foo.patch` paths work as written.
+  It may also be a `.zip` (the DocBook packages), which needs no extra step.
+  A zip with its files at the top instead of in one directory, like
+  `docbook-xml-4.5.zip`, is unpacked into `/blfs_sources/<name>-<version>`,
+  which is what the book does by hand with `python3 -m zipfile -e`.
 - A step may span several lines (`\n` in the JSON), e.g. for a heredoc.
 - Don't end a step with `&&`; split it into steps or join the lines.
 
