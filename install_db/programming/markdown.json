@@ -1,0 +1,40 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/M/Markdown/markdown-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "ec7bae2cc261dcb2c9a27271b60d40d4"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 21.0,
+    "meta": {
+        "version": "3.10.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "pytest",
+                "PyYAML",
+                "coverage"
+            ]
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user Markdown",
+        "user[test,optional,if:pytest,if:PyYAML]: python3 -m venv --system-site-packages testenv",
+        "user[test,optional,if:pytest,if:PyYAML]: source testenv/bin/activate",
+        "user[test,optional,if:pytest,if:PyYAML]: pip3 install coverage",
+        "user[test,optional,if:pytest,if:PyYAML]: python3 /usr/bin/pytest --ignore=tests/test_syntax/extensions/test_md_in_html.py",
+        "user[test,optional,if:pytest,if:PyYAML]: deactivate"
+    ],
+    "installed_programs": [
+        "markdown_py"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/markdown",
+        "/usr/lib/python3.14/site-packages/Markdown-{version}.dist-info"
+    ]
+}

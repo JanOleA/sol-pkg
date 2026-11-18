@@ -1,0 +1,31 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/t/typogrify/typogrify-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "7cc9a0a1de988329add3982519dc7971"}
+        }
+    ],
+    "dl_size": 0.01,
+    "inst_size": 0.4,
+    "meta": {
+        "version": "2.1.0",
+        "dependencies": {
+            "required": [
+                "hatchling",
+                "smartypants"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user typogrify"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/typogrify",
+        "/usr/lib/python3.14/site-packages/typogrify-{version}.dist-info"
+    ]
+}
