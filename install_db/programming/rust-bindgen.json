@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/rust-lang/rust-bindgen/archive/refs/tags/v{version}/rust-bindgen-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "49be3303557d072ce4c6987b2989be3c"}
+        }
+    ],
+    "dl_size": 2.2,
+    "inst_size": 219.0,
+    "meta": {
+        "version": "0.72.1",
+        "dependencies": {
+            "required": [
+                "rust",
+                "llvm"
+            ],
+            "recommended": [],
+            "optional": [],
+            "runtime": [
+                "llvm"
+            ]
+        }
+    },
+    "installation": [
+        "user: cargo build --release",
+        "user[test,may-fail]: cargo test --release",
+        "root: install -v -m755 target/release/bindgen /usr/bin",
+        "root: bindgen --generate-shell-completions bash > /usr/share/bash-completion/completions/bindgen",
+        "root: bindgen --generate-shell-completions zsh > /usr/share/zsh/site-functions/_bindgen"
+    ],
+    "installed_programs": [
+        "bindgen"
+    ]
+}

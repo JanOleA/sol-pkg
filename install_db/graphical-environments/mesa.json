@@ -36,7 +36,10 @@
                 "rust-bindgen"
             ],
             "optional": []
-        }
+        },
+        "rebuilds": [
+            "libva"
+        ]
     },
     "installation": [
         "user: patch -Np1 -i ../mesa-add_xdemos-5.patch",

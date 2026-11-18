@@ -1,0 +1,33 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/{version}/downloads/wayland-protocols-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "5685f769a227f2d4143d983ad07edaba"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 16.0,
+    "meta": {
+        "version": "1.49",
+        "dependencies": {
+            "required": [
+                "wayland"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_directories": [
+        "/usr/share/wayland-protocols"
+    ]
+}

@@ -1,0 +1,30 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/mozilla/cbindgen/archive/v{version}/cbindgen-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "7e790e024bc678ad1b4431b0350679e9"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 255.0,
+    "meta": {
+        "version": "0.29.4",
+        "dependencies": {
+            "required": [
+                "rust"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: cargo build --release",
+        "user[test,may-fail]: cargo test --release",
+        "root: install -Dm755 target/release/cbindgen /usr/bin/"
+    ],
+    "installed_programs": [
+        "cbindgen"
+    ]
+}

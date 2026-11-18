@@ -1,0 +1,33 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/KhronosGroup/SPIRV-Headers/archive/vulkan-sdk-{version}/SPIRV-Headers-vulkan-sdk-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "085dd07d487c165c0ca7713d726eb6de"}
+        }
+    ],
+    "dl_size": 0.5,
+    "inst_size": 8.5,
+    "meta": {
+        "version": "1.4.357.0",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -G Ninja ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_directories": [
+        "/usr/include/spirv",
+        "/usr/share/cmake/SPIRV-Headers"
+    ]
+}

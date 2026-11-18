@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/KhronosGroup/Vulkan-Headers/archive/vulkan-sdk-{version}/Vulkan-Headers-vulkan-sdk-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "64a23bb12e95a2017004d72569132929"}
+        }
+    ],
+    "dl_size": 3.3,
+    "inst_size": 122.0,
+    "meta": {
+        "version": "1.4.357.0",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -G Ninja ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_directories": [
+        "/usr/include/vk_video",
+        "/usr/include/vulkan",
+        "/usr/share/cmake/VulkanHeaders",
+        "/usr/share/vulkan"
+    ]
+}

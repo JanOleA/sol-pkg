@@ -1,0 +1,47 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/wayland/wayland/-/releases/{version}/downloads/wayland-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "64c593ccf6820635765a952ec5f34fbb"}
+        }
+    ],
+    "dl_size": 0.6,
+    "inst_size": 9.0,
+    "meta": {
+        "version": "1.26.0",
+        "dependencies": {
+            "required": [
+                "libxml2"
+            ],
+            "recommended": [],
+            "optional": [
+                "doxygen",
+                "graphviz",
+                "xmlto",
+                "mdbook"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D documentation=false",
+        "user: ninja",
+        "user[test]: env -u XDG_RUNTIME_DIR ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "wayland-scanner"
+    ],
+    "installed_libraries": [
+        "libwayland-client.so",
+        "libwayland-cursor.so",
+        "libwayland-egl.so",
+        "libwayland-server.so"
+    ],
+    "installed_directories": [
+        "/usr/share/wayland"
+    ]
+}

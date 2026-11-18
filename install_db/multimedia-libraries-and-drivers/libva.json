@@ -1,0 +1,45 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/intel/libva/archive/{version}/libva-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "6de86c7c9d47963108c52a51af9ac191"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 4.6,
+    "meta": {
+        "version": "2.24.1",
+        "dependencies": {
+            "required": [
+                "xorg-env",
+                "libdrm"
+            ],
+            "recommended": [
+                "mesa"
+            ],
+            "optional": [
+                "doxygen",
+                "wayland",
+                "intel-gpu-tools"
+            ]
+        }
+    },
+    "installation": [
+        "user: cd build",
+        "user: meson setup --prefix=$XORG_PREFIX --buildtype=release",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libva-drm.so",
+        "libva-glx.so",
+        "libva.so",
+        "libva-wayland.so",
+        "libva-x11.so"
+    ],
+    "installed_directories": [
+        "$XORG_PREFIX/include/va"
+    ]
+}

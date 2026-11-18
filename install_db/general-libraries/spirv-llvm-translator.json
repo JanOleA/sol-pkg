@@ -1,0 +1,40 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/KhronosGroup/SPIRV-LLVM-Translator/archive/v{version}/SPIRV-LLVM-Translator-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "8bdf03a2f7d90da52e358ac78b3e9959"}
+        }
+    ],
+    "dl_size": 1.9,
+    "inst_size": 48.0,
+    "meta": {
+        "version": "22.1.5",
+        "dependencies": {
+            "required": [
+                "libxml2",
+                "llvm",
+                "spirv-tools"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D BUILD_SHARED_LIBS=ON -D CMAKE_SKIP_INSTALL_RPATH=ON -D LLVM_EXTERNAL_SPIRV_HEADERS_SOURCE_DIR=/usr -G Ninja ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "llvm-spirv"
+    ],
+    "installed_libraries": [
+        "libLLVMSPIRVLib.so"
+    ],
+    "installed_directories": [
+        "/usr/include/LLVMSPIRVLib"
+    ]
+}

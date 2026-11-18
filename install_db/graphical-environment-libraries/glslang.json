@@ -1,0 +1,44 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/KhronosGroup/glslang/archive/{version}/glslang-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "79e949d6d50cc167e7d5307afb04c41a"}
+        }
+    ],
+    "dl_size": 4.4,
+    "inst_size": 191.0,
+    "meta": {
+        "version": "16.5.0",
+        "dependencies": {
+            "required": [
+                "cmake",
+                "spirv-tools"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D ALLOW_EXTERNAL_SPIRV_TOOLS=ON -D BUILD_SHARED_LIBS=ON -D GLSLANG_TESTS=ON -G Ninja ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "glslang",
+        "glslang-validator"
+    ],
+    "installed_libraries": [
+        "libglslang.so",
+        "libglslang-default-resource-limits.so",
+        "libSPIRV.so"
+    ],
+    "installed_directories": [
+        "/usr/include/glslang",
+        "/usr/lib/cmake/glslang"
+    ]
+}

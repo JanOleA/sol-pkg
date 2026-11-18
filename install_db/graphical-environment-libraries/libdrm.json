@@ -1,0 +1,51 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://dri.freedesktop.org/libdrm/libdrm-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "0e70607bb5c2f7ecbc411e6a2fab8b22"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 7.8,
+    "meta": {
+        "version": "2.4.134",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "x7lib"
+            ],
+            "optional": [
+                "cairo",
+                "cmake",
+                "docbook",
+                "docbook-xsl",
+                "docutils",
+                "libxslt",
+                "libatomic_ops",
+                "valgrind",
+                "cunit"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=$XORG_PREFIX --buildtype=release -D udev=true -D valgrind=disabled ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libdrm_amdgpu.so",
+        "libdrm_intel.so",
+        "libdrm_nouveau.so",
+        "libdrm_radeon.so",
+        "libdrm.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libdrm",
+        "/usr/share/libdrm"
+    ]
+}

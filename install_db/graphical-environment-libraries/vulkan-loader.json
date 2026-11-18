@@ -1,0 +1,52 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/KhronosGroup/Vulkan-Loader/archive/vulkan-sdk-{version}/Vulkan-Loader-vulkan-sdk-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "ce35f16bee47e9faf0a50d682a2db77d"}
+        }
+    ],
+    "dl_size": 1.8,
+    "inst_size": 146.0,
+    "meta": {
+        "version": "1.4.357.0",
+        "dependencies": {
+            "required": [
+                "cmake",
+                "vulkan-headers",
+                "x7lib"
+            ],
+            "recommended": [
+                "wayland",
+                "mesa"
+            ],
+            "optional": [
+                "git"
+            ],
+            "runtime": [
+                "mesa"
+            ]
+        },
+        "rebuilds": [
+            "mesa"
+        ]
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_SKIP_INSTALL_RPATH=ON -G Ninja ..",
+        "user: ninja",
+        "user[test]: sed \"s/'git', 'clone'/&, '--depth=1', '-b', self.commit/\" -i ../scripts/update_deps.py",
+        "user[test]: cmake -D BUILD_TESTS=ON -D UPDATE_DEPS=ON ..",
+        "user[test]: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libvulkan.so"
+    ],
+    "installed_directories": [
+        "/usr/lib/cmake/VulkanLoader"
+    ]
+}
