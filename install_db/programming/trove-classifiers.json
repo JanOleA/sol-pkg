@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/t/trove_classifiers/trove_classifiers-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "fb231b2e9492a5d34fb9bec0250f0f55"}
+        }
+    ],
+    "dl_size": 0.02,
+    "inst_size": 0.5,
+    "meta": {
+        "version": "2026.6.1.19",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "pytest"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -i '/calver/s/^/#/;$iversion=\"{version}\"' setup.py",
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user trove-classifiers",
+        "user[test,if:pytest]: pytest"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/trove_classifiers",
+        "/usr/lib/python3.14/site-packages/trove_classifiers-{version}.dist-info"
+    ]
+}

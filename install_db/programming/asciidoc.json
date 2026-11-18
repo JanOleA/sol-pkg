@@ -1,0 +1,45 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/a/asciidoc/asciidoc-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "460824075b51381a4b5f478c60a18165"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 2.6,
+    "meta": {
+        "version": "10.2.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "docbook-xsl",
+                "fop",
+                "libxslt",
+                "lynx",
+                "dblatex",
+                "w3m"
+            ],
+            "runtime": [
+                "docbook-xsl",
+                "fop",
+                "libxslt",
+                "lynx"
+            ]
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user asciidoc"
+    ],
+    "installed_programs": [
+        "a2x",
+        "asciidoc"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/asciidoc",
+        "/usr/lib/python3.14/site-packages/asciidoc-{version}.dist-info"
+    ]
+}
