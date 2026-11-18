@@ -521,12 +521,15 @@ class Converter:
         deps = {"required": [], "recommended": [], "optional": []}
         runtime = []
         heading = ""
-        in_deps = False
+        # The book marks each dependency list with its kind (<p class="required">,
+        # ...), so those are what is read, wherever they are: libgudev's page has
+        # no "Dependencies" heading. Headings inside note boxes are not section
+        # headings (graphviz has a note right after its "Dependencies" heading).
         for n in package.iter():
-            if n.tag == self.h_sec:
-                in_deps = n.text().lower().endswith("dependencies")
-            elif not in_deps:
+            if self._in_admon(n, package):
                 continue
+            if n.tag == self.h_sec:
+                heading = ""
             elif n.tag == self.h_sub:
                 heading = n.text()
             elif n.tag == "p":
@@ -537,6 +540,31 @@ class Converter:
         if runtime:
             deps["runtime"] = runtime
         return deps
+
+    _package_pages: dict[Path, bool] = {}
+
+    def _is_package_page(self, href: str) -> bool:
+        """Whether the book page a link points to could be a package: it has a package
+        block, or at least commands (config pages like tex-path, frameworks6). Pages
+        that only explain or list choices (x/installing.html, server/mail.html) can't."""
+        path = (self.page.parent / href).resolve()
+        if path not in self._package_pages:
+            try:
+                text = path.read_text(encoding="utf-8")
+                self._package_pages[path] = ('<div class="package"' in text
+                                             or re.search(r'<pre class="(userinput|root)"', text) is not None)
+            except OSError:
+                self._package_pages[path] = True  # not in the book: let the name through as before
+        return self._package_pages[path]
+
+    @staticmethod
+    def _in_admon(n: Node, top: Node) -> bool:
+        node = n
+        while node is not None and node is not top:
+            if node.tag == "div" and "admon" in node.classes:
+                return True
+            node = node.parent
+        return False
 
     def _deps_paragraph(self, p: Node, kind: str, heading: str, deps: dict, runtime: list) -> None:
         heading_runtime = "runtime" in heading.lower()
@@ -558,6 +586,10 @@ class Converter:
             if "xref" not in a.classes:
                 if nested:
                     continue
+                if "/lfs/view/" in a.attrs.get("href", ""):
+                    self.note(f"{kind} dependency '{a.text()}' is from the LFS book; not recorded "
+                              "(LFS packages are assumed to be installed)")
+                    continue
                 name = slug(re.sub(r"-\d[\w.]*$", "", a.text()))
                 if name and PACKAGE_NAME_RE.match(name) and not any(name in v for v in deps.values()):
                     deps[kind].append(name)
@@ -567,6 +599,11 @@ class Converter:
             href = a.attrs.get("href", "")
             target, _, anchor = href.partition("#")
             name = Path(target).stem
+            if not nested and target and not anchor and not self._is_package_page(target):
+                # e.g. "a graphical environment" -> x/installing.html
+                self.note(f"{kind} dependency '{a.text()}' links to {target}, which is not a package "
+                          f"page; not recorded: '{p.text()[:200]}'")
+                continue
             if anchor and anchor != name:
                 # a page with several packages (perl-modules.html#perl-http-daemon): the
                 # anchor is the package's name, as when that page is imported

@@ -21,8 +21,8 @@
         }
     },
     "installation": [
-        "user[test,if:umockdev]: EXTRA_CONFIG=--enable-tests-build",
-        "user: ./configure --prefix=/usr --disable-static $EXTRA_CONFIG",
+        "user[if-not:umockdev]: ./configure --prefix=/usr --disable-static",
+        "user[if:umockdev]: ./configure --prefix=/usr --disable-static --enable-tests-build",
         "user: make -j{build_jobs}",
         "user[optional,if:doxygen]: pushd doc\ndoxygen -u doxygen.cfg\nmake docs\npopd",
         "user[test,if:umockdev]: make check",
@@ -36,5 +36,8 @@
     "installed_directories": [
         "/usr/include/libusb-1.0",
         "/usr/share/doc/libusb-{version}"
+    ],
+    "notes": [
+        "Certain Kernel configurations are required. Check the book page: https://www.linuxfromscratch.org/blfs/view/stable-systemd/general/libusb.html"
     ]
 }

@@ -1,0 +1,46 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/nettle/nettle-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "144401453f9f35e53938bcacfc59800e"}
+        }
+    ],
+    "dl_size": 2.5,
+    "inst_size": 106.0,
+    "meta": {
+        "version": "4.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "valgrind"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install",
+        "root: chmod   -v   755 /usr/lib/lib{hogweed,nettle}.so",
+        "root: install -v -m755 -d /usr/share/doc/nettle-{version}",
+        "root: install -v -m644 nettle.{html,pdf} /usr/share/doc/nettle-{version}"
+    ],
+    "installed_programs": [
+        "nettle-hash",
+        "nettle-lfib-stream",
+        "nettle-pbkdf2",
+        "pkcs1-conv",
+        "sexp-conv"
+    ],
+    "installed_libraries": [
+        "libhogweed.so",
+        "libnettle.so"
+    ],
+    "installed_directories": [
+        "/usr/include/nettle",
+        "/usr/share/doc/nettle-{version}"
+    ]
+}

@@ -15,7 +15,8 @@
             "required": [],
             "recommended": [
                 "libpsl",
-                "nghttp2"
+                "nghttp2",
+                "make-ca"
             ],
             "optional": []
         }

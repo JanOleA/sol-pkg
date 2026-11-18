@@ -13,7 +13,7 @@
         "version": "2.9.3",
         "dependencies": {
             "required": [],
-            "recommended": [],
+            "recommended": ["brotli"],
             "optional": []
         }
     },

@@ -1,0 +1,49 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/json-glib/1.10/json-glib-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "95c3d5dd56d4ada808480739889b75bc"}
+        }
+    ],
+    "dl_size": 1.2,
+    "inst_size": 15.0,
+    "meta": {
+        "version": "1.10.8",
+        "dependencies": {
+            "required": [
+                "glib2"
+            ],
+            "recommended": [],
+            "optional": [
+                "docutils",
+                "gi-docgen"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[if:docutils]: meson configure -D man=true",
+        "user[if:docutils]: ninja",
+        "user[optional,if:gi-docgen]: sed \"/json_docdir =/s|$| / 'json-glib-{version}'|\" -i ../doc/meson.build",
+        "user[optional,if:gi-docgen]: meson configure -D documentation=enabled",
+        "user[optional,if:gi-docgen]: ninja",
+        "user[test,may-fail]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "json-glib-format",
+        "json-glib-validate"
+    ],
+    "installed_libraries": [
+        "libjson-glib-1.0.so"
+    ],
+    "installed_directories": [
+        "/usr/{include,libexec,share{,/installed-tests}/json-glib-1.0}",
+        "/usr/share/gtk-doc/html/json-glib"
+    ]
+}

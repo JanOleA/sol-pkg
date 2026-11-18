@@ -14,7 +14,8 @@
         "dependencies": {
             "required": [
                 "duktape",
-                "glib2"
+                "glib2",
+                "systemd"
             ],
             "recommended": [
                 "libxslt",

@@ -16,7 +16,10 @@
                 "cmake",
                 "curl"
             ],
-            "recommended": [],
+            "recommended": [
+                "libssh2",
+                "llvm"
+            ],
             "optional": []
         }
     },

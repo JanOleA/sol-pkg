@@ -1,0 +1,31 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://archive.docbook.org/xml/{version}/docbook-{version}.zip"
+            ],
+            "sums": {"md5sum": "2411c19ed4fb141f3fa3d389fae40736"}
+        }
+    ],
+    "dl_size": 0.8,
+    "inst_size": 6.2,
+    "meta": {
+        "version": "5.0",
+        "dependencies": {
+            "required": [
+                "libxml2"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: install -vdm755 /usr/share/xml/docbook/xml-{version}",
+        "root: cp -rv catalog.xml dtd rng sch xsd /usr/share/xml/docbook/xml-{version}",
+        "root: if [ ! -e /etc/xml/catalog ]; then\n    install -v -d -m755 /etc/xml &&\n    xmlcatalog --noout --create /etc/xml/catalog\nfi &&\n\nxmlcatalog --noout --add \"delegatePublic\"             \\\n  \"-//OASIS//DTD DocBook XML {version}//EN                \" \\\n  \"file:///usr/share/xml/docbook/xml-{version}/catalog.xml\" \\\n  /etc/xml/catalog &&\n\nxmlcatalog --noout --add \"delegateSystem\"             \\\n  \"http://docbook.org/xml/{version}/dtd/\"                   \\\n  \"file:///usr/share/xml/docbook/xml-{version}/catalog.xml\" \\\n  /etc/xml/catalog &&\n\nxmlcatalog --noout --add \"delegateURI\"                \\\n  \"http://docbook.org/xml/{version}\"                        \\\n  \"file:///usr/share/xml/docbook/xml-{version}/catalog.xml\" \\\n  /etc/xml/catalog"
+    ],
+    "installed_directories": [
+        "/etc/xml",
+        "/usr/share/xml/docbook/xml-{version}"
+    ]
+}
