@@ -1,0 +1,30 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://invisible-mirror.net/archives/luit/luit-{version}.tgz"
+            ],
+            "sums": {"md5sum": "d03e636d2f919bb21e77aec16a53247d"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 1.8,
+    "meta": {
+        "version": "20250912",
+        "dependencies": {
+            "required": [
+                "x7app"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure $XORG_CONFIG",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "luit"
+    ]
+}

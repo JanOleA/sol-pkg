@@ -36,7 +36,7 @@ install_db, or a cycle was found.
 import sys
 from dataclasses import dataclass, field
 
-from validate_db import DB_ROOT, INDEX_PATH, load_json
+from validate_db import DB_ROOT, load_index, load_json
 
 KINDS = ("required", "recommended", "optional")
 
@@ -71,7 +71,7 @@ class _Cycle(Exception):
 def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = True,
             with_optional: frozenset[str] = frozenset(), rebuild_installed: bool = False) -> Plan:
     """installed: the installed_packages object of installed.json."""
-    index = load_json(INDEX_PATH)
+    index = load_index()
     metas: dict[str, dict] = {}
     deferred: set[tuple[str, str]] = set()  # (A, B): A is built without B first, B after it
     while True:
@@ -230,7 +230,7 @@ def main(argv: list[str]) -> int:
         print(f"error: {installed_db.INSTALLED_PATH} does not exist", file=sys.stderr)
         return 1
     installed = installed_db.load_db()["installed_packages"]
-    index = load_json(INDEX_PATH)
+    index = load_index()
     unknown = [t for t in targets if t not in index and t not in installed]
     if unknown:
         print(f"error: not in install_db: {', '.join(unknown)}", file=sys.stderr)

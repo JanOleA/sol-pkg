@@ -32,10 +32,10 @@ from pathlib import Path
 
 from validate_db import (
     DB_ROOT,
-    INDEX_PATH,
     PACKAGE_NAME_RE,
     ROOT,
     download_filename,
+    load_index,
     load_json,
 )
 
@@ -786,7 +786,7 @@ def fetch_sums(draft: dict) -> None:
 
 
 def show_diff(name: str, draft: dict) -> None:
-    index = load_json(INDEX_PATH)
+    index = load_index()
     if name not in index:
         print(f"(--diff: {name} is not in install_db yet)")
         return

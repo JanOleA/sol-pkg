@@ -8,14 +8,13 @@ installed and which files each package owns.
 
 ```
 install_db/
-    index.json              package name -> file (generated: generate_index.py)
     groups.json             named groups of packages (e.g. base-lfs)
     item_example.json       example package, kept valid by validate_db.py
     <category>/<pkg>.json   one package
     <category>/<pkg>/       the package's config files (optional), e.g.
                             security/linux-pam/etc/pam.d/system-auth
 sol-pkg                     runs all of the scripts below; see "The sol-pkg command"
-generate_index.py           rebuild install_db/index.json        (--check: only compare)
+generate_index.py           list every package and its file      (the tools build this index on demand)
 validate_db.py              check every package                  (-v, --strict)
 runner.py                   build and install one package        (see --help)
 installed_db.py             list, info, files, owner, add, available
@@ -348,8 +347,8 @@ has to be reviewed before it can be used. To finish one:
 1. Go through `_review`.
 2. Fix the steps.
 3. Delete the key.
-4. Move the draft and its config files into `install_db/`.
-5. Run `generate_index.py`.
+4. Move the draft and its config files into `install_db/`. The tools find it
+   there by its file name; there is no index file to update.
 
 Pages with several packages (Python modules, Xorg libraries, ...) are not
 supported yet.

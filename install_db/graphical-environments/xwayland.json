@@ -1,0 +1,54 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.x.org/pub/individual/xserver/xwayland-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "f84a91c4d3aee2b18b1864fe2bbe78c3"}
+        }
+    ],
+    "dl_size": 1.3,
+    "inst_size": 392.0,
+    "meta": {
+        "version": "24.1.13",
+        "dependencies": {
+            "required": [
+                "libxcvt",
+                "pixman",
+                "wayland-protocols",
+                "x7app",
+                "x7font"
+            ],
+            "recommended": [
+                "libepoxy",
+                "libtirpc",
+                "mesa"
+            ],
+            "optional": [
+                "git",
+                "libei",
+                "libgcrypt",
+                "nettle",
+                "xmlto",
+                "x7legacy",
+                "rendercheck",
+                "weston"
+            ],
+            "runtime": [
+                "x7app"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -i '/install_man/,$d' meson.build",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=$XORG_PREFIX --buildtype=release -D xkb_output_dir=/var/lib/xkb",
+        "user: ninja",
+        "root: ninja install",
+        "user[optional]: install -vm755 hw/vfb/Xvfb /usr/bin"
+    ],
+    "installed_programs": [
+        "Xwayland"
+    ]
+}

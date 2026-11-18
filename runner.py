@@ -94,7 +94,7 @@ from validate_db import (
     ROOT,
     package_files_dir,
     parse_config_file_args,
-    INDEX_PATH,
+    load_index,
     PLACEHOLDER_NAME_RE,
     load_installed_names,
     expand_version,
@@ -534,9 +534,9 @@ def parse_args(argv: list[str]) -> dict:
 
 def load_package(name: str) -> tuple[dict, Path]:
     """Returns (package data, package files directory)."""
-    index = load_json(INDEX_PATH)
+    index = load_index()
     if name not in index:
-        raise RunnerError(f"package '{name}' is not in index.json")
+        raise RunnerError(f"package '{name}' is not in install_db")
     errors: list[str] = []
     path = DB_ROOT / index[name]
     data = validate_item(name, path, set(index), errors, [])
@@ -676,8 +676,8 @@ def install_with_deps(opts: dict) -> int:
     if not installed_db.INSTALLED_PATH.exists():
         check_can_install(opts, name)  # explains how to create it
     installed = installed_db.load_db()["installed_packages"]
-    if name not in load_json(INDEX_PATH):
-        raise RunnerError(f"package '{name}' is not in index.json")
+    if name not in load_index():
+        raise RunnerError(f"package '{name}' is not in install_db")
     plan = deps.resolve([name], installed, recommended=not opts["no_recommended"],
                         with_optional=frozenset(opts["with"]), rebuild_installed=opts["rebuilds"])
     deps.print_plan([name], plan)
@@ -728,7 +728,7 @@ def install_with_deps(opts: dict) -> int:
                                      ("--no-download", "no_download"), ("--insecure-tls", "insecure_tls"))
               if opts[key]] + ["--user", opts["user"]]
     env = dict(os.environ, __RUNNER_PARENT_LOCK=str(os.getpid()))
-    index = load_json(INDEX_PATH)
+    index = load_index()
     walk = plan.walk
     # (package, the package that triggered it): each rebuild runs at most once per
     # trigger, so two packages that list each other in meta.rebuilds can't loop

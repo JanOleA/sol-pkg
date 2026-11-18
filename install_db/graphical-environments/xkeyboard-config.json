@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.x.org/pub/individual/data/xkeyboard-config/xkeyboard-config-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "575106aff79b589abe4aff6c4bff4782"}
+        }
+    ],
+    "dl_size": 0.9,
+    "inst_size": 35.0,
+    "meta": {
+        "version": "2.48",
+        "dependencies": {
+            "required": [
+                "x7lib"
+            ],
+            "recommended": [],
+            "optional": [
+                "libxkbcommon",
+                "pytest",
+                "xdist",
+                "x7app"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=$XORG_PREFIX --buildtype=release ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_directories": [
+        "$XORG_PREFIX/share/X11/xkb"
+    ]
+}

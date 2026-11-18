@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.x.org/pub/individual/data/xcursor-themes-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "070993be1f010b09447ea24bab2c9846"}
+        }
+    ],
+    "dl_size": 1.4,
+    "inst_size": 15.0,
+    "meta": {
+        "version": "1.0.7",
+        "dependencies": {
+            "required": [
+                "x7app"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_directories": [
+        "/usr/share/icons/handhelds",
+        "/usr/share/icons/redglass",
+        "/usr/share/icons/whiteglass"
+    ]
+}

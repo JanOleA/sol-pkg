@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""Generate install_db/index.json from the package files under install_db/.
+"""The package index: package name -> its file under install_db/.
+
+There is no index file: the tools build the index from the files on disk each
+time they need one (it takes a few milliseconds), so it can't go stale after
+an edit or a `git pull`.
 
 Every *.json file in a subdirectory of install_db/ is a package; its key in the
 index is the file name without .json (e.g. security/linux-pam.json -> "linux-pam").
-Top-level files in install_db/ (index.json, groups.json, item_example.json) are
+Top-level files in install_db/ (groups.json, item_example.json) are
 not packages and are ignored, as is everything inside a package's files
 directory (security/linux-pam/ next to security/linux-pam.json).
 
 Usage:
-    generate_index.py           write install_db/index.json
-    generate_index.py --check   exit 1 if index.json is out of date (writes nothing)
+    generate_index.py           list every package and its file; exit 2 if two
+                                packages have the same name
 """
 import json
 import os
@@ -18,7 +22,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DB_ROOT = ROOT / "install_db"
-INDEX_PATH = DB_ROOT / "index.json"
 
 # sol-pkg sets this when it starts one of the scripts, so messages can suggest
 # sol-pkg commands instead of the script names.
@@ -67,38 +70,24 @@ def render(index: dict[str, str]) -> str:
     return json.dumps(index, indent=4) + "\n"
 
 
-def main() -> int:
-    check = "--check" in sys.argv[1:]
-    index, errors = build_index()
+def load_index(db_root: Path = DB_ROOT) -> dict[str, str]:
+    """The index, built from the files on disk, so it is never out of date.
+    Two packages with the same name stop the calling tool with an error."""
+    index, errors = build_index(db_root)
     if errors:
-        for e in errors:
-            print(f"error: {e}", file=sys.stderr)
-        return 2
+        sys.exit("error: " + "\n       ".join(errors) + "\nRename one of them; package names must be unique.")
+    return index
 
-    new_text = render(index)
-    old_text = INDEX_PATH.read_text() if INDEX_PATH.exists() else ""
 
-    if check:
-        if old_text == new_text:
-            print(f"index.json is up to date ({len(index)} packages)")
-            return 0
-        old = json.loads(old_text) if old_text else {}
-        for name in sorted(set(index) - set(old)):
-            print(f"+ {name}: {index[name]}")
-        for name in sorted(set(old) - set(index)):
-            print(f"- {name}: {old[name]}")
-        for name in sorted(set(old) & set(index)):
-            if old[name] != index[name]:
-                print(f"~ {name}: {old[name]} -> {index[name]}")
-        print(f"index.json is out of date; run {how_to_run('sol-pkg index', 'generate_index.py')}")
-        return 1
-
-    if old_text != new_text:
-        INDEX_PATH.write_text(new_text)
-        print(f"Wrote {INDEX_PATH.relative_to(ROOT)} ({len(index)} packages)")
-    else:
-        print(f"index.json already up to date ({len(index)} packages)")
-    return 0
+def main() -> int:
+    index, errors = build_index()
+    for e in errors:
+        print(f"error: {e}", file=sys.stderr)
+    width = max((len(n) for n in index), default=0)
+    for name, path in index.items():
+        print(f"{name:<{width}}  {path}")
+    print(f"{len(index)} packages", file=sys.stderr)
+    return 2 if errors else 0
 
 
 if __name__ == "__main__":

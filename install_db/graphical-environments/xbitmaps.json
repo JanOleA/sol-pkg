@@ -1,0 +1,29 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.x.org/pub/individual/data/xbitmaps-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "793992635c45250028eaec226af416fc"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 1.4,
+    "meta": {
+        "version": "1.1.4",
+        "dependencies": {
+            "required": [
+                "util-macros"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure $XORG_CONFIG",
+        "root: make install"
+    ],
+    "installed_directories": [
+        "$XORG_PREFIX/include/X11/bitmaps"
+    ]
+}

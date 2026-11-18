@@ -47,7 +47,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from validate_db import DB_ROOT, INDEX_PATH, INSTALLED_PATH, STATE_DIR, load_json
+from validate_db import DB_ROOT, INSTALLED_PATH, STATE_DIR, load_index, load_json
 
 FILES_DIR = STATE_DIR / "files"
 
@@ -195,7 +195,7 @@ def cmd_add(args: list[str]) -> int:
     if not INSTALLED_PATH.exists():
         print(f"error: {INSTALLED_PATH} does not exist", file=sys.stderr)
         return 1
-    index = load_json(INDEX_PATH)
+    index = load_index()
     metas = {}
     for arg in args:
         name, _, version = arg.partition("=")
@@ -256,7 +256,7 @@ def _require_db() -> dict | None:
 
 def _db_versions() -> dict[str, str]:
     """{package: version} for every package in install_db."""
-    index = load_json(INDEX_PATH)
+    index = load_index()
     return {n: load_json(DB_ROOT / rel)["meta"]["version"] for n, rel in index.items()}
 
 
@@ -321,7 +321,7 @@ def cmd_info(names: list[str]) -> int:
     db = _require_db()
     if db is None:
         return 1
-    index = load_json(INDEX_PATH)
+    index = load_index()
     status = 0
     for i, name in enumerate(names):
         if i:
@@ -371,7 +371,7 @@ def cmd_available(args: list[str]) -> int:
     if db is None:
         return 1
     installed = set(db["installed_packages"])
-    index = load_json(INDEX_PATH)
+    index = load_index()
     rows = []
     for name, rel in sorted(index.items()):
         if name in installed or not _matches(name, patterns):

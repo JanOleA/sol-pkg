@@ -15,11 +15,10 @@ import re
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from generate_index import build_index, how_to_run, package_files_dir
+from generate_index import build_index, how_to_run, load_index, package_files_dir  # noqa: F401 (re-exported)
 
 ROOT = Path(__file__).resolve().parent
 DB_ROOT = ROOT / "install_db"
-INDEX_PATH = DB_ROOT / "index.json"
 GROUPS_PATH = DB_ROOT / "groups.json"
 # What is installed on this system: kept outside the repo, with the system it describes.
 # LFS_INSTALLER_STATE points elsewhere, e.g. /mnt/lfs/var/lib/lfs-installer from the host.
@@ -579,31 +578,17 @@ def main() -> int:
     verbose = any(a in ("-v", "--verbose") for a in args)
     strict = "--strict" in args
 
-    if not INDEX_PATH.exists():
-        print(f"Missing index.json at {INDEX_PATH}")
-        return 2
-    try:
-        index = load_json(INDEX_PATH)
-    except JSONLoadError as e:
-        print(e)
-        return 2
     errors: list[str] = []
     warnings: list[str] = []
 
-    # index should match the package files on disk (see generate_index.py)
-    on_disk, dup_errors = build_index(DB_ROOT)
+    index, dup_errors = build_index(DB_ROOT)  # see generate_index.py
     errors.extend(f"[index] {e}" for e in dup_errors)
-    for pkg in sorted(set(on_disk) - set(index)):
-        errors.append(f"[index] {on_disk[pkg]} is not in index.json; run {how_to_run('sol-pkg index', 'generate_index.py')}")
 
     known_packages = set(index) | load_installed_names(errors)
 
     packages: dict[str, dict] = {}
     for pkg, rel in index.items():
         p = DB_ROOT / rel
-        if not p.exists():
-            errors.append(f"[index] entry '{pkg}' points to missing file: {rel}")
-            continue
         if verbose:
             print(f"Validating {pkg} -> {rel}")
         data = validate_item(pkg, p, known_packages, errors, warnings, verbose=verbose)
