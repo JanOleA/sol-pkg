@@ -398,8 +398,9 @@ class Converter:
     def title_version(self) -> str:
         h = self.scope.find("h1" if self.scope is self.doc else "h2")
         title = h.text() if h else ""
-        # "Xorg Evdev Driver-2.11.0", "LWP (libwww-perl-6.83)", or with a space: "libevdev 1.13.6"
-        m = (re.search(r"-(\d[\w.+~]*)(?:[\s)]|$)", title)
+        # "Xorg Evdev Driver-2.11.0", "LWP (libwww-perl-6.83)", "texlive-20260301-source",
+        # or with a space: "libevdev 1.13.6"
+        m = (re.search(r"-(\d[\w.+~]*)(?:[\s)]|-[A-Za-z]+\s*$|$)", title)
              or re.search(r"\s(\d[\w.+~]*)\s*$", title))
         if not m:
             sys.exit(f"error: cannot find a version in the page title '{title}'")

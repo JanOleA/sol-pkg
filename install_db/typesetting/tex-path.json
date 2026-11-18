@@ -1,0 +1,19 @@
+{
+    "download": [],
+    "dl_size": 0,
+    "inst_size": 0,
+    "meta": {
+        "version": "2026",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: {config-file:etc/profile.d/texlive.sh}"
+    ],
+    "notes": [
+        "TEXLIVE_PREFIX=/opt/texlive/2026. Builds started from now on get it, and the TeX Live bin directory on PATH, from /etc/profile.d/texlive.sh; log in again for your own shell."
+    ]
+}

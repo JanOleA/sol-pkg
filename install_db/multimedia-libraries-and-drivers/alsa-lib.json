@@ -1,0 +1,49 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.alsa-project.org/files/pub/lib/alsa-lib-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "c14c9f94f78f76924c13668954997a33"}
+        },
+        {
+            "urls": [
+                "https://www.alsa-project.org/files/pub/lib/alsa-ucm-conf-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "ecf54bb25d1719e5788c94774ec8ce44"}
+        }
+    ],
+    "dl_size": 1.1,
+    "inst_size": 82.0,
+    "meta": {
+        "version": "1.2.16.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure",
+        "user: make -j{build_jobs}",
+        "user[optional,if:doxygen]: make doc",
+        "user[test]: make check",
+        "root: make install",
+        "root: tar -C /usr/share/alsa --strip-components=1 -xf ../alsa-ucm-conf-{version}.tar.bz2",
+        "root[optional]: install -v -d -m755 /usr/share/doc/alsa-lib-{version}/html/search",
+        "root[optional]: install -v -m644 doc/doxygen/html/*.* /usr/share/doc/alsa-lib-{version}/html",
+        "root[optional]: install -v -m644 doc/doxygen/html/search/* /usr/share/doc/alsa-lib-{version}/html/search"
+    ],
+    "installed_programs": [
+        "aserver"
+    ],
+    "installed_libraries": [
+        "libasound.so",
+        "libatopology.so"
+    ],
+    "installed_directories": [
+        "/usr/include/alsa",
+        "/usr/share/alsa",
+        "/usr/share/doc/alsa-lib-{version}"
+    ]
+}

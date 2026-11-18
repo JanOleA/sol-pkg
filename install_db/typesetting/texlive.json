@@ -1,0 +1,123 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2026/texlive-{version}-source.tar.xz"
+            ],
+            "sums": {"md5sum": "734e2521173e8ef6a4c04f70d1285124"}
+        },
+        {
+            "urls": [
+                "https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2026/texlive-{version}-texmf.tar.xz"
+            ],
+            "sums": {"md5sum": "0a953c929116392047950b93a8bb96d1"}
+        },
+        {
+            "urls": [
+                "https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2026/texlive-{version}-extra.tar.xz"
+            ],
+            "sums": {"md5sum": "e4103c7087dd5cd11edb62028a7fafba"}
+        }
+    ],
+    "dl_size": 4807,
+    "inst_size": 10547.2,
+    "meta": {
+        "version": "20260301",
+        "dependencies": {
+            "required": [
+                "tex-path"
+            ],
+            "recommended": [
+                "graphite2",
+                "cairo",
+                "fontconfig",
+                "freetype2",
+                "harfbuzz",
+                "icu",
+                "libpaper",
+                "libpng"
+            ],
+            "optional": [
+                "gd",
+                "t1lib",
+                "zziplib",
+                "teckit",
+                "python2",
+                "ruby",
+                "tk",
+                "gs"
+            ],
+            "runtime": [
+                "python2",
+                "ruby",
+                "tk",
+                "gs"
+            ]
+        }
+    },
+    "installation": [
+        "user: : \"${TEXLIVE_PREFIX:?is not set: install tex-path (/etc/profile.d/texlive.sh), see Setting the PATH for TeX Live in the book}\"",
+        "user: export TEXARCH=$(uname -m | sed -e 's/i.86/i386/' -e 's/$/-linux/')",
+        "user: SYSTEM_LIBS=\"--with-system-gmp --with-system-mpfr --with-system-zlib\"",
+        "user[if:cairo]: SYSTEM_LIBS=\"$SYSTEM_LIBS --with-system-cairo\"",
+        "user[if:pixman]: SYSTEM_LIBS=\"$SYSTEM_LIBS --with-system-pixman\"",
+        "user[if:fontconfig]: SYSTEM_LIBS=\"$SYSTEM_LIBS --with-system-fontconfig\"",
+        "user[if:freetype2]: SYSTEM_LIBS=\"$SYSTEM_LIBS --with-system-freetype2\"",
+        "user[if:graphite2]: SYSTEM_LIBS=\"$SYSTEM_LIBS --with-system-graphite2\"",
+        "user[if:harfbuzz]: SYSTEM_LIBS=\"$SYSTEM_LIBS --with-system-harfbuzz\"",
+        "user[if:icu]: SYSTEM_LIBS=\"$SYSTEM_LIBS --with-system-icu\"",
+        "user[if:libpaper]: SYSTEM_LIBS=\"$SYSTEM_LIBS --with-system-libpaper\"",
+        "user[if:libpng]: SYSTEM_LIBS=\"$SYSTEM_LIBS --with-system-libpng\"",
+        "user: mkdir texlive-build",
+        "user: cd texlive-build",
+        "user: ../configure CXX=\"g++ -std=gnu++17\" -C --prefix=$TEXLIVE_PREFIX --bindir=$TEXLIVE_PREFIX/bin/$TEXARCH --datarootdir=$TEXLIVE_PREFIX --includedir=$TEXLIVE_PREFIX/include --infodir=$TEXLIVE_PREFIX/texmf-dist/doc/info --libdir=$TEXLIVE_PREFIX/lib --mandir=$TEXLIVE_PREFIX/texmf-dist/doc/man --disable-native-texlive-build --disable-static --enable-shared --disable-dvisvgm $SYSTEM_LIBS --with-banner-add=\" - BLFS\"",
+        "user: make -j{build_jobs}",
+        "user[test,may-fail]: make -k check",
+        "root: make install-strip",
+        "root: make texlinks",
+        "root: mkdir -pv                                $TEXLIVE_PREFIX/tlpkg/TeXLive/",
+        "root: install -v -m644 ../texk/tests/TeXLive/* $TEXLIVE_PREFIX/tlpkg/TeXLive/",
+        "root: tar -xf ../../texlive-{version}-extra.tar.xz -C $TEXLIVE_PREFIX/tlpkg --strip-components=2",
+        "root: tar -xf ../../texlive-{version}-texmf.tar.xz -C $TEXLIVE_PREFIX --strip-components=1",
+        "root: mktexlsr",
+        "root: fmtutil-sys --all",
+        "root: ln -svf $TEXLIVE_PREFIX/lib/libkpathsea.so{,.6} /usr/lib",
+        "root: ln -svf $TEXLIVE_PREFIX/applications/* /usr/share/applications"
+    ],
+    "installed_programs": [
+        "tex",
+        "latex",
+        "pdflatex",
+        "xelatex",
+        "lualatex",
+        "bibtex",
+        "dvips",
+        "kpsewhich",
+        "mktexlsr",
+        "fmtutil-sys",
+        "texdoc",
+        "tlmgr"
+    ],
+    "installed_libraries": [
+        "libkpathsea.so",
+        "libptexenc.so",
+        "libsynctex.so",
+        "libtexlua53.so",
+        "libtexluajit.so"
+    ],
+    "installed_directories": [
+        "$TEXLIVE_PREFIX/applications",
+        "$TEXLIVE_PREFIX/bin",
+        "$TEXLIVE_PREFIX/include",
+        "$TEXLIVE_PREFIX/lib",
+        "$TEXLIVE_PREFIX/texmf-dist",
+        "$TEXLIVE_PREFIX/texmf-var",
+        "$TEXLIVE_PREFIX/tlpkg"
+    ],
+    "notes": [
+        "Only run 'make texlinks' once: run again (e.g. by reinstalling over this install), it can turn the program symlinks into links to themselves. To rebuild, remove $TEXLIVE_PREFIX first.",
+        "psutils.test is known to fail with the system libpaper; the test step is may-fail.",
+        "asymptote, biber, dvisvgm and xindy need this installed first; they have their own pages."
+    ]
+}
+

@@ -1,0 +1,55 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://doxygen.nl/files/doxygen-{version}.src.tar.gz"
+            ],
+            "sums": {"md5sum": "09a61abc2ae853b4a5185201a1ab07fd"}
+        }
+    ],
+    "dl_size": 9.5,
+    "inst_size": 436.0,
+    "meta": {
+        "version": "1.18.0",
+        "dependencies": {
+            "required": [
+                "cmake",
+                "git"
+            ],
+            "recommended": [
+                "qt6"
+            ],
+            "optional": [
+                "graphviz",
+                "gs",
+                "libxml2",
+                "llvm",
+                "texlive",
+                "xapian",
+                "javacc"
+            ]
+        }
+    },
+    "installation": [
+        "user: grep -rl '^#!.*python$' | xargs sed -i '1s/python/&3/'",
+        "user: mkdir -v build",
+        "user: cd       build",
+        "user: cmake -G \"Unix Makefiles\" -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_PREFIX=/usr -D build_wizard=ON -D force_qt=Qt6 -W no-author ..",
+        "user: make -j{build_jobs}",
+        "user[test,may-fail]: make tests",
+        "user[optional,if:texlive,if:ghostscript]: cmake  -D build_doc=ON -D DOC_INSTALL_DIR=share/doc/doxygen-{version} ..",
+        "user[optional,if:texlive,if:ghostscript]: make docs",
+        "root: make install",
+        "root: install -vm644 ../doc/*.1 /usr/share/man/man1"
+    ],
+    "installed_programs": [
+        "doxygen",
+        "optionally",
+        "doxywizard",
+        "doxyindexer",
+        "doxysearch.cgi"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/doxygen-{version}"
+    ]
+}
