@@ -48,7 +48,7 @@
         }
     },
     "installation": [
-        "user[if:freetype]: rm -rf freetype",
+        "user[if:freetype2]: rm -rf freetype",
         "user[if:lcms2]: rm -rf lcms2mt",
         "user[if:libjpeg]: rm -rf jpeg",
         "user[if:libpng]: rm -rf libpng",
