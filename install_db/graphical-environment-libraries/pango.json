@@ -57,17 +57,5 @@
     "installed_directories": [
         "/usr/include/pango-1.0",
         "/usr/share/doc/pango-{version}"
-    ],
-    "_review": [
-        "'freetype2' is mentioned in a remark about a required dependency, not added: 'Fontconfig-2.18.3 (must be built with FreeType-2.14.3 using harfBuzz-14.3.1), FriBidi-1.0.16, and GLib-2.88.3 (GObject Introspection required for GNOME)'",
-        "'harfbuzz' is mentioned in a remark about a required dependency, not added: 'Fontconfig-2.18.3 (must be built with FreeType-2.14.3 using harfBuzz-14.3.1), FriBidi-1.0.16, and GLib-2.88.3 (GObject Introspection required for GNOME)'",
-        "'harfbuzz' is mentioned in a remark about a recommended dependency, not added: 'Cairo-1.18.4 (built after harfBuzz-14.3.1) and Xorg Libraries'",
-        "optional dependency 'help2man' is not in the book (https://ftpmirror.gnu.org/gnu/help2man); recorded as 'help2man'",
-        "optional dependency 'libthai' is not in the book (https://linux.thai.net/projects/libthai); recorded as 'libthai'",
-        "optional dependency 'sysprof' is not in the book (https://wiki.gnome.org/Apps/Sysprof); recorded as 'sysprof'",
-        "steps 4-5 tagged [optional] because of 'If you have docutils-0.23 installed and wish to build the manual pages for the installed programs, issue:'",
-        "steps 6-8 tagged [optional] because of 'If you have Gi-DocGen-2026.1 installed and wish to build the API documentation for this package, issue:'",
-        "test step 9 written from the text: 'To test the results, issue: ninja test. Two tests, test-font-data and test-font are known to fail due to missing font data.'",
-        "Contents: remark removed from '/usr/share/doc/pango-1.58.2 (if gi-docgen is available)'"
     ]
 }
