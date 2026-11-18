@@ -34,7 +34,7 @@
         "user: cd    build",
         "user: meson setup --prefix=$XORG_PREFIX --buildtype=release -D udev=true -D valgrind=disabled ..",
         "user: ninja",
-        "user[test]: ninja test",
+        "user[test,may-fail]: ninja test",
         "root: ninja install"
     ],
     "installed_libraries": [

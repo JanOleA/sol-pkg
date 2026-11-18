@@ -610,6 +610,65 @@ def check_can_install(opts: dict, name: str) -> None:
                           f"  echo '{{\"installed_groups\": [], \"installed_packages\": {{}}}}' > {installed_db.INSTALLED_PATH}")
 
 
+def filled_steps(data: dict) -> tuple[dict[str, int | str], list[Step]]:
+    """The placeholder values for this machine, and the steps with them filled in."""
+    nproc, mem_gb = system_nproc(), system_mem_gb()
+    values = {"nproc": nproc, "mem_gb": mem_gb, "version": data["meta"]["version"],
+              "build_jobs": build_jobs(data.get("max_build_jobs"), nproc, mem_gb)}
+    return values, [s._replace(body=fill_placeholders(s.body, values)) for s in parse_steps(data)]
+
+
+def print_summary(runs: list[dict], not_started: list[str], seconds: float, skip_tests: bool) -> None:
+    """--with-deps: one block per package run, so warnings don't scroll away.
+    runs: {"name", "rebuild": why or None, "record": its installed record, or None
+    if it failed}, in the order they ran (a package can run twice: build, rebuild)."""
+    print(f"\n{'=' * 70}\nSummary{' (tests skipped: --skip-tests)' if skip_tests else ''}\n{'=' * 70}")
+    rows = []
+    for run in runs:
+        n = run["name"]
+        data = load_package(n)[0]
+        full = f"{n}-{data['meta']['version']}"
+        values, steps = filled_steps(data)
+        log_dir = LOGS_ROOT / full
+        # the package file may have changed since the step ran
+        body = lambda idx: steps[idx].body if idx < len(steps) else "(no longer in the package file)"  # noqa: E731
+        log = lambda idx: log_dir / f"{idx:02d}-{steps[idx].role if idx < len(steps) else '*'}.log"  # noqa: E731
+        lines = []
+        rec = run["record"]
+        if rec is not None:
+            files = f"{rec['file_count']} files" if "file_count" in rec else "no file list"
+            what = f"{format_duration(rec.get('build_seconds', 0))}, {files}"
+            for idx in rec.get("may_failed", []):
+                lines.append(f"! step {idx} failed (may-fail): {body(idx)}")
+                lines.append(f"    log: {log(idx)}")
+            for idx in rec.get("skipped", []):
+                lines.append(f"! step {idx} skipped (--step): {body(idx)}")
+            lines += [f"note: {fill_placeholders(note, values)}" for note in data.get("notes", [])]
+        else:
+            what = "FAILED"
+            progress_path = STATE_ROOT / full / "progress.json"
+            try:
+                progress = json.loads(progress_path.read_text())
+                idx = progress["selected"][progress["pos"]]
+                lines.append(f"! step {idx} failed: {body(idx)}")
+                lines.append(f"    log: {log(idx)}")
+            except (OSError, ValueError, KeyError, IndexError):
+                lines.append("! failed before or outside the build steps; see the output above")
+        if run["rebuild"]:
+            what += f"; {run['rebuild']}"
+        rows.append((full, what, lines, rec is not None))
+    width = max((len(row[0]) for row in rows), default=0)
+    for full, what, lines, _ in rows:
+        print(f"  {full:<{width}}  {what}")
+        for line in lines:
+            print(f"  {'':<{width}}    {line}")
+    if not_started:
+        print(f"\nNot started: {', '.join(not_started)}")
+    warnings = sum(1 for _, _, lines, ok in rows if ok for line in lines if line.startswith("!"))
+    print(f"\nTotal: {format_duration(seconds)}"
+          f"{f'; {warnings} warning' + ('' if warnings == 1 else 's') if warnings else ''}")
+
+
 def install_with_deps(opts: dict) -> int:
     """--with-deps: resolve, confirm, fetch every source, then run this script once
     per package (so each sees what the previous ones installed, e.g. for if: tags)."""
@@ -676,6 +735,7 @@ def install_with_deps(opts: dict) -> int:
     rebuilt: set[tuple[str, str]] = set()
     queue = [(n, plan.reason[n], False) for n in plan.order]
     done: list[str] = []
+    runs: list[dict] = []
     start = time.monotonic()
     while queue:
         n, why, is_rebuild = queue.pop(0)
@@ -689,7 +749,11 @@ def install_with_deps(opts: dict) -> int:
             args.append("--resume")
             resumable.remove(n)
         status = subprocess.run(args, env=env).returncode
+        run = {"name": n, "rebuild": why if is_rebuild else None, "record": None}
+        runs.append(run)
         if status != 0:
+            print_summary(runs, [q[0] + (" (rebuild)" if q[2] else "") for q in queue],
+                          time.monotonic() - start, opts["skip_tests"])
             print(f"\n!! {n} did not {'rebuild' if is_rebuild else 'install'} "
                   f"({len(done)} done{': ' + ', '.join(done) if done else ''}).", file=sys.stderr)
             print(f"   fix the problem, then: "
@@ -702,6 +766,7 @@ def install_with_deps(opts: dict) -> int:
         # what installing n marked for a rebuild: do those now, before anything
         # that might need the rebuilt version
         now = installed_db.load_db()["installed_packages"]
+        run["record"] = now.get(n, {}).get("installed", {})
         triggered = [p for p, e in now.items()
                      if n in e.get("needs_rebuild", []) and (p, n) not in rebuilt and p in index
                      and (p in walk or opts["rebuilds"])]
@@ -713,6 +778,7 @@ def install_with_deps(opts: dict) -> int:
             print(f"note: {', '.join(left)} marked as needing a rebuild now that {n} is installed "
                   f"('{how_to_run('sol-pkg list --needs-rebuild', 'installed_db.py list --needs-rebuild')}')")
         installed = now
+    print_summary(runs, [], time.monotonic() - start, opts["skip_tests"])
     count = f"{len(done)} package{'' if len(done) == 1 else 's'}"
     print(f"\nInstalled {count} for {name} in {format_duration(time.monotonic() - start)}: {', '.join(done)}")
     return 0
@@ -727,10 +793,7 @@ def main() -> int:
     version = data["meta"]["version"]
     full = f"{name}-{version}"
 
-    nproc, mem_gb = system_nproc(), system_mem_gb()
-    values = {"nproc": nproc, "mem_gb": mem_gb, "version": version,
-              "build_jobs": build_jobs(data.get("max_build_jobs"), nproc, mem_gb)}
-    steps = [s._replace(body=fill_placeholders(s.body, values)) for s in parse_steps(data)]
+    values, steps = filled_steps(data)
 
     installed = load_installed_names([])
 

@@ -118,6 +118,11 @@ install it, and why each package is there:
 - it stops at the first failure. Fix it, then rerun with `--with-deps
   --resume`: finished packages are installed by then and drop out of the plan,
   and the one that failed continues where it stopped;
+- at the end, or when it stops, it prints a summary with one row per build
+  (rebuilds get their own row). Each row shows the build time and file count,
+  and lists the steps that failed but are marked `may-fail` (with their logs),
+  steps skipped with `--step`, and the package's notes. A failed package row
+  names the step that failed, and packages that didn't start are listed;
 - each install record says why the package was installed: `"reason":
   "requested"` or e.g. `"recommended by git"` (`sol-pkg info` shows it).
 
