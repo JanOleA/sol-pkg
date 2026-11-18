@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/fribidi/fribidi/releases/download/v{version}/fribidi-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "333ad150991097a627755b752b87f9ff"}
+        }
+    ],
+    "dl_size": 1.1,
+    "inst_size": 22.0,
+    "meta": {
+        "version": "1.0.16",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "c2man-to-build-man-pages"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "fribidi"
+    ],
+    "installed_libraries": [
+        "libfribidi.so"
+    ],
+    "installed_directories": [
+        "/usr/include/fribidi"
+    ]
+}
