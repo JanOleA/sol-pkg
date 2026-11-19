@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/v/vcs_versioning/vcs_versioning-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "4379f311792d41c845f9b86975b1be18"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 2.8,
+    "sbu": 0.1,
+    "sbu_tests": 1.2,
+    "meta": {
+        "version": "2.2.4",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "pytest",
+                "pytest-timeout"
+            ]
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user vcs_versioning",
+        "user[test,if:pytest]: python3 -m venv --system-site-packages testenv",
+        "user[test,if:pytest]: testenv/bin/pip3 install pytest-timeout",
+        "user[test,if:pytest]: HOME= testenv/bin/python3 -m pytest"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/vcs_versioning",
+        "/usr/lib/python3.14/site-packages/vcs_versioning-{version}.dist-info"
+    ]
+}

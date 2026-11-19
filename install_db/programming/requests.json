@@ -1,0 +1,57 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/r/requests/requests-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "611e438d0803e962500225f9807a475e"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/requests-use_system_certs-2.patch"
+            ],
+            "sums": {"md5sum": "071cdd5e732608ab92acde66b046967d"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 89.0,
+    "sbu": 0.1,
+    "sbu_tests": 0.9,
+    "meta": {
+        "version": "2.34.2",
+        "dependencies": {
+            "required": [
+                "charset-normalizer",
+                "idna",
+                "urllib3"
+            ],
+            "recommended": [
+                "make-ca",
+                "p11-kit"
+            ],
+            "optional": [
+                "pysocks",
+                "pytest",
+                "pytest-mock",
+                "pytest-httpbin",
+                "pytest-cov",
+                "pytest-xdist",
+                "trustme"
+            ]
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../requests-use_system_certs-2.patch",
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user requests",
+        "user[optional,if:pytest]: python3 -m venv --system-site-packages testenv",
+        "user[optional,if:pytest]: source testenv/bin/activate",
+        "user[optional,if:pytest]: pip3 install pytest-mock pytest-httpbin pytest-cov pytest-xdist pysocks trustme",
+        "user[optional,if:pytest]: python3 /usr/bin/pytest tests",
+        "user[optional,if:pytest]: deactivate"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/requests",
+        "/usr/lib/python3.14/site-packages/requests-{version}.dist-info"
+    ]
+}

@@ -31,11 +31,13 @@ Usage:
     installed_db.py info PKG...        details of installed packages (exit 1 if
                                        one is not installed)
     installed_db.py files PKG          the package's file list
-    installed_db.py available [PATTERN...] [--ready]
+    installed_db.py available [PATTERN...] [--ready] [--installed FILE]
                                        packages in install_db that are not
                                        installed, with their missing required
                                        dependencies; --ready: only those with
-                                       none missing
+                                       none missing; --installed FILE: read
+                                       installed packages from FILE instead
+                                       of installed.json, e.g. a test copy
 
 LFS_INSTALLER_STATE=DIR uses DIR instead of /var/lib/lfs-installer, e.g. to
 look at an LFS system from the host: /mnt/lfs/var/lib/lfs-installer.
@@ -365,11 +367,20 @@ def cmd_info(names: list[str]) -> int:
 
 
 def cmd_available(args: list[str]) -> int:
+    path = INSTALLED_PATH
+    if "--installed" in args:
+        i = args.index("--installed")
+        if i + 1 >= len(args):
+            print("error: --installed needs a file", file=sys.stderr)
+            return 2
+        path = Path(args[i + 1])
+        args = args[:i] + args[i + 2:]
     ready_only = "--ready" in args
     patterns = [a for a in args if a != "--ready"]
-    db = _require_db()
-    if db is None:
+    if not path.is_file():
+        print(f"error: {path} does not exist", file=sys.stderr)
         return 1
+    db = load_json(path)
     installed = set(db["installed_packages"])
     index = load_index()
     rows = []

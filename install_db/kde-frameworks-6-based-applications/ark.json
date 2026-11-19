@@ -1,0 +1,52 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/release-service/{version}/src/ark-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d716cf45066ca14705e7227267c31e08"}
+        }
+    ],
+    "dl_size": 2.9,
+    "inst_size": 45.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "26.04.3",
+        "dependencies": {
+            "required": [
+                "frameworks6",
+                "libarchive"
+            ],
+            "recommended": [
+                "7zip",
+                "cpio",
+                "unrar",
+                "zip"
+            ],
+            "optional": [
+                "arj",
+                "lrzip",
+                "lzop",
+                "rar",
+                "unar"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "ark"
+    ],
+    "installed_libraries": [
+        "libkerfuffle.so"
+    ],
+    "installed_directories": [
+        "$KF6_PREFIX/lib/plugins/kerfuffle",
+        "$KF6_PREFIX/share/doc/HTML/*/ark"
+    ]
+}

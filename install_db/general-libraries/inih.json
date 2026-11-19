@@ -1,0 +1,33 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/benhoyt/inih/archive/r{version}/inih-r{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "c0c6982525958a0376a3cb5bfbee14a0"}
+        }
+    ],
+    "dl_size": 0.02,
+    "inst_size": 2.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "62",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libinih.so",
+        "libINIReader.so"
+    ]
+}

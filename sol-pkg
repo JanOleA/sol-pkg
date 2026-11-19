@@ -21,6 +21,7 @@ Installed packages (installed_db.py):
   available [PATTERN...]      packages in install_db that are not installed, with
                               their missing required dependencies
   available --ready           ... only those whose required dependencies are installed
+  available --installed FILE  ... against a test copy of installed.json
   deps PKG... [OPTIONS]       what installing PKG takes, in build order (deps.py);
                               OPTIONS: --no-recommended, --with PKG[,PKG...], --rebuilds,
                               --installed FILE (a test copy of installed.json), --skip-tests

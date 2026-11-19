@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/i/idna/idna-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "64359467ec86d86e398b1ae614e5718c"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 4.8,
+    "sbu": 0.1,
+    "meta": {
+        "version": "3.18",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "pytest"
+            ]
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user idna",
+        "user[test,if:pytest]: pytest"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/idna",
+        "/usr/lib/python3.14/site-packages/idna-{version}.dist-info"
+    ]
+}

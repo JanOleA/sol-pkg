@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/d/doxyqml/doxyqml-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "3d394a0d896721e27beb62bf032f7f43"}
+        }
+    ],
+    "dl_size": 0.03,
+    "inst_size": 0.6,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.5.3",
+        "dependencies": {
+            "required": [
+                "doxygen"
+            ],
+            "recommended": [],
+            "optional": [
+                "pytest"
+            ],
+            "runtime": [
+                "doxygen"
+            ]
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user doxyqml",
+        "user[test]: python3 tests/functional/tests.py",
+        "user[test]: python3 tests/unit/tests.py"
+    ],
+    "installed_programs": [
+        "doxyqml"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/doxyqml",
+        "/usr/lib/python3.14/site-packages/doxyqml-{version}.dist-info"
+    ]
+}
