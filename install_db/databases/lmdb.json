@@ -2,9 +2,9 @@
     "download": [
         {
             "urls": [
-                "https://git.openldap.org/openldap/openldap/-/archive/LMDB_{version}/openldap-LMDB_{version}.tar.bz2"
+                "https://github.com/LMDB/lmdb/archive/LMDB_{version}/lmdb-LMDB_{version}.tar.gz"
             ],
-            "sums": {"md5sum": "f060b9e036cd5d998b7b3ca1498d7715"}
+            "sums": {"sha256sum": "7ce1db4b8c13f60e0881f12537340c73fb5e0125dba4daa6649a2314341855db"}
         }
     ],
     "dl_size": 0.1,
