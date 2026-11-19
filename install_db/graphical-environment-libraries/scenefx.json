@@ -19,7 +19,8 @@
                 "libdrm",
                 "libxkbcommon",
                 "pixman",
-                "mesa"
+                "mesa",
+                "glslang"
             ],
             "recommended": [
                 "lcms2"
