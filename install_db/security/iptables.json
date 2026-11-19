@@ -1,0 +1,62 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.netfilter.org/projects/iptables/files/iptables-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "81b5edf500e2672bfbc744581ff7dc3e"}
+        }
+    ],
+    "dl_size": 0.6,
+    "inst_size": 16.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.8.13",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "libpcap",
+                "bpf-utils",
+                "libnfnetlink",
+                "libnetfilter-conntrack",
+                "nftables"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-nftables --enable-libipq",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "ip6tables",
+        "ip6tables-apply",
+        "ip6tables-legacy",
+        "ip6tables-legacy-restore",
+        "ip6tables-legacy-save",
+        "ip6tables-restore",
+        "ip6tables-save",
+        "iptables",
+        "iptables-apply",
+        "iptables-legacy",
+        "iptables-legacy-restore",
+        "iptables-legacy-apply",
+        "iptables-restore",
+        "iptables-save",
+        "iptables-xml",
+        "nfsynproxy",
+        "xtables-multi"
+    ],
+    "installed_libraries": [
+        "libip4tc.so",
+        "libip6tc.so",
+        "libipq.so",
+        "libiptc.so",
+        "libxtables.so"
+    ],
+    "installed_directories": [
+        "/lib/xtables",
+        "/usr/include/libiptc"
+    ]
+}

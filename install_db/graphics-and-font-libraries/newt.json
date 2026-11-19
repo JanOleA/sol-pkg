@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://releases.pagure.org/newt/newt-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "cca66ed1d8774fb9e3f6a33525de416d"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 3.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.52.25",
+        "dependencies": {
+            "required": [
+                "popt",
+                "slang"
+            ],
+            "recommended": [
+                "gpm"
+            ],
+            "optional": [],
+            "runtime": [
+                "gpm"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -e '/install -m 644 $(LIBNEWT)/ s/^/#/' -e '/$(LIBNEWT):/,/rv/ s/^/#/' -e 's/$(LIBNEWT)/$(LIBNEWTSH)/g' -i Makefile.in",
+        "user: ./configure --prefix=/usr --with-gpm-support",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "whiptail"
+    ],
+    "installed_libraries": [
+        "libnewt.so",
+        "whiptcl.so",
+        "/usr/lib/python3.14/site-packages/_snack.so"
+    ]
+}

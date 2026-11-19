@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.jedsoft.org/releases/slang/slang-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "69015c8300088373eb65ffcc6ed4db8c"}
+        }
+    ],
+    "dl_size": 1.6,
+    "inst_size": 22.0,
+    "sbu": 0.4,
+    "sbu_tests": 0.5,
+    "meta": {
+        "version": "2.3.3",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "libpng",
+                "oniguruma"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --with-readline=gnu",
+        "user: make -j1 RPATH=",
+        "user[test]: LC_ALL=C make check",
+        "root: make install_doc_dir=/usr/share/doc/slang-{version} SLSH_DOC_DIR=/usr/share/doc/slang-{version}/slsh RPATH= install"
+    ],
+    "installed_programs": [
+        "slsh"
+    ],
+    "installed_libraries": [
+        "libslang.so",
+        "numerous support modules"
+    ],
+    "installed_directories": [
+        "/usr/lib/slang",
+        "/usr/share/doc/slang-{version}",
+        "/usr/share/slsh"
+    ]
+}

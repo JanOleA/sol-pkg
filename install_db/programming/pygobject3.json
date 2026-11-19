@@ -1,0 +1,47 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/pygobject/3.56/pygobject-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "7fe8fa9ff801a010eca0f0c79f59232b"}
+        }
+    ],
+    "dl_size": 1.4,
+    "inst_size": 15.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "3.56.3",
+        "dependencies": {
+            "required": [
+                "glib2"
+            ],
+            "recommended": [
+                "pycairo"
+            ],
+            "optional": [
+                "gtk4",
+                "pep8",
+                "pyflakes",
+                "pytest"
+            ]
+        }
+    },
+    "installation": [
+        "user[if-not:gtk4]: mv -v tests/test_gdbus.py{,.nouse}",
+        "user[if-not:gtk4]: mv -v tests/test_overrides_gtk.py{,.nouse}",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[test,may-fail]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "/usr/lib/python3.14/site-packages/gi/_gi{,_cairo}.cpython-314-<arch>-linux-gnu.so"
+    ],
+    "installed_directories": [
+        "/usr/include/pygobject-3.0",
+        "/usr/lib/python3.14/site-packages/{gi,pygtkcompat}"
+    ]
+}

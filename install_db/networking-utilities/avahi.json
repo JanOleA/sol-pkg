@@ -10,7 +10,7 @@
             "urls": [
                 "https://www.linuxfromscratch.org/patches/blfs/13.1/avahi-{version}-ipv6_race_condition_fix-1.patch"
             ],
-            "sums": {}
+            "sums": {"md5sum": "c82a8c2a19c5dd7373fb4644ef8e84b3"}
         }
     ],
     "dl_size": 1.1,
@@ -44,10 +44,10 @@
         "user: ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --disable-libevent --disable-mono --disable-monodoc --disable-manpages --disable-python --disable-qt3 --disable-qt4 --disable-qt5 --enable-core-docs --with-distro=none --with-dbus-system-address='unix:path=/run/dbus/system_bus_socket'",
         "user: make -j{build_jobs}",
         "root: make install",
-        "user[optional]: mkdir -pv /etc/systemd/resolved.conf.d",
-        "user[optional]: {config-file:etc/systemd/resolved.conf.d/no-mdns.conf}",
-        "user[optional]: systemctl enable avahi-daemon",
-        "user[optional]: systemctl enable avahi-dnsconfd"
+        "root[optional]: mkdir -pv /etc/systemd/resolved.conf.d",
+        "root[optional]: {config-file:etc/systemd/resolved.conf.d/no-mdns.conf}",
+        "root[optional]: systemctl enable avahi-daemon",
+        "root[optional]: systemctl enable avahi-dnsconfd"
     ],
     "installed_programs": [
         "avahi-browse",

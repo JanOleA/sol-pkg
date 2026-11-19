@@ -359,6 +359,13 @@ version there), and lists the required and recommended dependencies that are
 not in install_db yet, marking those that already have a draft: the next ones
 to import when you build a chain one package at a time.
 
+Systemd units from the book's BLFS Systemd Units tarball: the
+`blfs-systemd-units` package keeps that tarball's tree in
+`/usr/src/blfs-systemd-units`, and the importer turns a page's
+`make install-<unit>` into `make -C /usr/src/blfs-systemd-units install-<unit>`
+(as root; it also enables the unit) and adds `blfs-systemd-units` to the
+required dependencies.
+
 Everything it had to guess is listed in the draft's `_review` key, e.g. why a
 step was tagged `[optional]`, notes and warnings from the page, or commands
 from the configuration section. `validate_db.py` rejects that key, so a draft

@@ -1,0 +1,97 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/NetworkManager/NetworkManager/-/releases/{version}/downloads/NetworkManager-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "7b06b1dd7b56adffc1dbbf3d04bedf8e"}
+        }
+    ],
+    "dl_size": 6.2,
+    "inst_size": 327.0,
+    "sbu": 0.7,
+    "meta": {
+        "version": "1.58.1",
+        "dependencies": {
+            "required": [
+                "libndp"
+            ],
+            "recommended": [
+                "curl",
+                "glib2",
+                "iptables",
+                "libpsl",
+                "newt",
+                "nss",
+                "polkit",
+                "pygobject3",
+                "vala",
+                "wpa_supplicant"
+            ],
+            "optional": [
+                "bluez",
+                "dbus-python",
+                "gnutls",
+                "gtk-doc",
+                "jansson",
+                "libnvme",
+                "llvm",
+                "ModemManager",
+                "upower",
+                "valgrind",
+                "dnsmasq",
+                "firewalld",
+                "libaudit",
+                "libteam",
+                "mobile-broadband-provider-info",
+                "libbpf",
+                "ppp",
+                "rp-pppoe"
+            ],
+            "runtime": [
+                "polkit",
+                "wpa_supplicant"
+            ]
+        }
+    },
+    "installation": [
+        "user: grep -rl '^#!.*python$' | xargs sed -i '1s/python/&3/'",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D libaudit=no -D nmtui=true -D ovs=false -D ppp=false -D nbft=false -D selinux=false -D qt=false -D session_tracking=systemd -D nm_cloud_setup=false -D clat=false -D modem_manager=false",
+        "user: ninja",
+        "user[test,optional,may-fail]: ninja test",
+        "root: ninja install",
+        "root: rm -rf /usr/share/doc/NetworkManager-{version}",
+        "root: mv -v /usr/share/doc/NetworkManager{,-{version}}",
+        "root: for file in $(echo ../man/*.[1578]); do\n    section=${file##*.} &&\n    install -vdm 755 /usr/share/man/man$section\n    install -vm 644 $file /usr/share/man/man$section/\ndone",
+        "root: cp -Rv ../docs/{api,libnm} /usr/share/doc/NetworkManager-{version}",
+        "root: if ! grep -qx 'plugins=keyfile' /etc/NetworkManager/NetworkManager.conf 2>/dev/null; then\ncat >> /etc/NetworkManager/NetworkManager.conf << \"EOF\"\n[main]\nplugins=keyfile\nEOF\nfi",
+        "root: {config-file:etc/NetworkManager/conf.d/polkit.conf}",
+        "root[optional]: {config-file:etc/NetworkManager/conf.d/no-dns-update.conf}",
+        "root: groupadd -fg 86 netdev",
+        "root: /usr/sbin/usermod -a -G netdev \"$(getent passwd 1000 | cut -d: -f1)\"",
+        "root: {config-file:usr/share/polkit-1/rules.d/org.freedesktop.NetworkManager.rules}",
+        "root: systemctl enable NetworkManager",
+        "root[optional]: systemctl disable NetworkManager-wait-online"
+    ],
+    "installed_programs": [
+        "NetworkManager",
+        "nmcli",
+        "nm-online",
+        "nmtui",
+        "nmtui-connect",
+        "nmtui-edit",
+        "nmtui-hostname"
+    ],
+    "installed_libraries": [
+        "libnm.so"
+    ],
+    "installed_directories": [
+        "/etc/NetworkManager",
+        "/usr/include/libnm",
+        "/usr/lib/NetworkManager",
+        "/usr/share/doc/NetworkManager-{version}",
+        "/var/lib/NetworkManager"
+    ]
+}

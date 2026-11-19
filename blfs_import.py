@@ -26,6 +26,10 @@ and move the draft into install_db/.
 After each draft it says whether the package is already in install_db, and which
 of its required and recommended dependencies are not yet ("(draft)": one is
 waiting in drafts/), so you can import those next.
+
+A `make install-<unit>` from the BLFS Systemd Units package becomes
+`make -C /usr/src/blfs-systemd-units install-<unit>` (as root), with the
+blfs-systemd-units package as a required dependency.
 """
 import difflib
 import hashlib
@@ -324,6 +328,22 @@ def split_commands(text: str) -> list[str] | None:
 DIR_STACK_RE = re.compile(r"^(pushd|popd)\b")
 
 
+# BLFS Systemd Units: the importer's way of installing a unit from it (see the
+# blfs-systemd-units package, which keeps the tree at this path)
+SYSTEMD_UNITS_PKG = "blfs-systemd-units"
+SYSTEMD_UNITS_DIR = "/usr/src/blfs-systemd-units"
+UNIT_INSTALL_RE = re.compile(r"^make (install-[\w-]+)$")
+
+
+def links_systemd_units(node: Node) -> bool:
+    """Whether the div around a command block links to the book's BLFS Systemd Units
+    page: then its `make install-<unit>` is run in that package, not this one."""
+    while node is not None and node.tag != "div":
+        node = node.parent
+    return node is not None and any(
+        Path(a.attrs.get("href", "").partition("#")[0]).stem == "systemd-units" for a in node.find_all("a"))
+
+
 def parallel_make(cmd: str) -> str:
     return "make -j{build_jobs}" if cmd.strip() == "make" else cmd
 
@@ -412,6 +432,7 @@ class Converter:
             (self.name, self.scope), self.h_sec, self.h_sub = section, "h4", "h5"
         self.review: list[str] = []
         self.files: dict[str, str] = {}  # path inside the files dir -> content
+        self.uses_units = False  # a step installs a unit from blfs-systemd-units
 
     def note(self, msg: str) -> None:
         self.review.append(msg)
@@ -435,7 +456,9 @@ class Converter:
         # "Avahi-0.9-rc5" (a pre-release suffix is part of the version),
         # or with a space: "libevdev 1.13.6"
         m = (re.search(r"-(\d[\w.+~]*(?:-(?:rc|alpha|beta|pre)\d*)?)(?:[\s)]|-[A-Za-z]+\s*$|$)", title)
-             or re.search(r"\s(\d[\w.+~]*)\s*$", title))
+             or re.search(r"\s(\d[\w.+~]*)\s*$", title)
+             # or between words: "Kea 3.0.2 DHCP Server"
+             or re.search(r"\s(\d+(?:\.\d+)+)\s", title))
         if not m:
             sys.exit(f"error: cannot find a version in the page title '{title}'")
         return m.group(1)
@@ -736,7 +759,17 @@ class Converter:
                         self.note(f"{step_range(len(steps), len(steps) + len(cmds) - 1)}: a pushd or popd has no "
                                   "partner in the same block; the directory stack is not kept between steps, "
                                   "so use cd instead")
+                units = links_systemd_units(node)
                 for c in cmds:
+                    m = UNIT_INSTALL_RE.match(c.strip()) if units else None
+                    if m:
+                        self.uses_units = True
+                        self.note(f"step {len(steps)} installs a unit from {SYSTEMD_UNITS_PKG} (now a required "
+                                  "dependency); it also enables the unit"
+                                  + ("; the book shows it as a user command, but it has to run as root"
+                                     if role != "root" else ""))
+                        steps.append(self._step("root", tags, f"make -C {SYSTEMD_UNITS_DIR} {m.group(1)}"))
+                        continue
                     steps.append(self._step(role, tags, c))
             if tags:
                 why = f"'{last_text[:200]}'" if last_text else "the block's class"
@@ -865,6 +898,8 @@ class Converter:
             "meta": {"version": version, "dependencies": deps},
             "installation": steps,
         }
+        if self.uses_units and SYSTEMD_UNITS_PKG not in deps["required"]:
+            deps["required"].append(SYSTEMD_UNITS_PKG)
         if dl_size is None or inst_size is None:
             self.note("download or installed size not found; set dl_size / inst_size")
         draft.update(self.contents())

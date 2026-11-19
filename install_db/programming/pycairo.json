@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/pygobject/pycairo/releases/download/v{version}/pycairo-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "fc7c3b4104e88df7dea34af4314b9d12"}
+        }
+    ],
+    "dl_size": 0.6,
+    "inst_size": 5.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.29.1",
+        "dependencies": {
+            "required": [
+                "cairo"
+            ],
+            "recommended": [],
+            "optional": [
+                "pytest"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[test,if:pytest]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_directories": [
+        "/usr/include/pycairo",
+        "/usr/lib/python3.14/site-packages/cairo",
+        "/usr/lib/python3.14/site-packages/pycairo-{version}.egg-info"
+    ]
+}
