@@ -1,0 +1,80 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gstreamer.freedesktop.org/src/gst-plugins-base/gst-plugins-base-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "cd0b2bd13e8196d5bfb20459c12a5d9b"}
+        }
+    ],
+    "dl_size": 2.5,
+    "inst_size": 122.0,
+    "meta": {
+        "version": "1.28.6",
+        "dependencies": {
+            "required": [
+                "gstreamer10"
+            ],
+            "recommended": [
+                "alsa-lib",
+                "cdparanoia",
+                "glib2",
+                "iso-codes",
+                "libgudev",
+                "libjpeg",
+                "libogg",
+                "libpng",
+                "libvorbis",
+                "mesa",
+                "pango",
+                "wayland-protocols",
+                "x7lib"
+            ],
+            "optional": [
+                "graphene",
+                "gtk3",
+                "opus",
+                "sdl2",
+                "valgrind",
+                "hotdoc",
+                "libtheora",
+                "libvisual",
+                "orc",
+                "tremor"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release --wrap-mode=nodownload",
+        "user: ninja",
+        "user[test,may-fail]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "gst-device-monitor-1.0",
+        "gst-discoverer-1.0",
+        "gst-play-1.0"
+    ],
+    "installed_libraries": [
+        "libgstallocators-1.0.so",
+        "libgstapp-1.0.so",
+        "libgstaudio-1.0.so",
+        "libgstfft-1.0.so",
+        "libgstgl-1.0.so",
+        "libgstpbutils-1.0.so",
+        "libgstriff-1.0.so",
+        "libgstrtp-1.0.so",
+        "libgstrtsp-1.0.so",
+        "libgstsdp-1.0.so",
+        "libgsttag-1.0.so",
+        "libgstvideo-1.0.so",
+        "several plugins under /usr/lib/gstreamer-1.0"
+    ],
+    "installed_directories": [
+        "/usr/include/gstreamer-1.0/gst/{allocators,app,audio,fft,gl,pbutils}",
+        "/usr/include/gstreamer-1.0/gst/{riff,rtp,rtsp,sdp,tag,video}",
+        "/usr/share/gst-plugins-base"
+    ]
+}

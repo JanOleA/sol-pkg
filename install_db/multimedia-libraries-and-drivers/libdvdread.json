@@ -1,0 +1,35 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://get.videolan.org/libdvdread/{version}/libdvdread-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "bfd662e9180dabad03bae95292b38a50"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 2.0,
+    "meta": {
+        "version": "7.1.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: sed -i \"/get_option/s/libdvdread/&-{version}/\" meson.build",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release --default-library=shared ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libdvdread.so"
+    ],
+    "installed_directories": [
+        "/usr/include/dvdread",
+        "/usr/share/doc/libdvdread-{version}"
+    ]
+}

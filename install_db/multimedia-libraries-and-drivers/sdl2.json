@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.libsdl.org/release/sdl2-compat-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "ba9179f09652a6395b3673e4ce8c473b"}
+        }
+    ],
+    "dl_size": 2.7,
+    "inst_size": 63.0,
+    "meta": {
+        "version": "2.32.70",
+        "dependencies": {
+            "required": [
+                "cmake",
+                "sdl3"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_SKIP_INSTALL_RPATH=ON -D SDL2COMPAT_STATIC=OFF -D SDL2COMPAT_TESTS=OFF -W no-author -G Ninja ..",
+        "user: ninja",
+        "root: ninja install",
+        "root: rm -vf /usr/lib/libSDL2_test.a"
+    ],
+    "installed_programs": [
+        "sdl2-config"
+    ],
+    "installed_libraries": [
+        "libSDL2.so"
+    ],
+    "installed_directories": [
+        "/usr/include/SDL2",
+        "/usr/lib/cmake/SDL2"
+    ]
+}

@@ -1,0 +1,44 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/xiph/flac/releases/download/{version}/flac-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "0bb45bcf74338b00efeec121fff27367"}
+        }
+    ],
+    "dl_size": 1.1,
+    "inst_size": 25.0,
+    "meta": {
+        "version": "1.5.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "libogg",
+                "docbook-utils",
+                "doxygen",
+                "valgrind"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-thorough-tests --docdir=/usr/share/doc/flac-{version}",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "flac",
+        "metaflac"
+    ],
+    "installed_libraries": [
+        "libFLAC.so",
+        "libFLAC++.so"
+    ],
+    "installed_directories": [
+        "/usr/include/FLAC",
+        "/usr/include/FLAC++",
+        "/usr/share/doc/flac-{version}"
+    ]
+}

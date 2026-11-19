@@ -1,0 +1,66 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gdk-pixbuf/2.44/gdk-pixbuf-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "2a12da2133476b7b36fbfcadd7133315"}
+        }
+    ],
+    "dl_size": 5.8,
+    "inst_size": 68.0,
+    "meta": {
+        "version": "2.44.7",
+        "dependencies": {
+            "required": [
+                "glib2",
+                "shared-mime-info"
+            ],
+            "recommended": [
+                "docutils"
+            ],
+            "optional": [
+                "glycin",
+                "gi-docgen",
+                "libavif",
+                "libjpeg",
+                "libjxl",
+                "libpng",
+                "librsvg",
+                "tiff"
+            ],
+            "runtime": [
+                "libavif",
+                "libjxl",
+                "librsvg"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D png=disabled -D gif=disabled -D jpeg=disabled -D tiff=disabled -D thumbnailer=disabled --wrap-mode=nofallback $(pkgconf glycin-2 || echo -D glycin=disabled)",
+        "user: ninja",
+        "user[optional,if:gi-docgen]: sed \"/docs_dir =/s@\\$@ / 'gdk-pixbuf-{version}'@\" -i ../docs/meson.build",
+        "user[optional,if:gi-docgen]: meson configure -D gtk_doc=true",
+        "user[optional,if:gi-docgen]: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "gdk-pixbuf-csource",
+        "gdk-pixbuf-pixdata",
+        "gdk-pixbuf-query-loaders"
+    ],
+    "installed_libraries": [
+        "libgdk_pixbuf-2.0.so"
+    ],
+    "installed_directories": [
+        "/usr/include/gdk-pixbuf-2.0",
+        "/usr/lib/gdk-pixbuf-2.0",
+        "/usr/libexec/installed-tests/gdk-pixbuf",
+        "/usr/share/installed-tests/gdk-pixbuf",
+        "/usr/share/gtk-doc/html/gdk-pixbuf",
+        "/usr/share/thumbnailers"
+    ]
+}

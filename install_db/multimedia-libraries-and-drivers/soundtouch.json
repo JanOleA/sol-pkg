@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.surina.net/soundtouch/soundtouch-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "6e8732dea92b6e65fc4ee75528ab0524"}
+        }
+    ],
+    "dl_size": 0.6,
+    "inst_size": 8.4,
+    "meta": {
+        "version": "2.4.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./bootstrap",
+        "user: ./configure --prefix=/usr --docdir=/usr/share/doc/soundtouch-{version}",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "soundstretch"
+    ],
+    "installed_libraries": [
+        "libSoundTouch.so"
+    ],
+    "installed_directories": [
+        "/usr/include/soundtouch",
+        "/usr/share/doc/soundtouch-{version}"
+    ]
+}

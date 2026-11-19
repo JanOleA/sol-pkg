@@ -1,0 +1,54 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/webmproject/libvpx/archive/v{version}/libvpx-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "fb51551487ecfdec93f3d243b7fb1a67"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/libvpx-{version}-security_fix-1.patch"
+            ],
+            "sums": {"md5sum": "eebee0a95e077264e7a1f7b1afb024fd"}
+        }
+    ],
+    "dl_size": 5.4,
+    "inst_size": 73.0,
+    "meta": {
+        "version": "1.16.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "yasm",
+                "nasm",
+                "which"
+            ],
+            "optional": [
+                "curl",
+                "doxygen"
+            ]
+        }
+    },
+    "installation": [
+        "user: find -type f | xargs touch",
+        "user: patch -Np1 -i ../libvpx-{version}-security_fix-1.patch",
+        "user: sed -i 's/cp -p/cp/' build/make/Makefile",
+        "user: mkdir libvpx-build",
+        "user: cd    libvpx-build",
+        "user: ../configure --prefix=/usr --enable-shared --disable-static",
+        "user: make -j{build_jobs}",
+        "user[test]: LD_LIBRARY_PATH=. make test",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "vpxdec",
+        "vpxenc"
+    ],
+    "installed_libraries": [
+        "libvpx.so"
+    ],
+    "installed_directories": [
+        "/usr/include/vpx"
+    ]
+}

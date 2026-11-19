@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://salsa.debian.org/iso-codes-team/iso-codes/-/archive/v{version}/iso-codes-v{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "a8f16a62662ec13e55ca255a7c036ee3"}
+        }
+    ],
+    "dl_size": 16.0,
+    "inst_size": 114.0,
+    "meta": {
+        "version": "4.20.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_directories": [
+        "/usr/share/iso-codes",
+        "/usr/share/xml/iso-codes"
+    ]
+}

@@ -1,0 +1,75 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/glycin/2.1/glycin-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d9224a846ad1ed964d07e1ebb48d4458"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/glycin-{version}-xorg_prefix-1.patch"
+            ],
+            "sums": {"md5sum": "3fc9531c3657d6b64189f63de2e69501"},
+            "optional": true
+        }
+    ],
+    "dl_size": 6.8,
+    "inst_size": 1433.6,
+    "meta": {
+        "version": "2.1.5",
+        "dependencies": {
+            "required": [
+                "bubblewrap",
+                "fontconfig",
+                "glib2",
+                "lcms2",
+                "libseccomp",
+                "rust"
+            ],
+            "recommended": [
+                "libheif",
+                "libjxl",
+                "librsvg",
+                "vala"
+            ],
+            "optional": [
+                "gi-docgen",
+                "gtk4",
+                "libopenraw"
+            ],
+            "runtime": [
+                "bubblewrap"
+            ]
+        },
+        "rebuilds": [
+            "gdk-pixbuf"
+        ]
+    },
+    "installation": [
+        "user[optional]: cargo vendor",
+        "user[optional]: patch -Np1 -i ../glycin-{version}-xorg_prefix-1.patch",
+        "user: sed -e \"s/get_option('libglycin-gtk4')/(& or get_option('glycin-thumbnailer'))/\" -i meson.build",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D libglycin-gtk4=false -D tests=false ..",
+        "user: ninja",
+        "user[optional,if:gi-docgen]: sed \"/install_dir:.*doc/s|,$| / 'glycin-' + meson.project_version()&|\" -i ../libglycin/meson.build",
+        "user[optional,if:gi-docgen]: meson configure -D capi_docs=true",
+        "user[optional,if:gi-docgen]: ninja",
+        "user[test,may-fail,if:gtk4]: meson configure -D tests=true && ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "glycin-thumbnailer"
+    ],
+    "installed_libraries": [
+        "libglycin-2.so"
+    ],
+    "installed_directories": [
+        "/usr/include/glycin-2",
+        "/usr/libexec/glycin-loaders",
+        "/usr/share/glycin-loaders",
+        "/usr/share/doc/glycin-{version}"
+    ]
+}

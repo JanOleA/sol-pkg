@@ -1,0 +1,57 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gstreamer.freedesktop.org/src/gstreamer/gstreamer-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "3d16d7912727ea85ab90b9e5f3bc6e8a"}
+        }
+    ],
+    "dl_size": 1.9,
+    "inst_size": 73.0,
+    "meta": {
+        "version": "1.28.6",
+        "dependencies": {
+            "required": [
+                "glib2"
+            ],
+            "recommended": [],
+            "optional": [
+                "gtk3",
+                "gsl",
+                "libnsl",
+                "libunwind",
+                "rust",
+                "valgrind",
+                "bash-completion",
+                "hotdoc",
+                "libdw"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D gst_debug=false",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "gst-inspect-1.0",
+        "gst-launch-1.0",
+        "gst-stats-1.0",
+        "gst-tester-1.0",
+        "gst-typefind-1.0"
+    ],
+    "installed_libraries": [
+        "libgstbase-1.0.so",
+        "libgstcheck-1.0.so",
+        "libgstcontroller-1.0.so",
+        "libgstnet-1.0.so",
+        "libgstreamer-1.0.so"
+    ],
+    "installed_directories": [
+        "/usr/{include,lib,libexec,share}/gstreamer-1.0"
+    ]
+}

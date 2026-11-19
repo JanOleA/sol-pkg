@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://downloads.xiph.org/releases/vorbis/libvorbis-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "50902641d358135f06a8392e61c9ac77"}
+        }
+    ],
+    "dl_size": 1.1,
+    "inst_size": 15.0,
+    "meta": {
+        "version": "1.3.7",
+        "dependencies": {
+            "required": [
+                "libogg"
+            ],
+            "recommended": [],
+            "optional": [
+                "doxygen",
+                "texlive"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "user[test]: make -j1 check",
+        "root: make install",
+        "root: install -v -m644 doc/Vorbis* /usr/share/doc/libvorbis-{version}"
+    ],
+    "installed_libraries": [
+        "libvorbis.so",
+        "libvorbisenc.so",
+        "libvorbisfile.so"
+    ],
+    "installed_directories": [
+        "/usr/include/vorbis",
+        "/usr/share/doc/libvorbis-{version}"
+    ]
+}

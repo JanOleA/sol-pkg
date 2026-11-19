@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://downloads.xiph.org/releases/opus/opus-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "67cafc438c430aa74eeb605eef670886"}
+        }
+    ],
+    "dl_size": 10.0,
+    "inst_size": 41.0,
+    "meta": {
+        "version": "1.6.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "doxygen",
+                "texlive"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D docdir=/usr/share/doc/opus-{version}",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libopus.so"
+    ],
+    "installed_directories": [
+        "/usr/include/opus",
+        "/usr/share/doc/opus-{version}"
+    ]
+}

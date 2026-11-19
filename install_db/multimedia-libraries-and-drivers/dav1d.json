@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://code.videolan.org/videolan/dav1d/-/archive/{version}/dav1d-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "af9b8fdb97f436a76b73425ed16b6239"}
+        }
+    ],
+    "dl_size": 1.7,
+    "inst_size": 26.0,
+    "meta": {
+        "version": "1.5.4",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "nasm"
+            ],
+            "optional": [
+                "xxhash"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release --wrap-mode=nofallback ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "dav1d"
+    ],
+    "installed_libraries": [
+        "libdav1d.so"
+    ],
+    "installed_directories": [
+        "/usr/include/dav1d"
+    ]
+}

@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://downloads.xiph.org/releases/cdparanoia/cdparanoia-III-{version}.src.tgz"
+            ],
+            "sums": {"md5sum": "b304bbe8ab63373924a744eac9ebc652"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/cdparanoia-III-{version}-gcc_fixes-1.patch"
+            ],
+            "sums": {"md5sum": "4d6a164f760b59c2f0d82d0997dbdce1"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 2.9,
+    "meta": {
+        "version": "10.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../cdparanoia-III-{version}-gcc_fixes-1.patch",
+        "user: ./configure --prefix=/usr --mandir=/usr/share/man",
+        "user: make -j1",
+        "root: make install",
+        "root: chmod -v 755 /usr/lib/libcdda_*.so.0.10.2",
+        "root: rm -fv /usr/lib/libcdda_*.a"
+    ],
+    "installed_programs": [
+        "cdparanoia"
+    ],
+    "installed_libraries": [
+        "libcdda_interface.so",
+        "libcdda_paranoia.so"
+    ]
+}

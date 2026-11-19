@@ -12,9 +12,12 @@
     "meta": {
         "version": "15.1.1",
         "dependencies": {
-            "required": ["cmake"],
+            "required": [
+                "cmake"
+            ],
             "recommended": [
                 "pango",
+                "cairo",
                 "x7lib",
                 "fontconfig",
                 "libpng"

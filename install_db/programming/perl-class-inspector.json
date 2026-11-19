@@ -1,0 +1,26 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://cpan.metacpan.org/authors/id/P/PL/PLICEASE/Class-Inspector-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "084c3aeec023639d21ecbaf7d4460b21"}
+        }
+    ],
+    "dl_size": 0,
+    "inst_size": 0,
+    "meta": {
+        "version": "1.36",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: perl Makefile.PL",
+        "user: make -j{build_jobs}",
+        "user[test]: make test",
+        "root: make install"
+    ]
+}

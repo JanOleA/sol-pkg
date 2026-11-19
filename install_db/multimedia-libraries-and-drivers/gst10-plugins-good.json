@@ -1,0 +1,68 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gstreamer.freedesktop.org/src/gst-plugins-good/gst-plugins-good-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d84c17388909e98e7f7d81bb2717327c"}
+        }
+    ],
+    "dl_size": 5.8,
+    "inst_size": 130.0,
+    "meta": {
+        "version": "1.28.6",
+        "dependencies": {
+            "required": [
+                "gst10-plugins-base"
+            ],
+            "recommended": [
+                "cairo",
+                "flac",
+                "gdk-pixbuf",
+                "lame",
+                "libsoup3",
+                "libvpx",
+                "mpg123",
+                "nasm",
+                "pulseaudio"
+            ],
+            "optional": [
+                "aalib",
+                "gtk3",
+                "libdv",
+                "qt6",
+                "speex",
+                "taglib",
+                "valgrind",
+                "v4l-utils",
+                "wayland",
+                "alsa-oss",
+                "hotdoc",
+                "jack",
+                "libcaca",
+                "libavc1394",
+                "libiec61883",
+                "libraw1394",
+                "libshout",
+                "libsoup2",
+                "orc",
+                "twolame",
+                "wavpack"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release",
+        "user: ninja",
+        "user[test,may-fail]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "Several plugins under /usr/lib/gstreamer-1.0"
+    ],
+    "installed_directories": [
+        "/usr/share/gstreamer-1.0/presets"
+    ]
+}

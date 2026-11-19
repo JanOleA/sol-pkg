@@ -1,0 +1,57 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.libsdl.org/release/SDL3-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "32968d1180d29903e70cd3f7fc38470b"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/SDL3-{version}-upstream_fixes-1.patch"
+            ],
+            "sums": {"md5sum": "e5b935183c39a7e346bcfe6553b29b12"}
+        }
+    ],
+    "dl_size": 15.0,
+    "inst_size": 121.0,
+    "meta": {
+        "version": "3.4.14",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [
+                "alsa-lib",
+                "libusb",
+                "libxkbcommon",
+                "mesa",
+                "pipewire",
+                "pulseaudio",
+                "vulkan-loader",
+                "wayland-protocols",
+                "x7lib"
+            ],
+            "optional": [
+                "ibus",
+                "jack",
+                "sndio"
+            ]
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../SDL3-{version}-upstream_fixes-1.patch",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D SDL_TEST_LIBRARY=OFF -D SDL_STATIC=OFF -D SDL_RPATH=OFF -W no-author -G Ninja ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libSDL3.so"
+    ],
+    "installed_directories": [
+        "/usr/include/SDL3",
+        "/usr/lib/cmake/SDL3"
+    ]
+}

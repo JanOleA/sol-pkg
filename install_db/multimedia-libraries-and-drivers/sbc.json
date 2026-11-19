@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.kernel.org/pub/linux/bluetooth/sbc-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "f3f1a4e69249241801bc8ddd6050de23"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 3.2,
+    "meta": {
+        "version": "2.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "libsndfile"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static --disable-tester",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "sbcdec",
+        "sbcenc",
+        "sbcinfo"
+    ],
+    "installed_libraries": [
+        "libsbc.so"
+    ],
+    "installed_directories": [
+        "/usr/include/sbc"
+    ]
+}

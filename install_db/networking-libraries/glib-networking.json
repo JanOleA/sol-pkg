@@ -1,0 +1,40 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/glib-networking/2.80/glib-networking-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "405e6c058723217a1307ba8415615f9d"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 5.9,
+    "meta": {
+        "version": "2.80.1",
+        "dependencies": {
+            "required": [
+                "glib2",
+                "gnutls"
+            ],
+            "recommended": [
+                "gsettings-desktop-schemas",
+                "make-ca"
+            ],
+            "optional": [
+                "libproxy"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D libproxy=disabled ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libgiognomeproxy.so",
+        "libgiognutls.so"
+    ]
+}

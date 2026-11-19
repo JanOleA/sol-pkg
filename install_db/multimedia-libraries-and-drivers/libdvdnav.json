@@ -1,0 +1,37 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://get.videolan.org/libdvdnav/{version}/libdvdnav-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "e9e9f137cdd52828abc0c61b727ea579"}
+        }
+    ],
+    "dl_size": 0.08,
+    "inst_size": 1.4,
+    "meta": {
+        "version": "7.0.0",
+        "dependencies": {
+            "required": [
+                "libdvdread"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: sed -i \"/get_option/s/libdvdnav/&-{version}/\" meson.build",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release --default-library=shared ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libdvdnav.so"
+    ],
+    "installed_directories": [
+        "/usr/include/dvdnav",
+        "/usr/share/doc/libdvdnav-{version}"
+    ]
+}

@@ -1,0 +1,29 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://cpan.metacpan.org/authors/id/R/RE/REHSACK/File-ShareDir-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "0084f730f4e3d4d89703d92b3ea82f54"}
+        }
+    ],
+    "dl_size": 0,
+    "inst_size": 0,
+    "meta": {
+        "version": "1.118",
+        "dependencies": {
+            "required": [
+                "perl-class-inspector",
+                "perl-file-sharedir-install"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: perl Makefile.PL",
+        "user: make -j{build_jobs}",
+        "user[test]: make test",
+        "root: make install"
+    ]
+}

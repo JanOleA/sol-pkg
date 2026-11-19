@@ -1,0 +1,52 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://downloads.xiph.org/releases/speex/speex-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "fe7bf610883ff202092b92c72fe0fe3e"}
+        },
+        {
+            "urls": [
+                "https://downloads.xiph.org/releases/speex/speexdsp-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "e6eb5ddef743a362c8018f260b91dca5"}
+        }
+    ],
+    "dl_size": 1.0,
+    "inst_size": 7.8,
+    "meta": {
+        "version": "1.2.1",
+        "dependencies": {
+            "required": [
+                "libogg"
+            ],
+            "recommended": [],
+            "optional": [
+                "valgrind"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/speex-{version}",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "user: tar -xf ../speexdsp-{version}.tar.gz",
+        "user: cd speexdsp-{version}",
+        "user: ./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/speexdsp-{version}",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "speexenc",
+        "speexdec"
+    ],
+    "installed_libraries": [
+        "libspeex.so",
+        "libspeexdsp.so"
+    ],
+    "installed_directories": [
+        "/usr/include/speex",
+        "/usr/share/doc/speex-{version}"
+    ]
+}

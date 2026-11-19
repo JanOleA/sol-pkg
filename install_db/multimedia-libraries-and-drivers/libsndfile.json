@@ -1,0 +1,55 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/libsndfile/libsndfile/releases/download/{version}/libsndfile-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "04e2e6f726da7c5dc87f8cf72f250d04"}
+        }
+    ],
+    "dl_size": 0.7,
+    "inst_size": 12.0,
+    "meta": {
+        "version": "1.2.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "flac",
+                "opus",
+                "libvorbis"
+            ],
+            "optional": [
+                "alsa-lib",
+                "lame",
+                "mpg123",
+                "speex"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -i '/typedef enum/,/bool ;/d' src/ALAC/alac_{en,de}coder.c",
+        "user: ./configure --prefix=/usr --docdir=/usr/share/doc/libsndfile-{version}",
+        "user: make -j{build_jobs}",
+        "user[test]: sed '/ogg_opus/,+1s/HAVE_[A-Z_]*/0/' -i tests/lossy_comp_test.c",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "sndfile-cmp",
+        "sndfile-concat",
+        "sndfile-convert",
+        "sndfile-deinterleave",
+        "sndfile-info",
+        "sndfile-interleave",
+        "sndfile-metadata-get",
+        "sndfile-metadata-set",
+        "sndfile-play",
+        "sndfile-salvage"
+    ],
+    "installed_libraries": [
+        "libsndfile.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/libsndfile-{version}"
+    ]
+}

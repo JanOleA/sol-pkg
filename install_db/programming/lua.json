@@ -1,0 +1,54 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.lua.org/ftp/lua-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "81cf5265b8634967d8a7480d238168ce"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/lua-{version}-shared_library-1.patch"
+            ],
+            "sums": {"md5sum": "dd9bafa25310f188f711b2670275e0cc"}
+        },
+        {
+            "urls": [
+                "https://www.lua.org/tests/lua-{version}-tests.tar.gz"
+            ],
+            "sums": {"md5sum": "eafc6cebee86ce2e931b2c2f335de18e"},
+            "optional": true
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 3.7,
+    "meta": {
+        "version": "5.4.8",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: cat > lua.pc << \"EOF\"\nV=5.4\nR={version}\n\nprefix=/usr\nINSTALL_BIN=${prefix}/bin\nINSTALL_INC=${prefix}/include\nINSTALL_LIB=${prefix}/lib\nINSTALL_MAN=${prefix}/share/man/man1\nINSTALL_LMOD=${prefix}/share/lua/${V}\nINSTALL_CMOD=${prefix}/lib/lua/${V}\nexec_prefix=${prefix}\nlibdir=${exec_prefix}/lib\nincludedir=${prefix}/include\n\nName: Lua\nDescription: An Extensible Extension Language\nVersion: ${R}\nRequires:\nLibs: -L${libdir} -llua -lm -ldl\nCflags: -I${includedir}\nEOF",
+        "user: patch -Np1 -i ../lua-{version}-shared_library-1.patch",
+        "user: make linux",
+        "user[test]: make test",
+        "root: make INSTALL_TOP=/usr INSTALL_DATA=\"cp -d\" INSTALL_MAN=/usr/share/man/man1 TO_LIB=\"liblua.so liblua.so.5.4 liblua.so.5.4.8\" install",
+        "root: mkdir -pv                      /usr/share/doc/lua-{version}",
+        "root: cp -v doc/*.{html,css,gif,png} /usr/share/doc/lua-{version}",
+        "root: install -v -m644 -D lua.pc /usr/lib/pkgconfig/lua.pc"
+    ],
+    "installed_programs": [
+        "lua",
+        "luac"
+    ],
+    "installed_libraries": [
+        "liblua.so"
+    ],
+    "installed_directories": [
+        "/usr/{lib,share}/lua",
+        "/usr/share/doc/lua-{version}"
+    ]
+}

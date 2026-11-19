@@ -1,0 +1,60 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/pipewire/wireplumber/-/archive/{version}/wireplumber-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "dba978afa67ba317d99ef03285ad4733"}
+        }
+    ],
+    "dl_size": 0.5,
+    "inst_size": 100.0,
+    "meta": {
+        "version": "0.5.15",
+        "dependencies": {
+            "required": [
+                "glib2",
+                "pipewire"
+            ],
+            "recommended": [
+                "lua"
+            ],
+            "optional": [
+                "doxygen",
+                "lxml",
+                "sphinx",
+                "sphinx_rtd_theme",
+                "breathe"
+            ],
+            "runtime": [
+                "pipewire"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D system-lua=true ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install",
+        "root: mv -v /usr/share/doc/wireplumber{,-{version}}",
+        "root: systemctl enable --global pipewire.socket",
+        "root: systemctl enable --global pipewire-pulse.socket",
+        "root: systemctl enable --global wireplumber"
+    ],
+    "installed_programs": [
+        "wireplumber",
+        "wpctl",
+        "wpexec"
+    ],
+    "installed_libraries": [
+        "libwireplumber-0.5.so"
+    ],
+    "installed_directories": [
+        "/usr/include/wireplumber-0.5",
+        "/usr/lib/wireplumber-0.5",
+        "/usr/share/wireplumber",
+        "/usr/share/doc/wireplumber-{version}"
+    ]
+}

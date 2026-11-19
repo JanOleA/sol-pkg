@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/libass/libass/releases/download/{version}/libass-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d9aeb9dac0ca97acbaae96c35af4013b"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 9.9,
+    "meta": {
+        "version": "0.17.5",
+        "dependencies": {
+            "required": [
+                "freetype2",
+                "fribidi"
+            ],
+            "recommended": [
+                "fontconfig",
+                "nasm"
+            ],
+            "optional": [
+                "harfbuzz",
+                "libunibreak"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libass.so"
+    ],
+    "installed_directories": [
+        "/usr/include/ass"
+    ]
+}

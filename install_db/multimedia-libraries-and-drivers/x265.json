@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://bitbucket.org/multicoreware/x265_git/downloads/x265_{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "0a7edcf495aba9f320047d61647d610b"}
+        }
+    ],
+    "dl_size": 1.8,
+    "inst_size": 49.0,
+    "meta": {
+        "version": "4.2",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [
+                "nasm"
+            ],
+            "optional": [
+                "numactl"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -i 's/FORMAT_ELF/UNIX64 \\&\\& FORMAT_ELF/' source/common/x86/cpu-a.asm",
+        "user: mkdir bld",
+        "user: cd    bld",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D GIT_ARCHETYPE=1 -W no-author ../source",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "root: rm -vf /usr/lib/libx265.a"
+    ],
+    "installed_programs": [
+        "x265"
+    ],
+    "installed_libraries": [
+        "libx265.so"
+    ]
+}

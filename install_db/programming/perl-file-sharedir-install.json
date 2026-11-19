@@ -1,0 +1,26 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://cpan.metacpan.org/authors/id/E/ET/ETHER/File-ShareDir-Install-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "bac4d924f3d863b00648ab56ec0dcbdc"}
+        }
+    ],
+    "dl_size": 0,
+    "inst_size": 0,
+    "meta": {
+        "version": "0.14",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: perl Makefile.PL",
+        "user: make -j{build_jobs}",
+        "user[test]: make test",
+        "root: make install"
+    ]
+}

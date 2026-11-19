@@ -1,0 +1,79 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.linuxtv.org/downloads/v4l-utils/v4l-utils-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "c484b0320a757bd08a785cad7b32147a"}
+        }
+    ],
+    "dl_size": 1.3,
+    "inst_size": 37.0,
+    "meta": {
+        "version": "1.32.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "alsa-lib",
+                "glu",
+                "libjpeg"
+            ],
+            "optional": [
+                "doxygen",
+                "qt6",
+                "sdl2",
+                "llvm",
+                "libbpf",
+                "sdl-image"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D gconv=disabled -D doxygen-doc=disabled",
+        "user: ninja",
+        "root: ninja install",
+        "root[optional]: for prog in v4l2gl v4l2grab\ndo\n   cp -v contrib/test/$prog /usr/bin\ndone"
+    ],
+    "installed_programs": [
+        "cec-compliance",
+        "cec-ctl",
+        "cec-follower",
+        "cx18-ctl",
+        "decode_tm6000",
+        "dvb-fe-tool",
+        "dvb-format-convert",
+        "dvbv5-daemon",
+        "dvbv5-scan",
+        "dvbv5-zap",
+        "ir-ctl",
+        "ir-keytable",
+        "ivtv-ctl",
+        "media-ctl",
+        "qv4l2",
+        "qvidcap",
+        "rds-ctl",
+        "v4l2-compliance",
+        "v4l2-ctl",
+        "v4l2-dbg",
+        "v4l2gl",
+        "v4l2grab",
+        "v4l2-sysfs-path"
+    ],
+    "installed_libraries": [
+        "libdvbv5.so",
+        "libv4l1.so",
+        "libv4l2.so",
+        "libv4l2rds.so",
+        "libv4lconvert.so",
+        "v4l1compat.so",
+        "v4l2convert.so"
+    ],
+    "installed_directories": [
+        "/etc/rc_keymaps",
+        "/lib/udev/rc_keymaps",
+        "/usr/include/libdvbv5",
+        "/usr/lib/libv4l"
+    ]
+}

@@ -1,0 +1,31 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://downloads.sourceforge.net/opencore-amr/fdk-aac-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "f43e593991caefdce509ad837d3301bd"}
+        }
+    ],
+    "dl_size": 2.8,
+    "inst_size": 39.0,
+    "meta": {
+        "version": "2.0.3",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libfdk-aac.so"
+    ],
+    "installed_directories": [
+        "/usr/include/fdk-aac"
+    ]
+}

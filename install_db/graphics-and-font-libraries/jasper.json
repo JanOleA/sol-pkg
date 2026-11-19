@@ -1,0 +1,49 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/jasper-software/jasper/archive/version-{version}/jasper-version-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "5c84b0c41b6b3363124f8bc7f8881f53"}
+        }
+    ],
+    "dl_size": 1.9,
+    "inst_size": 10.0,
+    "meta": {
+        "version": "4.2.9",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [
+                "libjpeg"
+            ],
+            "optional": [
+                "freeglut",
+                "doxygen",
+                "texlive"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir BUILD",
+        "user: cd    BUILD",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_SKIP_INSTALL_RPATH=ON -D JAS_ENABLE_DOC=NO -D ALLOW_IN_SOURCE_BUILD=YES -D CMAKE_INSTALL_DOCDIR=/usr/share/doc/jasper-{version} ..",
+        "user: make -j{build_jobs}",
+        "user[test]: make test",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "imgcmp",
+        "imginfo",
+        "jasper",
+        "jiv"
+    ],
+    "installed_libraries": [
+        "libjasper.so"
+    ],
+    "installed_directories": [
+        "/usr/include/jasper",
+        "/usr/share/doc/jasper-{version}"
+    ]
+}

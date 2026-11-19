@@ -1,0 +1,48 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://downloads.sourceforge.net/mpg123/mpg123-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "46ceab9bfb0f04e739f010b88de5943d"}
+        }
+    ],
+    "dl_size": 1.1,
+    "inst_size": 20.0,
+    "meta": {
+        "version": "1.33.7",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "alsa-lib"
+            ],
+            "optional": [
+                "pulseaudio",
+                "sdl2",
+                "jack",
+                "openal",
+                "portaudio"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "mpg123",
+        "mpg123-id3dump",
+        "mpg123-strip",
+        "out123"
+    ],
+    "installed_libraries": [
+        "libmpg123.so",
+        "libout123.so",
+        "libsyn123.so"
+    ],
+    "installed_directories": [
+        "/usr/lib/mpg123"
+    ]
+}

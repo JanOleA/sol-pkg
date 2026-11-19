@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://downloads.sourceforge.net/lame/lame-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "83e260acbe4389b54fe08e0bdbf7cddb"}
+        }
+    ],
+    "dl_size": 1.5,
+    "inst_size": 9.7,
+    "meta": {
+        "version": "3.100",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "dmalloc",
+                "electric-fence",
+                "libsndfile",
+                "nasm"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -i -e 's/^\\(\\s*hardcode_libdir_flag_spec\\s*=\\).*/\\1/' configure",
+        "user: ./configure --prefix=/usr --enable-mp3rtp --disable-static",
+        "user: make -j{build_jobs}",
+        "user[test]: LD_LIBRARY_PATH=libmp3lame/.libs make test",
+        "root: make pkghtmldir=/usr/share/doc/lame-{version} install"
+    ],
+    "installed_programs": [
+        "lame",
+        "mp3rtp"
+    ],
+    "installed_libraries": [
+        "libmp3lame.so"
+    ],
+    "installed_directories": [
+        "/usr/include/lame",
+        "/usr/share/doc/lame-{version}"
+    ]
+}

@@ -1,0 +1,63 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/libical/libical/releases/download/v{version}/libical-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "9896781cc82bad3b9a2c6c1ee8177347"}
+        }
+    ],
+    "dl_size": 1.9,
+    "inst_size": 171.0,
+    "meta": {
+        "version": "4.0.5",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [
+                "glib2",
+                "libxml2",
+                "vala"
+            ],
+            "optional": [
+                "doxygen",
+                "graphviz",
+                "gtk-doc",
+                "icu",
+                "pygobject3",
+                "berkeley-db"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D LIBICAL_STATIC=NO -D LIBICAL_BUILD_DOCS=false -D LIBICAL_GLIB_VAPI=true -D LIBICAL_JAVA_BINDINGS=OFF -D LIBICAL_GOBJECT_INTROSPECTION=true ..",
+        "user: make -j1",
+        "user[optional]: make docs",
+        "user[test,optional,if:doxygen,if:graphviz,if:gtk-doc]: cmake .. -D LIBICAL_BUILD_TESTING=ON",
+        "user[test,optional,if:doxygen,if:graphviz,if:gtk-doc]: make -j{build_jobs}",
+        "user[test,optional]: make test",
+        "root: make install",
+        "root[optional,if:doxygen,if:graphviz,if:gtk-doc]: install -vdm755 /usr/share/doc/libical-{version}/html",
+        "root[optional,if:doxygen,if:graphviz,if:gtk-doc]: cp -vr apidocs/html/* /usr/share/doc/libical-{version}/html"
+    ],
+    "installed_libraries": [
+        "libical.so",
+        "libicalss.so",
+        "libicalss_cxx.so",
+        "libicalvcal.so",
+        "libicalvcard.so",
+        "libical-glib.so",
+        "libical_cxx.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libical",
+        "/usr/include/libical-glib",
+        "/usr/lib/cmake/LibIcal",
+        "/usr/libexec/libical",
+        "/usr/share/gtk-doc/libical-glib",
+        "/usr/share/doc/libical-{version}"
+    ]
+}

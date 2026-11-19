@@ -1,0 +1,111 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/pipewire/pipewire/-/archive/{version}/pipewire-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "9ae75812a76951c93210a26272c90ef3"}
+        }
+    ],
+    "dl_size": 2.0,
+    "inst_size": 110.0,
+    "meta": {
+        "version": "1.6.8",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "bluez",
+                "gstreamer10",
+                "gst10-plugins-base",
+                "pulseaudio",
+                "sbc",
+                "v4l-utils",
+                "wireplumber"
+            ],
+            "optional": [
+                "alsa-lib",
+                "avahi",
+                "fdk-aac",
+                "ffmpeg",
+                "libcanberra",
+                "libdrm",
+                "libxcb",
+                "libsndfile",
+                "libusb",
+                "opus",
+                "sdl2",
+                "valgrind",
+                "vulkan-loader",
+                "x7lib",
+                "doxygen",
+                "graphviz",
+                "ffado",
+                "jack",
+                "lc3plus",
+                "ldacbt",
+                "libcamera",
+                "libmysofa",
+                "lilv",
+                "xmltoman"
+            ],
+            "runtime": [
+                "wireplumber"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D session-managers=\"[]\"",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "pipewire",
+        "pw-cat",
+        "pw-cli",
+        "pw-config",
+        "pw-dot",
+        "pw-dump",
+        "pw-jack",
+        "pw-link",
+        "pw-loopback",
+        "pw-metadata",
+        "pw-mididump",
+        "pw-mon",
+        "pw-profiler",
+        "pw-reserve",
+        "pw-top",
+        "pw-v4l2",
+        "spa-acp-tool",
+        "spa-inspect",
+        "spa-json-dump",
+        "spa-monitor",
+        "spa-resample",
+        "pipewire-aes67",
+        "pipewire-avb",
+        "pipewire-pulse",
+        "pw-dsdplay",
+        "pw-encplay",
+        "pw-midiplay",
+        "pw-midirecord",
+        "pw-play",
+        "pw-record"
+    ],
+    "installed_libraries": [
+        "libpipewire-0.3.so",
+        "/usr/lib/pipewire-0.3",
+        "/usr/lib/spa-0.2"
+    ],
+    "installed_directories": [
+        "/usr/include/pipewire-0.3",
+        "/usr/include/spa-0.2",
+        "/usr/lib/alsa-lib",
+        "/usr/lib/pipewire-0.3",
+        "/usr/lib/spa-0.2",
+        "/usr/share/alsa-card-profile",
+        "/usr/share/pipewire",
+        "/usr/share/spa-0.2"
+    ]
+}

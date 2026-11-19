@@ -1,0 +1,64 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.kernel.org/pub/linux/bluetooth/bluez-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "6c6f8445ec3d2fa3cc570a671ccea9fa"}
+        }
+    ],
+    "dl_size": 2.3,
+    "inst_size": 146.0,
+    "meta": {
+        "version": "5.87",
+        "dependencies": {
+            "required": [
+                "dbus",
+                "glib2",
+                "libical"
+            ],
+            "recommended": [
+                "docutils"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --enable-library",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install",
+        "root: ln -svf ../libexec/bluetooth/bluetoothd /usr/sbin",
+        "root: install -v -dm555 /etc/bluetooth",
+        "root: install -v -m644 src/main.conf /etc/bluetooth/main.conf",
+        "root[optional]: install -v -dm755 /usr/share/doc/bluez-{version}",
+        "root[optional]: install -v -m644 doc/*.txt /usr/share/doc/bluez-{version}",
+        "root[optional]: {config-file:etc/bluetooth/rfcomm.conf}",
+        "root[optional]: {config-file:etc/bluetooth/uart.conf}",
+        "root: systemctl enable bluetooth",
+        "root: systemctl enable --global obex"
+    ],
+    "installed_programs": [
+        "bluemoon",
+        "bluetoothctl",
+        "bluetoothd",
+        "btattach",
+        "btmon",
+        "hex2hcd",
+        "l2ping",
+        "l2test",
+        "mpris-proxy",
+        "rctest"
+    ],
+    "installed_libraries": [
+        "libbluetooth.so"
+    ],
+    "installed_directories": [
+        "/etc/bluetooth",
+        "/usr/{include,libexec}/bluetooth",
+        "/usr/share/doc/bluez-{version}"
+    ],
+    "notes": [
+        "Certain Kernel configurations are required to use bluetooth devices. Check the book page: https://www.linuxfromscratch.org/blfs/view/stable-systemd/general/bluez.html"
+    ]
+}

@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://downloads.sourceforge.net/libmng/libmng-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "e9e899adb1b681b17f14d91e261878c5"}
+        }
+    ],
+    "dl_size": 0.9,
+    "inst_size": 15.0,
+    "meta": {
+        "version": "2.0.3",
+        "dependencies": {
+            "required": [
+                "libjpeg",
+                "lcms2"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "root: install -v -m755 -d        /usr/share/doc/libmng-{version}",
+        "root: install -v -m644 doc/*.txt /usr/share/doc/libmng-{version}"
+    ],
+    "installed_libraries": [
+        "libmng.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/libmng-{version}"
+    ]
+}

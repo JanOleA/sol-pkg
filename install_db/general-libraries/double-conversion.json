@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/google/double-conversion/archive/v{version}/double-conversion-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "cb2e555c32614f680ba928e962dda9be"}
+        }
+    ],
+    "dl_size": 6.7,
+    "inst_size": 62.0,
+    "meta": {
+        "version": "3.4.0",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_POLICY_VERSION_MINIMUM=3.5 -D BUILD_SHARED_LIBS=ON -D BUILD_TESTING=ON ..",
+        "user: make -j{build_jobs}",
+        "user[test]: make test",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libdouble-conversion.so"
+    ],
+    "installed_directories": [
+        "/usr/include/double-conversion"
+    ]
+}

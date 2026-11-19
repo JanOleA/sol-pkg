@@ -1,0 +1,34 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://anduin.linuxfromscratch.org/BLFS/x264/x264-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "a4adb6f7d2644043765885e54abc3955"}
+        }
+    ],
+    "dl_size": 0.7,
+    "inst_size": 15.0,
+    "meta": {
+        "version": "20250815",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "nasm"
+            ],
+            "optional": [
+                "ffms2",
+                "gpac",
+                "liblsmash"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --enable-shared --disable-cli",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libx264.so"
+    ]
+}

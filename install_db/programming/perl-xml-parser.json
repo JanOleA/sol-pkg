@@ -1,0 +1,28 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.cpan.org/authors/id/T/TO/TODDR/XML-Parser-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "f483e6b8541d60a84e4bf50803e476bc"}
+        }
+    ],
+    "dl_size": 0,
+    "inst_size": 0,
+    "meta": {
+        "version": "2.59",
+        "dependencies": {
+            "required": [
+                "perl-file-sharedir"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: perl Makefile.PL",
+        "user: make -j{build_jobs}",
+        "user[test]: make test",
+        "root: make install"
+    ]
+}

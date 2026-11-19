@@ -1,0 +1,46 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v{version}/SVT-AV1-v{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "a40beb25d550ed1ddf26aa372f2dca42"}
+        }
+    ],
+    "dl_size": 11.0,
+    "inst_size": 79.0,
+    "meta": {
+        "version": "4.2.0",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [
+                "nasm"
+            ],
+            "optional": [
+                "valgrind"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_SKIP_INSTALL_RPATH=ON -D BUILD_SHARED_LIBS=ON -W no-author -G Ninja ..",
+        "user: ninja",
+        "user[test,optional]: cmake .. -D BUILD_TESTING=ON",
+        "user[test,optional]: ninja",
+        "user[test,optional]: ninja TestVectors",
+        "user[test,optional]: SVT_AV1_TEST_VECTOR_PATH=$PWD/../test/vectors ctest -V -O testlog.txt --timeout 10800",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "SvtAv1EncApp"
+    ],
+    "installed_libraries": [
+        "libSvtAv1Enc.so"
+    ],
+    "installed_directories": [
+        "/usr/include/svt-av1"
+    ]
+}

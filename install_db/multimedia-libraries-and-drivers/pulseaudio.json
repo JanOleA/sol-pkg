@@ -1,0 +1,87 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.freedesktop.org/software/pulseaudio/releases/pulseaudio-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "c4a3596a26ff4b9dcd0c394dd1d4f8ee"}
+        }
+    ],
+    "dl_size": 1.5,
+    "inst_size": 42.0,
+    "meta": {
+        "version": "17.0",
+        "dependencies": {
+            "required": [
+                "libsndfile"
+            ],
+            "recommended": [
+                "alsa-lib",
+                "dbus",
+                "glib2",
+                "speex",
+                "perl-xml-parser",
+                "x7lib"
+            ],
+            "optional": [
+                "avahi",
+                "bluez",
+                "doxygen",
+                "fftw",
+                "gst10-plugins-base",
+                "gtk3",
+                "libsamplerate",
+                "sbc",
+                "valgrind",
+                "check",
+                "jack",
+                "libasyncns",
+                "lirc",
+                "orc",
+                "soxr",
+                "tdb",
+                "webrtc-audioprocessing"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D database=gdbm -D doxygen=false -D bluez5=disabled -D tests=false -D daemon=false ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install",
+        "root: rm -f /usr/share/dbus-1/system.d/pulseaudio-system.conf"
+    ],
+    "installed_programs": [
+        "pacat",
+        "pacmd",
+        "pactl",
+        "padsp",
+        "pamon",
+        "paplay",
+        "parec",
+        "parecord",
+        "qpaeq",
+        "pasuspender",
+        "pax11publish",
+        "pulseaudio",
+        "start-pulseaudio-x11"
+    ],
+    "installed_libraries": [
+        "libpulse.so",
+        "libpulse-mainloop-glib.so",
+        "libpulse-simple.so",
+        "libpulsecommon-{version}.so",
+        "libpulsecore-{version}.so",
+        "libpulsedsp.so"
+    ],
+    "installed_directories": [
+        "/etc/pulse",
+        "/usr/include/pulse",
+        "/usr/lib/cmake/PulseAudio",
+        "/usr/lib/{pulseaudio,pulse-{version}}",
+        "/usr/libexec/pulse",
+        "/usr/share/pulseaudio"
+    ]
+}

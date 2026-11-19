@@ -1,0 +1,46 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.nasm.us/pub/nasm/releasebuilds/{version}/nasm-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "31ba022fff8de3065b5bc5ad5559188c"}
+        },
+        {
+            "urls": [
+                "https://www.nasm.us/pub/nasm/releasebuilds/{version}/nasm-{version}-xdoc.tar.xz"
+            ],
+            "sums": {"md5sum": "f08d5cc56b4ad8a1fab02d2c204ba579"},
+            "optional": true
+        }
+    ],
+    "dl_size": 1.5,
+    "inst_size": 72.0,
+    "meta": {
+        "version": "3.02",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "asciidoc",
+                "xmlto"
+            ]
+        }
+    },
+    "installation": [
+        "user[optional]: tar -xf ../nasm-{version}-xdoc.tar.xz --strip-components=1",
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "root[optional]: install -m755 -d         /usr/share/doc/nasm-{version}/html",
+        "root[optional]: cp -v doc/html/*.html    /usr/share/doc/nasm-{version}/html",
+        "root[optional]: cp -v doc/*.{txt,ps,pdf} /usr/share/doc/nasm-{version}"
+    ],
+    "installed_programs": [
+        "nasm",
+        "ndisasm"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/nasm-{version}"
+    ]
+}
