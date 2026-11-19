@@ -77,6 +77,8 @@
         "user: echo $QT6PREFIX",
         "user: echo 'root prefix:'",
         "root: echo $QT6PREFIX",
+        "user: : \"${QT6PREFIX:?is not set\"",
+        "root: : \"${QT6PREFIX:?is not set for root\"",
         "user: if [ \"$(uname -m)\" == \"i686\" ]; then\n    sed -e \"/^#elif defined(Q_CC_GNU_ONLY)/s/.*/& \\&\\& 0/\" \\\n        -i qtbase/src/corelib/global/qtypes.h                          &&\n    export CXXFLAGS+=\"-DDISABLE_SIMD -DPFFFT_SIMD_DISABLE\"\nfi",
         "user: rm -rf qtwebengine qt3d qtquick3dphysics qtopcua",
         "user: ./configure -prefix $QT6PREFIX -release -sysconfdir /etc/xdg -dbus-linked -openssl-linked -system-sqlite -nomake examples -no-rpath -no-sbom -journald",
