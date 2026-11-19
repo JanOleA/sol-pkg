@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/plasma-wayland-protocols/plasma-wayland-protocols-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "9a2f58d154a6cb514f60c59311e14559"}
+        }
+    ],
+    "dl_size": 0.05,
+    "inst_size": 1.2,
+    "meta": {
+        "version": "1.21.0",
+        "dependencies": {
+            "required": [
+                "extra-cmake-modules"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr ..",
+        "root: make install"
+    ],
+    "installed_directories": [
+        "/usr/share/plasma-wayland-protocols",
+        "/usr/lib/cmake/PlasmaWaylandProtocols"
+    ]
+}

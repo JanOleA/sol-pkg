@@ -1,0 +1,52 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/at-spi2-core/2.60/at-spi2-core-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "1082626c9a82694b7900f8283b20dfac"}
+        }
+    ],
+    "dl_size": 0.6,
+    "inst_size": 22.0,
+    "meta": {
+        "version": "2.60.6",
+        "dependencies": {
+            "required": [
+                "dbus",
+                "glib2",
+                "gsettings-desktop-schemas",
+                "x7lib"
+            ],
+            "recommended": [],
+            "optional": [
+                "gi-docgen",
+                "sphinx"
+            ],
+            "runtime": [
+                "gsettings-desktop-schemas"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D gtk2_atk_adaptor=false",
+        "user: ninja",
+        "root: ninja install",
+        "user[test,optional,may-fail]: dbus-run-session ninja test"
+    ],
+    "installed_libraries": [
+        "libatk-1.0.so",
+        "libatk-bridge-2.0.so",
+        "libatspi.so"
+    ],
+    "installed_directories": [
+        "/usr/include/atk-1.0",
+        "/usr/include/at-spi-2.0",
+        "/usr/include/at-spi2-atk",
+        "/usr/lib/gnome-settings-daemon-3.0",
+        "/usr/share/defaults/at-spi2",
+        "/usr/share/gtk-doc/html/libatspi"
+    ]
+}

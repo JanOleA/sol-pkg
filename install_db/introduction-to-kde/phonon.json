@@ -1,0 +1,50 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/phonon/{version}/phonon-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "e80e9c73967080016bdb3c0ee514ceab"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 23.0,
+    "meta": {
+        "version": "4.12.0",
+        "dependencies": {
+            "required": [
+                "cmake",
+                "extra-cmake-modules",
+                "glib2",
+                "qt6",
+                "phonon-backend-vlc"
+            ],
+            "recommended": [],
+            "optional": [
+                "pulseaudio"
+            ],
+            "runtime": [
+                "phonon-backend-vlc"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D PHONON_BUILD_QT5=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "phononsettings"
+    ],
+    "installed_libraries": [
+        "libphonon4qt6.so",
+        "libphonon4qt6experimental.so"
+    ],
+    "installed_directories": [
+        "/usr/include/phonon4qt6",
+        "/usr/lib/cmake/phonon4qt6",
+        "/usr/lib/plugins/designer"
+    ]
+}

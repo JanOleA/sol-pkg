@@ -1,0 +1,60 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://0pointer.de/lennart/projects/libcanberra/libcanberra-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "34cb7e4430afaf6f447c4ebdb9b42072"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/libcanberra-{version}-wayland-1.patch"
+            ],
+            "sums": {"md5sum": "63b8aa3272610d39c3114ffee292f1bc"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 7.5,
+    "meta": {
+        "version": "0.30",
+        "dependencies": {
+            "required": [
+                "libvorbis"
+            ],
+            "recommended": [
+                "alsa-lib",
+                "gstreamer10",
+                "gtk3",
+                "sound-theme-freedesktop",
+                "the-gnome-look-website"
+            ],
+            "optional": [
+                "pulseaudio",
+                "gtk",
+                "tdb"
+            ],
+            "runtime": [
+                "sound-theme-freedesktop"
+            ]
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../libcanberra-{version}-wayland-1.patch",
+        "user: ./configure --prefix=/usr --disable-oss",
+        "user: make -j{build_jobs}",
+        "root: make docdir=/usr/share/doc/libcanberra-{version} install"
+    ],
+    "installed_programs": [
+        "canberra-boot",
+        "canberra-gtk-play"
+    ],
+    "installed_libraries": [
+        "libcanberra-gtk3.so",
+        "libcanberra.so"
+    ],
+    "installed_directories": [
+        "/usr/lib/libcanberra-{version}",
+        "/usr/share/doc/libcanberra-{version}",
+        "/usr/share/gtk-doc/html/libcanberra"
+    ]
+}

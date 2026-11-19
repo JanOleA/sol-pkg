@@ -2,7 +2,7 @@
 """Validate the package database in install_db/.
 
 Usage:
-    validate_db.py [-v|--verbose] [--strict] [--no-optional]
+    validate_db.py [-v|--verbose] [--strict] [--no-optional] [--installed FILE]
 
 Errors make validation fail. Warnings (e.g. a dependency that has no package
 file yet) are printed but only fail validation with --strict.
@@ -10,6 +10,9 @@ file yet) are printed but only fail validation with --strict.
     --no-optional   leave out the warnings about optional dependencies that
                     have no package file (most packages list many you'll never
                     install); only their number is shown
+    --installed FILE
+                    read installed packages from FILE instead of
+                    installed.json in the state directory, e.g. a test copy
 """
 import json
 import os
@@ -540,17 +543,17 @@ def find_required_cycles(packages: dict[str, dict]) -> list[list[str]]:
     return cycles
 
 
-def load_installed_names(errors: list[str]) -> set[str]:
-    if not INSTALLED_PATH.exists():
+def load_installed_names(errors: list[str], path: Path = INSTALLED_PATH) -> set[str]:
+    if not path.exists():
         return set()
     try:
-        installed = load_json(INSTALLED_PATH)
+        installed = load_json(path)
     except JSONLoadError as e:
         errors.append(f"[installed] {e}")
         return set()
     pkgs = installed.get("installed_packages") if isinstance(installed, dict) else None
     if not isinstance(pkgs, dict):
-        errors.append(f"[installed] {INSTALLED_PATH.name}: 'installed_packages' must be an object")
+        errors.append(f"[installed] {path.name}: 'installed_packages' must be an object")
         return set()
     return set(pkgs)
 
@@ -596,6 +599,16 @@ def main() -> int:
     verbose = any(a in ("-v", "--verbose") for a in args)
     strict = "--strict" in args
     no_optional = "--no-optional" in args
+    installed_path = INSTALLED_PATH
+    if "--installed" in args:
+        i = args.index("--installed")
+        if i + 1 >= len(args):
+            print("error: --installed needs a file", file=sys.stderr)
+            return 2
+        installed_path = Path(args[i + 1])
+        if not installed_path.is_file():
+            print(f"error: {installed_path} does not exist", file=sys.stderr)
+            return 1
 
     errors: list[str] = []
     warnings: list[str] = []
@@ -603,7 +616,7 @@ def main() -> int:
     index, dup_errors = build_index(DB_ROOT)  # see generate_index.py
     errors.extend(f"[index] {e}" for e in dup_errors)
 
-    known_packages = set(index) | load_installed_names(errors)
+    known_packages = set(index) | load_installed_names(errors, installed_path)
 
     packages: dict[str, dict] = {}
     for pkg, rel in index.items():

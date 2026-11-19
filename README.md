@@ -15,7 +15,7 @@ install_db/
                             security/linux-pam/etc/pam.d/system-auth
 sol-pkg                     runs all of the scripts below; see "The sol-pkg command"
 generate_index.py           list every package and its file      (the tools build this index on demand)
-validate_db.py              check every package                  (-v, --strict, --no-optional)
+validate_db.py              check every package                  (-v, --strict, --no-optional, --installed)
 runner.py                   build and install one package        (see --help)
 installed_db.py             list, info, files, owner, add, available
 deps.py                     dependencies of packages, in build order (sol-pkg deps)
@@ -50,6 +50,10 @@ echo '{"installed_groups": [], "installed_packages": {}}' > /var/lib/lfs-install
 
 `LFS_INSTALLER_STATE=DIR` makes every script use DIR instead, e.g. to look at
 the LFS system from the host: `LFS_INSTALLER_STATE=/mnt/lfs/var/lib/lfs-installer`.
+
+`sol-pkg deps` and `sol-pkg validate` also take `--installed FILE`, which reads
+the installed packages from FILE instead, e.g. to try a plan against an edited
+copy: `sol-pkg deps qt6 --installed /tmp/installed-test.json`.
 
 ## The sol-pkg command
 

@@ -22,13 +22,15 @@ Installed packages (installed_db.py):
                               their missing required dependencies
   available --ready           ... only those whose required dependencies are installed
   deps PKG... [OPTIONS]       what installing PKG takes, in build order (deps.py);
-                              OPTIONS: --no-recommended, --with PKG[,PKG...], --rebuilds
+                              OPTIONS: --no-recommended, --with PKG[,PKG...], --rebuilds,
+                              --installed FILE (a test copy of installed.json)
   add PKG[=VERSION]...        record packages installed by hand
 
 Package database:
   sync [GIT OPTIONS]          update this tool and its database: git pull --ff-only
   validate [-v] [--strict]    check install_db (validate_db.py)
            [--no-optional]    hide warnings about optional deps without a package file
+           [--installed FILE] use FILE instead of installed.json
   index                       list every package file in install_db (generate_index.py)
   import PAGE... [OPTIONS]    draft packages from the BLFS book (blfs_import.py)
 

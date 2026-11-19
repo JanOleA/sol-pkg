@@ -1,0 +1,40 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/polkit-qt-1/polkit-qt-1-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "0b255fb033de543c3010ebec33f4d233"}
+        }
+    ],
+    "dl_size": 0.06,
+    "inst_size": 5.2,
+    "meta": {
+        "version": "0.201.1",
+        "dependencies": {
+            "required": [
+                "cmake",
+                "polkit",
+                "qt6"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D QT_MAJOR_VERSION=6 -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libpolkit-qt6-agent-1.so",
+        "libpolkit-qt6-core-1.so",
+        "libpolkit-qt6-gui-1.so"
+    ],
+    "installed_directories": [
+        "/usr/include/polkit-qt6-1",
+        "/usr/lib/cmake/PolkitQt6-1"
+    ]
+}

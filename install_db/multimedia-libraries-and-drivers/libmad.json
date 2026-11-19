@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://downloads.sourceforge.net/mad/libmad-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "1be543bc30c56fb6bea1d7bf6a64e66c"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/libmad-{version}-fixes-1.patch"
+            ],
+            "sums": {"md5sum": "d66a99860fd79066515671a511bd8f4f"}
+        }
+    ],
+    "dl_size": 0.5,
+    "inst_size": 4.2,
+    "meta": {
+        "version": "0.15.1b",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../libmad-{version}-fixes-1.patch",
+        "user: sed \"s@AM_CONFIG_HEADER@AC_CONFIG_HEADERS@g\" -i configure.ac",
+        "user: touch NEWS AUTHORS ChangeLog",
+        "user: autoreconf -fi",
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "root: {config-file:usr/lib/pkgconfig/mad.pc}"
+    ],
+    "installed_libraries": [
+        "libmad.so"
+    ]
+}

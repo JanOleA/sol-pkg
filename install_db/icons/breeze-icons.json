@@ -1,0 +1,42 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/frameworks/6.29/breeze-icons-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "04a8c3e8651fdf4dead94221a3451f93"}
+        }
+    ],
+    "dl_size": 2.0,
+    "inst_size": 141.0,
+    "meta": {
+        "version": "6.29.0",
+        "dependencies": {
+            "required": [
+                "extra-cmake-modules",
+                "qt6"
+            ],
+            "recommended": [],
+            "optional": [
+                "frameworks6",
+                "libxml2",
+                "lxml"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D BUILD_TESTING=OFF -D WITH_ICON_GENERATION=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libKF6BreezeIcons.so"
+    ],
+    "installed_directories": [
+        "/usr/include/KF6/BreezeIcons",
+        "/usr/lib/cmake/KF6BreezeIcons",
+        "/usr/share/icons/breeze{,-dark}"
+    ]
+}

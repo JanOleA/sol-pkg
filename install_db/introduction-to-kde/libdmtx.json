@@ -1,0 +1,31 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/dmtx/libdmtx/archive/v{version}/libdmtx-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "2b4329190b65e2f8b23e4a329ec7d792"}
+        }
+    ],
+    "dl_size": 0.8,
+    "inst_size": 2.9,
+    "meta": {
+        "version": "0.7.8",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: sed -i 's/3.5/3.10/' CMakeLists.txt",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libdmtx.so"
+    ]
+}

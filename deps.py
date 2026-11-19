@@ -3,6 +3,7 @@
 
 Usage:
     deps.py PKG... [--no-recommended] [--with PKG[,PKG...]]... [--rebuilds]
+            [--installed FILE]
 
     --no-recommended   leave out recommended dependencies (pulled in by default,
                        as BLFS asks for them "for a clean and trouble-free build")
@@ -11,6 +12,8 @@ Usage:
     --rebuilds         also rebuild installed packages outside the plan that a
                        planned package lists in meta.rebuilds (otherwise they
                        are only marked; see `sol-pkg list --needs-rebuild`)
+    --installed FILE   read installed packages from FILE instead of
+                       installed.json in the state directory, e.g. a test copy
 
 Which dependencies are pulled in:
   * required: always; recommended: unless --no-recommended; optional: only
@@ -37,6 +40,7 @@ install_db, or a cycle was found.
 """
 import sys
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from validate_db import DB_ROOT, load_index, load_json
 
@@ -211,6 +215,7 @@ def print_plan(targets: list[str], plan: Plan) -> None:
 
 def main(argv: list[str]) -> int:
     targets, recommended, with_optional, rebuild_installed = [], True, set(), False
+    installed_path = None
     it = iter(argv)
     for a in it:
         if a in ("-h", "--help"):
@@ -226,6 +231,12 @@ def main(argv: list[str]) -> int:
                 print("error: --with needs package names", file=sys.stderr)
                 return 2
             with_optional |= {v.strip() for v in value.split(",") if v.strip()}
+        elif a == "--installed":
+            value = next(it, None)
+            if not value:
+                print("error: --installed needs a file", file=sys.stderr)
+                return 2
+            installed_path = Path(value)
         elif a.startswith("-"):
             print(f"error: unknown option {a}", file=sys.stderr)
             return 2
@@ -236,10 +247,11 @@ def main(argv: list[str]) -> int:
         return 2
 
     import installed_db
-    if not installed_db.INSTALLED_PATH.exists():
-        print(f"error: {installed_db.INSTALLED_PATH} does not exist", file=sys.stderr)
+    path = installed_path or installed_db.INSTALLED_PATH
+    if not path.is_file():
+        print(f"error: {path} does not exist", file=sys.stderr)
         return 1
-    installed = installed_db.load_db()["installed_packages"]
+    installed = load_json(path)["installed_packages"]
     index = load_index()
     unknown = [t for t in targets if t not in index and t not in installed]
     if unknown:

@@ -1,0 +1,30 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://icon-theme.freedesktop.org/releases/hicolor-icon-theme-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "ef14f3af03bcde9ed134aad626bdbaad"}
+        }
+    ],
+    "dl_size": 0.03,
+    "inst_size": 0.6,
+    "meta": {
+        "version": "0.18",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_directories": [
+        "/usr/share/icons/hicolor"
+    ]
+}

@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/phonon/phonon-backend-vlc/{version}/phonon-backend-vlc-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "2a27b5d249f97a15040481008fb16e1b"}
+        }
+    ],
+    "dl_size": 0.07,
+    "inst_size": 6.6,
+    "meta": {
+        "version": "0.12.0",
+        "dependencies": {
+            "required": [
+                "phonon",
+                "vlc"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D PHONON_BUILD_QT5=OFF ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "phonon_vlc_qt6.so"
+    ],
+    "installed_directories": [
+        "/usr/lib/plugins/phonon4qt6_backend"
+    ]
+}

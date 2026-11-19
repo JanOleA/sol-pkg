@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lu-zero/cargo-c/archive/v{version}/cargo-c-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "b6247bf8f5eac962f001ee8a37f1c25f"}
+        }
+    ],
+    "dl_size": 0.04,
+    "inst_size": 1433.6,
+    "meta": {
+        "version": "0.10.24",
+        "dependencies": {
+            "required": [
+                "rust"
+            ],
+            "recommended": [
+                "libssh2"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: curl -fLO https://github.com/lu-zero/cargo-c/releases/download/v{version}/Cargo.lock",
+        "user: export LIBSSH2_SYS_USE_PKG_CONFIG=1",
+        "user: export LIBSQLITE3_SYS_USE_PKG_CONFIG=1",
+        "user: cargo build --release",
+        "user[test]: cargo test --release",
+        "root: install -vm755 target/release/cargo-{capi,cbuild,cinstall,ctest} /usr/bin/",
+        "user: unset LIB{SSH2,SQLITE3}_SYS_USE_PKG_CONFIG"
+    ],
+    "installed_programs": [
+        "cargo-capi",
+        "cargo-cbuild",
+        "cargo-cinstall",
+        "cargo-ctest"
+    ]
+}

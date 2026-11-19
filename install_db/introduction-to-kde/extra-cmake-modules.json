@@ -1,0 +1,40 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/frameworks/6.29/extra-cmake-modules-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "b3795f9b843a58746ca5461713c088d8"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 11.0,
+    "meta": {
+        "version": "6.29.0",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [
+                "qt6"
+            ],
+            "optional": [
+                "sphinx",
+                "reusetool"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -i '/\"lib64\"/s/64//' kde-modules/KDEInstallDirsCommon.cmake",
+        "user: sed -e '/PACKAGE_INIT/i set(SAVE_PACKAGE_PREFIX_DIR \"${PACKAGE_PREFIX_DIR}\")' -e '/^include/a set(PACKAGE_PREFIX_DIR \"${SAVE_PACKAGE_PREFIX_DIR}\")' -i ECMConfig.cmake.in",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D BUILD_WITH_QT6=ON -D DOC_INSTALL_DIR=/usr/share/doc/extra-cmake-modules-{version} ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_directories": [
+        "/usr/share/ECM",
+        "/usr/share/doc/extra-cmake-modules-{version}"
+    ]
+}

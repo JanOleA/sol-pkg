@@ -1,0 +1,83 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gtk/3.24/gtk-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "4dfad1e56bf8ad25dfab58add17e7146"}
+        }
+    ],
+    "dl_size": 13.0,
+    "inst_size": 302.0,
+    "meta": {
+        "version": "3.24.52",
+        "dependencies": {
+            "required": [
+                "at-spi2-core",
+                "gdk-pixbuf",
+                "libepoxy",
+                "pango"
+            ],
+            "recommended": [
+                "adwaita-icon-theme",
+                "docbook-xsl",
+                "hicolor-icon-theme",
+                "iso-codes",
+                "libxkbcommon",
+                "libxslt",
+                "wayland",
+                "wayland-protocols",
+                "glib2"
+            ],
+            "optional": [
+                "colord",
+                "cups",
+                "evince",
+                "gtk-doc",
+                "libcloudproviders",
+                "pyatspi2",
+                "sassc",
+                "tinysparql",
+                "papi"
+            ],
+            "runtime": [
+                "adwaita-icon-theme",
+                "evince"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D man=true -D broadway_backend=true",
+        "user: ninja",
+        "user[test,optional,may-fail]: dbus-run-session ninja test",
+        "root: ninja install",
+        "root: mkdir -vp /etc/gtk-3.0/\ncat > /etc/gtk-3.0/settings.ini << \"EOF\"\n[Settings]\ngtk-theme-name = Adwaita\ngtk-icon-theme-name = oxygen\ngtk-font-name = DejaVu Sans 12\ngtk-cursor-theme-size = 18\ngtk-toolbar-style = GTK_TOOLBAR_BOTH_HORIZ\ngtk-xft-antialias = 1\ngtk-xft-hinting = 1\ngtk-xft-hintstyle = hintslight\ngtk-xft-rgba = rgb\ngtk-cursor-theme-name = Adwaita\nEOF",
+        "root: cat > /etc/gtk-3.0/gtk.css << \"EOF\"\n*  {\n   -GtkScrollbar-has-backward-stepper: 1;\n   -GtkScrollbar-has-forward-stepper: 1;\n}\nEOF"
+    ],
+    "installed_programs": [
+        "broadwayd",
+        "gtk3-demo",
+        "gtk3-demo-application",
+        "gtk3-icon-browser",
+        "gtk3-widget-factory",
+        "gtk-builder-tool",
+        "gtk-encode-symbolic-svg",
+        "gtk-launch",
+        "gtk-query-immodules-3.0",
+        "gtk-query-settings",
+        "gtk-update-icon-cache"
+    ],
+    "installed_libraries": [
+        "libgailutil-3.so",
+        "libgdk-3.so",
+        "libgtk-3.so"
+    ],
+    "installed_directories": [
+        "/etc/gtk-3.0",
+        "/usr/include/{gail,gtk}-3.0",
+        "/usr/{lib,share}/gtk-3.0",
+        "/usr/share/themes/{Default,Emacs}/gtk-3.0"
+    ]
+}

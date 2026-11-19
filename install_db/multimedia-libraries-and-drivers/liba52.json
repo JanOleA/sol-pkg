@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://distfiles.adelielinux.org/source/a52dec/a52dec-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "4debeed0257f5312e84d92711a5cfcec"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 3.7,
+    "meta": {
+        "version": "0.8.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "djbfft"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --mandir=/usr/share/man --enable-shared --disable-static CFLAGS=\"${CFLAGS:--g -O3} -fPIC\"",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install",
+        "root: cp liba52/a52_internal.h /usr/include/a52dec",
+        "root: install -v -m644 -D doc/liba52.txt /usr/share/doc/liba52-{version}/liba52.txt"
+    ],
+    "installed_programs": [
+        "a52dec",
+        "extract_a52"
+    ],
+    "installed_libraries": [
+        "liba52.so"
+    ],
+    "installed_directories": [
+        "/usr/include/a52dec",
+        "/usr/share/doc/liba52-{version}"
+    ]
+}

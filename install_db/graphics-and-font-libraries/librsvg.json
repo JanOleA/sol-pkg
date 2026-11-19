@@ -1,0 +1,51 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/librsvg/2.62/librsvg-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "bf6d56ffe4cfa5426cf1a67bcabdf5ce"}
+        }
+    ],
+    "dl_size": 6.5,
+    "inst_size": 2048.0,
+    "meta": {
+        "version": "2.62.3",
+        "dependencies": {
+            "required": [
+                "cairo",
+                "cargo-c",
+                "pango"
+            ],
+            "recommended": [
+                "gdk-pixbuf",
+                "glib2",
+                "vala"
+            ],
+            "optional": [
+                "dav1d",
+                "docutils",
+                "gi-docgen"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -e \"/OUTDIR/s|,| / 'librsvg-{version}', '--no-namespace-dir',|\" -e '/output/s|Rsvg-2.0|librsvg-{version}|' -i doc/meson.build",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[test,may-fail]: meson test -v",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "rsvg-convert"
+    ],
+    "installed_libraries": [
+        "librsvg-2.so"
+    ],
+    "installed_directories": [
+        "/usr/include/librsvg-2.0",
+        "/usr/share/doc/librsvg-{version}"
+    ]
+}
