@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/OpenPrinting/libppd/releases/download/{version}/libppd-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "65accc86f9956a1160937b14e0f516a6"}
+        }
+    ],
+    "dl_size": 0.6,
+    "inst_size": 13.0,
+    "meta": {
+        "version": "2.1.1",
+        "dependencies": {
+            "required": [
+                "libcupsfilters"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static --with-cups-rundir=/run/cups --enable-ppdc-utils --docdir=/usr/share/doc/libppd-{version}",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "ppdc",
+        "ppdhtml",
+        "ppdi",
+        "ppdmerge",
+        "ppdpo"
+    ],
+    "installed_libraries": [
+        "libppd.so"
+    ],
+    "installed_directories": [
+        "/usr/include/ppd",
+        "/usr/share/ppdc",
+        "/usr/share/doc/libppd-{version}"
+    ]
+}
