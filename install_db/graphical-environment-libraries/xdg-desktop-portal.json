@@ -21,9 +21,7 @@
                 "pipewire",
                 "dbus",
                 "xdg-desktop-portal-gtk",
-                "xdg-desktop-portal-wlr",
-                "xdg-desktop-portal-gnome",
-                "xdg-desktop-portal-lxqt"
+                "xdg-desktop-portal-wlr"
             ],
             "recommended": [
                 "bubblewrap",
@@ -42,7 +40,9 @@
                 "flatpak"
             ],
             "runtime": [
-                "dbus"
+                "dbus",
+                "xdg-desktop-portal-gtk",
+                "xdg-desktop-portal-wlr"
             ]
         }
     },
@@ -54,8 +54,5 @@
         "user[optional]: meson configure -D tests=enabled",
         "user[optional]: ninja test",
         "root: ninja install"
-    ],
-    "installed_programs": [
-        "/usr/libexec"
     ]
 }

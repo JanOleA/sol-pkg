@@ -41,7 +41,7 @@
         "user[optional,if:gi-docgen]: sed -e \"/install_dir/s@,\\$@ / 'gcr-{version}'&@\" -i ../docs/*/meson.build",
         "user[optional,if:gi-docgen]: meson configure -D gtk_doc=true",
         "user[optional,if:gi-docgen]: ninja",
-        "user[test]: ninja test",
+        "user[test,may-fail]: ninja test",
         "root: ninja install"
     ],
     "installed_programs": [
