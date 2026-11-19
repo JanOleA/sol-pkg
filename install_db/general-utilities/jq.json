@@ -1,0 +1,40 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/jqlang/jq/releases/download/jq-{version}/jq-{version}.tar.gz"
+            ],
+            "sums": {"sha256sum": "71b8d6e8f5fe81f6c6d0d110e3892251f6ce76ed095abd315e26e6e1193af3af"}
+        }
+    ],
+    "dl_size": 1.9,
+    "inst_size": 25.0,
+    "meta": {
+        "version": "1.8.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/jq-{version}",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "jq",
+        "onig-config"
+    ],
+    "installed_libraries": [
+        "libjq.so",
+        "libonig.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/jq-{version}"
+    ],
+    "notes": [
+        "jq uses its bundled copy of the Oniguruma regex library (BLFS has none), so this also installs libonig.so, oniguruma.h and onig-config."
+    ]
+}
