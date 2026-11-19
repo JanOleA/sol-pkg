@@ -97,7 +97,10 @@ takes the same arguments.
 ## Dependencies
 
 `sol-pkg deps PKG` (deps.py) lists what installing PKG takes, in the order to
-install it, and why each package is there:
+install it, why each package is there, and roughly how long each takes to
+build (from its `sbu`; one SBU is taken as 3.5 minutes, and `--skip-tests`
+leaves the time for tests out). `sol-pkg install --with-deps` shows the same list.
+The dependencies:
 
 - required dependencies are always pulled in, recommended ones unless
   `--no-recommended`, optional ones only when named with `--with a,b`;
@@ -172,6 +175,7 @@ uses every feature.
 |---|---|---|
 | `download` | yes | list of `{"urls": [...], "sums": {...}, "optional": bool}`; the first entry is the source tarball. May be `[]` for a package that only runs steps, e.g. one that installs config files |
 | `dl_size`, `inst_size` | yes | sizes in MB, from the book |
+| `sbu`, `sbu_tests` | no | the book's estimated build time in SBU, and the extra time for its tests when the book gives that separately ("add 4.1 SBU for tests"); the install plan shows them in minutes, at `SBU_MINUTES` (3.5) in deps.py, and leaves `sbu_tests` out with `--skip-tests` |
 | `meta.version` | yes | the package version; everywhere else, write `{version}` |
 | `meta.dependencies` | yes | `required`, `recommended`, `optional`: lists of package names; optionally `runtime`: which of those are only needed to run the package, not to build it, or that the book says to install after it (cups's "Required (Postinstall)" cups-filters); these are installed after the package |
 | `meta.license` | no | |

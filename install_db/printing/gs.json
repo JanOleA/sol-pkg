@@ -23,6 +23,7 @@
     ],
     "dl_size": 66.0,
     "inst_size": 1126.4,
+    "sbu": 1.9,
     "meta": {
         "version": "10.07.1",
         "dependencies": {

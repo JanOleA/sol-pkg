@@ -200,6 +200,30 @@ def size_mb(text: str) -> float | None:
     return round(n, 1) if n >= 0.1 else round(n, 2)
 
 
+SBU_RE = re.compile(r"([\d.]*\d)(?:\s*(?:to|-)\s*([\d.]*\d))?\s*SBU", re.I)
+
+
+def parse_sbu(text: str) -> tuple[float | None, float | None]:
+    """The book's "Estimated build time" -> (build, extra for tests), in SBU.
+
+    "less than 0.1 SBU" counts as 0.1; "0.4 SBU (with tests)" has the tests in the
+    build time; "1.2 SBU (add 0.5 SBU for tests)" and "... (add 2 to 5 SBU for
+    tests, depending on disk speed)" give the tests separately (a range: its top).
+    """
+    num = lambda m: float(m.group(2) or m.group(1))
+    found = list(SBU_RE.finditer(text))
+    if not found:
+        return None, None
+    build, tests = num(found[0]), None
+    for m in found[1:]:
+        # the rest of the clause the number is in: "for tests", "for docs", ...
+        clause = re.split(r"[;,)]|\band\b", text[m.end():], maxsplit=1)[0]
+        if tests is None and re.search(r"\btest|\bchecks?\b", clause, re.I):
+            tests = num(m)
+    tidy = lambda x: None if x is None else int(x) if x == int(x) else x
+    return tidy(build), tidy(tests)
+
+
 def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
@@ -435,6 +459,7 @@ class Converter:
     def downloads(self, package: Node) -> tuple[list[dict], float | None, float | None]:
         main = {"urls": [], "sums": {}}
         dl_size = inst_size = None
+        self.sbu = self.sbu_tests = None
         for p in self.info_items(package, "Package Information"):
             label, _, value = p.text().partition(":")
             label = label.strip().lower()
@@ -447,7 +472,11 @@ class Converter:
                 dl_size = size_mb(value)
             elif label == "estimated disk space required":
                 inst_size = size_mb(value)
-            elif label != "estimated build time":
+            elif label == "estimated build time":
+                self.sbu, self.sbu_tests = parse_sbu(value)
+                if self.sbu is None:
+                    self.note(f"no SBU estimate in '{p.text().strip()}'; set sbu by hand if you know it")
+            else:
                 self.note(f"Package Information has an entry the converter doesn't know: '{p.text()}'")
         if not main["urls"]:
             sys.exit("error: no download URL in Package Information")
@@ -827,6 +856,8 @@ class Converter:
             "download": downloads,
             "dl_size": dl_size if dl_size is not None else 0,
             "inst_size": inst_size if inst_size is not None else 0,
+            **({"sbu": self.sbu} if self.sbu is not None else {}),
+            **({"sbu_tests": self.sbu_tests} if self.sbu_tests is not None else {}),
             "meta": {"version": version, "dependencies": deps},
             "installation": steps,
         }

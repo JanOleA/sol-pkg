@@ -15,6 +15,8 @@
     ],
     "dl_size": 76.0,
     "inst_size": 406.0,
+    "sbu": 0.8,
+    "sbu_tests": 8.4,
     "meta": {
         "version": "3.126",
         "dependencies": {

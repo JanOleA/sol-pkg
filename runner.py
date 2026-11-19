@@ -730,7 +730,7 @@ def install_with_deps(opts: dict) -> int:
         raise RunnerError(f"package '{name}' is not in install_db")
     plan = deps.resolve([name], installed, recommended=not opts["no_recommended"],
                         with_optional=frozenset(opts["with"]), rebuild_installed=opts["rebuilds"])
-    deps.print_plan([name], plan)
+    deps.print_plan([name], plan, skip_tests=opts["skip_tests"])
     if not plan.ok:
         print("\nNothing was installed.")
         return 1

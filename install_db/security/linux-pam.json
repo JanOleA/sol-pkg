@@ -16,6 +16,7 @@
     ],
     "dl_size": 1,
     "inst_size": 16,
+    "sbu": 0.3,
     "max_build_jobs": 8,
     "meta": {
         "version": "1.7.2",

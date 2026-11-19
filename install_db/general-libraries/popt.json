@@ -9,6 +9,7 @@
     ],
     "dl_size": 0.6,
     "inst_size": 6.9,
+    "sbu": 0.1,
     "meta": {
         "version": "1.19",
         "dependencies": {

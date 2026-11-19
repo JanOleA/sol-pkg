@@ -21,6 +21,7 @@
     ],
     "dl_size": 4807,
     "inst_size": 10547.2,
+    "sbu": 4,
     "meta": {
         "version": "20260301",
         "dependencies": {

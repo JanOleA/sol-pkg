@@ -23,6 +23,8 @@
     ],
     "dl_size": 2.4,
     "inst_size": 9.8,
+    "sbu": 0.4,
+    "sbu_tests": 1.2,
     "max_build_jobs": "{mem_gb} / 2",
     "meta": {
         "version": "1.2.3",

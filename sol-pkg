@@ -23,7 +23,7 @@ Installed packages (installed_db.py):
   available --ready           ... only those whose required dependencies are installed
   deps PKG... [OPTIONS]       what installing PKG takes, in build order (deps.py);
                               OPTIONS: --no-recommended, --with PKG[,PKG...], --rebuilds,
-                              --installed FILE (a test copy of installed.json)
+                              --installed FILE (a test copy of installed.json), --skip-tests
   add PKG[=VERSION]...        record packages installed by hand
 
 Package database:

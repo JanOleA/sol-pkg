@@ -9,6 +9,7 @@
     ],
     "dl_size": 3.3,
     "inst_size": 66,
+    "sbu": 1.6,
     "max_build_jobs": 8,
     "meta": {
         "version": "5.9.2",

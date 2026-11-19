@@ -42,6 +42,8 @@ REQUIRED_TOP_KEYS = {
 }
 
 OPTIONAL_TOP_KEYS = {
+    "sbu": (int, float),
+    "sbu_tests": (int, float),
     "max_build_jobs": (int, str),
     "notes": list,
     "installed_programs": list,
@@ -367,7 +369,7 @@ def validate_item(name: str, path: Path, known_packages: set[str],
             hint = " (move these steps into 'installation' with an [optional] tag, e.g. 'user[optional]: ...')"
         errors.append(f"[{name}] unknown key '{k}'{hint}")
 
-    for k in ("dl_size", "inst_size"):
+    for k in ("dl_size", "inst_size", "sbu", "sbu_tests"):
         if is_type(data.get(k), (int, float)) and data[k] < 0:
             errors.append(f"[{name}] '{k}' must not be negative")
 

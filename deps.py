@@ -3,7 +3,7 @@
 
 Usage:
     deps.py PKG... [--no-recommended] [--with PKG[,PKG...]]... [--rebuilds]
-            [--installed FILE]
+            [--installed FILE] [--skip-tests]
 
     --no-recommended   leave out recommended dependencies (pulled in by default,
                        as BLFS asks for them "for a clean and trouble-free build")
@@ -12,6 +12,7 @@ Usage:
     --rebuilds         also rebuild installed packages outside the plan that a
                        planned package lists in meta.rebuilds (otherwise they
                        are only marked; see `sol-pkg list --needs-rebuild`)
+    --skip-tests       leave the time for tests out of the estimates
     --installed FILE   read installed packages from FILE instead of
                        installed.json in the state directory, e.g. a test copy
 
@@ -45,6 +46,7 @@ from pathlib import Path
 from validate_db import DB_ROOT, load_index, load_json
 
 KINDS = ("required", "recommended", "optional")
+SBU_MINUTES = 3.5  # what one SBU (the book's build time unit) takes on this machine
 
 
 @dataclass
@@ -59,6 +61,7 @@ class Plan:
     built_without: dict[str, list[str]] = field(default_factory=dict)  # pkg -> deps it is built without first
     rebuilds: dict[str, list[str]] = field(default_factory=dict)  # pkg -> packages rebuilt right after it
     marks: dict[str, list[str]] = field(default_factory=dict)   # pkg -> installed packages only marked
+    sbu: dict[str, tuple[float | None, float | None]] = field(default_factory=dict)  # pkg -> (build, tests)
 
     @property
     def walk(self) -> set[str]:
@@ -79,9 +82,10 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
     """installed: the installed_packages object of installed.json."""
     index = load_index()
     metas: dict[str, dict] = {}
+    sbus: dict[str, tuple] = {}
     deferred: set[tuple[str, str]] = set()  # (A, B): A is built without B first, B after it
     while True:
-        plan = _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred)
+        plan = _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred, sbus)
         if plan.cycle is None:
             break
         # break the cycle at an edge A -> B where B's meta.rebuilds lists A
@@ -110,15 +114,20 @@ def _predict_rebuilds(plan: Plan, installed: dict[str, dict], metas: dict[str, d
                 plan.marks.setdefault(n, []).append(r)
 
 
-def _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred) -> Plan:
+def _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred,
+                  sbus=None) -> Plan:
+    sbus = {} if sbus is None else sbus
     plan = Plan()
     state: dict[str, str] = {}   # "visiting" while its build deps are being placed, then "done"
     stack: list[str] = []
 
     def meta(name: str) -> dict:
         if name not in metas:
-            metas[name] = load_json(DB_ROOT / index[name])["meta"]
+            data = load_json(DB_ROOT / index[name])
+            metas[name] = data["meta"]
+            sbus[name] = (data.get("sbu"), data.get("sbu_tests"))
         plan.versions[name] = metas[name]["version"]
+        plan.sbu[name] = sbus[name]
         return metas[name]
 
     def wanted(name: str) -> list[tuple[str, str, bool]]:
@@ -182,7 +191,23 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
     return plan
 
 
-def print_plan(targets: list[str], plan: Plan) -> None:
+def format_minutes(minutes: float) -> str:
+    if minutes < 1:
+        return "<1m"
+    m = round(minutes)
+    return f"{m}m" if m < 60 else f"{m // 60}h{m % 60:02d}m"
+
+
+def _sbu_of(plan: Plan, name: str) -> tuple[float | None, float | None]:
+    if name not in plan.sbu:
+        index = load_index()
+        data = load_json(DB_ROOT / index[name]) if name in index else {}
+        plan.sbu[name] = (data.get("sbu"), data.get("sbu_tests"))
+    return plan.sbu[name]
+
+
+def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False) -> None:
+    """skip_tests: leave the book's extra time for tests out of the estimates."""
     if plan.cycle:
         print("Cannot order these: they need each other to build:")
         print("  " + " -> ".join(plan.cycle))
@@ -191,12 +216,30 @@ def print_plan(targets: list[str], plan: Plan) -> None:
         return
     if plan.order:
         width = max(len(f"{n} {plan.versions[n]}") for n in plan.order)
+        total, tests_total, unknown = 0.0, 0.0, []
+
+        def estimate(name: str) -> str:
+            nonlocal total, tests_total
+            build, tests = _sbu_of(plan, name)
+            if build is None:
+                unknown.append(name)
+                return "?"
+            tests = 0 if skip_tests or tests is None else tests
+            total += build + tests
+            tests_total += tests
+            return format_minutes((build + tests) * SBU_MINUTES)
+
         print(f"To install {', '.join(targets)}:")
         for i, n in enumerate(plan.order, 1):
             without = f"; built without {', '.join(plan.built_without[n])} first" if n in plan.built_without else ""
-            print(f"  {i:3d}. {f'{n} {plan.versions[n]}':<{width}}  {plan.reason[n]}{without}")
+            print(f"  {i:3d}. {f'{n} {plan.versions[n]}':<{width}} {estimate(n):>6}  {plan.reason[n]}{without}")
             for r in plan.rebuilds.get(n, []):
-                print(f"       {'':<{width}}  then rebuild {r} ({n} lists it in meta.rebuilds)")
+                print(f"       {'':<{width}} {estimate(r):>6}  then rebuild {r} ({n} lists it in meta.rebuilds)")
+        tests_part = f", of which tests {tests_total:.1f} SBU" if tests_total else ""
+        print(f"\nEstimated build time: {total:.1f} SBU{tests_part}, about "
+              f"{format_minutes(total * SBU_MINUTES)} at {SBU_MINUTES:g} min per SBU")
+        if unknown:
+            print(f"  no estimate for {len(unknown)}: {', '.join(unknown)}")
         for n, rs in plan.marks.items():
             print(f"note: {n} lists {', '.join(rs)} in meta.rebuilds; {'it is' if len(rs) == 1 else 'they are'} "
                   "installed and will be marked as needing a rebuild (--rebuilds: rebuild in this run)")
@@ -216,6 +259,7 @@ def print_plan(targets: list[str], plan: Plan) -> None:
 def main(argv: list[str]) -> int:
     targets, recommended, with_optional, rebuild_installed = [], True, set(), False
     installed_path = None
+    skip_tests = False
     it = iter(argv)
     for a in it:
         if a in ("-h", "--help"):
@@ -231,6 +275,8 @@ def main(argv: list[str]) -> int:
                 print("error: --with needs package names", file=sys.stderr)
                 return 2
             with_optional |= {v.strip() for v in value.split(",") if v.strip()}
+        elif a == "--skip-tests":
+            skip_tests = True
         elif a == "--installed":
             value = next(it, None)
             if not value:
@@ -259,7 +305,7 @@ def main(argv: list[str]) -> int:
         return 1
 
     plan = resolve(targets, installed, recommended, frozenset(with_optional), rebuild_installed)
-    print_plan(targets, plan)
+    print_plan(targets, plan, skip_tests)
     return 0 if plan.ok else 1
 
 
