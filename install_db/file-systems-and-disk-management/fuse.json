@@ -1,0 +1,60 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/libfuse/libfuse/releases/download/fuse-{version}/fuse-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "43c6f6cd2c1368d916f6fb080eb39cbb"}
+        }
+    ],
+    "dl_size": 4.8,
+    "inst_size": 97.0,
+    "sbu": 0.1,
+    "sbu_tests": 1,
+    "meta": {
+        "version": "3.18.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "doxygen",
+                "pytest",
+                "which",
+                "looseversion"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -i '/^udev/,$ s/^/#/' util/meson.build",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[optional,if:doxygen]: pushd ..\ndoxygen doc/Doxyfile\npopd",
+        "root[test,if:pytest]: python3 -m venv --system-site-packages testenv",
+        "root[test,if:pytest]: source testenv/bin/activate",
+        "root[test,if:pytest]: pip3 install looseversion",
+        "root[test,if:pytest]: python3 -m pytest",
+        "root[test,if:pytest]: deactivate",
+        "root: ninja install",
+        "root: chmod u+s /usr/bin/fusermount3",
+        "root: cd ..",
+        "root: cp -Rv doc/html -T /usr/share/doc/fuse-{version}",
+        "root: install -v -m644   doc/{README.NFS,kernel.txt} /usr/share/doc/fuse-{version}",
+        "root: {config-file:etc/fuse.conf}"
+    ],
+    "installed_programs": [
+        "fusermount3",
+        "mount.fuse3"
+    ],
+    "installed_libraries": [
+        "libfuse3.so"
+    ],
+    "installed_directories": [
+        "/usr/include/fuse3",
+        "/usr/share/doc/fuse-{version}"
+    ],
+    "_review": [
+        "the book has a kernel configuration section; check your kernel and add a note: 'Kernel Configuration Enable the following options in the kernel configuration and recompile the kernel if necessary: File systems ---> <*/M> FUSE (Filesystem in Userspace) support [FUSE_FS] Character devices in userspace should be enabled too for running the tests: File systems ---> <*/M> FUSE (File'"
+    ]
+}

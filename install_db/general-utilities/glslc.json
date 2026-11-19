@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/google/shaderc/archive/v{version}/shaderc-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "5ce02d42b02a77e6165dbc476d1a334c"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 3.9,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2026.3",
+        "dependencies": {
+            "required": [
+                "cmake",
+                "glslang",
+                "spirv-tools"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: sed '/build-version/d'   -i glslc/CMakeLists.txt",
+        "user: sed '/third_party/d'     -i CMakeLists.txt",
+        "user: sed 's|SPIRV|glslang/&|' -i libshaderc_util/src/compiler.cc",
+        "user: echo '\"{version}\"' > glslc/src/build-version.inc",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D SHADERC_SKIP_TESTS=ON -G Ninja ..",
+        "user: ninja glslc/glslc",
+        "root: install -vm755 glslc/glslc /usr/bin"
+    ],
+    "installed_programs": [
+        "glslc"
+    ]
+}

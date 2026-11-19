@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/containers/bubblewrap/releases/download/v{version}/bubblewrap-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "6376255e2e505100e01b20c2dafa7faf"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 3.8,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.11.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "libxslt",
+                "libseccomp",
+                "bash-completion",
+                "selinux"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[test]: sed 's@symlink usr/lib64@ro-bind-try /lib64@' -i ../tests/libtest.sh",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "bwrap"
+    ],
+    "_review": [
+        "the book has a kernel configuration section; check your kernel and add a note: 'Kernel Configuration When this package began, upstream expected it could be installed suid-root. That was a long time ago, suid-root is generally considered a bad idea. As well as the default namespaces, this package requires the optional User namespace to be enabled. If that has not yet been enable'"
+    ]
+}

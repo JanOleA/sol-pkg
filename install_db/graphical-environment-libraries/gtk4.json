@@ -1,0 +1,102 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gtk/4.22/gtk-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "2420b9b289937c1c9f97332470db1889"}
+        }
+    ],
+    "dl_size": 17.0,
+    "inst_size": 1433.6,
+    "sbu": 1.5,
+    "sbu_tests": 2.1,
+    "meta": {
+        "version": "4.22.4",
+        "dependencies": {
+            "required": [
+                "gdk-pixbuf",
+                "graphene",
+                "iso-codes",
+                "libepoxy",
+                "librsvg",
+                "libxkbcommon",
+                "pango",
+                "pygobject3",
+                "wayland-protocols"
+            ],
+            "recommended": [
+                "adwaita-icon-theme",
+                "gst10-plugins-bad",
+                "glslc",
+                "gst10-plugins-good",
+                "hicolor-icon-theme",
+                "vulkan-loader",
+                "xdg-desktop-portal",
+                "glib2"
+            ],
+            "optional": [
+                "avahi",
+                "colord",
+                "cups",
+                "docutils",
+                "evince",
+                "gi-docgen",
+                "highlight",
+                "libcloudproviders",
+                "sassc",
+                "tinysparql",
+                "accesskit-c",
+                "cpdb",
+                "pydbus",
+                "sysprof"
+            ],
+            "runtime": [
+                "adwaita-icon-theme",
+                "gst10-plugins-good",
+                "xdg-desktop-portal",
+                "evince",
+                "highlight"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D broadway-backend=true -D introspection=enabled -D vulkan=enabled ..",
+        "user: ninja",
+        "user[optional,if:gi-docgen]: sed \"s@'doc'@& / 'gtk-{version}'@\" -i ../docs/reference/meson.build",
+        "user[optional,if:gi-docgen]: meson configure -D documentation=true",
+        "user[optional,if:gi-docgen]: ninja",
+        "user[test,optional,may-fail]: env -u{GALLIUM_DRIVER,MESA_LOADER_DRIVER_OVERRIDE} LIBGL_ALWAYS_SOFTWARE=1 VK_LOADER_DRIVERS_SELECT='lvp*' dbus-run-session meson test --setup x11 --no-suite=headless",
+        "root: ninja install",
+        "root: mkdir -pv /usr/share/gtk-4.0\ncat > /usr/share/gtk-4.0/settings.ini << \"EOF\"\n[Settings]\ngtk-theme-name = Adwaita\ngtk-icon-theme-name = oxygen\ngtk-font-name = DejaVu Sans 12\ngtk-cursor-theme-size = 18\ngtk-xft-antialias = 1\ngtk-xft-hinting = 1\ngtk-xft-hintstyle = hintslight\ngtk-xft-rgba = rgb\ngtk-cursor-theme-name = Adwaita\nEOF"
+    ],
+    "installed_programs": [
+        "gtk4-broadwayd",
+        "gtk4-builder-tool",
+        "gtk4-demo",
+        "gtk4-demo-application",
+        "gtk4-encode-symbolic-svg",
+        "gtk4-image-tool",
+        "gtk4-launch",
+        "gtk4-node-editor",
+        "gtk4-path-editor",
+        "gtk4-print-editor",
+        "gtk4-query-settings",
+        "gtk4-rendernode-tool",
+        "gtk4-update-icon-cache",
+        "gtk4-widget-factory"
+    ],
+    "installed_libraries": [
+        "libgtk-4.so"
+    ],
+    "installed_directories": [
+        "/usr/include/gtk-4.0",
+        "/usr/lib/gtk-4.0",
+        "/usr/share/gtk-4.0"
+    ],
+    "_review": [
+        "the book has a kernel configuration section; check your kernel and add a note: 'Kernel Configuration Some GTK-4 features need the following options in the kernel configuration. It's also needed by the test suite. Device Drivers ---> DMABUF options ---> [*] userspace dmabuf misc driver [UDMABUF]'"
+    ]
+}

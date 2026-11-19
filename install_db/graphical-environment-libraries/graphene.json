@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/graphene/1.10/graphene-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "169e3c507b5a5c26e9af492412070b81"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 7.6,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.10.8",
+        "dependencies": {
+            "required": [
+                "glib2"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libgraphene-1.0.so"
+    ],
+    "installed_directories": [
+        "/usr/include/graphene-1.0",
+        "/usr/lib/graphene-1.0",
+        "/usr/{libexec,share}/installed-tests/graphene-1.0"
+    ]
+}
