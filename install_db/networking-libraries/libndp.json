@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": [
+                "http://libndp.org/files/libndp-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "9d486750569e7025e5d0afdcc509b93c"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 2.5,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.9",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "ndptool"
+    ],
+    "installed_libraries": [
+        "libndp.so"
+    ]
+}

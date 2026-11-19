@@ -1,0 +1,79 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lathiat/avahi/archive/v{version}/avahi-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "d2b4bd13a4dba40a7b56c3da8bf50fd2"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/avahi-{version}-ipv6_race_condition_fix-1.patch"
+            ],
+            "sums": {}
+        }
+    ],
+    "dl_size": 1.1,
+    "inst_size": 30.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "0.9-rc5",
+        "dependencies": {
+            "required": [
+                "glib2"
+            ],
+            "recommended": [
+                "gtk3",
+                "libdaemon"
+            ],
+            "optional": [
+                "dbus-python",
+                "libevent",
+                "doxygen",
+                "gtk",
+                "xmltoman"
+            ]
+        }
+    },
+    "installation": [
+        "root: groupadd -fg 84 avahi",
+        "root: useradd -c \"Avahi Daemon Owner\" -d /run/avahi-daemon -u 84 -g avahi -s /bin/false avahi",
+        "root: groupadd -fg 86 netdev",
+        "user: patch -Np1 -i ../avahi-{version}-ipv6_race_condition_fix-1.patch",
+        "user: autoreconf -fiv",
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --disable-libevent --disable-mono --disable-monodoc --disable-manpages --disable-python --disable-qt3 --disable-qt4 --disable-qt5 --enable-core-docs --with-distro=none --with-dbus-system-address='unix:path=/run/dbus/system_bus_socket'",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "user[optional]: mkdir -pv /etc/systemd/resolved.conf.d",
+        "user[optional]: {config-file:etc/systemd/resolved.conf.d/no-mdns.conf}",
+        "user[optional]: systemctl enable avahi-daemon",
+        "user[optional]: systemctl enable avahi-dnsconfd"
+    ],
+    "installed_programs": [
+        "avahi-browse",
+        "avahi-browse-domains",
+        "avahi-discover-standalone",
+        "avahi-publish",
+        "avahi-publish-address",
+        "avahi-publish-service",
+        "avahi-resolve",
+        "avahi-resolve-address",
+        "avahi-resolve-host-name",
+        "avahi-set-host-name",
+        "bssh"
+    ],
+    "installed_libraries": [
+        "libavahi-client.so",
+        "libavahi-common.so",
+        "libavahi-core.so",
+        "libavahi-glib.so",
+        "libavahi-gobject.so",
+        "libavahi-ui-gtk3.so"
+    ],
+    "installed_directories": [
+        "/etc/avahi/services",
+        "/usr/include/{avahi-client, avahi-common, avahi-core, avahi-glib, avahi-gobject, avahi-ui}",
+        "/usr/lib/avahi",
+        "/usr/share/avahi"
+    ]
+}

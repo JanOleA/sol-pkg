@@ -22,6 +22,10 @@ A draft is a starting point, not a finished package: everything the converter ha
 to guess is listed under "_review" in the draft (and printed). validate_db.py
 rejects that key, so go through the list, fix what needs fixing, delete the key
 and move the draft into install_db/.
+
+After each draft it says whether the package is already in install_db, and which
+of its required and recommended dependencies are not yet ("(draft)": one is
+waiting in drafts/), so you can import those next.
 """
 import difflib
 import hashlib
@@ -904,6 +908,24 @@ def fetch_sums(draft: dict) -> None:
         draft["_review"].append(f"md5sum of {name} was computed from a download, not taken from the book")
 
 
+def database_status(name: str, draft: dict) -> list[str]:
+    """Lines about the package and its dependencies vs install_db and drafts/."""
+    index = load_index()
+    lines = []
+    if name in index:
+        have = load_json(DB_ROOT / index[name])["meta"]["version"]
+        same = "the same version" if have == draft["meta"]["version"] else f"version {have}"
+        lines.append(f"warning: {name} is already in install_db ({index[name]}, {same}); "
+                     "--diff shows how the draft differs")
+    drafts = {p.stem for p in DRAFTS_DIR.glob("*/*.json")}
+    deps = draft["meta"]["dependencies"]
+    for kind in ("required", "recommended"):
+        todo = [d if d not in drafts else f"{d} (draft)" for d in deps.get(kind, []) if d not in index]
+        if todo:
+            lines.append(f"{kind} dependencies not in install_db yet: {', '.join(todo)}")
+    return lines
+
+
 def show_diff(name: str, draft: dict) -> None:
     index = load_index()
     if name not in index:
@@ -979,6 +1001,8 @@ def main(argv: list[str]) -> int:
               f" ({len(draft['installation'])} steps, {len(conv.files)} config files)")
         for i, r in enumerate(draft["_review"], 1):
             print(f"  {i:2d}. {r}")
+        for line in database_status(conv.name, draft):
+            print(f"  {line}")
         if diff:
             show_diff(conv.name, draft)
     return status

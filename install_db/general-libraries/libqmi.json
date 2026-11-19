@@ -1,0 +1,49 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/mobile-broadband/libqmi/-/archive/{version}/libqmi-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "4ed2c13150611007f56f84b896449d46"}
+        }
+    ],
+    "dl_size": 4.2,
+    "inst_size": 75.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "1.38.0",
+        "dependencies": {
+            "required": [
+                "glib2",
+                "libgudev"
+            ],
+            "recommended": [
+                "libmbim"
+            ],
+            "optional": [
+                "gtk-doc",
+                "help2man",
+                "libqrtr-glib"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D bash_completion=false -D qrtr=false -D man=false",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "qmicli",
+        "qmi-firmware-update",
+        "qmi-network"
+    ],
+    "installed_libraries": [
+        "libqmi-glib.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libqmi-glib"
+    ]
+}

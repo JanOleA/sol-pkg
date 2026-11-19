@@ -1,0 +1,45 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/mobile-broadband/libmbim/-/archive/{version}/libmbim-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "e5c2b38c6a79a047b93cb0c9510bd91f"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 23.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "1.34.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "glib2"
+            ],
+            "optional": [
+                "gtk-doc",
+                "bash-completion",
+                "help2man"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D bash_completion=false -D man=false",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "mbimcli",
+        "mbim-network"
+    ],
+    "installed_libraries": [
+        "libmbim-glib.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libmbim-glib"
+    ]
+}

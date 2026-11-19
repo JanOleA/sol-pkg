@@ -354,6 +354,11 @@ It replaces the spelled-out version with `{version}` and a plain `make` with
 `make -j{build_jobs}`. The category is the book's chapter name; use
 `--category` to change it.
 
+After each draft it warns if the package is already in install_db (with its
+version there), and lists the required and recommended dependencies that are
+not in install_db yet, marking those that already have a draft: the next ones
+to import when you build a chain one package at a time.
+
 Everything it had to guess is listed in the draft's `_review` key, e.g. why a
 step was tagged `[optional]`, notes and warnings from the page, or commands
 from the configuration section. `validate_db.py` rejects that key, so a draft

@@ -1,0 +1,67 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/aspell/aspell-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "bc3f30321db5d44f112ab66084421225"}
+        },
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/aspell/dict/en/aspell6-en-2020.12.07-0.tar.bz2"
+            ],
+            "sums": {"md5sum": "5968764e9c3691c30e656a6df751249f"}
+        }
+    ],
+    "dl_size": 3.5,
+    "inst_size": 56.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "0.60.8.2",
+        "dependencies": {
+            "required": [
+                "which"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "root: ln -svfn aspell-0.60 /usr/lib/aspell",
+        "root: install -v -m755 -d /usr/share/doc/aspell-{version}/aspell{,-dev}.html",
+        "root: install -v -m644 manual/aspell.html/* /usr/share/doc/aspell-{version}/aspell.html",
+        "root: install -v -m644 manual/aspell-dev.html/* /usr/share/doc/aspell-{version}/aspell-dev.html",
+        "root: install -v -m 755 scripts/ispell /usr/bin/",
+        "root: install -v -m 755 scripts/spell /usr/bin/",
+        "user: tar xf ../aspell6-en-2020.12.07-0.tar.bz2",
+        "user: cd aspell6-en-2020.12.07-0",
+        "user: ./configure",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "aspell",
+        "aspell-import",
+        "precat",
+        "preunzip",
+        "prezip",
+        "prezip-bin",
+        "pspell-config",
+        "run-with-aspell",
+        "word-list-compress",
+        "optionally",
+        "ispell",
+        "spell"
+    ],
+    "installed_libraries": [
+        "libaspell.so",
+        "libpspell.so"
+    ],
+    "installed_directories": [
+        "/usr/include/pspell",
+        "/usr/lib/aspell-0.60"
+    ]
+}

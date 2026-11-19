@@ -1,0 +1,58 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/mobile-broadband/ModemManager/-/archive/{version}/ModemManager-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "b72860c54670f362e947edba160fa98e"}
+        }
+    ],
+    "dl_size": 2.0,
+    "inst_size": 59.0,
+    "sbu": 0.3,
+    "meta": {
+        "version": "1.24.2",
+        "dependencies": {
+            "required": [
+                "libgudev",
+                "libxslt"
+            ],
+            "recommended": [
+                "glib2",
+                "libmbim",
+                "libqmi",
+                "polkit",
+                "vala"
+            ],
+            "optional": [
+                "gtk-doc",
+                "pygobject3"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D bash_completion=false -D qrtr=false",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install",
+        "root: systemctl enable ModemManager"
+    ],
+    "installed_programs": [
+        "mmcli",
+        "ModemManager"
+    ],
+    "installed_libraries": [
+        "libmm-glib.so"
+    ],
+    "installed_directories": [
+        "/etc/ModemManager",
+        "/usr/include/libmm-glib",
+        "/usr/include/ModemManager",
+        "/usr/lib/ModemManager",
+        "/usr/share/ModemManager",
+        "/usr/share/gtk-doc/html/libmm-glib",
+        "/usr/share/gtk-doc/html/ModemManager"
+    ]
+}
