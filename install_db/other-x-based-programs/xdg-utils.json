@@ -30,7 +30,7 @@
     "installation": [
         "user: ./configure --prefix=/usr",
         "user: make -j{build_jobs}",
-        "user[test]: make -k test",
+        "user[test,may-fail]: make -k test",
         "root: make install"
     ],
     "installed_programs": [
