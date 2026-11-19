@@ -2,7 +2,9 @@
     "download": [
         {
             "urls": [
-                "https://pagure.io/xmlto/archive/{version}/xmlto-{version}.tar.gz"
+                "https://pagure.io/xmlto/archive/{version}/xmlto-{version}.tar.gz",
+                "https://anduin.linuxfromscratch.org/BLFS/xmlto/xmlto-{version}.tar.gz",
+                "https://ftp.osuosl.org/pub/blfs/conglomeration/xmlto/xmlto-{version}.tar.gz"
             ],
             "sums": {"md5sum": "556f2642cdcd005749bd4c08bc621c37"}
         }
