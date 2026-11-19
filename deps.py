@@ -15,9 +15,11 @@ Usage:
 Which dependencies are pulled in:
   * required: always; recommended: unless --no-recommended; optional: only
     those named with --with.
-  * Installed packages (in installed.json) are not rebuilt, and their own
-    dependencies are not looked at. If install_db has another version of
-    one, that is reported.
+  * Installed packages (in installed.json) are not rebuilt, and their build
+    dependencies are not looked at. Their runtime dependencies are: one that
+    is missing (e.g. because an earlier run stopped right after the package)
+    is installed. If install_db has another version of an installed package,
+    that is reported.
   * A dependency that is also listed under "runtime" is only needed to run
     the package, so it is installed after the package instead of before.
     That also resolves the usual runtime cycles (A needs B to run, B needs
@@ -129,8 +131,16 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
     def visit(name: str, why: str, runtime_only: bool = False) -> None:
         if name in installed:
             plan.installed.setdefault(name, why)
-            if name in index and installed[name].get("version") != meta(name)["version"]:
+            if name not in index or state.get(name):
+                return
+            state[name] = "done"
+            if installed[name].get("version") != meta(name)["version"]:
                 plan.outdated[name] = (installed[name].get("version", "?"), meta(name)["version"])
+            # its build dependencies were there when it was built, but a runtime
+            # one may be missing, e.g. when an earlier run stopped after it
+            for dep, kind, runtime_only in wanted(name):
+                if runtime_only:
+                    visit(dep, f"{kind} at runtime by {name} (installed)", runtime_only=True)
             return
         if name not in index:
             plan.missing.setdefault(name, []).append(why)

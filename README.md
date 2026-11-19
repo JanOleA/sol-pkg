@@ -97,7 +97,9 @@ install it, and why each package is there:
 
 - required dependencies are always pulled in, recommended ones unless
   `--no-recommended`, optional ones only when named with `--with a,b`;
-- installed packages are skipped (and not looked into); a version that
+- installed packages are skipped and their build dependencies are not looked
+  into, but their runtime dependencies are: a missing one is installed (e.g.
+  cups-filters, when an earlier run stopped right after cups); a version that
   differs from install_db is reported;
 - a dependency also listed under `runtime` is placed after the package that
   needs it, which also resolves the usual runtime cycles;
