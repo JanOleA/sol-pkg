@@ -46,7 +46,7 @@ from pathlib import Path
 from validate_db import DB_ROOT, load_index, load_json
 
 KINDS = ("required", "recommended", "optional")
-SBU_MINUTES = 3.5  # what one SBU (the book's build time unit) takes on this machine
+SBU_MINUTES = 4  # what one SBU (the book's build time unit) takes on this machine
 
 
 @dataclass
