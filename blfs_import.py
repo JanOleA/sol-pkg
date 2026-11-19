@@ -404,8 +404,9 @@ class Converter:
         h = self.scope.find("h1" if self.scope is self.doc else "h2")
         title = h.text() if h else ""
         # "Xorg Evdev Driver-2.11.0", "LWP (libwww-perl-6.83)", "texlive-20260301-source",
+        # "Avahi-0.9-rc5" (a pre-release suffix is part of the version),
         # or with a space: "libevdev 1.13.6"
-        m = (re.search(r"-(\d[\w.+~]*)(?:[\s)]|-[A-Za-z]+\s*$|$)", title)
+        m = (re.search(r"-(\d[\w.+~]*(?:-(?:rc|alpha|beta|pre)\d*)?)(?:[\s)]|-[A-Za-z]+\s*$|$)", title)
              or re.search(r"\s(\d[\w.+~]*)\s*$", title))
         if not m:
             sys.exit(f"error: cannot find a version in the page title '{title}'")

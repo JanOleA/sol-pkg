@@ -1,0 +1,35 @@
+{
+    "download": [],
+    "dl_size": 0,
+    "inst_size": 0,
+    "meta": {
+        "version": "13.1",
+        "dependencies": {
+            "required": [
+                "qt6"
+            ],
+            "recommended": [],
+            "optional": [
+                "sudo"
+            ]
+        }
+    },
+    "installation": [
+        "root: {config-file:etc/profile.d/kf6.sh}",
+        "root: if ! grep -qxF '# Begin Qt6 changes for KF6' /etc/profile.d/qt6.sh; then\ncat >> /etc/profile.d/qt6.sh << \"EOF\"\n# Begin Qt6 changes for KF6\n\npathappend /usr/lib/plugins            QT_PLUGIN_PATH\npathappend $QT6DIR/plugins             QT_PLUGIN_PATH\npathappend $QT6DIR/qml                 QML2_IMPORT_PATH\n\n# End Qt6 changes for KF6\nEOF\nfi",
+        "root: if ! grep -qxF '# Begin KF6 addition' /etc/ld.so.conf; then\ncat >> /etc/ld.so.conf << \"EOF\"\n# Begin KF6 addition\n\n/opt/kf6/lib\n\n# End KF6 addition\nEOF\nfi",
+        "root: install -v -dm755           $KF6_PREFIX/{etc,share}",
+        "root: ln -sfv /etc/dbus-1         $KF6_PREFIX/etc",
+        "root: ln -sfv /usr/share/dbus-1   $KF6_PREFIX/share",
+        "root: ln -sfv /usr/share/polkit-1 $KF6_PREFIX/share",
+        "root: install -v -dm755           $KF6_PREFIX/lib",
+        "root: ln -sfv /usr/lib/systemd    $KF6_PREFIX/lib",
+        "root: install -v -dm755                $KF6_PREFIX/share/icons",
+        "root: ln -sfv /usr/share/icons/hicolor $KF6_PREFIX/share/icons",
+        "root[if:sudo]: if ! grep -qxF 'Defaults env_keep += QT_PLUGIN_PATH' /etc/sudoers.d/qt 2>/dev/null; then\ncat >> /etc/sudoers.d/qt << \"EOF\"\nDefaults env_keep += QT_PLUGIN_PATH\nDefaults env_keep += QML2_IMPORT_PATH\nEOF\nfi",
+        "root[if:sudo]: if ! grep -qxF 'Defaults env_keep += KF6_PREFIX' /etc/sudoers.d/kde 2>/dev/null; then\ncat >> /etc/sudoers.d/kde << \"EOF\"\nDefaults env_keep += KF6_PREFIX\nEOF\nfi"
+    ],
+    "notes": [
+        "KF6_PREFIX=/opt/kf6. Builds started from now on get KF6_PREFIX from /etc/profile.d/kf6.sh; log in again for your own shell."
+    ]
+}

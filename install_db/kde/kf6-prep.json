@@ -1,0 +1,69 @@
+{
+    "download": [],
+    "dl_size": 0,
+    "inst_size": 0,
+    "meta": {
+        "version": "6.29.0",
+        "dependencies": {
+            "required": [
+                "kf6-intro",
+                "extra-cmake-modules",
+                "breeze-icons",
+                "docbook",
+                "docbook-xsl",
+                "libcanberra",
+                "libdmtx",
+                "libgcrypt",
+                "libical",
+                "libsecret",
+                "libxslt",
+                "lmdb",
+                "oxygen-icons",
+                "qca",
+                "libqrencode",
+                "plasma-wayland-protocols",
+                "PyYAML",
+                "perl-uri",
+                "shared-mime-info",
+                "wget"
+            ],
+            "recommended": [
+                "aspell",
+                "avahi",
+                "ModemManager",
+                "networkmanager",
+                "polkit-qt",
+                "vulkan-loader",
+                "zxing-cpp"
+            ],
+            "optional": [
+                "bluez",
+                "noto-fonts",
+                "imath",
+                "libavif",
+                "libheif",
+                "libjxl",
+                "libraw",
+                "openexr",
+                "udisks2",
+                "upower",
+                "media-player-info",
+                "gpgmepp",
+                "pyside6",
+                "hspell",
+                "hunspell",
+                "doxygen",
+                "doxypypy",
+                "doxyqml",
+                "requests"
+            ]
+        }
+    },
+    "installation": [
+        "user: echo 'Everything KDE Frameworks {version} needs is installed; build the frameworks by hand (BLFS: Building KDE Frameworks 6).'"
+    ],
+    "notes": [
+        "This package installs nothing itself: it only pulls in what KDE Frameworks {version} needs to build (sol-pkg install kf6-prep --with-deps), including the environment from kf6-intro. The frameworks themselves are built by hand from the book.",
+        "Recommended: aspell for Sonnet, avahi for KDNSSD, ModemManager and networkmanager to build ModemManager-Qt and NetworkManager-Qt, zxing-cpp for spectacle."
+    ]
+}

@@ -25,8 +25,7 @@
                 "alsa-lib",
                 "gstreamer10",
                 "gtk3",
-                "sound-theme-freedesktop",
-                "the-gnome-look-website"
+                "sound-theme-freedesktop"
             ],
             "optional": [
                 "pulseaudio",

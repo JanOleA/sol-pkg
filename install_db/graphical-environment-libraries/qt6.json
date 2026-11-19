@@ -68,7 +68,8 @@
             ]
         },
         "rebuilds" : [
-            "poppler"
+            "poppler",
+            "kf6-intro"
         ]
     },
     "installation": [
