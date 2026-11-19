@@ -1,0 +1,47 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/{version}/libjpeg-turbo-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "a80f9f1c735b57d3cdd66daed1ba6bb4"}
+        }
+    ],
+    "dl_size": 2.5,
+    "inst_size": 59.0,
+    "meta": {
+        "version": "3.2.0",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [
+                "yasm"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=RELEASE -D ENABLE_STATIC=FALSE -D CMAKE_INSTALL_DEFAULT_LIBDIR=lib -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_INSTALL_DOCDIR=/usr/share/doc/libjpeg-turbo-{version} ..",
+        "user: make -j{build_jobs}",
+        "user[test]: make test",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "cjpeg",
+        "djpeg",
+        "jpegtran",
+        "rdjpgcom",
+        "tjbench",
+        "wrjpgcom"
+    ],
+    "installed_libraries": [
+        "libjpeg.so",
+        "libturbojpeg.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/libjpeg-turbo-{version}"
+    ]
+}

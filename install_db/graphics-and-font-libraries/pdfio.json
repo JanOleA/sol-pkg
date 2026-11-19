@@ -1,0 +1,34 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/michaelrsweet/pdfio/releases/download/v{version}/pdfio-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "21d128da7e16b8035e5eab0676c7496d"}
+        }
+    ],
+    "dl_size": 6.5,
+    "inst_size": 14.0,
+    "meta": {
+        "version": "1.6.4",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "libpng"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static --enable-shared",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "root: mv -v /usr/share/doc/pdfio{,-{version}}"
+    ],
+    "installed_libraries": [
+        "libpdfio.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/pdfio-{version}"
+    ]
+}

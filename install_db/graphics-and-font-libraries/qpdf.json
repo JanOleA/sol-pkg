@@ -1,0 +1,51 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/qpdf/qpdf/releases/download/v{version}/qpdf-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "d3156920305cafe5b554dcf36cf3cfe7"}
+        }
+    ],
+    "dl_size": 19.0,
+    "inst_size": 381.0,
+    "meta": {
+        "version": "12.4.0",
+        "dependencies": {
+            "required": [
+                "libjpeg"
+            ],
+            "recommended": [],
+            "optional": [
+                "gs",
+                "gnutls",
+                "tiff",
+                "sphinx",
+                "sphinx_rtd_theme",
+                "texlive",
+                "tl-installer"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D BUILD_STATIC_LIBS=OFF -D CMAKE_INSTALL_DOCDIR=/usr/share/doc/qpdf-{version} ..",
+        "user: make -j{build_jobs}",
+        "user[test]: ctest",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "fix-qdf",
+        "qpdf",
+        "zlib-flate"
+    ],
+    "installed_libraries": [
+        "libqpdf.so"
+    ],
+    "installed_directories": [
+        "/usr/lib/cmake/qpdf",
+        "/usr/include/qpdf",
+        "/usr/share/doc/qpdf-{version}"
+    ]
+}

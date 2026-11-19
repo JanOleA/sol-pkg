@@ -1,0 +1,83 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.gnupg.org/ftp/gcrypt/gnupg/gnupg-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "39311d55044c9548b5eb8f53466a86b5"}
+        }
+    ],
+    "dl_size": 8.0,
+    "inst_size": 181.0,
+    "meta": {
+        "version": "2.5.21",
+        "dependencies": {
+            "required": [
+                "libassuan",
+                "libgcrypt",
+                "libksba",
+                "npth",
+                "openldap"
+            ],
+            "recommended": [
+                "gnutls",
+                "pinentry"
+            ],
+            "optional": [
+                "curl",
+                "fuse",
+                "imagemagick",
+                "libusb",
+                "texlive",
+                "fig2dev",
+                "gnu-adns"
+            ],
+            "runtime": [
+                "pinentry"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: ../configure --prefix=/usr --localstatedir=/var --sysconfdir=/etc --docdir=/usr/share/doc/gnupg-{version}",
+        "user: make -j{build_jobs}",
+        "user: makeinfo --html --no-split -I doc -o doc/gnupg_nochunks.html ../doc/gnupg.texi",
+        "user: makeinfo --plaintext       -I doc -o doc/gnupg.txt           ../doc/gnupg.texi",
+        "user: make -C doc html",
+        "user[optional,if:texlive]: make -C doc pdf",
+        "user[test]: make check",
+        "root: make install",
+        "root: install -v -m755 -d /usr/share/doc/gnupg-{version}/html",
+        "root: install -v -m644    doc/gnupg_nochunks.html /usr/share/doc/gnupg-{version}/html/gnupg.html",
+        "root: install -v -m644    ../doc/*.texi doc/gnupg.txt /usr/share/doc/gnupg-{version}",
+        "root: install -v -m644    doc/gnupg.html/* /usr/share/doc/gnupg-{version}/html",
+        "root[optional,if:texlive]: install -v -m644 doc/gnupg.pdf /usr/share/doc/gnupg-{version}"
+    ],
+    "installed_programs": [
+        "addgnupghome",
+        "applygnupgdefaults",
+        "dirmngr",
+        "dirmngr-client",
+        "g13",
+        "gpg-agent",
+        "gpg-card",
+        "gpg-connect-agent",
+        "gpg",
+        "gpgconf",
+        "gpgparsemail",
+        "gpgscm",
+        "gpgsm",
+        "gpgsplit",
+        "gpgtar",
+        "gpgv",
+        "gpg-wks-client",
+        "gpg-wks-server",
+        "kbxutil",
+        "watchgnupg"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/gnupg-{version}",
+        "/usr/share/gnupg"
+    ]
+}

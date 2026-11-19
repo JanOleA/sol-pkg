@@ -1,0 +1,45 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.gnupg.org/ftp/gcrypt/gpgme/gpgme-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "58448073da13a22e878adfb22a988d4d"}
+        }
+    ],
+    "dl_size": 1.4,
+    "inst_size": 29.0,
+    "meta": {
+        "version": "2.1.2",
+        "dependencies": {
+            "required": [
+                "libassuan"
+            ],
+            "recommended": [
+                "gnupg"
+            ],
+            "optional": [
+                "doxygen"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: ../configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "user[test,if:gnupg]: make -k check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "gnupg-key-manage",
+        "gpgme-json",
+        "gpgme-tool"
+    ],
+    "installed_libraries": [
+        "libgpgme.so"
+    ],
+    "installed_directories": [
+        "/usr/share/common-lisp/source/gpgme"
+    ]
+}

@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://archive.mesa3d.org/glu/glu-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "06a4fff9179a98ea32ef41b6d83f6b19"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 5.9,
+    "meta": {
+        "version": "9.0.3",
+        "dependencies": {
+            "required": [
+                "mesa"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=$XORG_PREFIX --buildtype=release -D gl_provider=gl --default-library=shared",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libGLU.so"
+    ]
+}

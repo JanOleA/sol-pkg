@@ -1,0 +1,91 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.openldap.org/software/download/OpenLDAP/openldap-release/openldap-{version}.tgz"
+            ],
+            "sums": {"md5sum": "fcb40191baba83c1f237d79f85835283"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/openldap-{version}-consolidated-1.patch"
+            ],
+            "sums": {"md5sum": "587586dc8241c2469fd88f8d8da15641"}
+        }
+    ],
+    "dl_size": 6.2,
+    "inst_size": 108.0,
+    "meta": {
+        "version": "2.7.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "cyrus-sasl"
+            ],
+            "optional": [
+                "gnutls",
+                "unixodbc",
+                "mariadb",
+                "postgresql",
+                "mysql",
+                "openslp",
+                "wiredtiger"
+            ]
+        }
+    },
+    "installation": [
+        "root: groupadd -g 83 ldap",
+        "root: useradd  -c \"OpenLDAP Daemon Owner\" -d /var/lib/openldap -u 83 -g ldap -s /bin/false ldap",
+        "user: patch -Np1 -i ../openldap-{version}-consolidated-1.patch",
+        "user: autoconf",
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --libexecdir=/usr/lib --disable-static --disable-debug --with-tls=openssl --with-cyrus-sasl --without-systemd --enable-dynamic --enable-crypt --enable-spasswd --enable-slapd --enable-modules --enable-rlookups --enable-backends=mod --disable-sql --disable-wt --enable-overlays=mod",
+        "user: make depend",
+        "user: make -j{build_jobs}",
+        "user[test,optional,may-fail]: make test",
+        "root: make install",
+        "root: sed -e \"s/\\.la/.so/\" -i /etc/openldap/slapd.{conf,ldif}{,.default}",
+        "root: install -v -dm700 -o ldap -g ldap /var/lib/openldap",
+        "root: install -v -dm700 -o ldap -g ldap /etc/openldap/slapd.d",
+        "root: chmod   -v    640     /etc/openldap/slapd.{conf,ldif}",
+        "root: chown   -v  root:ldap /etc/openldap/slapd.{conf,ldif}",
+        "root: install -v -dm755 /usr/share/doc/openldap-{version}",
+        "root: cp      -vfr      doc/{drafts,rfc,guide} /usr/share/doc/openldap-{version}"
+    ],
+    "installed_programs": [
+        "ldapadd",
+        "ldapcompare",
+        "ldapdelete",
+        "ldapexop",
+        "ldapmodify",
+        "ldapmodrdn",
+        "ldappasswd",
+        "ldapsearch",
+        "ldapurl",
+        "ldapvc",
+        "ldapwhoami",
+        "slapacl",
+        "slapadd",
+        "slapauth",
+        "slapcat",
+        "slapd",
+        "slapdn",
+        "slapindex",
+        "slapmodify",
+        "slappasswd",
+        "slapschema",
+        "slaptest"
+    ],
+    "installed_libraries": [
+        "liblber.so",
+        "libldap.so",
+        "several under /usr/lib/openldap"
+    ],
+    "installed_directories": [
+        "/etc/openldap",
+        "/{usr,var}/lib/openldap",
+        "/usr/share/doc/openldap-{version}"
+    ],
+    "notes": [
+        "Install the slapd systemd unit if you want to run the daemon at system startup. See the BLFS page for configuration."
+    ]
+}

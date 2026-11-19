@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://archive.mozilla.org/pub/nspr/releases/v{version}/src/nspr-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "0c3c871158cc9af694f1f7d2b799ffd8"}
+        }
+    ],
+    "dl_size": 1.0,
+    "inst_size": 11.0,
+    "meta": {
+        "version": "4.40",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: cd nspr",
+        "user: sed -i '/^RELEASE/s|^|#|' pr/src/misc/Makefile.in",
+        "user: sed -i 's|$(LIBRARY) ||'  config/rules.mk",
+        "user: ./configure --prefix=/usr --with-mozilla --with-pthreads $([ $(uname -m) = x86_64 ] && echo --enable-64bit)",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "nspr-config"
+    ],
+    "installed_libraries": [
+        "libnspr4.so",
+        "libplc4.so",
+        "libplds4.so"
+    ],
+    "installed_directories": [
+        "/usr/include/nspr"
+    ]
+}

@@ -1,0 +1,50 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.gnupg.org/ftp/gcrypt/libgcrypt/libgcrypt-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "4e98430cfc16d842a7231026c32418da"}
+        }
+    ],
+    "dl_size": 4.3,
+    "inst_size": 159.0,
+    "meta": {
+        "version": "1.12.2",
+        "dependencies": {
+            "required": [
+                "libgpg-error"
+            ],
+            "recommended": [],
+            "optional": [
+                "texlive"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "user: make -C doc html",
+        "user: makeinfo --html --no-split -o doc/gcrypt_nochunks.html doc/gcrypt.texi",
+        "user: makeinfo --plaintext       -o doc/gcrypt.txt           doc/gcrypt.texi",
+        "user[test]: make check",
+        "root: make install",
+        "root: install -v -dm755   /usr/share/doc/libgcrypt-{version}",
+        "root: install -v -m644    README doc/{README.apichanges,fips*,libgcrypt*} /usr/share/doc/libgcrypt-{version}",
+        "root: install -v -dm755   /usr/share/doc/libgcrypt-{version}/html",
+        "root: install -v -m644 doc/gcrypt.html/* /usr/share/doc/libgcrypt-{version}/html",
+        "root: install -v -m644 doc/gcrypt_nochunks.html /usr/share/doc/libgcrypt-{version}",
+        "root: install -v -m644 doc/gcrypt.{txt,texi} /usr/share/doc/libgcrypt-{version}"
+    ],
+    "installed_programs": [
+        "dumpsexp",
+        "hmac256",
+        "mpicalc"
+    ],
+    "installed_libraries": [
+        "libgcrypt.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/libgcrypt-{version}"
+    ]
+}

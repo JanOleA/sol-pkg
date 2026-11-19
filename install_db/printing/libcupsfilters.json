@@ -1,0 +1,48 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/OpenPrinting/libcupsfilters/releases/download/{version}/libcupsfilters-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "1e3144c242e7ddcee112d41c79266885"}
+        }
+    ],
+    "dl_size": 1.4,
+    "inst_size": 25.0,
+    "meta": {
+        "version": "2.1.1",
+        "dependencies": {
+            "required": [
+                "cups",
+                "glib2",
+                "gs",
+                "mupdf",
+                "lcms2",
+                "pdfio",
+                "poppler",
+                "qpdf"
+            ],
+            "recommended": [
+                "dejavu-fonts",
+                "libexif",
+                "libjpeg",
+                "libpng",
+                "tiff"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/libcupsfilters-{version}",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libcupsfilters.so"
+    ],
+    "installed_directories": [
+        "/usr/include/cupsfilters",
+        "/usr/share/cups/{banners,charsets,data}",
+        "/usr/share/doc/libcupsfilters-{version}"
+    ]
+}

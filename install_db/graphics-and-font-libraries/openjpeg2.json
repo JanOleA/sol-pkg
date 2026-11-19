@@ -1,0 +1,52 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/uclouvain/openjpeg/archive/v{version}/openjpeg-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "6160de075bb5191e482bc0f024b375e4"}
+        }
+    ],
+    "dl_size": 2.1,
+    "inst_size": 16.0,
+    "meta": {
+        "version": "2.5.4",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [],
+            "optional": [
+                "git",
+                "lcms2",
+                "libpng",
+                "tiff",
+                "doxygen"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir -v build",
+        "user: cd       build",
+        "user: cmake -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_PREFIX=/usr -D BUILD_STATIC_LIBS=OFF ..",
+        "user: make -j{build_jobs}",
+        "user[test,optional,if:git,may-fail]: git clone https://github.com/uclouvain/openjpeg-data.git --depth 1",
+        "user[test,optional,if:git,may-fail]: OPJ_DATA_ROOT=$PWD/openjpeg-data cmake -D BUILD_TESTING=ON ..",
+        "user[test,optional,if:git,may-fail]: make -j{build_jobs}",
+        "user[test,optional,if:git,may-fail]: make test",
+        "root: make install",
+        "root: cp -rv ../doc/man -T /usr/share/man"
+    ],
+    "installed_programs": [
+        "opj_compress",
+        "opj_decompress",
+        "opj_dump"
+    ],
+    "installed_libraries": [
+        "libopenjp2.so"
+    ],
+    "installed_directories": [
+        "/usr/include/openjpeg-2.5",
+        "/usr/lib/openjpeg-2.5"
+    ]
+}

@@ -1,0 +1,63 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.mupdf.com/downloads/archive/mupdf-{version}-source.tar.gz"
+            ],
+            "sums": {"md5sum": "d10eb7e1ef0f4a44f5c14a29b9d6f906"}
+        }
+    ],
+    "dl_size": 62.0,
+    "inst_size": 295.0,
+    "meta": {
+        "version": "1.26.12",
+        "dependencies": {
+            "required": [
+                "x7lib"
+            ],
+            "recommended": [
+                "brotli",
+                "freeglut",
+                "harfbuzz",
+                "libjpeg",
+                "openjpeg2",
+                "curl"
+            ],
+            "optional": [
+                "zxing-cpp",
+                "xdg-utils",
+                "jbig2dec",
+                "mujs"
+            ],
+            "runtime": [
+                "xdg-utils"
+            ]
+        }
+    },
+    "installation": [
+        "user: cat > user.make << EOF &&\nUSE_SYSTEM_BROTLI := yes\nUSE_SYSTEM_FREETYPE := yes\nUSE_SYSTEM_HARFBUZZ := yes\nUSE_SYSTEM_JBIG2DEC := no\nUSE_SYSTEM_JPEGXR := no # not used without HAVE_JPEGXR\nUSE_SYSTEM_LCMS2 := no # lcms2mt is strongly preferred\nUSE_SYSTEM_LIBJPEG := yes\nUSE_SYSTEM_MUJS := no # build needs source anyway\nUSE_SYSTEM_OPENJPEG := yes\nUSE_SYSTEM_ZLIB := yes\nUSE_SYSTEM_GLUT := yes\nUSE_SYSTEM_CURL := yes\nUSE_SYSTEM_GUMBO := no\nEOF\n\nexport XCFLAGS=-fPIC                      &&\nmake build=release shared=yes verbose=yes &&\nunset XCFLAGS",
+        "root: make prefix=/usr shared=yes docdir=/usr/share/doc/mupdf-{version} install",
+        "root: ln -sfv libmupdf.so.26.12 /usr/lib/libmupdf.so.26",
+        "root: ln -sfv libmupdf.so.26   /usr/lib/libmupdf.so",
+        "root: chmod 755 /usr/lib/libmupdf.so.26.12",
+        "root: ln -sfv mupdf-x11 /usr/bin/mupdf"
+    ],
+    "installed_programs": [
+        "mupdf",
+        "mupdf-gl",
+        "mupdf-x11",
+        "mupdf-x11-curl",
+        "muraster",
+        "mutool"
+    ],
+    "installed_libraries": [
+        "libmupdf.so"
+    ],
+    "installed_directories": [
+        "/usr/include/mupdf",
+        "/usr/share/doc/mupdf-{version}"
+    ],
+    "notes": [
+        "This package requires a graphical environment at runtime."
+    ]
+}

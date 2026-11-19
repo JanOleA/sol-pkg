@@ -1,0 +1,72 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/cyrusimap/cyrus-sasl/releases/download/cyrus-sasl-{version}/cyrus-sasl-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "6f228a692516f5318a64505b46966cfa"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/cyrus-sasl-{version}-gcc15_fixes-1.patch"
+            ],
+            "sums": {"md5sum": "da0738b361948fd1a0e54cbfb0feb807"}
+        }
+    ],
+    "dl_size": 3.9,
+    "inst_size": 28.0,
+    "meta": {
+        "version": "2.1.28",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "lmdb"
+            ],
+            "optional": [
+                "linux-pam",
+                "mitkrb",
+                "mariadb",
+                "mysql",
+                "openldap",
+                "postgresql",
+                "sphinx",
+                "berkeley-db",
+                "krb4",
+                "dmalloc",
+                "pod-pom-view-restructured"
+            ]
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../cyrus-sasl-{version}-gcc15_fixes-1.patch",
+        "user: autoreconf -fiv",
+        "user: sed '/saslint/a #include <time.h>'       -i lib/saslutil.c",
+        "user: sed '/plugin_common/a #include <time.h>' -i plugins/cram.c",
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --enable-auth-sasldb --with-dblib=lmdb --with-dbpath=/var/lib/sasl/sasldb2 --with-sphinx-build=no --with-saslauthd=/var/run/saslauthd",
+        "user: make -j1",
+        "root: make install",
+        "root: install -v -dm755                          /usr/share/doc/cyrus-sasl-{version}/html",
+        "root: install -v -m644  saslauthd/LDAP_SASLAUTHD /usr/share/doc/cyrus-sasl-{version}",
+        "root: install -v -m644  doc/legacy/*.html        /usr/share/doc/cyrus-sasl-{version}/html",
+        "root: install -v -dm700 /var/lib/sasl"
+    ],
+    "installed_programs": [
+        "pluginviewer",
+        "saslauthd",
+        "sasldblistusers2",
+        "saslpasswd2",
+        "testsaslauthd"
+    ],
+    "installed_libraries": [
+        "libsasl2.so"
+    ],
+    "installed_directories": [
+        "/usr/include/sasl",
+        "/usr/lib/sasl2",
+        "/usr/share/doc/cyrus-sasl-{version}",
+        "/var/lib/sasl"
+    ],
+    "notes": [
+        "Install the saslauthd systemd unit if you want to run the daemon at system startup."
+    ]
+}

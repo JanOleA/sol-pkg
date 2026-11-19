@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/libexif/libexif/releases/download/v{version}/libexif-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "d659a750d1be6330105de54eb3bf627a"}
+        }
+    ],
+    "dl_size": 2.0,
+    "inst_size": 24.0,
+    "meta": {
+        "version": "0.6.26",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "doxygen",
+                "graphviz"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static --with-doc-dir=/usr/share/doc/libexif-{version}",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libexif.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libexif",
+        "/usr/share/doc/libexif-{version}"
+    ]
+}

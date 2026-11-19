@@ -1,0 +1,28 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/which/which-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "60140cb2637634e4f4e68c2e98c6a07b"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 1.3,
+    "meta": {
+        "version": "2.25",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "which"
+    ]
+}

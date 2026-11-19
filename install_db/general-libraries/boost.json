@@ -1,0 +1,83 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/boostorg/boost/releases/download/boost-{version}/boost-{version}-b2-nodocs.tar.xz"
+            ],
+            "sums": {"md5sum": "01f7ba6534c21e1b49dc9f69524bf5e4"}
+        }
+    ],
+    "dl_size": 51.0,
+    "inst_size": 959.0,
+    "meta": {
+        "version": "1.92.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "which"
+            ],
+            "optional": [
+                "icu",
+                "numpy",
+                "open-mpi"
+            ]
+        }
+    },
+    "installation": [
+        "user: case $(uname -m) in\n   i?86)\n      sed -e \"s/defined(__MINGW32__)/& || defined(__i386__)/\" \\\n          -i ./libs/stacktrace/src/exception_headers.h ;;\nesac",
+        "user: ./bootstrap.sh --prefix=/usr --with-python=python3",
+        "user: ./b2 stage -j$(nproc) threading=multi link=shared",
+        "user[test,may-fail]: pushd tools/build/test; python3 test_all.py; popd",
+        "root: ./b2 install threading=multi link=shared"
+    ],
+    "installed_libraries": [
+        "libboost_atomic.so",
+        "libboost_charconv.so",
+        "libboost_chrono.so",
+        "libboost_container.so",
+        "libboost_context.so",
+        "libboost_contract.so",
+        "libboost_coroutine.so",
+        "libboost_date_time.so",
+        "libboost_exception.a",
+        "libboost_fiber.so",
+        "libboost_filesystem.so",
+        "libboost_graph.so",
+        "libboost_iostreams.so",
+        "libboost_json.so",
+        "libboost_locale.so",
+        "libboost_log_setup.so",
+        "libboost_log.so",
+        "libboost_math_c99.so",
+        "libboost_math_c99f.so",
+        "libboost_math_c99l.so",
+        "libboost_math_tr1.so",
+        "libboost_math_tr1f.so",
+        "libboost_math_tr1l.so",
+        "libboost_nowide.so",
+        "libboost_numpy314.so",
+        "libboost_prg_exec_monitor.so",
+        "libboost_process.so",
+        "libboost_program_options.so",
+        "libboost_python314.so",
+        "libboost_random.so",
+        "libboost_regex.so",
+        "libboost_serialization.so",
+        "libboost_stacktrace_addr2line.so",
+        "libboost_stacktrace_basic.so",
+        "libboost_stacktrace_from_exception.so",
+        "libboost_stacktrace_noop.so",
+        "libboost_test_exec_monitor.a",
+        "libboost_thread.so",
+        "libboost_timer.so",
+        "libboost_type_erasure.so",
+        "libboost_unit_test_framework.so",
+        "libboost_url.so",
+        "libboost_wave.so",
+        "libboost_wserialization.so"
+    ],
+    "installed_directories": [
+        "/usr/include/boost",
+        "/usr/share/boost_predef"
+    ]
+}

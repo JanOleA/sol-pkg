@@ -1,0 +1,35 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://git.openldap.org/openldap/openldap/-/archive/LMDB_{version}/openldap-LMDB_{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "f060b9e036cd5d998b7b3ca1498d7715"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 8.7,
+    "meta": {
+        "version": "1.0.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: cd libraries/liblmdb",
+        "user: make -j{build_jobs}",
+        "user: sed -i 's| liblmdb.a||' Makefile",
+        "root: make prefix=/usr install"
+    ],
+    "installed_programs": [
+        "mdb_copy",
+        "mdb_dump",
+        "mdb_load",
+        "mdb_stat"
+    ],
+    "installed_libraries": [
+        "liblmdb.so"
+    ]
+}

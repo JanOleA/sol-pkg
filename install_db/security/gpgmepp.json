@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.gnupg.org/ftp/gcrypt/gpgmepp/gpgmepp-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "f3252524ba34c6a42455f30e226de1f5"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 12.0,
+    "meta": {
+        "version": "2.1.0",
+        "dependencies": {
+            "required": [
+                "gpgme"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libgpgmepp.so"
+    ],
+    "installed_directories": [
+        "/usr/lib/cmake/Gpgmepp",
+        "/usr/include/gpgme++"
+    ]
+}

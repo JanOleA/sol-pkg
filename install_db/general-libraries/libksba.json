@@ -1,0 +1,33 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.gnupg.org/ftp/gcrypt/libksba/libksba-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "182951961170c12f6569454717a1383a"}
+        }
+    ],
+    "dl_size": 0.7,
+    "inst_size": 12.0,
+    "meta": {
+        "version": "1.8.0",
+        "dependencies": {
+            "required": [
+                "libgpg-error"
+            ],
+            "recommended": [],
+            "optional": [
+                "valgrind"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libksba.so"
+    ]
+}

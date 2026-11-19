@@ -1,0 +1,40 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.tortall.net/projects/yasm/releases/yasm-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "fc9e586751ff789b34b1f21d572d96af"}
+        }
+    ],
+    "dl_size": 1.5,
+    "inst_size": 27.0,
+    "meta": {
+        "version": "1.3.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "cython",
+                "python2"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -e 's/def __cplusplus/ defined(__cplusplus) || __STDC_VERSION__ >= 202311L/' -i libyasm/bitvect.h",
+        "user: sed -i 's#) ytasm.*#)#' Makefile.in",
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "user[test]: make -j1 check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "yasm"
+    ],
+    "installed_libraries": [
+        "libyasm.a"
+    ],
+    "installed_directories": [
+        "/usr/include/libyasm"
+    ]
+}

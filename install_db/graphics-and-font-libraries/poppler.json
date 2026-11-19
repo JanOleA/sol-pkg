@@ -1,0 +1,87 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://poppler.freedesktop.org/poppler-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "0c7953c55c449f20d97adbe355bcf49d"}
+        },
+        {
+            "urls": [
+                "https://poppler.freedesktop.org/poppler-data-0.4.12.tar.gz"
+            ],
+            "sums": {"md5sum": "67ee4a40aa830b1f6e2560ce5f6471ba"}
+        }
+    ],
+    "dl_size": 2.0,
+    "inst_size": 1228.8,
+    "meta": {
+        "version": "26.08.0",
+        "dependencies": {
+            "required": [
+                "cmake",
+                "fontconfig",
+                "glib2"
+            ],
+            "recommended": [
+                "boost",
+                "cairo",
+                "gpgmepp",
+                "lcms2",
+                "libjpeg",
+                "libpng",
+                "tiff",
+                "nss",
+                "openjpeg2",
+                "qt6"
+            ],
+            "optional": [
+                "curl",
+                "gdk-pixbuf",
+                "git",
+                "gtk-doc",
+                "gtk3"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_PREFIX=/usr -D TESTDATADIR=$PWD/testfiles -D ENABLE_QT5=OFF -D ENABLE_UNSTABLE_API_ABI_HEADERS=ON -G Ninja ..",
+        "user: ninja",
+        "user[test,if:git]: git clone --depth 1 https://gitlab.freedesktop.org/poppler/test.git testfiles",
+        "user[test,if:git]: LC_ALL=en_US.UTF-8 ninja test",
+        "root: ninja install",
+        "root[optional]: install -v -m755 -d           /usr/share/doc/poppler-{version}",
+        "root[optional]: cp -vr ../glib/reference/html /usr/share/doc/poppler-{version}",
+        "user: tar -xf ../../poppler-data-0.4.12.tar.gz",
+        "user: cd poppler-data-0.4.12",
+        "root: make prefix=/usr install"
+    ],
+    "installed_programs": [
+        "pdfattach",
+        "pdfdetach",
+        "pdffonts",
+        "pdfimages",
+        "pdfinfo",
+        "pdfseparate",
+        "pdfsig",
+        "pdftocairo",
+        "pdftohtml",
+        "pdftoppm",
+        "pdftops",
+        "pdftotext",
+        "pdfunite"
+    ],
+    "installed_libraries": [
+        "libpoppler.so",
+        "libpoppler-cpp.so",
+        "libpoppler-glib.so",
+        "libpoppler-qt6.so"
+    ],
+    "installed_directories": [
+        "/usr/include/poppler",
+        "/usr/share/poppler",
+        "/usr/share/doc/poppler-{version}"
+    ]
+}

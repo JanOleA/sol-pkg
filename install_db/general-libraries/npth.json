@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.gnupg.org/ftp/gcrypt/npth/npth-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "cb4fc0402be5ba67544e499cb2c1a74d"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 2.9,
+    "meta": {
+        "version": "1.8",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "npth-config"
+    ],
+    "installed_libraries": [
+        "libnpth.so"
+    ]
+}

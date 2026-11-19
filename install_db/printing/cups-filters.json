@@ -1,0 +1,51 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/OpenPrinting/cups-filters/releases/download/{version}/cups-filters-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "b40d0f135af414666e1c3917983a1bb3"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/cups-filters-{version}-security_fix-1.patch"
+            ],
+            "sums": {"md5sum": "fcf57b9d57531347d7b5f35c92348ab2"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 9.0,
+    "meta": {
+        "version": "2.0.1",
+        "dependencies": {
+            "required": [
+                "libcupsfilters",
+                "libppd"
+            ],
+            "recommended": [],
+            "optional": [
+                "cups-browsed"
+            ],
+            "runtime": [
+                "cups-browsed"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -i '/proc_func)()/s/()/(FILE*, FILE*, void*)/' filter/foomatic-rip/process.h",
+        "user: patch -Np1 -i ../cups-filters-{version}-security_fix-1.patch",
+        "user: ./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/cups-filters-{version}",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "driverless",
+        "driverless-fax",
+        "foomatic-rip"
+    ],
+    "installed_directories": [
+        "/usr/lib/cups/{backend,driver,filter}",
+        "/usr/share/doc/cups-filters-{version}",
+        "/usr/share/ppd/cupsfilters"
+    ]
+}

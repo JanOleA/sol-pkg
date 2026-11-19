@@ -1,0 +1,67 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.osgeo.org/libtiff/tiff-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "a2a65ea450b8f469c667128848ffebfc"}
+        }
+    ],
+    "dl_size": 3.9,
+    "inst_size": 56.0,
+    "meta": {
+        "version": "4.7.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "cmake"
+            ],
+            "optional": [
+                "freeglut",
+                "libjpeg",
+                "sphinx",
+                "libwebp",
+                "jbig-kit",
+                "lerc"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir -p tiff-build",
+        "user: cd       tiff-build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -W no-author -G Ninja ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install",
+        "root: mv -v /usr/share/doc/tiff{,-{version}}"
+    ],
+    "installed_programs": [
+        "fax2ps",
+        "fax2tiff",
+        "pal2rgb",
+        "ppm2tiff",
+        "raw2tiff",
+        "tiff2bw",
+        "tiff2pdf",
+        "tiff2ps",
+        "tiff2rgba",
+        "tiffcmp",
+        "tiffcp",
+        "tiffcrop",
+        "tiffdither",
+        "tiffdump",
+        "tiffgt",
+        "tiffinfo",
+        "tiffmedian",
+        "tiffset",
+        "tiffsplit"
+    ],
+    "installed_libraries": [
+        "libtiff.so",
+        "libtiffxx.so"
+    ],
+    "installed_directories": [
+        "/usr/lib/cmake/tiff",
+        "/usr/share/doc/tiff-{version}"
+    ]
+}

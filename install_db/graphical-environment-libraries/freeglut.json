@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://downloads.sourceforge.net/freeglut/freeglut-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "ca8361b5b6a64b07795b41bd24f6a23e"}
+        }
+    ],
+    "dl_size": 0.5,
+    "inst_size": 6.5,
+    "meta": {
+        "version": "3.8.0",
+        "dependencies": {
+            "required": [
+                "cmake",
+                "mesa"
+            ],
+            "recommended": [
+                "glu"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D FREEGLUT_BUILD_DEMOS=OFF -D FREEGLUT_BUILD_STATIC_LIBS=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libglut.so"
+    ],
+    "installed_directories": [
+        "/usr/lib/cmake/FreeGLUT"
+    ]
+}

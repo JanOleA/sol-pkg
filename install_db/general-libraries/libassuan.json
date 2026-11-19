@@ -1,0 +1,45 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.gnupg.org/ftp/gcrypt/libassuan/libassuan-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "c6f1bf4bd2aaa79cd1635dcc070ba51a"}
+        }
+    ],
+    "dl_size": 0.6,
+    "inst_size": 6.5,
+    "meta": {
+        "version": "3.0.2",
+        "dependencies": {
+            "required": [
+                "libgpg-error"
+            ],
+            "recommended": [],
+            "optional": [
+                "texlive"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "user: make -C doc html",
+        "user: makeinfo --html --no-split -o doc/assuan_nochunks.html doc/assuan.texi",
+        "user: makeinfo --plaintext       -o doc/assuan.txt           doc/assuan.texi",
+        "user[optional,if:texlive]: make -C doc pdf ps",
+        "user[test]: make check",
+        "root: make install",
+        "root: install -v -dm755   /usr/share/doc/libassuan-{version}/html",
+        "root: install -v -m644 doc/assuan.html/* /usr/share/doc/libassuan-{version}/html",
+        "root: install -v -m644 doc/assuan_nochunks.html /usr/share/doc/libassuan-{version}",
+        "root: install -v -m644 doc/assuan.{txt,texi} /usr/share/doc/libassuan-{version}",
+        "root[optional,if:texlive]: install -v -m644  doc/assuan.{pdf,ps,dvi} /usr/share/doc/libassuan-{version}"
+    ],
+    "installed_libraries": [
+        "libassuan.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/libassuan-{version}"
+    ]
+}
