@@ -1,0 +1,37 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/stow/stow-{version}.tar.bz2",
+                "https://ftp.gnu.org/gnu/stow/stow-{version}.tar.bz2"
+            ],
+            "sums": {"sha256sum": "0d85a8513677e7923697bce42cdbb33d2b57af915abde1d0671e7ae80b2ef0b4"}
+        }
+    ],
+    "dl_size": 0.6,
+    "inst_size": 4.0,
+    "meta": {
+        "version": "2.4.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": ["perl-test-output"]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --docdir=/usr/share/doc/stow-{version}",
+        "user: make -j{build_jobs}",
+        "user[test,if:perl-test-output]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "chkstow",
+        "stow"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/stow-{version}"
+    ],
+    "notes": [
+        "The manual: 'info stow', or /usr/share/doc/stow-{version}/manual-single.html."
+    ]
+}

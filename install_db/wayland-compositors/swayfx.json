@@ -1,0 +1,58 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/wlrfx/swayfx/archive/{version}/swayfx-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "09988ced3a6daba21a547f7170048f47"}
+        }
+    ],
+    "dl_size": 17,
+    "inst_size": 20,
+    "meta": {
+        "version": "0.6.1",
+        "dependencies": {
+            "required": [
+                "wlroots",
+                "scenefx",
+                "wayland",
+                "wayland-protocols",
+                "libxkbcommon",
+                "json-c",
+                "pango",
+                "cairo",
+                "pixman",
+                "libevdev",
+                "libinput",
+                "libdrm"
+            ],
+            "recommended": [
+            ],
+            "optional": [
+                "gdk-pixbuf",
+                "scdoc",
+                "swaybg"
+            ],
+            "runtime": [
+                "swaybg"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release --wrap-mode=nofallback",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "sway",
+        "swaybar",
+        "swaymsg",
+        "swaynag"
+    ],
+    "installed_directories": [
+        "/etc/sway",
+        "/usr/share/backgrounds/sway"
+    ]
+}
