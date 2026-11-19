@@ -2,7 +2,8 @@
     "download": [
         {
             "urls": [
-                "https://www.linuxtv.org/downloads/v4l-utils/v4l-utils-{version}.tar.xz"
+                "https://www.linuxtv.org/downloads/v4l-utils/v4l-utils-{version}.tar.xz",
+                "https://ftp.osuosl.org/pub/blfs/conglomeration/v4l-utils/v4l-utils-{version}.tar.xz"
             ],
             "sums": {"md5sum": "c484b0320a757bd08a785cad7b32147a"}
         }

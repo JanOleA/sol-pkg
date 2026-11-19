@@ -255,6 +255,18 @@ def _fetch(url: str, dest: Path, ctx: ssl.SSLContext) -> None:
             raise OSError(f"connection closed after {done} of {total} bytes")
 
 
+def _html_hint(path: Path) -> str:
+    """A web page where the file should be: a bot check (linuxtv.org) or an error page served with 200 OK."""
+    try:
+        with path.open("rb") as f:
+            head = f.read(512).lstrip().lower()
+    except OSError:
+        return ""
+    if head.startswith((b"<!doctype html", b"<html")):
+        return " (the server sent a web page instead of the file, e.g. a bot check)"
+    return ""
+
+
 def download(item: dict, insecure_tls: bool) -> Path:
     """Fetch item into SOURCES_DIR, trying each mirror until one gives a file with the right checksum."""
     path = source_path(item)
@@ -271,7 +283,7 @@ def download(item: dict, insecure_tls: bool) -> Path:
                 _fetch(url, tmp, ctx)
                 verify_checksum(tmp, item["sums"], label=path.name)
             except ChecksumError as e:
-                print(f"    {e}; trying the next mirror", file=sys.stderr)
+                print(f"    {e}{_html_hint(tmp)}; trying the next mirror", file=sys.stderr)
                 continue
             except (urllib.error.URLError, OSError, ValueError) as e:
                 reason = getattr(e, "reason", e)
