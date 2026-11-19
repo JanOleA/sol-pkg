@@ -96,7 +96,7 @@
         "/usr/lib/gtk-4.0",
         "/usr/share/gtk-4.0"
     ],
-    "_review": [
-        "the book has a kernel configuration section; check your kernel and add a note: 'Kernel Configuration Some GTK-4 features need the following options in the kernel configuration. It's also needed by the test suite. Device Drivers ---> DMABUF options ---> [*] userspace dmabuf misc driver [UDMABUF]'"
+    "notes": [
+        "Kernel: Device Drivers ---> DMABUF options ---> [*] userspace dmabuf misc driver [CONFIG_UDMABUF] is needed by some GTK 4 features and by the test suite. GTK 4 builds and runs without it. Check with: grep -E 'CONFIG_UDMABUF=' /boot/config-$(uname -r)"
     ]
 }

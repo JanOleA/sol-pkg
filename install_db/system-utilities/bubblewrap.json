@@ -35,7 +35,8 @@
     "installed_programs": [
         "bwrap"
     ],
-    "_review": [
-        "the book has a kernel configuration section; check your kernel and add a note: 'Kernel Configuration When this package began, upstream expected it could be installed suid-root. That was a long time ago, suid-root is generally considered a bad idea. As well as the default namespaces, this package requires the optional User namespace to be enabled. If that has not yet been enable'"
+    "notes": [
+        "Kernel: bwrap needs user namespaces: General setup ---> Namespaces support ---> [*] User namespace [CONFIG_USER_NS]. Without it bwrap fails at runtime, and so does everything that sandboxes through it (e.g. glycin, which gdk-pixbuf uses to load images). Check with: grep -E 'CONFIG_USER_NS=' /boot/config-$(uname -r)",
+        "bwrap is installed without the setuid bit, as the book advises; it relies on unprivileged user namespaces instead."
     ]
 }

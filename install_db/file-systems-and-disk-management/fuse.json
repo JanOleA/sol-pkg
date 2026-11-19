@@ -54,7 +54,7 @@
         "/usr/include/fuse3",
         "/usr/share/doc/fuse-{version}"
     ],
-    "_review": [
-        "the book has a kernel configuration section; check your kernel and add a note: 'Kernel Configuration Enable the following options in the kernel configuration and recompile the kernel if necessary: File systems ---> <*/M> FUSE (Filesystem in Userspace) support [FUSE_FS] Character devices in userspace should be enabled too for running the tests: File systems ---> <*/M> FUSE (File'"
+    "notes": [
+        "Kernel: File systems ---> <*/M> FUSE (Filesystem in Userspace) support [CONFIG_FUSE_FS] is needed to mount FUSE file systems. For the tests also <*/M> Character device in Userspace support [CONFIG_CUSE]; without it, test_cuse fails. Check with: grep -E 'CONFIG_(FUSE_FS|CUSE)=' /boot/config-$(uname -r)"
     ]
 }
