@@ -1,0 +1,48 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/fukuchi/libqrencode/archive/v{version}/libqrencode-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "486f879d1638d3fb58a4a5d45a88c600"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 6.6,
+    "sbu": 0.1,
+    "sbu_tests": 0.1,
+    "meta": {
+        "version": "4.1.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "libpng"
+            ],
+            "optional": [
+                "doxygen",
+                "sdl2"
+            ]
+        }
+    },
+    "installation": [
+        "user: sh autogen.sh",
+        "user: OPTS=\"\"",
+        "user[test,if:sdl2]: OPTS=\"$OPTS --with-tests\"",
+        "user: ./configure --prefix=/usr $OPTS",
+        "user: make -j{build_jobs}",
+        "user[optional,if:doxygen]: doxygen",
+        "root: make install",
+        "root[optional,if:doxygen]: install -vdm 755 /usr/share/doc/libqrencode-{version}",
+        "root[optional,if:doxygen]: mv html/*        /usr/share/doc/libqrencode-{version}",
+        "user[test,if:sdl2]: make check"
+    ],
+    "installed_programs": [
+        "qrencode"
+    ],
+    "installed_libraries": [
+        "libqrencode.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/libqrencode-{version}"
+    ]
+}

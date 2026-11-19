@@ -1,0 +1,53 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gnome-keyring/50/gnome-keyring-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "406fb764c664de580a091527af059750"}
+        }
+    ],
+    "dl_size": 0.7,
+    "inst_size": 38.0,
+    "sbu": 0.1,
+    "sbu_tests": 0.2,
+    "meta": {
+        "version": "50.0",
+        "dependencies": {
+            "required": [
+                "dbus",
+                "gcr"
+            ],
+            "recommended": [
+                "linux-pam",
+                "libxslt",
+                "openssh"
+            ],
+            "optional": [
+                "libcap-ng"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -i 's:\"/desktop:\"/org:' schema/*.xml",
+        "user: mkdir build-gkr",
+        "user: cd    build-gkr",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "gnome-keyring",
+        "gnome-keyring-3",
+        "gnome-keyring-daemon"
+    ],
+    "installed_libraries": [
+        "gnome-keyring-pkcs11.so",
+        "pam_gnome_keyring.so"
+    ],
+    "installed_directories": [
+        "/usr/lib/gnome-keyring",
+        "/usr/share/xdg-desktop-portal"
+    ]
+}

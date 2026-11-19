@@ -1,0 +1,34 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.cpan.org/authors/id/O/OA/OALDERS/URI-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "77df061af47e25e3c53d18bd2d562ad8"}
+        }
+    ],
+    "dl_size": 0,
+    "inst_size": 0,
+    "meta": {
+        "version": "5.35",
+        "dependencies": {
+            "required": [
+                "perl-mime-base32"
+            ],
+            "recommended": [
+                "perl-test-fatal",
+                "perl-test-needs",
+                "perl-test-warnings"
+            ],
+            "optional": [
+                "perl-business-isbn"
+            ]
+        }
+    },
+    "installation": [
+        "user: perl Makefile.PL",
+        "user: make -j{build_jobs}",
+        "user: make test",
+        "root: make install"
+    ]
+}

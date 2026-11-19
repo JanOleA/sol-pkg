@@ -1,0 +1,34 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/frameworks/6.29/oxygen-icons-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "cd2fc88992a0da5b7b9bd16288e2f36f"}
+        }
+    ],
+    "dl_size": 253.0,
+    "inst_size": 486.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "6.29.0",
+        "dependencies": {
+            "required": [
+                "extra-cmake-modules",
+                "qt6"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: sed -i '/( oxygen/ s/)/scalable )/' CMakeLists.txt",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -W no-author ..",
+        "root: make install"
+    ],
+    "installed_directories": [
+        "/usr/share/icons/oxygen"
+    ]
+}

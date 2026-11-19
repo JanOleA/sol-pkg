@@ -1,0 +1,33 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/blfs/downloads/13.1-systemd/blfs-systemd-units-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "5e36b19bcc9a817051a88c4167b51030"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 0.4,
+    "sbu": 0,
+    "meta": {
+        "version": "20251204",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: rm -rf /usr/src/blfs-systemd-units",
+        "root: install -v -dm755 /usr/src/blfs-systemd-units",
+        "root: cp -R . /usr/src/blfs-systemd-units"
+    ],
+    "installed_directories": [
+        "/usr/src/blfs-systemd-units"
+    ],
+    "notes": [
+        "Keeps the unit tree in /usr/src/blfs-systemd-units (no version in the path), as the book says to keep the source directory around. Packages that need a unit list this package as required and run e.g. 'root: make -C /usr/src/blfs-systemd-units install-gpm', which installs the unit and enables it.",
+        "Read a unit before installing it, as the book advises: they are in /usr/src/blfs-systemd-units/blfs/units/."
+    ]
+}

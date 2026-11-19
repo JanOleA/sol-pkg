@@ -1,0 +1,42 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://dbus.freedesktop.org/releases/dbus/dbus-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "97832e6f0a260936d28536e5349c22e5"}
+        }
+    ],
+    "dl_size": 1.1,
+    "inst_size": 25.0,
+    "sbu": 0.3,
+    "sbu_tests": 0.4,
+    "meta": {
+        "version": "1.16.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "x7lib"
+            ],
+            "optional": [
+                "dbus-python",
+                "pygobject3",
+                "valgrind",
+                "doxygen",
+                "xmlto",
+                "ducktype",
+                "yelp-tools"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release --wrap-mode=nofallback ..",
+        "user: ninja",
+        "root: ninja install",
+        "root: if [ -e /usr/share/doc/dbus ]; then\n  rm -rf /usr/share/doc/dbus-{version}    &&\n  mv -v  /usr/share/doc/dbus{,-{version}}\nfi",
+        "user[test,may-fail]: ninja test",
+        "root: {config-file:etc/dbus-1/session-local.conf}"
+    ]
+}

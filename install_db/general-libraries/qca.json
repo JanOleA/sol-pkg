@@ -1,0 +1,71 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/qca/{version}/qca-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "c3ed3262c83c43bdeb610836769b1534"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/qca-{version}-openssl4_fixes-1.patch"
+            ],
+            "sums": {"md5sum": "10f5599336176ef6c095d76d0dd552f2"}
+        }
+    ],
+    "dl_size": 0.7,
+    "inst_size": 56.0,
+    "sbu": 0.7,
+    "meta": {
+        "version": "2.3.10",
+        "dependencies": {
+            "required": [
+                "make-ca",
+                "cmake",
+                "qt6",
+                "which"
+            ],
+            "recommended": [],
+            "optional": [
+                "cyrus-sasl",
+                "gnupg",
+                "libgcrypt",
+                "libgpg-error",
+                "nss",
+                "nspr",
+                "p11-kit",
+                "doxygen",
+                "botan"
+            ]
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../qca-{version}-openssl4_fixes-1.patch",
+        "user: sed -i 's@cert.pem@certs/ca-bundle.crt@' CMakeLists.txt",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$QT6DIR -D CMAKE_BUILD_TYPE=Release -D QT6=ON -D QCA_INSTALL_IN_QT_PREFIX=ON -D QCA_MAN_INSTALL_DIR:PATH=/usr/share/man ..",
+        "user: make -j{build_jobs}",
+        "user[test]: make test",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "mozcerts-qt6",
+        "qcatool-qt6"
+    ],
+    "installed_libraries": [
+        "libqca-qt6.so",
+        "libqca-cyrus-sasl.so",
+        "libqca-gcrypt.so",
+        "libqca-gnupg.so",
+        "libqca-logger.so",
+        "libqca-nss.so",
+        "libqca-ossl.so",
+        "libqca-softstore.so"
+    ],
+    "installed_directories": [
+        "$QT6DIR/include/Qca-qt6",
+        "$QT6DIR/lib/cmake/Qca-qt6",
+        "$QT6DIR/lib/qca-qt6"
+    ]
+}

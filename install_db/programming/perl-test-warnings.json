@@ -1,0 +1,26 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://cpan.metacpan.org/authors/id/E/ET/ETHER/Test-Warnings-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "53f8c543cf362f49f822bdfe31797712"}
+        }
+    ],
+    "dl_size": 0,
+    "inst_size": 0,
+    "meta": {
+        "version": "0.038",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: perl Makefile.PL",
+        "user: make -j{build_jobs}",
+        "user: make test",
+        "root: make install"
+    ]
+}

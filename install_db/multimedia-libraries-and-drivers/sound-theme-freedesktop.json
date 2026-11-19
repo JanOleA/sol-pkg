@@ -1,0 +1,31 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://people.freedesktop.org/~mccann/dist/sound-theme-freedesktop-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "d7387912cfd275282d1ec94483cb2f62"}
+        }
+    ],
+    "dl_size": 0.5,
+    "inst_size": 2.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.8",
+        "dependencies": {
+            "required": [
+                "intltool"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_directories": [
+        "/usr/share/sounds/freedesktop"
+    ]
+}

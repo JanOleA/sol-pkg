@@ -1,0 +1,26 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://cpan.metacpan.org/authors/id/H/HA/HAARG/Test-Needs-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "2b3d10946001561297624e7668f09c26"}
+        }
+    ],
+    "dl_size": 0,
+    "inst_size": 0,
+    "meta": {
+        "version": "0.002010",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: perl Makefile.PL",
+        "user: make -j{build_jobs}",
+        "user: make test",
+        "root: make install"
+    ]
+}

@@ -1,0 +1,60 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gcr/3.41/gcr-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "40a754ba44d5e95e4d07656d6302900c"}
+        }
+    ],
+    "dl_size": 1.0,
+    "inst_size": 33.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "3.41.2",
+        "dependencies": {
+            "required": [
+                "glib2",
+                "libgcrypt",
+                "p11-kit"
+            ],
+            "recommended": [
+                "gnupg",
+                "gtk3",
+                "libsecret",
+                "libxslt",
+                "vala"
+            ],
+            "optional": [
+                "gi-docgen",
+                "valgrind"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed '/ssh.add/d; /ssh.agent/d' -i meson.build",
+        "user: sed -i 's:\"/desktop:\"/org:' schema/*.xml",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D gtk_doc=false -D ssh_agent=false ..",
+        "user: ninja",
+        "user[optional,if:gi-docgen]: sed -e \"/install_dir/s@,\\$@ / 'gcr-{version}'&@\" -i ../docs/*/meson.build",
+        "user[optional,if:gi-docgen]: meson configure -D gtk_doc=true",
+        "user[optional,if:gi-docgen]: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "gcr-viewer"
+    ],
+    "installed_libraries": [
+        "libgck-1.so",
+        "libgcr-base-3.so",
+        "libgcr-ui-3.so"
+    ],
+    "installed_directories": [
+        "/usr/include/gck-1",
+        "/usr/include/gcr-3",
+        "/usr/share/gtk-doc/html/{gcr,gck}"
+    ]
+}

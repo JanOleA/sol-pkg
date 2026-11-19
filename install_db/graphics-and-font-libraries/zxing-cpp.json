@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/zxing-cpp/zxing-cpp/releases/download/v{version}/zxing-cpp-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "40092c87b4a87b2f46a54d1371866966"}
+        }
+    ],
+    "dl_size": 1.6,
+    "inst_size": 109.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "3.1.1",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [],
+            "optional": [
+                "googletest"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D ZXING_C_API=OFF -D ZXING_EXAMPLES=OFF -D ZXING_WRITERS=BOTH -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libZXing.so"
+    ],
+    "installed_directories": [
+        "/usr/include/ZXing",
+        "/usr/lib/cmake/ZXing"
+    ]
+}

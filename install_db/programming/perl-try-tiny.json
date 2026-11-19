@@ -1,0 +1,28 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://cpan.metacpan.org/authors/id/E/ET/ETHER/Try-Tiny-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "964424fcada4654bede745a7a2fb870b"}
+        }
+    ],
+    "dl_size": 0,
+    "inst_size": 0,
+    "meta": {
+        "version": "0.32",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "perl-capture-tiny"
+            ]
+        }
+    },
+    "installation": [
+        "user: perl Makefile.PL",
+        "user: make -j{build_jobs}",
+        "user: make test",
+        "root: make install"
+    ]
+}
