@@ -502,14 +502,24 @@ def validate_item(name: str, path: Path, known_packages: set[str],
 
 
 def find_required_cycles(packages: dict[str, dict]) -> list[list[str]]:
-    """Cycles through 'required' dependencies between packages in the database."""
+    """Cycles through 'required' dependencies between packages in the database
+    that the resolver (deps.py) can't order. It skips the same edges it does:
+      * runtime: the dependency is installed after the package (cups-filters
+        after cups, which the book calls "Required (Postinstall)");
+      * A requires B, and B's meta.rebuilds lists A: A is built first without
+        B, then B, then A is rebuilt."""
+    def meta(name):
+        m = packages[name].get("meta") if isinstance(packages[name], dict) else None
+        return m if isinstance(m, dict) else {}
+
     graph = {}
-    for name, data in packages.items():
-        try:
-            reqs = data["meta"]["dependencies"]["required"]
-        except (KeyError, TypeError):
-            reqs = []
-        graph[name] = [d for d in reqs if isinstance(d, str) and d in packages]
+    for name in packages:
+        deps = meta(name).get("dependencies")
+        deps = deps if isinstance(deps, dict) else {}
+        reqs = deps.get("required") if isinstance(deps.get("required"), list) else []
+        runtime = deps.get("runtime") if isinstance(deps.get("runtime"), list) else []
+        graph[name] = [d for d in reqs if isinstance(d, str) and d in packages and d not in runtime
+                       and name not in (meta(d).get("rebuilds") or [])]
 
     cycles, state, stack = [], {}, []
 
