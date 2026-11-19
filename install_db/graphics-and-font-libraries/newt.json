@@ -2,7 +2,9 @@
     "download": [
         {
             "urls": [
-                "https://releases.pagure.org/newt/newt-{version}.tar.gz"
+                "https://releases.pagure.org/newt/newt-{version}.tar.gz",
+                "https://anduin.linuxfromscratch.org/BLFS/newt/newt-{version}.tar.gz",
+                "https://ftp.osuosl.org/pub/blfs/conglomeration/newt/newt-{version}.tar.gz"
             ],
             "sums": {"md5sum": "cca66ed1d8774fb9e3f6a33525de416d"}
         }
