@@ -1,0 +1,56 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gnome-desktop/44/gnome-desktop-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d99550c41db721f4a7f302bd95eef5c2"}
+        }
+    ],
+    "dl_size": 0.7,
+    "inst_size": 19.0,
+    "sbu": 0.3,
+    "meta": {
+        "version": "44.5",
+        "dependencies": {
+            "required": [
+                "gsettings-desktop-schemas",
+                "iso-codes",
+                "libseccomp",
+                "xkeyboard-config"
+            ],
+            "recommended": [
+                "gtk3",
+                "gtk4",
+                "bubblewrap",
+                "glib2"
+            ],
+            "optional": [
+                "itstool",
+                "gtk-doc",
+                "libxkbcommon"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D desktop_docs=false ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libgnome-bg-4.so",
+        "libgnome-desktop-3.so",
+        "libgnome-desktop-4.so",
+        "libgnome-rr-4.so"
+    ],
+    "installed_directories": [
+        "/usr/include/gnome-desktop-3.0",
+        "/usr/include/gnome-desktop-4.0",
+        "/usr/libexec/gnome-desktop-debug",
+        "/usr/share/gtk-doc/html/gnome-desktop3",
+        "/usr/share/help/*/{fdl,gpl,lgpl}"
+    ]
+}

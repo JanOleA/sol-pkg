@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/seccomp/libseccomp/releases/download/v{version}/libseccomp-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "33a3a5d4c526a739515ff4dc53cdc192"}
+        }
+    ],
+    "dl_size": 0.6,
+    "inst_size": 13.0,
+    "sbu": 0.1,
+    "sbu_tests": 1.7,
+    "meta": {
+        "version": "2.6.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "which",
+                "valgrind",
+                "cython",
+                "lcov"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "scmp_sys_resolver"
+    ],
+    "installed_libraries": [
+        "libseccomp.so"
+    ]
+}

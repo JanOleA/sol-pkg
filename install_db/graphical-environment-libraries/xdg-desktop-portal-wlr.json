@@ -1,0 +1,47 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/emersion/xdg-desktop-portal-wlr/archive/v{version}/xdg-desktop-portal-wlr-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "4a02f0350b69df8168b235994df0e43c"}
+        }
+    ],
+    "dl_size": 0.04,
+    "inst_size": 4.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.8.3",
+        "dependencies": {
+            "required": [
+                "mesa",
+                "inih",
+                "libdrm",
+                "pipewire",
+                "wayland",
+                "wayland-protocols",
+                "xdg-desktop-portal"
+            ],
+            "recommended": [
+                "xdg-desktop-portal-gtk"
+            ],
+            "optional": [
+                "scdoc"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "root: ninja install",
+        "root: {config-file:usr/share/xdg-desktop-portal/wlr-portals.conf}"
+    ],
+    "installed_programs": [
+        "/usr/libexec"
+    ],
+    "installed_directories": [
+        "/usr/share/xdg-desktop-portal"
+    ]
+}
