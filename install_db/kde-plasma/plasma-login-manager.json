@@ -1,0 +1,52 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/plasma/{version}/plasma-login-manager-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "fcf0d9b0b50d85000135646e97a1296d"}
+        }
+    ],
+    "dl_size": 0.15,
+    "inst_size": 15.0,
+    "sbu": 0.3,
+    "meta": {
+        "version": "6.7.4",
+        "dependencies": {
+            "required": [
+                "plasma-all",
+                "linux-pam"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_INSTALL_SYSCONFDIR=/etc -D CMAKE_INSTALL_LOCALSTATEDIR=/var -D CMAKE_PREFIX_PATH=$QT6DIR -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D INSTALL_PAM_CONFIGURATION=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "root: if [ \"$KF6_PREFIX\" != /usr ]; then\nfor d in sysusers.d tmpfiles.d; do\n  install -vDm644 $KF6_PREFIX/lib/$d/plasmalogin.conf /usr/lib/$d/plasmalogin.conf\n  rm -v $KF6_PREFIX/lib/$d/plasmalogin.conf\n  rmdir --ignore-fail-on-non-empty $KF6_PREFIX/lib/$d\ndone\nfi",
+        "root: systemd-sysusers plasmalogin.conf",
+        "root: systemd-tmpfiles --create plasmalogin.conf",
+        "root: {config-file:etc/pam.d/plasmalogin}",
+        "root: {config-file:etc/pam.d/plasmalogin-autologin}",
+        "root: {config-file:etc/pam.d/plasmalogin-greeter}",
+        "root: systemctl enable plasmalogin"
+    ],
+    "installed_programs": [
+        "plasmalogin"
+    ],
+    "installed_directories": [
+        "$KF6_PREFIX/share/plasmalogin",
+        "/var/lib/plasmalogin"
+    ],
+    "notes": [
+        "Commented out of the book's Plasma build list: built on its own after Plasma, which it builds against (PlasmaQuick, LayerShellQt, plasma-workspace, libkscreen). Record the hand-built Plasma with `sol-pkg add plasma-all <version>` first.",
+        "-D INSTALL_PAM_CONFIGURATION=OFF: upstream only ships PAM files for Fedora, SUSE, Arch, Debian and KDE Linux, picked from /etc/os-release, and stops with an error for any other ID (lfs, sollinux). The PAM files here follow BLFS's SDDM page (which this is a fork of), plus kwallet-pam's lines so the wallet is unlocked at login (the leading - skips them if pam_kwallet5.so is missing).",
+        "-D CMAKE_INSTALL_SYSCONFDIR=/etc and -D CMAKE_INSTALL_LOCALSTATEDIR=/var: otherwise with the /opt/kf6 prefix the config (plasmalogin.conf), state directory (the plasmalogin user's home) and log would be under /opt/kf6/etc and /opt/kf6/var.",
+        "The sysusers.d and tmpfiles.d files are installed relative to the prefix, where systemd doesn't look; they're moved to /usr/lib, then the plasmalogin user and /var/lib/plasmalogin are created.",
+        "The service is aliased display-manager.service: `systemctl enable plasmalogin` fails if another display manager (e.g. sddm) is enabled; disable that one first. It starts at the next boot (or `systemctl start plasmalogin`)."
+    ]
+}
