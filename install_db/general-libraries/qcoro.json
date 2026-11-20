@@ -38,7 +38,7 @@
         "libQCoro6WebSockets.so"
     ],
     "installed_directories": [
-        "Nine directories in $QT6DIR/lib/cmake/",
+        "$QT6DIR/lib/cmake/",
         "$QT6DIR/include/qcoro6"
     ]
 }
