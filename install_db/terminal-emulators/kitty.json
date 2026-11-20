@@ -1,0 +1,64 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/kovidgoyal/kitty/releases/download/v{version}/kitty-{version}-x86_64.txz"
+            ],
+            "sums": {"md5sum": "ddfaa5fbbe7f363979ddf373d8334d97"}
+        }
+    ],
+    "dl_size": 45.0,
+    "inst_size": 163.0,
+    "sbu": 0,
+    "meta": {
+        "version": "0.51.0",
+        "dependencies": {
+            "required": [
+                "dbus",
+                "fontconfig",
+                "mesa",
+                "wayland"
+            ],
+            "recommended": [],
+            "optional": [
+                "libcanberra",
+                "desktop-file-utils",
+                "gtk3"
+            ],
+            "runtime": [
+                "dbus",
+                "fontconfig",
+                "mesa",
+                "wayland"
+            ]
+        }
+    },
+    "installation": [
+        "root: rm -rf /opt/kitty",
+        "root: install -v -dm755 /opt/kitty",
+        "root: cp -R bin lib share /opt/kitty",
+        "root: ln -sfv /opt/kitty/bin/kitty /usr/bin/kitty",
+        "root: ln -sfv /opt/kitty/bin/kitten /usr/bin/kitten",
+        "root: install -v -Dm644 share/applications/kitty.desktop /usr/share/applications/kitty.desktop",
+        "root: install -v -Dm644 share/icons/hicolor/256x256/apps/kitty.png /usr/share/icons/hicolor/256x256/apps/kitty.png",
+        "root: install -v -Dm644 share/icons/hicolor/scalable/apps/kitty.svg /usr/share/icons/hicolor/scalable/apps/kitty.svg",
+        "root: install -v -dm755 /usr/share/man/man1 /usr/share/man/man5",
+        "root: install -v -m644 share/man/man1/*.1 /usr/share/man/man1",
+        "root: install -v -m644 share/man/man5/*.5 /usr/share/man/man5",
+        "root[if:gtk3]: gtk-update-icon-cache -qtf /usr/share/icons/hicolor",
+        "root[if:desktop-file-utils]: update-desktop-database /usr/share/applications"
+    ],
+    "installed_programs": [
+        "kitty",
+        "kitten"
+    ],
+    "installed_directories": [
+        "/opt/kitty"
+    ],
+    "notes": [
+        "Pre-built binary from upstream, not built from source (kitty is in neither BLFS nor SLFS; a source build needs Go, librsync, xxhash, simde and Sphinx with furo). It bundles its own Python, harfbuzz, freetype, libxkbcommon, OpenSSL and so on in /opt/kitty/lib; from the system it uses glibc, ncurses, util-linux, sqlite, D-Bus, Fontconfig, Mesa (EGL) and the Wayland libraries, plus libX11, libxcb and libXcursor only when running under X11.",
+        "kitty-open.desktop is not installed: it registers kitty as a handler for text/*, image/*, directories and ssh: links, which can make it the default for opening those.",
+        "The xterm-kitty terminfo entry stays in /opt/kitty/share/terminfo; kitty points TERMINFO there for its own shells, and ncurses has its own (older) xterm-kitty entry for e.g. sudo. Use `kitten ssh` to copy the entry to remote hosts.",
+        "Update by changing the version and md5sum and reinstalling: /opt/kitty is replaced as a whole. Don't use `kitten update-self` (it updates the files behind the installer's back)."
+    ]
+}

@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/kirigami-addons/kirigami-addons-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d3a1944cb0dddcea3f441f04ee54c0d0"}
+        }
+    ],
+    "dl_size": 2.9,
+    "inst_size": 75.0,
+    "sbu": 0.7,
+    "meta": {
+        "version": "1.13.1",
+        "dependencies": {
+            "required": [
+                "frameworks6"
+            ],
+            "recommended": [
+                "vulkan-loader"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_directories": [
+        "$KF6_PREFIX/lib/qml/org/kde/kirigamiaddons",
+        "$KF6_PREFIX/lib/cmake/KF6KirigamiAddons"
+    ]
+}

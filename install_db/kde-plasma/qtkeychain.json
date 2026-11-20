@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/frankosterfeld/qtkeychain/archive/{version}/qtkeychain-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "f97ec6ec37a465abdea63c2def01f280"}
+        }
+    ],
+    "dl_size": 0.06,
+    "inst_size": 3.1,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.16.0",
+        "dependencies": {
+            "required": [
+                "qt6"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$QT6DIR -D CMAKE_BUILD_TYPE=Release -D BUILD_WITH_QT6=ON -D BUILD_TESTING=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libqt6keychain.so"
+    ],
+    "installed_directories": [
+        "$QT6DIR/include/qt6keychain",
+        "$QT6DIR/lib/cmake/Qt6Keychain",
+        "$QT6DIR/share/qt6keychain"
+    ]
+}

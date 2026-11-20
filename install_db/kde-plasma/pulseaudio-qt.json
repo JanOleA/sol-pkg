@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/pulseaudio-qt/pulseaudio-qt-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "fa37fbba12097a6ff276f0a29ddec20f"}
+        }
+    ],
+    "dl_size": 0.04,
+    "inst_size": 8.5,
+    "sbu": 0.3,
+    "meta": {
+        "version": "1.8.1",
+        "dependencies": {
+            "required": [
+                "frameworks6",
+                "pulseaudio"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_PREFIX_PATH=$QT6DIR -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libKF6PulseAudioQt.so"
+    ],
+    "installed_directories": [
+        "$KF6_PREFIX/lib/cmake/KF6PulseAudioQt",
+        "$KF6_PREFIX/include/KF6/KF6PulseAudioQt"
+    ]
+}

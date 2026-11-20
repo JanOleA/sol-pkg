@@ -331,33 +331,31 @@ def check_sources(data: dict, need_optional: bool, fetch: bool, insecure_tls: bo
 
 def source_layout(archive: Path, full: str) -> tuple[Path, Path]:
     """(the source tree, the directory to unpack into) for the package's source archive.
-    A tarball, or a zip with one top-level directory, unpacks into SOURCES_DIR as
-    that directory. A zip without one (docbook-xml-4.5.zip has its files at the
-    top) unpacks into SOURCES_DIR/<name>-<version>, as the book does with
-    `python3 -m zipfile -e <name>.zip <name>`."""
+    An archive with one top-level directory unpacks into SOURCES_DIR as that
+    directory. One without (docbook-xml-4.5.zip has its files at the top, kitty's
+    binary tarball has bin/, lib/ and share/) unpacks into SOURCES_DIR/<name>-<version>,
+    as the book does with `python3 -m zipfile -e <name>.zip <name>`."""
     if zipfile.is_zipfile(archive):
         with zipfile.ZipFile(archive) as zf:
-            names = [n.removeprefix("./") for n in zf.namelist()]
-        if not names:
-            raise RunnerError(f"{archive} is empty")
-        tops = {n.split("/")[0] for n in names}
-        top = tops.pop() if len(tops) == 1 else ""
-        if top and top not in (".", "..") and all(n.startswith(top + "/") for n in names):
-            return SOURCES_DIR / top, SOURCES_DIR
-        return SOURCES_DIR / full, SOURCES_DIR / full
-    with tarfile.open(archive) as tf:
-        member = tf.next()
-        if member is None:
-            raise RunnerError(f"{archive} is empty")
-        top = member.name.removeprefix("./").split("/")[0]
-    if not top or top in (".", ".."):
-        raise RunnerError(f"cannot determine top-level directory of {archive}")
-    return SOURCES_DIR / top, SOURCES_DIR
+            names = zf.namelist()
+    else:
+        with tarfile.open(archive) as tf:
+            names = [m.name + "/" if m.isdir() else m.name for m in tf]
+    names = [n.removeprefix("./") for n in names]
+    names = [n for n in names if n not in ("", ".", "./")]
+    if not names:
+        raise RunnerError(f"{archive} is empty")
+    tops = {n.split("/")[0] for n in names}
+    top = tops.pop() if len(tops) == 1 else ""
+    if top and top != ".." and all(n.startswith(top + "/") or n == top for n in names):
+        return SOURCES_DIR / top, SOURCES_DIR
+    return SOURCES_DIR / full, SOURCES_DIR / full
 
 
 def unpack(archive: Path, dest: Path) -> None:
     print(f"Unpacking {archive.name}")
     if not zipfile.is_zipfile(archive):
+        dest.mkdir(exist_ok=True)
         subprocess.run(["tar", "--no-same-owner", "-xf", str(archive), "-C", str(dest)], check=True)
         return
     dest.mkdir(exist_ok=True)
