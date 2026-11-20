@@ -1,0 +1,46 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/Qalculate/libqalculate/releases/download/v{version}/libqalculate-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "46f93f638b6ce747f17dba955f95c9cf"}
+        }
+    ],
+    "dl_size": 3.5,
+    "inst_size": 240.0,
+    "sbu": 0.6,
+    "meta": {
+        "version": "5.12.0",
+        "dependencies": {
+            "required": [
+                "curl",
+                "icu",
+                "libxml2"
+            ],
+            "recommended": [],
+            "optional": [
+                "doxygen",
+                "gnuplot"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/libqalculate-{version}",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install",
+        "root: rm -v /usr/lib/libqalculate.la"
+    ],
+    "installed_programs": [
+        "qalc"
+    ],
+    "installed_libraries": [
+        "libqalculate.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libqalculate",
+        "/usr/share/doc/libqalculate-{version}",
+        "/usr/share/qalculate"
+    ]
+}

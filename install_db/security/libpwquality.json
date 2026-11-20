@@ -1,0 +1,45 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/libpwquality/libpwquality/releases/download/libpwquality-{version}/libpwquality-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "6b70e355269aef0b9ddb2b9d17936f21"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 5.4,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.4.5",
+        "dependencies": {
+            "required": [
+                "cracklib"
+            ],
+            "recommended": [
+                "linux-pam"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static --with-securedir=/usr/lib/security --disable-python-bindings",
+        "user: make -j{build_jobs}",
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD/python",
+        "root: make install",
+        "root: pip3 install --no-index --find-links dist --no-user pwquality",
+        "root: mv /etc/pam.d/system-password{,.orig}",
+        "root: {config-file:etc/pam.d/system-password}"
+    ],
+    "installed_programs": [
+        "pwscore",
+        "pwmake"
+    ],
+    "installed_libraries": [
+        "pam_pwquality.so",
+        "libpwquality.so"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.11/site-packages/pwquality-{version}.dist-info"
+    ]
+}

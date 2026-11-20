@@ -1,0 +1,56 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/cracklib/cracklib/releases/download/v{version}/cracklib-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "e8ea2b86de774fc09fdd0f2829680b19"}
+        },
+        {
+            "urls": [
+                "https://github.com/cracklib/cracklib/releases/download/v{version}/cracklib-words-{version}.xz"
+            ],
+            "sums": {"md5sum": "f27804022dbf2682a7f7c353317f9a53"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 5.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.10.3",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static --with-default-dict=/usr/lib/cracklib/pw_dict",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "root: xzcat ../cracklib-words-{version}.xz > /usr/share/dict/cracklib-words",
+        "root: ln -v -sf cracklib-words /usr/share/dict/words",
+        "root: echo $(hostname) >>      /usr/share/dict/cracklib-extra-words",
+        "root: install -v -m755 -d      /usr/lib/cracklib",
+        "root: create-cracklib-dict     /usr/share/dict/cracklib-words /usr/share/dict/cracklib-extra-words",
+        "user[optional]: make test",
+        "user[optional]: python3 -c 'import cracklib; cracklib.test()'"
+    ],
+    "installed_programs": [
+        "cracklib-check",
+        "cracklib-format",
+        "cracklib-packer",
+        "cracklib-unpacker",
+        "cracklib-update",
+        "create-cracklib-dict"
+    ],
+    "installed_libraries": [
+        "libcrack.so",
+        "_cracklib.so"
+    ],
+    "installed_directories": [
+        "/usr/lib/cracklib",
+        "/usr/share/dict",
+        "/usr/share/cracklib"
+    ]
+}

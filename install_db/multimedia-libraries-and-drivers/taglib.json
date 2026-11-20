@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://taglib.org/releases/taglib-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "b189dcfcf284179c04b97a89887e0ce6"}
+        }
+    ],
+    "dl_size": 1.6,
+    "inst_size": 25.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.3.1",
+        "dependencies": {
+            "required": [
+                "cmake",
+                "utfcpp"
+            ],
+            "recommended": [],
+            "optional": [
+                "cppunit"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D BUILD_SHARED_LIBS=ON ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "taglib-config"
+    ],
+    "installed_libraries": [
+        "libtag.so",
+        "libtag_c.so"
+    ],
+    "installed_directories": [
+        "/usr/include/taglib"
+    ]
+}

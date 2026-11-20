@@ -1,0 +1,52 @@
+{
+    "download": [
+        {
+            "urls": [
+                "http://www.dest-unreach.org/socat/download/socat-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "02016867d54fc4d2965fb3fbe67801f9"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/slfs/view/13.1/download/socat/socat-{version}-openssl4_fixes-1.patch"
+            ],
+            "sums": {"md5sum": "5896d275b8d76fb100633afd802313f1"}
+        }
+    ],
+    "dl_size": 0.8,
+    "inst_size": 4.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "1.8.1.3",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../socat-{version}-openssl4_fixes-1.patch",
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "user[test,may-fail]: make test",
+        "root: make install",
+        "root: install -vDm644 EXAMPLES doc/*.{html,css} -t /usr/share/doc/socat-{version}/"
+    ],
+    "installed_programs": [
+        "filan",
+        "procan",
+        "socat",
+        "socat-broker.sh",
+        "socat-chain.sh",
+        "socat-mux.sh",
+        "socat1"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/socat-{version}"
+    ],
+    "notes": [
+        "From SLFS 13.1 (not in BLFS). Needed at runtime by kwallet-pam: its pam_kwallet_init script passes the session environment to kwalletd with socat, so the wallet is unlocked at login.",
+        "The patch fixes building with OpenSSL 4.x. The tarball is only served over plain http (the site's https certificate is for another host), and upstream publishes no checksum: the md5sum was computed from a download.",
+        "The test suite is long and some tests need network access or specific kernel features, so it is tagged may-fail. tcp-wrappers (optional in SLFS) is not in BLFS and is left out."
+    ]
+}

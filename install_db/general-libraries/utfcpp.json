@@ -1,0 +1,33 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/nemtrif/utfcpp/archive/v{version}/utfcpp-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "2b439bf8f222cd85bac0d2603265a246"}
+        }
+    ],
+    "dl_size": 0.04,
+    "inst_size": 0.7,
+    "sbu": 0.1,
+    "meta": {
+        "version": "4.1.1",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr ..",
+        "root: make install"
+    ],
+    "installed_directories": [
+        "/usr/include/utf8cpp",
+        "/usr/share/utf8cpp"
+    ]
+}

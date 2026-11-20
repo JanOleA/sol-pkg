@@ -1,0 +1,49 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/sass/sassc/archive/{version}/sassc-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "4c3b06ce2979f2a9f0a35093e501d8bb"}
+        },
+        {
+            "urls": [
+                "https://github.com/sass/libsass/archive/3.6.6/libsass-3.6.6.tar.gz"
+            ],
+            "sums": {"md5sum": "afda97284d75a030cabadf5b9f998a3b"}
+        }
+    ],
+    "dl_size": 0.03,
+    "inst_size": 5.1,
+    "sbu": 0.1,
+    "meta": {
+        "version": "3.6.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: tar -xf ../libsass-3.6.6.tar.gz",
+        "user: cd libsass-3.6.6",
+        "user: autoreconf -fi",
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "user: cd ..",
+        "user: autoreconf -fi",
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "sassc"
+    ],
+    "installed_libraries": [
+        "libsass.so"
+    ],
+    "installed_directories": [
+        "/usr/include/sass"
+    ]
+}

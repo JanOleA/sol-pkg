@@ -1,0 +1,91 @@
+{
+    "download": [],
+    "dl_size": 0,
+    "inst_size": 0,
+    "sbu": 0,
+    "meta": {
+        "version": "6.7.4",
+        "dependencies": {
+            "required": [
+                "frameworks6",
+                "boost",
+                "corrosion",
+                "ffmpeg",
+                "gtk3",
+                "kirigami-addons",
+                "kquickimageeditor",
+                "libdisplay-info",
+                "libpwquality",
+                "libqalculate",
+                "libnl",
+                "libxcvt",
+                "libxkbcommon",
+                "mesa",
+                "wayland",
+                "opencv",
+                "phonon",
+                "pipewire",
+                "pulseaudio-qt",
+                "qca",
+                "qcoro",
+                "qtkeychain",
+                "sassc",
+                "taglib",
+                "tesseract",
+                "xdotool",
+                "xorg-evdev-driver"
+            ],
+            "recommended": [
+                "appstream",
+                "bolt",
+                "gsettings-desktop-schemas",
+                "libcanberra",
+                "libinput",
+                "libpcap",
+                "libwacom",
+                "xorg-wacom-driver",
+                "linux-pam",
+                "lm-sensors",
+                "oxygen-icons",
+                "pciutils",
+                "power-profiles-daemon",
+                "psutil",
+                "pygdbmi",
+                "sentry-sdk",
+                "urllib3",
+                "accountsservice",
+                "breeze-icons",
+                "kio-extras",
+                "smartmontools",
+                "xdg-desktop-portal",
+                "xwayland",
+                "socat"
+            ],
+            "optional": [
+                "glu",
+                "ibus",
+                "qtwebengine"
+            ],
+            "runtime": [
+                "accountsservice",
+                "breeze-icons",
+                "kio-extras",
+                "smartmontools",
+                "xdg-desktop-portal",
+                "xwayland",
+                "socat"
+            ]
+        }
+    },
+    "installation": [
+        "user: echo 'Everything KDE Plasma {version} needs is installed; build Plasma by hand (BLFS: Building Plasma).'"
+    ],
+    "notes": [
+        "This package installs nothing itself: it only pulls in what KDE Plasma {version} needs to build (sol-pkg install plasma-prep --with-deps). Plasma itself is built by hand from the book.",
+        "KDE Frameworks are built by hand too (see kf6-prep): record them with `sol-pkg add frameworks6 <version>` first, or the frameworks6 dependency can't be met.",
+        "AppStream is recommended here (the book lists it as optional) and must be built with -D qt=true: the book's build list says discover needs it (otherwise comment discover out of the list).",
+        "Recommended: the Python modules psutil, pygdbmi, sentry-sdk and urllib3 are for drkonqi; without them its build downloads them with pip. libwacom and the Xorg Wacom driver are for wacomtablet; lm-sensors, pciutils and power-profiles-daemon for the system monitor, info center and power management.",
+        "Recommended at runtime: AccountsService, breeze-icons, kio-extras, smartmontools, xdg-desktop-portal and Xwayland.",
+        "socat is recommended here (the book lists it as optional): kwallet-pam builds without it, but its pam_kwallet_init script needs it at runtime to unlock the wallet at login."
+    ]
+}
