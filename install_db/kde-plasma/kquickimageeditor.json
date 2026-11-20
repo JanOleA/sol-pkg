@@ -16,16 +16,18 @@
             "required": [
                 "frameworks6"
             ],
-            "recommended": [],
-            "optional": [
+            "recommended": [
                 "opencv"
-            ]
+            ],
+            "optional": []
         }
     },
     "installation": [
+        "user: OPTS=\"\"",
+        "user[if-not:opencv]: OPTS=\"-D WITH_OPENCV=OFF\"",
         "user: mkdir build",
         "user: cd    build",
-        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author ..",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author $OPTS ..",
         "user: make -j{build_jobs}",
         "root: make install"
     ],
@@ -37,5 +39,8 @@
         "$KF6_PREFIX/include/kquickimageeditor",
         "$KF6_PREFIX/lib/cmake/KQuickImageEditor",
         "$KF6_PREFIX/lib/qml/org/kde/kquickimageeditor"
+    ],
+    "notes": [
+        "The book lists opencv as optional, but WITH_OPENCV defaults to ON and then find_package(OpenCV) is REQUIRED; without opencv the build passes -D WITH_OPENCV=OFF (a slower stack blur)."
     ]
 }
