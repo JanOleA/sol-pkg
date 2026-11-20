@@ -34,9 +34,9 @@
     "installation": [
         "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
         "root: pip3 install --no-index --find-links dist --no-user pytest",
-        "user: python3 -m venv --system-site-packages testenv",
-        "user: testenv/bin/pip3 install pytest[dev]",
-        "user: testenv/bin/python3 /usr/bin/pytest"
+        "user[test]: python3 -m venv --system-site-packages testenv",
+        "user[test]: testenv/bin/pip3 install pytest[dev]",
+        "user[test]: testenv/bin/python3 /usr/bin/pytest"
     ],
     "installed_programs": [
         "pytest",

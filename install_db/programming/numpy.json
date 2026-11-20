@@ -34,11 +34,11 @@
     "installation": [
         "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir -C setup-args=-Dallow-noblas=true $PWD",
         "root: pip3 install --no-index --find-links dist --no-user numpy",
-        "user: mkdir -p test",
-        "user: cd       test",
-        "user: python3 -m venv --system-site-packages testenv",
-        "user: testenv/bin/pip3 install hypothesis attrs",
-        "user: testenv/bin/python3 -c \"import numpy, sys; sys.exit(numpy.test() is False)\""
+        "user[test]: mkdir -p test",
+        "user[test]: cd       test",
+        "user[test]: python3 -m venv --system-site-packages testenv",
+        "user[test]: testenv/bin/pip3 install hypothesis attrs",
+        "user[test]: testenv/bin/python3 -c \"import numpy, sys; sys.exit(numpy.test() is False)\""
     ],
     "installed_programs": [
         "f2py",
