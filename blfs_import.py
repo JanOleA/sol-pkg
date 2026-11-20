@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
-"""Turn BLFS book pages into draft package files.
+"""Turn BLFS (or SLFS) book pages into draft package files.
 
 Usage:
-    blfs_import.py PAGE... [--category NAME] [--force] [--diff] [--fetch-sums]
+    blfs_import.py PAGE... [--book blfs|slfs] [--category NAME] [--force] [--diff] [--fetch-sums]
 
     PAGE          a package page of the book: wget, basicnet/wget or basicnet/wget.html.
                   A page with several packages (x7driver, python-modules, perl-modules,
                   ...) gives one draft per package, named after its anchor in the book;
                   for just one of them use x7driver#libinput, or the anchor alone:
                   libinput
+    --book        look in this book only (default: BLFS, then SLFS for pages BLFS doesn't have)
     --category    category directory for the draft (default: from the book's chapter title)
     --force       overwrite an existing draft
     --diff        also show how the draft differs from the package in install_db/
     --fetch-sums  download files the book gives no checksum for (patches) and record their md5
 
-Reads the HTML book tarball in install_db/blfs-book/ (unpacked once into .book-cache/)
-and writes drafts/<category>/<name>.json, plus drafts/<category>/<name>/ for config
+Reads the books in books/: books/blfs-<version>/ is the HTML book, unpacked or as its
+tarball (then unpacked once into .book-cache/); books/slfs-<version>/ holds SLFS's
+DocBook XML sources, rendered into .book-cache/ with the book's Makefile (make,
+xsltproc, xmllint and the DocBook XSL stylesheets), again when a source changes.
+It writes drafts/<category>/<name>.json, plus drafts/<category>/<name>/ for config
 files the book creates with `cat > /etc/... << "EOF"`.
 
 A draft is a starting point, not a finished package: everything the converter had
@@ -36,8 +40,11 @@ import hashlib
 import html
 import json
 import re
+import shutil
+import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
@@ -51,7 +58,9 @@ from validate_db import (
     load_json,
 )
 
-BOOK_DIR = DB_ROOT / "blfs-book"
+BOOKS_DIR = ROOT / "books"
+# searched in this order for a page; SLFS has packages BLFS doesn't (scenefx, socat, ...)
+BOOK_NAMES = ("blfs", "slfs")
 CACHE_DIR = ROOT / ".book-cache"
 DRAFTS_DIR = ROOT / "drafts"
 
@@ -128,13 +137,70 @@ def parse_html(text: str) -> Node:
 
 # ---------------------------------------------------------------- the book
 
-def book_root() -> Path:
-    tarballs = sorted(BOOK_DIR.glob("*.tar.*"))
-    if not tarballs:
-        sys.exit(f"error: no book tarball in {BOOK_DIR} (download the HTML book there)")
+def book_source(name: str) -> Path | None:
+    """books/<name>-<version>/ (or books/<name>/), None if that book isn't there."""
+    if not BOOKS_DIR.is_dir():
+        return None
+    hits = sorted(d for d in BOOKS_DIR.iterdir()
+                  if d.is_dir() and (d.name == name or d.name.startswith(f"{name}-")))
+    if len(hits) > 1:
+        sys.exit(f"error: several {name} books in {BOOKS_DIR.relative_to(ROOT)}/; keep only one: "
+                 + ", ".join(d.name for d in hits))
+    return hits[0] if hits else None
+
+
+def book_root(name: str) -> Path | None:
+    """The HTML pages of a book in books/: an unpacked HTML book is used as it is,
+    an HTML tarball is unpacked into .book-cache/, and a book's XML sources (SLFS
+    only comes as XML) are rendered into .book-cache/ with its own Makefile."""
+    src = book_source(name)
+    if src is None:
+        return None
+    if (src / "index.html").exists():
+        return src
+    tarballs = sorted(src.glob("*.tar.*"))
     if len(tarballs) > 1:
-        sys.exit(f"error: several book tarballs in {BOOK_DIR}; keep only one: {', '.join(t.name for t in tarballs)}")
-    dest = CACHE_DIR / tarballs[0].name.split(".tar.")[0]
+        sys.exit(f"error: several book tarballs in {src.relative_to(ROOT)}/; keep only one: "
+                 + ", ".join(t.name for t in tarballs))
+    if tarballs:
+        return unpack_book(tarballs[0])
+    if (src / "index.xml").exists() and (src / "Makefile").exists():
+        return render_book(src)
+    sys.exit(f"error: {src.relative_to(ROOT)}/ has no index.html, HTML tarball or XML sources (index.xml)")
+
+
+def render_book(src: Path) -> Path:
+    """Render a book's DocBook XML into chunked HTML in .book-cache/<dir name>/,
+    again whenever a source file is newer than the last rendering. Rendered from a
+    copy, since the Makefile writes version.ent and conditional.ent next to the sources."""
+    dest = CACHE_DIR / src.name
+    stamp = dest / ".rendered"
+    newest = max(p.stat().st_mtime for p in src.rglob("*") if p.is_file())
+    if stamp.exists() and stamp.stat().st_mtime >= newest:
+        return dest
+    for tool in ("make", "xsltproc", "xmllint"):
+        if shutil.which(tool) is None:
+            sys.exit(f"error: rendering {src.relative_to(ROOT)}/ needs {tool} (and the DocBook XSL stylesheets)")
+    print(f"Rendering {src.relative_to(ROOT)}/ into {dest.relative_to(ROOT)}/ ...", file=sys.stderr)
+    if dest.exists():
+        shutil.rmtree(dest)
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp) / src.name
+        shutil.copytree(src, work, symlinks=True)
+        # STAB=release: render the stable book, not the development one. tidy is
+        # optional (the Makefile ignores it failing)
+        r = subprocess.run(["make", "html", "STAB=release", f"BASEDIR={dest}"], cwd=work,
+                           capture_output=True, text=True)
+    if r.returncode != 0 or not (dest / "index.html").exists():
+        out = "\n".join((r.stdout + r.stderr).strip().splitlines()[-20:])
+        sys.exit(f"error: rendering {src.relative_to(ROOT)}/ failed:\n{out}")
+    stamp.touch()
+    return dest
+
+
+def unpack_book(tarball: Path) -> Path:
+    dest = CACHE_DIR / tarball.name.split(".tar.")[0]
+    tarballs = [tarball]
     if not (dest / "index.html").exists():
         print(f"Unpacking {tarballs[0].name} into {dest.relative_to(ROOT)}/ ...", file=sys.stderr)
         dest.mkdir(parents=True, exist_ok=True)
@@ -162,6 +228,9 @@ def package_sections(doc: "Node") -> list[tuple[str, "Node"]]:
     return out
 
 
+# a link to another book's page: .../blfs/view/13.1-systemd/x/x7driver.html#libinput
+BOOK_LINK_RE = re.compile(r"linuxfromscratch\.org/(blfs|slfs|glfs)/view/[^/]+/(?:[^/#]+/)*([\w.+-]+)\.html"
+                          r"(?:#([\w.+-]+))?")
 SECTION_ANCHOR_RE = re.compile(r'<h2 class="sect2">\s*<a id="([^"]+)"')
 
 
@@ -184,14 +253,14 @@ def find_page(book: Path, page: str) -> tuple[Path, str | None]:
         path = book / f"{page}.html"
         if path.is_file():
             return path, section or None
-        sys.exit(f"error: no page {page}.html in the book")
+        raise LookupError(f"no page {page}.html")
     hits = sorted(book.glob(f"*/{page}.html"))
     if not hits and not section:
         path = find_section(book, page)
         if path is not None:
             return path, page
     if not hits:
-        sys.exit(f"error: no page or package section named {page} in the book")
+        raise LookupError(f"no page or package section named {page}")
     if len(hits) > 1:
         sys.exit(f"error: {page}.html is in several chapters; name one: "
                  + ", ".join(str(h.relative_to(book).with_suffix("")) for h in hits))
@@ -487,14 +556,16 @@ class Converter:
 
     # -- package information
 
-    def info_items(self, package: Node, heading: str) -> list[Node]:
-        """The <p> of each list item under the heading named heading (up to the next one)."""
-        items, seen_heading = [], False
+    def info_items(self, package: Node, heading: str | None) -> list[Node]:
+        """The <p> of each list item under the heading named heading (up to the next
+        one); heading None: the items before the first heading (SLFS lists "Download:"
+        in the introduction, without a "Package Information" heading)."""
+        items, seen_heading = [], heading is None
         for n in package.iter():
             if n.tag == self.h_sec:
                 if seen_heading:
                     break
-                seen_heading = n.text().lower() == heading.lower()
+                seen_heading = heading is not None and n.text().lower() == heading.lower()
             elif seen_heading and n.tag == "p" and (n.parent.tag == "li" or "title" in n.classes):
                 items.append(n)
         return items
@@ -503,11 +574,17 @@ class Converter:
         main = {"urls": [], "sums": {}}
         dl_size = inst_size = None
         self.sbu = self.sbu_tests = None
-        for p in self.info_items(package, "Package Information"):
+        info = self.info_items(package, "Package Information")
+        if not info:
+            info = self.info_items(package, None)
+            if info:
+                self.note("no Package Information section (SLFS): the download is from the introduction, "
+                          "and there are no sizes, checksum or build time to take; fill them in")
+        for p in info:
             label, _, value = p.text().partition(":")
             label = label.strip().lower()
             link = p.find("a")
-            if label.startswith("download (") and link is not None:
+            if (label.startswith("download (") or label == "download") and link is not None:
                 main["urls"].append(link.attrs.get("href", "").strip())
             elif label == "download md5 sum":
                 main["sums"]["md5sum"] = value.strip()
@@ -670,6 +747,18 @@ class Converter:
             depth += ctx.count("(") - ctx.count(")")
             if "xref" not in a.classes:
                 if nested:
+                    continue
+                m = BOOK_LINK_RE.search(a.attrs.get("href", ""))
+                if m:
+                    # SLFS links BLFS (and GLFS) pages by URL: the page (or a section's
+                    # anchor) names the package, as when it's imported from that book
+                    other, stem, anchor = m.groups()
+                    name = anchor if anchor and anchor != stem else stem
+                    if not any(name in v for v in deps.values()):
+                        deps[kind].append(name)
+                    if other != "blfs":
+                        self.note(f"{kind} dependency '{a.text()}' is from the {other.upper()} book; "
+                                  f"recorded as '{name}', check that it matches a package")
                     continue
                 if "/lfs/view/" in a.attrs.get("href", ""):
                     self.note(f"{kind} dependency '{a.text()}' is from the LFS book; not recorded "
@@ -1010,7 +1099,7 @@ def show_diff(name: str, draft: dict) -> None:
 
 
 def main(argv: list[str]) -> int:
-    pages, category, force, diff, sums = [], None, False, False, False
+    pages, category, force, diff, sums, only_book = [], None, False, False, False, None
     it = iter(argv)
     for a in it:
         if a in ("-h", "--help"):
@@ -1018,6 +1107,10 @@ def main(argv: list[str]) -> int:
             return 0
         elif a == "--category":
             category = next(it, None) or sys.exit("--category needs a name")
+        elif a == "--book":
+            only_book = next(it, None)
+            if only_book not in BOOK_NAMES:
+                sys.exit(f"--book needs one of: {', '.join(BOOK_NAMES)}")
         elif a == "--force":
             force = True
         elif a == "--diff":
@@ -1032,11 +1125,32 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 2
 
-    book = book_root()
+    books = {}  # name -> HTML root, rendered/unpacked only when a page is looked up there
+    def root_of(name: str) -> Path | None:
+        if name not in books:
+            books[name] = book_root(name)
+        return books[name]
+
+    names = (only_book,) if only_book else BOOK_NAMES
     status = 0
     jobs = []
     for page in pages:
-        path, only = find_page(book, page)
+        found, misses = None, []
+        for name in names:
+            book = root_of(name)
+            if book is None:
+                misses.append(f"{name}: not in {BOOKS_DIR.relative_to(ROOT)}/")
+                continue
+            try:
+                found = (name, book, *find_page(book, page))
+                break
+            except LookupError as e:
+                misses.append(f"{name}: {e}")
+        if found is None:
+            sys.exit(f"error: {page} not found ({'; '.join(misses)})")
+        name, book, path, only = found
+        if name != BOOK_NAMES[0]:
+            print(f"{page}: from the {name.upper()} book ({path.relative_to(book)})", file=sys.stderr)
         doc = parse_html(path.read_text(encoding="utf-8"))
         sections = package_sections(doc)
         if only is not None:

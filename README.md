@@ -19,7 +19,7 @@ validate_db.py              check every package                  (-v, --strict, 
 runner.py                   build and install one package        (see --help)
 installed_db.py             list, info, files, owner, add, available
 deps.py                     dependencies of packages, in build order (sol-pkg deps)
-blfs_import.py              draft a package from a BLFS book page (see below)
+blfs_import.py              draft a package from a BLFS or SLFS book page (see below)
 drafts/                     the drafts it writes (not in git)
 ```
 
@@ -326,14 +326,22 @@ python3 installed_db.py add flit-core=3.12.0 pip=25.2 # not in install_db: give 
 
 ## Drafting packages from the book
 
-`blfs_import.py` reads the BLFS HTML book in `install_db/blfs-book/` (unpacked once
-into `.book-cache/`) and writes a draft for each page you name:
+`blfs_import.py` reads the books in `books/` and writes a draft for each page you
+name. A page is looked up in BLFS first, then SLFS (`--book blfs|slfs` to pick one):
+- `books/blfs-<version>/`: the HTML book, unpacked (`index.html` at the top) or as
+  its tarball (unpacked once into `.book-cache/`).
+- `books/slfs-<version>/`: SLFS only comes as DocBook XML; it is rendered to HTML
+  into `.book-cache/` with the book's own Makefile (needs make, xsltproc, xmllint
+  and the DocBook XSL stylesheets), again whenever a source file is newer.
+  SLFS pages have no sizes, checksums or build times, and link BLFS dependencies
+  by URL; those are recorded by their BLFS page name.
 
 ```
 python3 blfs_import.py wget                      # -> drafts/networking-programs/wget.json
 python3 blfs_import.py make-ca p11-kit libtasn1
 python3 blfs_import.py libsoup3 --fetch-sums     # compute md5 sums for patches (the book has none)
 python3 blfs_import.py linux-pam --diff --force  # compare with the package in install_db/
+python3 blfs_import.py socat --fetch-sums        # from SLFS (not in BLFS)
 ```
 
 It takes from the page:

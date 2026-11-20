@@ -33,7 +33,7 @@ Package database:
            [--no-optional]    hide warnings about optional deps without a package file
            [--installed FILE] use FILE instead of installed.json
   index                       list every package file in install_db (generate_index.py)
-  import PAGE... [OPTIONS]    draft packages from the BLFS book (blfs_import.py)
+  import PAGE... [OPTIONS]    draft packages from the BLFS or SLFS book (blfs_import.py)
 
 `sol-pkg help COMMAND` shows the full help of the script behind COMMAND.
 

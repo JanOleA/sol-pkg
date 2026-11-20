@@ -27,7 +27,7 @@
         "user: cd    build",
         "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_SKIP_INSTALL_RPATH=ON -D QT_MAJOR_VERSION=6 -W no-author ..",
         "user: make -j{build_jobs}",
-        "user[test]: make test",
+        "user[test,may-fail]: make test",
         "root: make install",
         "root: mv -v /usr/share/doc/KDSoapWSDiscoveryClient{,-{version}}"
     ],
@@ -38,5 +38,8 @@
         "/usr/include/KDSoapWSDiscoveryClient",
         "/usr/lib/cmake/KDSoapWSDiscoveryClient",
         "/usr/share/doc/KDSoapWSDiscoveryClient-{version}"
+    ],
+    "notes": [
+        "testSendProbe and testSendResolve need the machine's own IPv6 multicast (FF02::C, port 3702) to come straight back, and check for it without waiting; they fail without IPv6 multicast on an interface, behind a firewall, or by timing. The library is fine when only those two fail, so the tests are may-fail."
     ]
 }
