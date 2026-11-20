@@ -45,9 +45,9 @@
         "user[if-not:jemalloc]: OPTS=\"-D USE_JEMALLOC=OFF\"",
         "user: mkdir build",
         "user: cd    build",
-        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_PREFIX_PATH=$QT6DIR -D CMAKE_BUILD_TYPE=RelWithDebInfo -D CMAKE_SKIP_INSTALL_RPATH=ON -D DISTRIBUTOR=SolLinux -D CRASH_HANDLER=OFF -D INSTALL_QMLDIR=$QT6DIR/qml $OPTS ..",
-        "user: make -j{build_jobs}",
-        "root: make install"
+        "user: cmake -G Ninja -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_PREFIX_PATH=$QT6DIR -D CMAKE_BUILD_TYPE=RelWithDebInfo -D CMAKE_SKIP_INSTALL_RPATH=ON -D DISTRIBUTOR=SolLinux -D CRASH_HANDLER=OFF -D INSTALL_QMLDIR=$QT6DIR/qml $OPTS ..",
+        "user: ninja -j{build_jobs}",
+        "root: ninja install"
     ],
     "installed_programs": [
         "qs",
@@ -59,6 +59,7 @@
     "notes": [
         "Not in BLFS or SLFS; written after upstream's BUILD.md. Quickshell is the QML toolkit DMS runs on. It uses private Qt APIs, so it must be rebuilt after every Qt update (add it to qt6's meta.rebuilds).",
         "The tarball unpacks to quickshell/ (no version in the directory name).",
+        "Built with Ninja, as upstream does (cmake -GNinja in BUILD.md): with the Unix Makefiles generator the build stops with \"No rule to make target 'src/dbus/dbus_objectmanager.cpp'\", because the dbusmenu target depends on a D-Bus interface file generated in another directory, which Makefiles can't see.",
         "CRASH_HANDLER=OFF: the crash handler needs cpptrace (and libdwarf), which aren't packaged. DMS's systemd unit sets QS_DISABLE_CRASH_HANDLER=1 anyway.",
         "jemalloc is recommended upstream: without it the QML engine's memory fragmentation looks like a leak. Without jemalloc installed, the build passes -D USE_JEMALLOC=OFF.",
         "RelWithDebInfo is what upstream asks packagers for (usable symbols in backtraces); without CMAKE_BUILD_TYPE it would build a Debug binary. DISTRIBUTOR is shown in `qs --version` and in bug reports.",
