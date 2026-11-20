@@ -56,6 +56,7 @@
         "user: ninja",
         "user[test,optional]: ninja test",
         "root: ninja install",
+        "root: getent group  flatpak > /dev/null || groupadd -g 67 flatpak\ngetent passwd flatpak > /dev/null || useradd -c 'Flatpak system helper' -d / -u 67 -g flatpak -s /bin/false flatpak",
         "root: flatpak remote-add flathub https://dl.flathub.org/repo/flathub.flatpakrepo"
     ],
     "installed_programs": [
@@ -69,5 +70,8 @@
     "installed_directories": [
         "/usr/include/flatpak",
         "/usr/share/flatpak"
+    ],
+    "notes": [
+        "The flatpak user and group are made with groupadd/useradd: upstream ships a sysusers.d file for them, but LFS builds systemd without systemd-sysusers. The system helper (the root D-Bus service used for system-wide installs by normal users, e.g. from Discover) looks the user up and fails with 'User flatpak does not exist in password file entry' without it. 67 is unused in BLFS's list of reserved IDs (66 is plasmalogin here). The getent checks let the step be rerun."
     ]
 }
