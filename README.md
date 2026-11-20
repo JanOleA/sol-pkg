@@ -366,6 +366,12 @@ Systemd units from the book's BLFS Systemd Units tarball: the
 (as root; it also enables the unit) and adds `blfs-systemd-units` to the
 required dependencies.
 
+Python test venvs: each step runs in a new shell that only carries variables
+over, so `deactivate` (a shell function from `activate`) would fail in a later
+step. The importer drops `source testenv/bin/activate` and `deactivate` and
+runs `python3`, `pip3` and `pytest` in between from `testenv/bin/` instead
+(`testenv/bin/pip3 install ...`, `testenv/bin/python3 /usr/bin/pytest`).
+
 Everything it had to guess is listed in the draft's `_review` key, e.g. why a
 step was tagged `[optional]`, notes and warnings from the page, or commands
 from the configuration section. `validate_db.py` rejects that key, so a draft

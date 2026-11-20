@@ -37,10 +37,8 @@
         "user: mkdir -p test",
         "user: cd       test",
         "user: python3 -m venv --system-site-packages testenv",
-        "user: source testenv/bin/activate",
-        "user: pip3 install hypothesis attrs",
-        "user: python3 -c \"import numpy, sys; sys.exit(numpy.test() is False)\"",
-        "user: deactivate"
+        "user: testenv/bin/pip3 install hypothesis attrs",
+        "user: testenv/bin/python3 -c \"import numpy, sys; sys.exit(numpy.test() is False)\""
     ],
     "installed_programs": [
         "f2py",

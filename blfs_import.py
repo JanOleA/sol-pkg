@@ -334,6 +334,21 @@ SYSTEMD_UNITS_PKG = "blfs-systemd-units"
 SYSTEMD_UNITS_DIR = "/usr/src/blfs-systemd-units"
 UNIT_INSTALL_RE = re.compile(r"^make (install-[\w-]+)$")
 
+# Python venvs for tests: each step runs in a new shell and only variables carry
+# over, so `deactivate` (a function from activate) would not exist in a later
+# step. Steps call the venv's programs by path instead.
+VENV_ACTIVATE_RE = re.compile(r"^(?:source|\.) +(\S+)/bin/activate$")
+VENV_CMD_RE = re.compile(r"^((?:\w+=\S* +)*)(python3?|pip3?|pytest)\b")
+
+
+def in_venv(cmd: str, venv: str) -> str:
+    """cmd with python/pip (after any VAR=value prefixes) run from the venv."""
+    def repl(m: re.Match) -> str:
+        prog = m.group(2)
+        prog = "python3 -m pytest" if prog == "pytest" else prog
+        return f"{m.group(1)}{venv}/bin/{prog}"
+    return VENV_CMD_RE.sub(repl, cmd, count=1)
+
 
 def links_systemd_units(node: Node) -> bool:
     """Whether the div around a command block links to the book's BLFS Systemd Units
@@ -433,6 +448,7 @@ class Converter:
         self.review: list[str] = []
         self.files: dict[str, str] = {}  # path inside the files dir -> content
         self.uses_units = False  # a step installs a unit from blfs-systemd-units
+        self.venv: str | None = None  # venv activated by an earlier command, until deactivate
 
     def note(self, msg: str) -> None:
         self.review.append(msg)
@@ -770,6 +786,18 @@ class Converter:
                                      if role != "root" else ""))
                         steps.append(self._step("root", tags, f"make -C {SYSTEMD_UNITS_DIR} {m.group(1)}"))
                         continue
+                    m = VENV_ACTIVATE_RE.match(c.strip())
+                    if m:
+                        self.venv = m.group(1)
+                        self.note(f"'{c.strip()}' was dropped (functions like deactivate don't carry over "
+                                  f"between steps); python3, pip3 and pytest up to deactivate run from "
+                                  f"{self.venv}/bin instead, starting at step {len(steps)}")
+                        continue
+                    if c.strip() == "deactivate" and self.venv:
+                        self.venv = None
+                        continue
+                    if self.venv:
+                        c = in_venv(c, self.venv)
                     steps.append(self._step(role, tags, c))
             if tags:
                 why = f"'{last_text[:200]}'" if last_text else "the block's class"
