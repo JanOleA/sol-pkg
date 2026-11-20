@@ -33,6 +33,8 @@
         "root: {config-file:etc/pam.d/plasmalogin}",
         "root: {config-file:etc/pam.d/plasmalogin-autologin}",
         "root: {config-file:etc/pam.d/plasmalogin-greeter}",
+        "root: if [ \"$KF6_PREFIX\" != /usr ]; then\ninstall -vdm755 $KF6_PREFIX/lib/plasmalogin/plasmalogin.conf.d\ncat > $KF6_PREFIX/lib/plasmalogin/plasmalogin.conf.d/10-kf6-prefix.conf << EOF\n[Users]\nDefaultPath=/usr/local/bin:/usr/bin:/bin:$KF6_PREFIX/bin:$QT6DIR/bin\nEOF\ninstall -vdm755 /usr/lib/systemd/system/plasmalogin.service.d\ncat > /usr/lib/systemd/system/plasmalogin.service.d/kf6-prefix.conf << EOF\n[Service]\nEnvironment=\"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:$KF6_PREFIX/bin:$QT6DIR/bin\"\nEnvironment=\"QT_PLUGIN_PATH=$QT_PLUGIN_PATH\"\nEnvironment=\"QML2_IMPORT_PATH=$QML2_IMPORT_PATH\"\nEnvironment=\"XDG_DATA_DIRS=$XDG_DATA_DIRS\"\nEnvironment=\"XDG_CONFIG_DIRS=$XDG_CONFIG_DIRS\"\nEOF\nfi",
+        "root: systemctl daemon-reload",
         "root: systemctl enable plasmalogin"
     ],
     "installed_programs": [
@@ -48,6 +50,7 @@
         "-D CMAKE_INSTALL_SYSCONFDIR=/etc and -D CMAKE_INSTALL_LOCALSTATEDIR=/var: otherwise with the /opt/kf6 prefix the config (plasmalogin.conf), state directory (the plasmalogin user's home) and log would be under /opt/kf6/etc and /opt/kf6/var.",
         "The sysusers.d and tmpfiles.d files are installed relative to the prefix, where systemd doesn't look; they're moved to /usr/lib, and systemd-tmpfiles creates /var/lib/plasmalogin and /run/plasmalogin from the tmpfiles one.",
         "The plasmalogin user and group are made with groupadd/useradd as BLFS does for SDDM (uid/gid 64): LFS builds systemd with -D sysusers=false, so there is no systemd-sysusers. 66 is unused in BLFS's list of reserved IDs (postlfs/users.html: 64 sddm, 65 lightdm, 70 scanner). The getent checks let the steps be rerun. The sysusers.d file is kept for reference, but nothing reads it.",
-        "The service is aliased display-manager.service: `systemctl enable plasmalogin` fails if another display manager (e.g. sddm) is enabled; disable that one first. It starts at the next boot (or `systemctl start plasmalogin`)."
+        "The service is aliased display-manager.service: `systemctl enable plasmalogin` fails if another display manager (e.g. sddm) is enabled; disable that one first. It starts at the next boot (or `systemctl start plasmalogin`).",
+        "With a KF6 prefix other than /usr, the daemon (started by systemd, so without /etc/profile) can't find the greeter: it looks for startplasma-login-wayland in its PATH, and passes its QT_PLUGIN_PATH, QML2_IMPORT_PATH and XDG_DATA_DIRS on to the greeter, whose PATH comes from the DefaultPath setting (/usr/local/bin:/usr/bin:/bin). A systemd drop-in (/usr/lib/systemd/system/plasmalogin.service.d/kf6-prefix.conf) gives the daemon the profile's values, and $KF6_PREFIX/lib/plasmalogin/plasmalogin.conf.d/10-kf6-prefix.conf (the system defaults directory; /etc/plasmalogin.conf stays yours) adds the KF6 and Qt bin directories to DefaultPath. Both are written from the values /etc/profile sets for root. Without it the journal shows 'Could not find greeter'."
     ]
 }

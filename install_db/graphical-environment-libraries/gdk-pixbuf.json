@@ -18,10 +18,10 @@
                 "shared-mime-info"
             ],
             "recommended": [
-                "docutils"
+                "docutils",
+                "glycin"
             ],
             "optional": [
-                "glycin",
                 "gi-docgen",
                 "libavif",
                 "libjpeg",
@@ -63,5 +63,8 @@
         "/usr/share/installed-tests/gdk-pixbuf",
         "/usr/share/gtk-doc/html/gdk-pixbuf",
         "/usr/share/thumbnailers"
+    ],
+    "notes": [
+        "glycin is recommended, as in the book, and in practice needed: PNG, JPEG, GIF and TIFF support are disabled here because glycin replaces them, so without glycin gdk-pixbuf loads no images at all (GTK apps show none, and appstream-glib's tests fail with \"Couldn't recognize the image file format\"). The two need each other; deps.py builds gdk-pixbuf without glycin first, then glycin, then rebuilds gdk-pixbuf (glycin's meta.rebuilds)."
     ]
 }
