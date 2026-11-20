@@ -1,0 +1,50 @@
+{
+    "download": [],
+    "dl_size": 0,
+    "inst_size": 0,
+    "sbu": 0,
+    "meta": {
+        "version": "1",
+        "dependencies": {
+            "required": [
+                "stow",
+                "git",
+                "swayfx",
+                "dms",
+                "swayr",
+                "wofi",
+                "autotiling",
+                "kitty",
+                "jq",
+                "plasma-all",
+                "socat",
+                "grim",
+                "slurp",
+                "wl-clipboard",
+                "ffmpeg",
+                "zimg",
+                "pulseaudio",
+                "swayidle",
+                "zsh",
+                "bat"
+            ],
+            "recommended": [
+                "dolphin",
+                "gwenview"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: echo 'Everything the dotfiles (~/dotfiles) need is installed; stow them as the README says.'"
+    ],
+    "notes": [
+        "This package installs nothing itself: it pulls in what the dotfiles' README lists (sol-pkg install dotfiles-prep --with-deps), with SolLinux package names. Bump the version when the list changes.",
+        "Sway: swayfx instead of sway (it reads the same config; the README notes it has no HDR support).",
+        "KDE integration: polkit-kde-agent, kwallet-pam, plasma-workspace (the plasma- application menu) and plasma-integration (QT_QPA_PLATFORMTHEME=kde) are part of the hand-built Plasma, recorded as plasma-all (`sol-pkg add plasma-all <version>`). socat is needed by pam_kwallet_init to unlock the wallet at login.",
+        "Scripts: grim, slurp and wl-clipboard for screenshots; ffmpeg with zimg for the zscale filter (HDR screenshots; ffmpeg is rebuilt after zimg); pulseaudio (built without the daemon) gives pactl, which talks to pipewire-pulse; swayidle for after-resume.sh.",
+        "Shell: zsh and bat. Oh My Zsh and Powerlevel10k are per-user git clones (README, Deploying step 2) and the MesloLGS NF font was installed by hand, so they aren't packages.",
+        "Not packaged: kdeconnect (optional in the README; not in BLFS), kate, and the apps from other sources (LibreWolf, VS Code, Discord, Signal, 1Password, Steam, Cinny via Flatpak). Dolphin and Gwenview are recommended (key bindings and default applications).",
+        "The sway config starts the polkit agent and pam_kwallet_init through run-first.sh with Arch/Debian paths; on SolLinux they are $KF6_PREFIX/libexec/polkit-kde-authentication-agent-1 and $KF6_PREFIX/libexec/pam_kwallet_init (/opt/kf6/libexec/...), and kdeconnectd (if built) is $KF6_PREFIX/bin/kdeconnectd: add those paths to the dotfiles."
+    ]
+}

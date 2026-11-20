@@ -1,0 +1,46 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/sekrit-twc/zimg/archive/release-{version}/zimg-{version}.tar.gz"
+            ],
+            "sums": {
+                "md5sum": "b2184ea83017b0026235af1dd0e54388"
+            }
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 15.0,
+    "sbu": 0.3,
+    "meta": {
+        "version": "3.0.6",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        },
+        "rebuilds": [
+            "ffmpeg"
+        ]
+    },
+    "installation": [
+        "user: ./autogen.sh",
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "root: rm -rf /usr/share/doc/zimg-{version}",
+        "root: mv -v /usr/share/doc/zimg /usr/share/doc/zimg-{version}"
+    ],
+    "installed_libraries": [
+        "libzimg.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/zimg-{version}"
+    ],
+    "notes": [
+        "Not in BLFS or SLFS. Image scaling and colorspace conversion library (with HDR transfer functions); FFmpeg's zscale filter uses it, which the dotfiles' screenshot script needs to convert HDR screenshots to sRGB.",
+        "FFmpeg must be rebuilt after it: ffmpeg passes --enable-libzimg when zimg is installed (meta.rebuilds lists ffmpeg).",
+        "The tarball unpacks to zimg-release-<version>/. autogen.sh runs autoreconf (the tarball is a git archive without configure). The tests are left out: they need googletest as a git submodule, which isn't in the tarball.",
+        "Test-built with these steps (installs libzimg, zimg.pc and the docs with examples)."
+    ]
+}

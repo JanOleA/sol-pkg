@@ -1,0 +1,44 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/p/python-xlib/python-xlib-{version}.tar.gz"
+            ],
+            "sums": {
+                "md5sum": "20a687ac84ee632aea9b9861206aa0eb"
+            }
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 3.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.33",
+        "dependencies": {
+            "required": [
+                "six",
+                "setuptools_scm"
+            ],
+            "recommended": [],
+            "optional": [],
+            "runtime": [
+                "six"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -i '/pkg_resources/d; /setuptools_require/d' setup.py",
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user python-xlib"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/Xlib",
+        "/usr/lib/python3.14/site-packages/python_xlib-{version}.dist-info"
+    ],
+    "notes": [
+        "Not in BLFS or SLFS; installed like BLFS's Python modules. A pure-Python X11 client library, needed by i3ipc (for autotiling).",
+        "The sed removes setup.py's check that setuptools is >= 30.3: it imports pkg_resources, which setuptools no longer has (removed in 81), so the build fails without it. Tested with setuptools 84.",
+        "setup.py has setup_requires=['setuptools-scm'], so setuptools_scm must be installed (with --no-build-isolation pip doesn't fetch it).",
+        "Its tests need an X server, so they're left out."
+    ]
+}

@@ -1,0 +1,47 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/emersion/grim/-/archive/v{version}/grim-v{version}.tar.gz"
+            ],
+            "sums": {
+                "md5sum": "be87d30d9c8344f771be094f64e7a0e4"
+            }
+        }
+    ],
+    "dl_size": 0.02,
+    "inst_size": 1.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.5.0",
+        "dependencies": {
+            "required": [
+                "libpng",
+                "pixman",
+                "wayland",
+                "wayland-protocols"
+            ],
+            "recommended": [
+                "libjpeg"
+            ],
+            "optional": [
+                "scdoc"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "grim"
+    ],
+    "notes": [
+        "From SLFS 13.1 (not in BLFS). Screenshot tool for wlroots compositors (sway/swayfx); slurp picks the region (grim -g \"$(slurp)\").",
+        "SLFS gives no checksum or sizes: the md5sum was computed from a download, and the sizes and SBU are estimates.",
+        "JPEG output (-t jpeg) needs libjpeg (libjpeg-turbo); the man page is built when scdoc is installed."
+    ]
+}

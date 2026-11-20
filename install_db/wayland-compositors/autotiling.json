@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/nwg-piotr/autotiling/archive/v{version}/autotiling-{version}.tar.gz"
+            ],
+            "sums": {
+                "md5sum": "f90b50da8c0fc40dd1a961ac4bdc95d6"
+            }
+        }
+    ],
+    "dl_size": 0.02,
+    "inst_size": 0.2,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.9.4",
+        "dependencies": {
+            "required": [
+                "i3ipc"
+            ],
+            "recommended": [],
+            "optional": [],
+            "runtime": [
+                "i3ipc"
+            ]
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user autotiling"
+    ],
+    "installed_programs": [
+        "autotiling"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/autotiling",
+        "/usr/lib/python3.14/site-packages/autotiling-{version}.dist-info"
+    ],
+    "notes": [
+        "Not in BLFS or SLFS; installed like BLFS's Python modules. Switches sway's split direction to the longer side of the focused window, so tiling alternates horizontal/vertical. Start it with `exec_always autotiling` in the sway config.",
+        "From the GitHub release tarball: PyPI's newest sdist is 1.9.3. pip writes /usr/bin/autotiling from its entry point."
+    ]
+}

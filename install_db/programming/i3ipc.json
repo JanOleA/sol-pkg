@@ -1,0 +1,40 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/i/i3ipc/i3ipc-{version}.tar.gz"
+            ],
+            "sums": {
+                "md5sum": "89dd6be829f5cf40ca6a963151c40709"
+            }
+        }
+    ],
+    "dl_size": 0.05,
+    "inst_size": 1.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.2.1",
+        "dependencies": {
+            "required": [
+                "python-xlib"
+            ],
+            "recommended": [],
+            "optional": [],
+            "runtime": [
+                "python-xlib"
+            ]
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user i3ipc"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/i3ipc",
+        "/usr/lib/python3.14/site-packages/i3ipc-{version}.dist-info"
+    ],
+    "notes": [
+        "Not in BLFS or SLFS; installed like BLFS's Python modules. Python library for the i3/sway IPC; it finds sway through $SWAYSOCK. Needed by autotiling.",
+        "Its tests start i3 under Xvfb, so they're left out."
+    ]
+}

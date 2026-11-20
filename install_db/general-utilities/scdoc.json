@@ -1,0 +1,35 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://git.sr.ht/~sircmpwn/scdoc/archive/{version}.tar.gz"
+            ],
+            "sums": {
+                "md5sum": "7b72e1661d31072a0f0be9b665588654"
+            }
+        }
+    ],
+    "dl_size": 0.01,
+    "inst_size": 0.3,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.11.5",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: make PREFIX=/usr LDFLAGS=\"$LDFLAGS\"",
+        "root: make PREFIX=/usr install"
+    ],
+    "installed_programs": [
+        "scdoc"
+    ],
+    "notes": [
+        "From SLFS 13.1 (not in BLFS). Turns the man page sources of grim, slurp, swayidle, swayfx and other wlroots tools into man pages; with it installed they get their man pages (meson finds it by itself).",
+        "SLFS gives no checksum or sizes: the md5sum was computed from a download, and the sizes and SBU are estimates.",
+        "LDFLAGS is passed because upstream's Makefile adds -static otherwise. The download is named 1.11.5.tar.gz in the sources directory (sr.ht has no other name for it); it unpacks to scdoc-1.11.5/."
+    ]
+}

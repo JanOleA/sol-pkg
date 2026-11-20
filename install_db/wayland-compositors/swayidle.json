@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/swaywm/swayidle/archive/v{version}/swayidle-{version}.tar.gz"
+            ],
+            "sums": {
+                "md5sum": "ff45380b0dcbcdb7d6b7a202b8ded1a4"
+            }
+        }
+    ],
+    "dl_size": 0.01,
+    "inst_size": 0.5,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.9.1",
+        "dependencies": {
+            "required": [
+                "wayland",
+                "wayland-protocols"
+            ],
+            "recommended": [
+                "scdoc"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D logind=enabled -D logind-provider=systemd ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "swayidle"
+    ],
+    "notes": [
+        "Not in BLFS or SLFS. Idle manager for Wayland: runs commands on timeouts and on the before-sleep, after-resume, lock and unlock events.",
+        "-D logind=enabled (against systemd's libsystemd) makes it fail instead of quietly building without logind: before-sleep, after-resume, lock/unlock and idlehint all come from logind's D-Bus signals, so without it only the timeouts work.",
+        "The man page (swayidle(1)) is built only with scdoc installed; the bash/zsh/fish completions are always installed."
+    ]
+}

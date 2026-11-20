@@ -1,0 +1,47 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://static.crates.io/crates/swayr/swayr-{version}.crate"
+            ],
+            "sums": {
+                "md5sum": "dd9c6fbda78cf7506f299f29a6b1c4b5"
+            }
+        }
+    ],
+    "dl_size": 0.06,
+    "inst_size": 400.0,
+    "sbu": 1.0,
+    "sbu_tests": 0.5,
+    "meta": {
+        "version": "0.28.3",
+        "dependencies": {
+            "required": [
+                "rust"
+            ],
+            "recommended": [
+                "make-ca"
+            ],
+            "optional": [
+                "wofi"
+            ]
+        }
+    },
+    "installation": [
+        "user: cargo build --release --locked",
+        "user[test,may-fail]: cargo test --release --locked",
+        "root: install -vDm755 target/release/swayr target/release/swayrd -t /usr/bin/",
+        "root: install -vDm644 etc/swayrd.service -t /usr/lib/systemd/user/"
+    ],
+    "installed_programs": [
+        "swayr",
+        "swayrd"
+    ],
+    "notes": [
+        "Not in BLFS or SLFS; built like bat. The source is the crate from crates.io (a gzipped tarball with Cargo.lock); `cargo install swayr` would do the same build but install into ~/.cargo/bin of whoever runs it.",
+        "A network connection is needed: cargo downloads the crates (--locked keeps the versions from Cargo.lock), so the system certificate store from make-ca should be set up.",
+        "swayrd is the daemon (it tracks window focus history), swayr the client. Start it with `exec swayrd` in the sway config, or with the user unit, which is PartOf/WantedBy sway-session.target (the same target as in the DMS notes): `systemctl --user enable swayrd`.",
+        "Its menus use wofi by default (the menu program is set in ~/.config/swayr/config.toml).",
+        "inst_size is the build tree; the installed binaries are a few MB."
+    ]
+}

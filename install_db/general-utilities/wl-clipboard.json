@@ -1,0 +1,45 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/bugaevc/wl-clipboard/archive/v{version}/wl-clipboard-{version}.tar.gz"
+            ],
+            "sums": {
+                "md5sum": "e2843cdf057bd447b6a84df23eb797ef"
+            }
+        }
+    ],
+    "dl_size": 0.05,
+    "inst_size": 1.5,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.3.0",
+        "dependencies": {
+            "required": [
+                "wayland",
+                "wayland-protocols"
+            ],
+            "recommended": [
+                "xdg-utils",
+                "shared-mime-info"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release --wrap-mode=nodownload ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "wl-copy",
+        "wl-paste"
+    ],
+    "notes": [
+        "Not in BLFS or SLFS; written after upstream's BUILDING.md. Command-line copy/paste for Wayland (wl-copy, wl-paste), with man pages and bash/zsh/fish completions.",
+        "--wrap-mode=nodownload: the source has meson wraps for wayland, wayland-protocols, expat and libffi, used when they aren't found; this stops meson from downloading them instead of failing.",
+        "At runtime wl-copy guesses the content type with xdg-mime (xdg-utils), and wl-paste with /usr/share/mime/globs2 (shared-mime-info) or /etc/mime.types (mailcap, not packaged). Without them everything is copied as plain text."
+    ]
+}

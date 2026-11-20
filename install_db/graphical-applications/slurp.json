@@ -1,0 +1,45 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/emersion/slurp/archive/v{version}/slurp-{version}.tar.gz"
+            ],
+            "sums": {
+                "md5sum": "d11a1cc295109015c59dedc8332997b8"
+            }
+        }
+    ],
+    "dl_size": 0.02,
+    "inst_size": 1.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.5.0",
+        "dependencies": {
+            "required": [
+                "cairo",
+                "libxkbcommon",
+                "wayland",
+                "wayland-protocols"
+            ],
+            "recommended": [],
+            "optional": [
+                "scdoc"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "slurp"
+    ],
+    "notes": [
+        "From SLFS 13.1 (not in BLFS). Lets you select a region or output on a wlroots compositor and prints its geometry, for grim and other screenshot/recording tools.",
+        "SLFS gives no checksum or sizes: the md5sum was computed from a download, and the sizes and SBU are estimates.",
+        "The man page is built when scdoc is installed."
+    ]
+}
