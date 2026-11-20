@@ -1,0 +1,62 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.freedesktop.org/software/appstream/releases/AppStream-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "cc07d222289ec963be208c3757bde6a9"}
+        }
+    ],
+    "dl_size": 2.8,
+    "inst_size": 42.0,
+    "sbu": 0.2,
+    "sbu_tests": 0.3,
+    "meta": {
+        "version": "1.1.6",
+        "dependencies": {
+            "required": [
+                "curl",
+                "itstool",
+                "libfyaml",
+                "libxml2",
+                "libxmlb",
+                "libxslt",
+                "wayland"
+            ],
+            "recommended": [
+                "docbook-xsl-ns"
+            ],
+            "optional": [
+                "gi-docgen",
+                "qt6",
+                "daps",
+                "libstemmer"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D apidocs=false -D bash-completion=false -D stemming=false -D qt=true  ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install",
+        "root: mv -v /usr/share/doc/appstream{,-{version}}",
+        "root: install -vdm755 /usr/share/metainfo",
+        "root: {config-file:usr/share/metainfo/no.akerholm.sollinux.xml}"
+    ],
+    "installed_programs": [
+        "appstreamcli"
+    ],
+    "installed_libraries": [
+        "libappstream.so",
+        "libAppStreamQt.so"
+    ],
+    "installed_directories": [
+        "/usr/include/appstream",
+        "/usr/include/AppStreamQt",
+        "/usr/lib/cmake/AppStreamQt",
+        "/usr/share/doc/appstream-{version}",
+        "/usr/share/installed-tests/appstream"
+    ]
+}

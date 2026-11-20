@@ -1,0 +1,48 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/DanBloomberg/leptonica/releases/download/{version}/leptonica-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "d523d2c883b71850a46af2517d8915bf"}
+        }
+    ],
+    "dl_size": 14.0,
+    "inst_size": 128.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "1.87.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "libjpeg",
+                "libpng",
+                "libwebp",
+                "tiff",
+                "openjpeg2"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./autogen.sh",
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "convertfilestopdf",
+        "convertformat",
+        "convertsegfilestops",
+        "converttops",
+        "imagetops",
+        "convertfilestops",
+        "convertsegfilestopdf",
+        "converttopdf",
+        "fileinfo",
+        "xtractprotos"
+    ],
+    "installed_libraries": [
+        "libleptonica.so"
+    ]
+}

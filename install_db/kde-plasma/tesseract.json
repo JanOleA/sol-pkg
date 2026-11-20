@@ -1,0 +1,42 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/tesseract-ocr/tesseract/archive/{version}/tesseract-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "561b6b104238fffa1d00362ac72ea397"}
+        }
+    ],
+    "dl_size": 1.8,
+    "inst_size": 210.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "5.5.3",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "curl",
+                "icu",
+                "libarchive",
+                "pango"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./autogen.sh",
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "tesseract"
+    ],
+    "installed_libraries": [
+        "libtesseract.so"
+    ],
+    "installed_directories": [
+        "/usr/share/tessdata/configs",
+        "/usr/share/tessdata/tessconfigs"
+    ]
+}

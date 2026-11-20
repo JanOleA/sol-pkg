@@ -1,0 +1,45 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/hughsie/libxmlb/releases/download/{version}/libxmlb-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "83f87e2ce1fd6b34b25e7f5e1443293c"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 5.6,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.3.29",
+        "dependencies": {
+            "required": [
+                "glib2"
+            ],
+            "recommended": [],
+            "optional": [
+                "gtk-doc",
+                "libstemmer"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D gtkdoc=false ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "xb-tool"
+    ],
+    "installed_libraries": [
+        "libxmlb.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libxmlb-2",
+        "/usr/libexec/installed-tests/libxmlb",
+        "/usr/share/gtk-doc/html/libxmlb"
+    ]
+}

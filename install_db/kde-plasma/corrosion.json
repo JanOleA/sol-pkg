@@ -1,0 +1,34 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/corrosion-rs/corrosion/archive/v{version}/corrosion-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "060ee79a6bf7c5a2e4e810370fbb7b61"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 10.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.6.1",
+        "dependencies": {
+            "required": [
+                "rust"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_LIBEXECDIR=lib -D CORROSION_BUILD_TESTS=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_directories": [
+        "/usr/lib/cmake/Corrosion",
+        "/usr/share/cmake"
+    ]
+}

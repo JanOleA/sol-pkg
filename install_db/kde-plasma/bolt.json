@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/bolt/bolt/-/archive/{version}/bolt-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "6fade22d3875b3ff480e26058571b534"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 9.8,
+    "sbu": 0.2,
+    "meta": {
+        "version": "0.9.11",
+        "dependencies": {
+            "required": [
+                "glib2",
+                "polkit"
+            ],
+            "recommended": [],
+            "optional": [
+                "umockdev",
+                "asciidoc"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[test,may-fail]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "boltctl",
+        "boltd"
+    ]
+}

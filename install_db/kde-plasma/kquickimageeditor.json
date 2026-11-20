@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/KDE/kquickimageeditor/archive/v{version}/kquickimageeditor-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "3ae93b786dfb9e2586f3142cb859d5d8"}
+        }
+    ],
+    "dl_size": 4.3,
+    "inst_size": 22.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "0.6.2.1",
+        "dependencies": {
+            "required": [
+                "frameworks6"
+            ],
+            "recommended": [],
+            "optional": [
+                "opencv"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libKQuickImageEditor.so"
+    ],
+    "installed_directories": [
+        "$KF6_PREFIX/include/KQuickImageEditor",
+        "$KF6_PREFIX/include/kquickimageeditor",
+        "$KF6_PREFIX/lib/cmake/KQuickImageEditor",
+        "$KF6_PREFIX/lib/qml/org/kde/kquickimageeditor"
+    ]
+}
