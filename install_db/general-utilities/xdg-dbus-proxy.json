@@ -1,0 +1,34 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/flatpak/xdg-dbus-proxy/releases/download/{version}/xdg-dbus-proxy-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "1a7b7a5f82653163495e82f7c9da7a36"}
+        }
+    ],
+    "dl_size": 0.05,
+    "inst_size": 1.2,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.1.8",
+        "dependencies": {
+            "required": [
+                "glib2"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "xdg-dbus-proxy"
+    ]
+}

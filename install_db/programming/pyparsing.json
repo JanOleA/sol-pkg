@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/p/pyparsing/pyparsing-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "ca3bea68cd1a84584b68cd7bed679464"}
+        }
+    ],
+    "dl_size": 6.6,
+    "inst_size": 113.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "3.3.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "railroad-diagrams",
+                "matplotlib",
+                "pytest"
+            ]
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user pyparsing",
+        "user[optional,if:pytest,may-fail]: python3 -m venv --system-site-packages testenv",
+        "user[optional,if:pytest,may-fail]: testenv/bin/pip3 install railroad-diagrams matplotlib",
+        "user[optional,if:pytest,may-fail]: testenv/bin/python3 /usr/bin/pytest"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/pyparsing",
+        "/usr/lib/python3.14/site-packages/pyparsing-{version}.dist-info"
+    ]
+}

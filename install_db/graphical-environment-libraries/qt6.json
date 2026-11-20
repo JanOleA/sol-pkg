@@ -70,7 +70,8 @@
         },
         "rebuilds" : [
             "poppler",
-            "kf6-intro"
+            "kf6-intro",
+            "quickshell"
         ]
     },
     "installation": [

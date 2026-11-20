@@ -1,0 +1,86 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/golang/go/archive/go{version}/go-go{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "cf97c650e3e449cb411dd6ab167807c1"}
+        },
+        {
+            "urls": [
+                "https://github.com/golang/go/archive/ceb95ea6aef52c1fb472d3539c6ef68670778b5b/go-ceb95ea6aef52c1fb472d3539c6ef68670778b5b.tar.gz"
+            ],
+            "sums": {"md5sum": "b4ed233663e5309b5ba2bb7518f8e296"}
+        },
+        {
+            "urls": [
+                "https://github.com/golang/go/archive/15da892a4950a4caac987ee72c632436329f62d5/go-15da892a4950a4caac987ee72c632436329f62d5.tar.gz"
+            ],
+            "sums": {"md5sum": "5018b1727b44213eccc2b2b802b8958d"}
+        },
+        {
+            "urls": [
+                "https://github.com/golang/go/archive/90a870f1dc49bfcc6ffe95f80fbaf21875198e7a/go-90a870f1dc49bfcc6ffe95f80fbaf21875198e7a.tar.gz"
+            ],
+            "sums": {"md5sum": "aad107251644efd8c48b5e4cb8905054"}
+        },
+        {
+            "urls": [
+                "https://github.com/golang/go/archive/5817e650946aaa0ac28956de96b3f9aa1de4b299/go-5817e650946aaa0ac28956de96b3f9aa1de4b299.tar.gz"
+            ],
+            "sums": {"md5sum": "681a3fb60f801870bd86d799895e10f2"}
+        },
+        {
+            "urls": [
+                "https://github.com/golang/go/archive/96e4e2b1616c3c59577d48abcf2823bf1fdcd2e2/go-96e4e2b1616c3c59577d48abcf2823bf1fdcd2e2.tar.gz"
+            ],
+            "sums": {"md5sum": "cbab7a33464bd88e8de2aaf5041558e8"}
+        }
+    ],
+    "dl_size": 152.0,
+    "inst_size": 1500.0,
+    "sbu": 6.0,
+    "meta": {
+        "version": "1.27.4",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user[if-not:go]: rm -rf ../go-bootstrap && mkdir ../go-bootstrap",
+        "user[if-not:go]: for h in ceb95ea6aef52c1fb472d3539c6ef68670778b5b 15da892a4950a4caac987ee72c632436329f62d5 90a870f1dc49bfcc6ffe95f80fbaf21875198e7a 5817e650946aaa0ac28956de96b3f9aa1de4b299 96e4e2b1616c3c59577d48abcf2823bf1fdcd2e2; do\n  echo \"Bootstrapping go-$h\"\n  tar -xf ../go-$h.tar.gz -C ../go-bootstrap\n  pushd ../go-bootstrap/go-$h/src\n  if [ -e cmd/dist/a.h ]; then\n    sed -i '/typedef int bool/d' cmd/dist/a.h\n  fi\n  CFLAGS+=\" -std=gnu17\" sh make.bash -v\n  popd\n  export GOROOT_BOOTSTRAP=$PWD/../go-bootstrap/go-$h\ndone",
+        "user[if:go]: export GOROOT_BOOTSTRAP=/opt/go",
+        "user: cd src",
+        "user: CGO_ENABLED=1 sh make.bash -v",
+        "root: mkdir -pv /opt/go-{version}",
+        "root: ln -sfvn go-{version} /opt/go",
+        "root: for i in ../{bin,pkg,src,lib,misc,api,test}; do cp -a $i /opt/go-{version}; done",
+        "root: ln -svf /opt/go/bin/go    /usr/bin",
+        "root: ln -svf /opt/go/bin/gofmt /usr/bin",
+        "root: install -vDm644 ../go.env -t /opt/go-{version}/",
+        "root: rm -rf /opt/go-{version}/pkg/bootstrap /opt/go-{version}/pkg/obj/go-build",
+        "root: rm -rf /usr/share/doc/go-{version}",
+        "root: cp -a ../doc /usr/share/doc/go-{version}",
+        "user: rm -rf ../../go-bootstrap",
+        "user: unset GOROOT_BOOTSTRAP"
+    ],
+    "installed_programs": [
+        "go",
+        "gofmt"
+    ],
+    "installed_directories": [
+        "/opt/go",
+        "/opt/go-{version}",
+        "/usr/share/doc/go-{version}"
+    ],
+    "notes": [
+        "From SLFS 13.1 (Go 1.26.6), updated to 1.27.4: DMS needs Go >= 1.27.3. The bootstrap chain is the book's and still works: Go 1.27 builds with any Go >= 1.24.6, and the last bootstrap commit (96e4e2b) is Go 1.24.13.",
+        "The five bootstrap sources are downloads of the package (instead of the book's wget list), so they are checksummed and kept in the sources directory. SLFS gives no checksums: the md5sums were computed from downloads, and the sizes and SBU are estimates.",
+        "The bootstrap (go1.4 in C, then 1.17, 1.20, 1.22, 1.24) runs only when Go isn't installed yet, in ../go-bootstrap next to the source tree as the book asks; the loop is one step, so `set -e` stops it at the first failure, as the book's `bash -e` subshell did. An upgrade builds with the installed /opt/go instead (it must be Go >= 1.24.6).",
+        "GOROOT_FINAL is left out: Go ignores it since 1.23 (the toolchain finds its GOROOT from where the binary is). cp -a instead of the book's cp -va keeps the log from listing every file of src/.",
+        "An older /opt/go-<version> is left in place on an upgrade; /opt/go is switched to the new one. Remove the old directory by hand.",
+        "go.env sets GOTOOLCHAIN=auto, so `go` downloads a newer toolchain when a go.mod asks for one. Packages built with Go should set GOTOOLCHAIN=local to fail instead."
+    ]
+}

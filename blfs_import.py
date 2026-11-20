@@ -562,7 +562,7 @@ class Converter:
         in the introduction, without a "Package Information" heading)."""
         items, seen_heading = [], heading is None
         for n in package.iter():
-            if n.tag == self.h_sec:
+            if n.tag == self.h_sec and "title" not in n.classes:  # not a Note box's title
                 if seen_heading:
                     break
                 seen_heading = heading is not None and n.text().lower() == heading.lower()

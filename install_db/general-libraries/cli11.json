@@ -1,0 +1,37 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/CLIUtils/CLI11/archive/v{version}/CLI11-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "9db6d2ce9a570f0165f7a535662ab712"}
+        }
+    ],
+    "dl_size": 1.4,
+    "inst_size": 8.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.7.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D CLI11_BUILD_EXAMPLES=OFF -D CLI11_BUILD_DOCS=OFF ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_directories": [
+        "/usr/include/CLI",
+        "/usr/share/cmake/CLI11"
+    ],
+    "notes": [
+        "Not in BLFS or SLFS. A header-only C++ command-line parser; Quickshell needs it at build time (find_package(CLI11 CONFIG)).",
+        "It installs the headers to /usr/include/CLI, and CLI11Config.cmake and CLI11.pc under /usr/share (cmake/CLI11 and pkgconfig), where CMake and pkg-config look too.",
+        "The tests are off: they need Catch2, and without it CMake downloads catch.hpp while configuring."
+    ]
+}

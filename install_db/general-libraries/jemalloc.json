@@ -1,0 +1,53 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/jemalloc/jemalloc/releases/download/{version}/jemalloc-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "2b183326fcff2c087efd7efc0a808ba2"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/slfs/view/13.1/download/jemalloc/jemalloc-{version}-gcc-16-1.patch"
+            ],
+            "sums": {"md5sum": "dbd40d6dfeddd138fcb66c649a8f9fe2"}
+        }
+    ],
+    "dl_size": 0.9,
+    "inst_size": 60.0,
+    "sbu": 0.5,
+    "meta": {
+        "version": "5.3.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../jemalloc-{version}-gcc-16-1.patch",
+        "user: autoreconf -fiv",
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "user[test,may-fail]: make check",
+        "root: make install",
+        "root: mv -vf /usr/share/doc/jemalloc{,-{version}}"
+    ],
+    "installed_programs": [
+        "jemalloc-config",
+        "jemalloc.sh",
+        "jeprof"
+    ],
+    "installed_libraries": [
+        "libjemalloc"
+    ],
+    "installed_directories": [
+        "/usr/include/jemalloc",
+        "/usr/share/doc/jemalloc-{version}"
+    ],
+    "notes": [
+        "From SLFS 13.1 (not in BLFS). Recommended by Quickshell, which links it to keep the QML engine's memory fragmentation down; without it Quickshell's memory use keeps growing.",
+        "SLFS gives no checksums or sizes: the md5sums were computed from downloads (the patch matches the copy in the SLFS sources), and the sizes and SBU are estimates.",
+        "The test step is not in SLFS; it builds and runs the unit and integration tests."
+    ]
+}

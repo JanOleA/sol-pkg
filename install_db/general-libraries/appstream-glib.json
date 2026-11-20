@@ -1,0 +1,54 @@
+{
+    "download": [
+        {
+            "urls": [
+                "http://people.freedesktop.org/~hughsient/appstream-glib/releases/appstream-glib-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "e13816aed749622edc5abe1ca2cdd3ed"}
+        }
+    ],
+    "dl_size": 2.4,
+    "inst_size": 16.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.8.4",
+        "dependencies": {
+            "required": [
+                "curl",
+                "gdk-pixbuf",
+                "gtk3",
+                "json-glib",
+                "libarchive",
+                "libyaml"
+            ],
+            "recommended": [],
+            "optional": [
+                "docbook",
+                "docbook-xsl",
+                "gtk-doc",
+                "libxslt"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D rpm=false",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "appstream-builder",
+        "appstream-compose",
+        "appstream-util"
+    ],
+    "installed_libraries": [
+        "libappstream-glib.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libappstream-glib",
+        "/usr/lib/asb-plugins-5",
+        "/usr/share/installed-tests/appstream-glib"
+    ]
+}

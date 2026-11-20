@@ -1,0 +1,73 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/flatpak/flatpak/releases/download/{version}/flatpak-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "f20f8b81b9bc979db057a9c2e717cf14"}
+        }
+    ],
+    "dl_size": 0,
+    "inst_size": 0,
+    "meta": {
+        "version": "1.18.1",
+        "dependencies": {
+            "required": [
+                "appstream",
+                "dbus",
+                "fuse",
+                "glib2",
+                "gpgme",
+                "json-glib",
+                "ostree",
+                "p11-kit",
+                "pyparsing"
+            ],
+            "recommended": [
+                "appstream-glib",
+                "avahi",
+                "bubblewrap",
+                "curl",
+                "libarchive",
+                "libseccomp",
+                "libsoup3",
+                "libXau",
+                "xdg-dbus-proxy",
+                "xdg-desktop-portal",
+                "mesa"
+            ],
+            "optional": [
+                "dconf",
+                "git",
+                "gtk-doc",
+                "libxslt",
+                "malcontent",
+                "socat",
+                "valgrind",
+                "xmlto"
+            ]
+        }
+    },
+    "installation": [
+        "user[optional]: sed -i '92,99d' tests/make-test-runtime.sh",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D system_bubblewrap=bwrap -D system_dbus_proxy=xdg-dbus-proxy -D gtkdoc=disabled -D tests=false ..",
+        "user: ninja",
+        "user[test,optional]: ninja test",
+        "root: ninja install",
+        "root: flatpak remote-add flathub https://dl.flathub.org/repo/flathub.flatpakrepo"
+    ],
+    "installed_programs": [
+        "flatpak",
+        "flatpak-bisect",
+        "flatpak-coredumpctl"
+    ],
+    "installed_libraries": [
+        "libflatpak"
+    ],
+    "installed_directories": [
+        "/usr/include/flatpak",
+        "/usr/share/flatpak"
+    ]
+}

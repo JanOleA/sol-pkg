@@ -1,0 +1,68 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://git.outfoxxed.me/quickshell/quickshell/archive/v{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "8420a2638b2e17bdefacc0070a6f48ce"}
+        }
+    ],
+    "dl_size": 0.5,
+    "inst_size": 150.0,
+    "sbu": 1.5,
+    "meta": {
+        "version": "0.3.2",
+        "dependencies": {
+            "required": [
+                "cli11",
+                "glib2",
+                "libdrm",
+                "libxcb",
+                "linux-pam",
+                "mesa",
+                "pipewire",
+                "polkit",
+                "qt6",
+                "spirv-tools",
+                "vulkan-headers",
+                "wayland",
+                "wayland-protocols"
+            ],
+            "recommended": [
+                "jemalloc"
+            ],
+            "optional": [],
+            "runtime": [
+                "mesa",
+                "pipewire",
+                "polkit",
+                "qt6"
+            ]
+        }
+    },
+    "installation": [
+        "user: OPTS=\"\"",
+        "user[if-not:jemalloc]: OPTS=\"-D USE_JEMALLOC=OFF\"",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_PREFIX_PATH=$QT6DIR -D CMAKE_BUILD_TYPE=RelWithDebInfo -D CMAKE_SKIP_INSTALL_RPATH=ON -D DISTRIBUTOR=SolLinux -D CRASH_HANDLER=OFF -D INSTALL_QMLDIR=$QT6DIR/qml $OPTS ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "qs",
+        "quickshell"
+    ],
+    "installed_directories": [
+        "$QT6DIR/qml/Quickshell"
+    ],
+    "notes": [
+        "Not in BLFS or SLFS; written after upstream's BUILD.md. Quickshell is the QML toolkit DMS runs on. It uses private Qt APIs, so it must be rebuilt after every Qt update (add it to qt6's meta.rebuilds).",
+        "The tarball unpacks to quickshell/ (no version in the directory name).",
+        "CRASH_HANDLER=OFF: the crash handler needs cpptrace (and libdwarf), which aren't packaged. DMS's systemd unit sets QS_DISABLE_CRASH_HANDLER=1 anyway.",
+        "jemalloc is recommended upstream: without it the QML engine's memory fragmentation looks like a leak. Without jemalloc installed, the build passes -D USE_JEMALLOC=OFF.",
+        "RelWithDebInfo is what upstream asks packagers for (usable symbols in backtraces); without CMAKE_BUILD_TYPE it would build a Debug binary. DISTRIBUTOR is shown in `qs --version` and in bug reports.",
+        "Everything is on by default, including X11 (libxcb), Hyprland, i3/Sway IPC, PipeWire, PAM (lock screen), Polkit (authentication agent), UPower, Bluetooth and NetworkManager; the last three talk to their daemons over D-Bus and need no libraries at build time. FindXCB and FindWaylandScanner come with Qt6's CMake files, so extra-cmake-modules isn't needed.",
+        "The QML modules are installed into Qt's qml directory only for editor tooling (qmlls); quickshell itself has them built in. Qt6 SVG (part of qt6) is needed for SVG icons."
+    ]
+}

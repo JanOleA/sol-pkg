@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://hg.sr.ht/~scoopta/wofi/archive/v{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "c05210fd9ba3ffacfe274a1cbc59c96b"}
+        }
+    ],
+    "dl_size": 0,
+    "inst_size": 0,
+    "meta": {
+        "version": "1.5.3",
+        "dependencies": {
+            "required": [
+                "gdk-pixbuf",
+                "glib2",
+                "gtk3",
+                "pango",
+                "wayland"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "wofi"
+    ],
+    "installed_directories": [
+        "/usr/include/wofi-1"
+    ]
+}

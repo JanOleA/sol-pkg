@@ -1,0 +1,54 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/ostreedev/ostree/releases/download/v{version}/libostree-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "e669c668266267a8566d3accad9f7c68"}
+        }
+    ],
+    "dl_size": 0,
+    "inst_size": 0,
+    "meta": {
+        "version": "2026.3",
+        "dependencies": {
+            "required": [
+                "fuse",
+                "glib2"
+            ],
+            "recommended": [
+                "curl",
+                "gpgme",
+                "libxslt"
+            ],
+            "optional": [
+                "fuse2",
+                "gtk-doc",
+                "libsoup",
+                "libsoup3"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --disable-static --with-curl --with-soup=no",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "ostree",
+        "ostree-prepare-root",
+        "ostree-remount",
+        "rofiles-fuse"
+    ],
+    "installed_libraries": [
+        "libostree-1"
+    ],
+    "installed_directories": [
+        "/etc/ostree/remotes.d",
+        "/usr/include/ostree-1",
+        "/usr/lib/ostree",
+        "/usr/lib/tmpfiles.d",
+        "/usr/libexec/libostree",
+        "/usr/share/ostree/trusted.gpg.d"
+    ]
+}
