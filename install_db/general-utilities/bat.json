@@ -1,0 +1,47 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/sharkdp/bat/archive/v{version}/bat-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "909c23911e3c43b0f8fbaf93ce24ee72"}
+        }
+    ],
+    "dl_size": 2.2,
+    "inst_size": 600.0,
+    "sbu": 1.5,
+    "sbu_tests": 1.0,
+    "meta": {
+        "version": "0.26.1",
+        "dependencies": {
+            "required": [
+                "rust"
+            ],
+            "recommended": [
+                "make-ca"
+            ],
+            "optional": [
+                "libgit2"
+            ]
+        }
+    },
+    "installation": [
+        "user: BAT_ASSETS_GEN_DIR=$PWD/gen cargo build --release --locked",
+        "user[test,may-fail]: cargo test --release --locked",
+        "root: install -vDm755 target/release/bat -t /usr/bin/",
+        "root: install -vDm644 gen/assets/manual/bat.1 -t /usr/share/man/man1/",
+        "root: install -vDm644 gen/assets/completions/bat.bash /usr/share/bash-completion/completions/bat",
+        "root: install -vDm644 gen/assets/completions/bat.zsh /usr/share/zsh/site-functions/_bat",
+        "root: install -vDm644 gen/assets/completions/bat.fish -t /usr/share/fish/vendor_completions.d/"
+    ],
+    "installed_programs": [
+        "bat"
+    ],
+    "notes": [
+        "Not in BLFS or SLFS; written after SLFS's ripgrep/fd pages and upstream's build script. A network connection is needed: cargo downloads the crates (--locked keeps the versions from Cargo.lock), so the system certificate store from make-ca should be set up.",
+        "The build script writes the man page and the bash/zsh/fish completions into $BAT_ASSETS_GEN_DIR (here gen/ in the source tree).",
+        "Git integration (showing modified lines) uses libgit2: the system one if installed, otherwise a bundled copy is built. The regex engine (Oniguruma) is always bundled.",
+        "bat pages its output through less, from LFS (set BAT_PAGER or --paging=never to change that).",
+        "inst_size is the build tree (target/ is large); the installed files are about 6 MB."
+    ]
+}
