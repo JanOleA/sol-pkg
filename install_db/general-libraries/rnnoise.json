@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/xiph/rnnoise/releases/download/v{version}/rnnoise-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "0e795b2d2b4730fc5ee6e38b77699e91"}
+        }
+    ],
+    "dl_size": 2.2,
+    "inst_size": 16.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/rnnoise-{version}",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "rnnoise.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/rnnoise-{version}"
+    ]
+}

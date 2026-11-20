@@ -1,0 +1,31 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://downloads.sourceforge.net/infozip/zip30.tar.gz"
+            ],
+            "sums": {"md5sum": "7b74551e63f8ee6aab6fbc86676c0d37"}
+        }
+    ],
+    "dl_size": 1.1,
+    "inst_size": 6.4,
+    "sbu": 0.1,
+    "meta": {
+        "version": "3.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: make -f unix/Makefile generic CC=\"gcc -std=gnu89\"",
+        "root: make prefix=/usr MANDIR=/usr/share/man/man1 -f unix/Makefile install"
+    ],
+    "installed_programs": [
+        "zip",
+        "zipcloak",
+        "zipnote",
+        "zipsplit"
+    ]
+}

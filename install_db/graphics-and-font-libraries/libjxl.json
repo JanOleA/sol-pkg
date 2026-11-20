@@ -1,0 +1,64 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/libjxl/libjxl/archive/v{version}/libjxl-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "a0fd3ac7b474525dadb99bbcb5d814f9"}
+        }
+    ],
+    "dl_size": 1.7,
+    "inst_size": 67.0,
+    "sbu": 1,
+    "meta": {
+        "version": "0.12.0",
+        "dependencies": {
+            "required": [
+                "brotli",
+                "cmake",
+                "giflib",
+                "highway",
+                "lcms2",
+                "libjpeg",
+                "libpng"
+            ],
+            "recommended": [],
+            "optional": [
+                "asciidoc",
+                "doxygen",
+                "graphviz",
+                "gdk-pixbuf",
+                "java",
+                "libavif",
+                "libwebp",
+                "gtest",
+                "openexr",
+                "sjpeg",
+                "skcms"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D BUILD_SHARED_LIBS=ON -D JPEGXL_ENABLE_SKCMS=OFF -D JPEGXL_ENABLE_SJPEG=OFF -D JPEGXL_ENABLE_PLUGINS=OFF -D JPEGXL_INSTALL_JARDIR=/usr/share/java -G Ninja ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "benchmark_xl",
+        "cjxl",
+        "djxl",
+        "jxlinfo"
+    ],
+    "installed_libraries": [
+        "libjxl.so",
+        "libjxl_cms.so",
+        "libjxl_extras_codec.a",
+        "libjxl_jni.so",
+        "libjxl_threads.so"
+    ],
+    "installed_directories": [
+        "/usr/include/jxl"
+    ]
+}

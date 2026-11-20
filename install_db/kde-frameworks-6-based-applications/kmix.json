@@ -1,0 +1,47 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/release-service/{version}/src/kmix-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "926f4efced16041ff3da03bbd008b676"}
+        }
+    ],
+    "dl_size": 1.1,
+    "inst_size": 25.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "26.04.3",
+        "dependencies": {
+            "required": [
+                "frameworks6"
+            ],
+            "recommended": [
+                "alsa-lib"
+            ],
+            "optional": [
+                "libcanberra",
+                "pulseaudio"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "kmix",
+        "kmixctrl",
+        "kmixremote"
+    ],
+    "installed_libraries": [
+        "libkmixcore.so"
+    ],
+    "installed_directories": [
+        "$KF6_PREFIX/share/kmix",
+        "$KF6_PREFIX/share/doc/HTML/*/kmix"
+    ]
+}

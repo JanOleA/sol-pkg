@@ -1,0 +1,148 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/opencv/opencv/archive/{version}/opencv-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "f33c0ace3add57aba7b9d3fe3c41feb4"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/opencv-{version}-ffmpeg-9.0.patch"
+            ],
+            "sums": {"md5sum": "899a7009c35e18f4e43d79fe51a7a4cf"}
+        },
+        {
+            "urls": [
+                "https://github.com/opencv/opencv_contrib/archive/{version}/opencv_contrib-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "8ed522edaefc2d55df685438acae9beb"},
+            "optional": true
+        }
+    ],
+    "dl_size": 91.0,
+    "inst_size": 1024.0,
+    "sbu": 4.1,
+    "meta": {
+        "version": "4.13.0",
+        "dependencies": {
+            "required": [
+                "cmake",
+                "libarchive"
+            ],
+            "recommended": [
+                "ffmpeg",
+                "gst10-plugins-base",
+                "gtk3",
+                "jasper",
+                "libavif",
+                "libexif",
+                "libjpeg",
+                "libpng",
+                "tiff",
+                "libwebp",
+                "openjpeg2",
+                "v4l-utils",
+                "xine-lib"
+            ],
+            "optional": [
+                "apache-ant",
+                "doxygen",
+                "java",
+                "numpy",
+                "protobuf",
+                "atlas",
+                "blas",
+                "cuda",
+                "eigen",
+                "openexr",
+                "gdal",
+                "lapack",
+                "libdc1394",
+                "threading-building-blocks-tbb",
+                "vtk-the-visualization-toolkit"
+            ]
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../opencv-{version}-ffmpeg-9.0.patch",
+        "user[optional]: tar -xf ../opencv_contrib-{version}.tar.gz",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D ENABLE_CXX11=ON -D BUILD_PERF_TESTS=OFF -D WITH_XINE=ON -D BUILD_TESTS=OFF -D ENABLE_PRECOMPILED_HEADERS=OFF -D CMAKE_SKIP_INSTALL_RPATH=ON -D BUILD_WITH_DEBUG_INFO=OFF -D OPENCV_GENERATE_PKGCONFIG=ON -W no-author  ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "opencv_annotation",
+        "opencv_interactive-calibration",
+        "opencv_model_diagnostics",
+        "opencv_version",
+        "opencv_visualisation",
+        "opencv_waldboost_detector",
+        "setup_vars_opencv4.sh"
+    ],
+    "installed_libraries": [
+        "libopencv_aruco.so",
+        "libopencv_bgsegm.so",
+        "libopencv_bioinspired.so",
+        "libopencv_calib3d.so",
+        "libopencv_ccalib.so",
+        "libopencv_core.so",
+        "libopencv_datasets.so",
+        "libopencv_dnn_objdetect.so",
+        "libopencv_dnn.so",
+        "libopencv_dnn_superres.so",
+        "libopencv_dpm.so",
+        "libopencv_face.so",
+        "libopencv_features2d.so",
+        "libopencv_flann.so",
+        "libopencv_freetype.so",
+        "libopencv_fuzzy.so",
+        "libopencv_gapi.so",
+        "libopencv_hfs.so",
+        "libopencv_highgui.so",
+        "libopencv_imgcodecs.so",
+        "libopencv_img_hash.so",
+        "libopencv_imgproc.so",
+        "libopencv_intensity_transform.so",
+        "libopencv_line_descriptor.so",
+        "libopencv_mcc.so",
+        "libopencv_ml.so",
+        "libopencv_objdetect.so",
+        "libopencv_optflow.so",
+        "libopencv_phase_unwrapping.so",
+        "libopencv_photo.so",
+        "libopencv_plot.so",
+        "libopencv_quality.so",
+        "libopencv_rapid.so",
+        "libopencv_reg.so",
+        "libopencv_rgbd.so",
+        "libopencv_saliency.so",
+        "libopencv_shape.so",
+        "libopencv_signal.so",
+        "libopencv_stereo.so",
+        "libopencv_stitching.so",
+        "libopencv_structured_light.so",
+        "libopencv_superres.so",
+        "libopencv_surface_matching.so",
+        "libopencv_text.so",
+        "libopenct_tracking.so",
+        "libopencv_video.so",
+        "libopencv_videoio.so",
+        "libopencv_videostage.so",
+        "libopencv_wechat_qrcode.so",
+        "libopencv_xfeatures2d.so",
+        "libopencv_ximgproc.so",
+        "libopencv_xobjdetect.so",
+        "libopencv_xphoto.so"
+    ],
+    "installed_directories": [
+        "/usr/include/opencv4",
+        "/usr/lib/cmake/opencv4",
+        "/usr/lib/python3.14/site-packages/cv2",
+        "/usr/share/licenses/opencv4",
+        "/usr/share/opencv4",
+        "/usr/share/java/opencv4"
+    ]
+}

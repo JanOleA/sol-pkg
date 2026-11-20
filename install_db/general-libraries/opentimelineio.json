@@ -1,0 +1,47 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/AcademySoftwareFoundation/OpenTimelineIO/archive/v{version}/OpenTimelineIO-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "7b13298f151ad5bd2d4a74c0c66bfa41"}
+        },
+        {
+            "urls": [
+                "https://anduin.linuxfromscratch.org/BLFS/OpenTimelineIO/OpenTimelineIO-rapidjson-20260513.tar.xz"
+            ],
+            "sums": {"md5sum": "620458ffa66419cdff9bf656a344ed57"}
+        }
+    ],
+    "dl_size": 1.6,
+    "inst_size": 62.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.18.1",
+        "dependencies": {
+            "required": [
+                "cmake",
+                "imath"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: tar -xvf ../OpenTimelineIO-rapidjson-20260513.tar.xz --strip-components=1 -C src/deps",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D OTIO_FIND_IMATH=ON -D OTIO_AUTOMATIC_SUBMODULES=OFF -D OTIO_DEPENDENCIES_INSTALL=OFF ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libopentime.so",
+        "libopentimelineio.so"
+    ],
+    "installed_directories": [
+        "/usr/include/opentime",
+        "/usr/include/opentimelineio /usr/share/opentime",
+        "/usr/share/opentimelineio"
+    ]
+}

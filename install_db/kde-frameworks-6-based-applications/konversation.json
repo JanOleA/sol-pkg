@@ -1,0 +1,37 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/release-service/{version}/src/konversation-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "27de3d4553e40b179dd732daf7d54edd"}
+        }
+    ],
+    "dl_size": 4.3,
+    "inst_size": 73.0,
+    "sbu": 0.8,
+    "meta": {
+        "version": "26.04.3",
+        "dependencies": {
+            "required": [
+                "frameworks6"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "konversation"
+    ],
+    "installed_directories": [
+        "$KF6_PREFIX/share/doc/HTML/*/konversation",
+        "$KF6_PREFIX/share/konversation"
+    ]
+}

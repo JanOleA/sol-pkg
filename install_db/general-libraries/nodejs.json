@@ -1,0 +1,53 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://nodejs.org/dist/v{version}/node-v{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "9746bea71fd37c5ec17236b713e0879f"}
+        }
+    ],
+    "dl_size": 53.0,
+    "inst_size": 1433.6,
+    "sbu": 16,
+    "sbu_tests": 3.5,
+    "meta": {
+        "version": "24.19.0",
+        "dependencies": {
+            "required": [
+                "which"
+            ],
+            "recommended": [
+                "brotli",
+                "c-ares",
+                "icu",
+                "libuv",
+                "nghttp2",
+                "simdutf"
+            ],
+            "optional": [
+                "http-parser",
+                "npm"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --shared-brotli --shared-cares --shared-libuv --shared-nghttp2 --shared-openssl --shared-simdutf --shared-zlib --with-intl=system-icu",
+        "user: make -j{build_jobs}",
+        "user[test]: make test-only",
+        "root: make install",
+        "root: ln -sf node /usr/share/doc/node-{version}"
+    ],
+    "installed_programs": [
+        "corepack",
+        "node",
+        "npm",
+        "npx"
+    ],
+    "installed_directories": [
+        "/usr/include/node",
+        "/usr/lib/node_modules/{corepack,npm}",
+        "/usr/share/doc/{node,node-{version}}",
+        "/usr/share/systemtap/tapset"
+    ]
+}

@@ -1,0 +1,54 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/release-service/{version}/src/kdenlive-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "acf54ac61601b6cbf6f8ad5605b80570"}
+        }
+    ],
+    "dl_size": 19.0,
+    "inst_size": 388.0,
+    "sbu": 3.3,
+    "meta": {
+        "version": "26.04.3",
+        "dependencies": {
+            "required": [
+                "git",
+                "kddockwidgets",
+                "frameworks6",
+                "mlt",
+                "opentimelineio",
+                "v4l-utils"
+            ],
+            "recommended": [
+                "breeze-icons"
+            ],
+            "optional": [
+                "ladspa-sdk",
+                "noise-suppression"
+            ],
+            "runtime": [
+                "v4l-utils"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "kdenlive",
+        "kdenlive_render"
+    ],
+    "installed_libraries": [
+        "mltpreview.so"
+    ],
+    "installed_directories": [
+        "$KF6_PREFIX/share/doc/HTML/*/kdenlive",
+        "$KF6_PREFIX/share/kdenlive"
+    ]
+}

@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://sourceforge.net/projects/giflib/files/giflib-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "a70e90ff780e9ebee9cb84b82bbd46a7"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 4.2,
+    "sbu": 0.1,
+    "meta": {
+        "version": "6.1.3",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "xmlto",
+                "1"
+            ]
+        }
+    },
+    "installation": [
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make PREFIX=/usr DOCDIR=/usr/share/doc/giflib-{version} install",
+        "root: rm -fv /usr/lib/libgif.a"
+    ],
+    "installed_programs": [
+        "gifbuild",
+        "gifclrmp",
+        "giffix",
+        "giftext",
+        "giftool"
+    ],
+    "installed_libraries": [
+        "libgif.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/giflib-{version}"
+    ]
+}

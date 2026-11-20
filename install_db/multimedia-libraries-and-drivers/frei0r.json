@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/dyne/frei0r/archive/v{version}/frei0r-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "2f88c0e4b5da87ca5d2c81967294d605"}
+        }
+    ],
+    "dl_size": 4.0,
+    "inst_size": 53.0,
+    "sbu": 0.5,
+    "meta": {
+        "version": "3.4.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "gavl",
+                "opencv"
+            ],
+            "optional": [
+                "doxygen"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir -vp build",
+        "user: cd        build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_directories": [
+        "/usr/lib/frei0r-1"
+    ]
+}

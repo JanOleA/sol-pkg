@@ -1,0 +1,35 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/p/pyproject-metadata/pyproject_metadata-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "d44c15fd176128acd9497af2512085a0"}
+        }
+    ],
+    "dl_size": 0.04,
+    "inst_size": 0.7,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.12.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "pytest",
+                "exceptiongroup"
+            ]
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user pyproject-metadata",
+        "user[test,if:pytest]: python3 -m venv --system-site-packages testenv",
+        "user[test,if:pytest]: testenv/bin/pip3 install exceptiongroup",
+        "user[test,if:pytest]: testenv/bin/python3 -m pytest"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/pyproject_metadata",
+        "/usr/lib/python3.14/site-packages/pyproject_metadata-{version}.dist-info"
+    ]
+}

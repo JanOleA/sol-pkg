@@ -1,0 +1,34 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://downloads.sourceforge.net/gmerlin/gavl-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "2752013a817fbc43ddf13552215ec2c0"}
+        }
+    ],
+    "dl_size": 4.4,
+    "inst_size": 50.0,
+    "sbu": 0.8,
+    "meta": {
+        "version": "1.4.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: sed -i \"/stdio/a #include <string.h>\" src/fill_test.c",
+        "user: LIBS=-lm ./configure --prefix=/usr --without-doxygen --with-cpuflags=none --docdir=/usr/share/doc/gavl-{version}",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libgavl.so"
+    ],
+    "installed_directories": [
+        "/usr/include/gavl",
+        "/usr/share/doc/gavl-{version}"
+    ]
+}

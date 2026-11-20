@@ -1,0 +1,31 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/s/six/six-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "a0387fe15662c71057b4fb2b7aa9056a"}
+        }
+    ],
+    "dl_size": 0.04,
+    "inst_size": 0.3,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.17.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "pytest"
+            ]
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user six",
+        "user[test,if:pytest]: pytest"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/six-{version}.dist-info"
+    ]
+}

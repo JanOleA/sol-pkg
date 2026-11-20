@@ -1,0 +1,51 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/release-service/{version}/src/konsole-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "4b71ab15411e01ba88c94017731221cd"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/konsole-adjust_scrollbar-1.patch"
+            ],
+            "sums": {"md5sum": "55a1d034ed4437adea09e2095c60fa9e"},
+            "optional": true
+        }
+    ],
+    "dl_size": 1.8,
+    "inst_size": 78.0,
+    "sbu": 0.7,
+    "meta": {
+        "version": "26.04.3",
+        "dependencies": {
+            "required": [
+                "frameworks6"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user[optional]: patch -Np1 -i ../konsole-adjust_scrollbar-1.patch",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "konsole",
+        "konsoleprofile"
+    ],
+    "installed_libraries": [
+        "libkdeinit6_konsole.so",
+        "libkonsoleprivate.so"
+    ],
+    "installed_directories": [
+        "$KF6_PREFIX/share/doc/HTML/*/konsole",
+        "$KF6_PREFIX/share/konsole",
+        "$KF6_PREFIX/share/kxmlgui6/konsole"
+    ]
+}

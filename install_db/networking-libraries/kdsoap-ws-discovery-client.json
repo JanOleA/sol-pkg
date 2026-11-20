@@ -1,0 +1,42 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/kdsoap-ws-discovery-client/kdsoap-ws-discovery-client-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "6d653d927efac8296662bc92784f2fe5"}
+        }
+    ],
+    "dl_size": 0.03,
+    "inst_size": 7.5,
+    "sbu": 0.2,
+    "meta": {
+        "version": "0.4.0",
+        "dependencies": {
+            "required": [
+                "doxygen",
+                "extra-cmake-modules",
+                "kdsoap"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_SKIP_INSTALL_RPATH=ON -D QT_MAJOR_VERSION=6 -W no-author ..",
+        "user: make -j{build_jobs}",
+        "user[test]: make test",
+        "root: make install",
+        "root: mv -v /usr/share/doc/KDSoapWSDiscoveryClient{,-{version}}"
+    ],
+    "installed_libraries": [
+        "libKDSoapWSDiscoveryClient.so"
+    ],
+    "installed_directories": [
+        "/usr/include/KDSoapWSDiscoveryClient",
+        "/usr/lib/cmake/KDSoapWSDiscoveryClient",
+        "/usr/share/doc/KDSoapWSDiscoveryClient-{version}"
+    ]
+}

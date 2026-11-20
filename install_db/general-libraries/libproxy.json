@@ -1,0 +1,49 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/libproxy/libproxy/archive/{version}/libproxy-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "db615bbae5c20eb209a2cdbfe62e0fa3"}
+        }
+    ],
+    "dl_size": 0.06,
+    "inst_size": 3.7,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.5.12",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "curl",
+                "duktape",
+                "glib2",
+                "gi-docgen",
+                "gsettings-desktop-schemas",
+                "vala"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D release=true",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install",
+        "root: rm /usr/lib/libproxy.a"
+    ],
+    "installed_programs": [
+        "proxy"
+    ],
+    "installed_libraries": [
+        "libproxy.so",
+        "libpxbackend-1.0.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libproxy",
+        "/usr/lib/libproxy",
+        "/usr/share/doc/libproxy-1.0"
+    ]
+}

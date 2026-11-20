@@ -1,0 +1,80 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.qt.io/official_releases/qt/6.11/{version}/submodules/qtwebengine-everywhere-src-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "a33984478c690295f2b7a3d153c5772d"}
+        }
+    ],
+    "dl_size": 553.0,
+    "inst_size": 12288.0,
+    "sbu": 44,
+    "meta": {
+        "version": "6.11.2",
+        "dependencies": {
+            "required": [
+                "cups",
+                "html5lib",
+                "nodejs",
+                "nss",
+                "pciutils",
+                "qt6",
+                "rust-bindgen"
+            ],
+            "recommended": [
+                "alsa-lib",
+                "pulseaudio",
+                "ffmpeg",
+                "icu",
+                "libwebp",
+                "libxslt",
+                "openjpeg2",
+                "opus",
+                "pipewire"
+            ],
+            "optional": [
+                "mitkrb",
+                "poppler",
+                "jsoncpp",
+                "libsrtp",
+                "openh264",
+                "re2c",
+                "snappy"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_MESSAGE_LOG_LEVEL=STATUS -D QT_FEATURE_webengine_system_ffmpeg=ON -D QT_FEATURE_webengine_system_icu=ON -D QT_FEATURE_webengine_proprietary_codecs=ON -D QT_FEATURE_webengine_webrtc_pipewire=ON -D QT_BUILD_EXAMPLES_BY_DEFAULT=OFF -D QT_GENERATE_SBOM=OFF -G Ninja ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "qtwebengine_convert_dict",
+        "QtWebEngineProcess"
+    ],
+    "installed_libraries": [
+        "libQt6Pdf.so",
+        "libQt6PdfQuick.so",
+        "libQt6PdfWidgets.so",
+        "libQt6WebEngineCore.so",
+        "libQt6WebEngineQuick.so",
+        "libQt6WebEngineQuickDelegatesQml.so",
+        "libQt6WebEngineWidgets.so"
+    ],
+    "installed_directories": [
+        "$QT6DIR/include/QtPdf",
+        "$QT6DIR/include/QtPdfQuick",
+        "$QT6DIR/include/QtPdfWidgets",
+        "$QT6DIR/include/QtWebEngineCore",
+        "$QT6DIR/include/QtWebEngineQuick",
+        "$QT6DIR/include/QtWebEngineWidgets",
+        "$QT6DIR/qml/QtWebEngine",
+        "$QT6DIR/translations/qtwebengine_locales"
+    ],
+    "notes": [
+        "Kernel Configuration: check the BLFS page: https://www.linuxfromscratch.org/blfs/view/stable-systemd/x/qtwebengine.html"
+    ]
+}

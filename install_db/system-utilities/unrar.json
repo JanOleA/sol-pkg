@@ -1,0 +1,28 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.rarlab.com/rar/unrarsrc-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "4c2c8cae2a8f1dabd8bf150848253248"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 3.2,
+    "sbu": 0.3,
+    "meta": {
+        "version": "7.2.4",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: make -f makefile",
+        "root: install -v -m755 unrar /usr/bin"
+    ],
+    "installed_programs": [
+        "unrar"
+    ]
+}

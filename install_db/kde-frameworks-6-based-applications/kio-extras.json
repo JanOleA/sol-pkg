@@ -1,0 +1,54 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/release-service/{version}/src/kio-extras-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "eafb6c828a1ec58eff5902ba8cbecd09"}
+        }
+    ],
+    "dl_size": 5.3,
+    "inst_size": 100.0,
+    "sbu": 0.5,
+    "meta": {
+        "version": "26.04.3",
+        "dependencies": {
+            "required": [
+                "frameworks6",
+                "kdsoap-ws-discovery-client",
+                "libproxy",
+                "plasma-activities-stats",
+                "qcoro"
+            ],
+            "recommended": [
+                "libkexiv2"
+            ],
+            "optional": [
+                "libtirpc",
+                "samba",
+                "taglib",
+                "libappimage",
+                "libimobiledevice",
+                "libmtp",
+                "libplist",
+                "libssh",
+                "openexr"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libkioarchive6.so"
+    ],
+    "installed_directories": [
+        "$KF6_PREFIX/include/KioArchive6",
+        "$KF6_PREFIX/lib/cmake/KioArchive6",
+        "$KF6_PREFIX/share/doc/HTML/en/kioworker6"
+    ]
+}

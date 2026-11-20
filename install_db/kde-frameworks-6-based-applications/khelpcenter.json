@@ -1,0 +1,46 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/release-service/{version}/src/khelpcenter-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "42e7b8a6ff100b242e7d5668a471c8c9"}
+        }
+    ],
+    "dl_size": 4.1,
+    "inst_size": 26.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "26.04.3",
+        "dependencies": {
+            "required": [
+                "frameworks6",
+                "libxml2",
+                "xapian"
+            ],
+            "recommended": [
+                "qtwebengine"
+            ],
+            "optional": [
+                "kio-extras"
+            ],
+            "runtime": [
+                "kio-extras"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "khelpcenter"
+    ],
+    "installed_directories": [
+        "$KF6_PREFIX/share/khelpcenter",
+        "$KF6_PREFIX/share/doc/HTML/*/{khelpcenter,fundamentals,onlinehelp}"
+    ]
+}

@@ -1,0 +1,63 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gtk-doc/1.36/gtk-doc-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "819b11aa730cf5108f1df3f0eec91cf9"}
+        }
+    ],
+    "dl_size": 0.6,
+    "inst_size": 16.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.36.1",
+        "dependencies": {
+            "required": [
+                "docbook",
+                "docbook-xsl",
+                "glib2",
+                "itstool",
+                "libxslt",
+                "pygments"
+            ],
+            "recommended": [],
+            "optional": [
+                "dblatex",
+                "fop",
+                "which",
+                "lxml",
+                "parameterized",
+                "yelp-tools"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir -p build",
+        "user: cd       build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D tests=false",
+        "user: ninja",
+        "root: ninja install",
+        "user[test]: meson configure -D tests=true",
+        "user[test]: ninja test"
+    ],
+    "installed_programs": [
+        "gtkdocize",
+        "gtkdoc-check",
+        "gtkdoc-depscan",
+        "gtkdoc-fixxref",
+        "gtkdoc-mkdb",
+        "gtkdoc-mkhtml",
+        "gtkdoc-mkhtml2",
+        "gtkdoc-mkman",
+        "gtkdoc-mkpdf",
+        "gtkdoc-rebase",
+        "gtkdoc-scan",
+        "gtkdoc-scangobj"
+    ],
+    "installed_directories": [
+        "/usr/lib/cmake/GtkDoc",
+        "/usr/share/gtk-doc",
+        "/usr/share/help/*/gtk-doc-manual"
+    ]
+}

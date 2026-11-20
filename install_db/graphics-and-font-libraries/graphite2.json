@@ -46,8 +46,7 @@
         "user[test,may-fail]: make test",
         "root: make install",
         "root[optional,if:asciidoc,if:doxygen,if:texlive]: install -v -d -m755 /usr/share/doc/graphite2-{version}",
-        "root[optional,if:asciidoc,if:doxygen,if:texlive]: cp      -v -f    doc/{GTF,manual}.html /usr/share/doc/graphite2-{version}",
-        "root[optional,if:asciidoc,if:doxygen,if:texlive,if:dblatex]: cp      -v -f    doc/{GTF,manual}.pdf /usr/share/doc/graphite2-{version}"
+        "root[optional,if:asciidoc,if:doxygen,if:texlive]: cp      -v -f    doc/{GTF,manual}.html /usr/share/doc/graphite2-{version}"
     ],
     "installed_programs": [
         "gr2fonttest"

@@ -1,0 +1,37 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/plasma/{version}/plasma-activities-stats-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "bc863afab26218d4105eff8d39ecadca"}
+        }
+    ],
+    "dl_size": 0.08,
+    "inst_size": 4.4,
+    "sbu": 0.1,
+    "meta": {
+        "version": "6.7.4",
+        "dependencies": {
+            "required": [
+                "plasma-activities"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libPlasmaActivitiesStats.so"
+    ],
+    "installed_directories": [
+        "$KF6_PREFIX/include/PlasmaActivitiesStats",
+        "$KF6_PREFIX/lib/cmake/PlasmaActivitiesStats"
+    ]
+}

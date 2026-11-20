@@ -1,0 +1,56 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://oligarchy.co.uk/xapian/{version}/xapian-core-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "8105ac73b1a6510501ecea8f0e78b9b3"}
+        }
+    ],
+    "dl_size": 3.3,
+    "inst_size": 174.0,
+    "sbu": 0.6,
+    "sbu_tests": 7,
+    "meta": {
+        "version": "2.0.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "valgrind"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/xapian-core-{version}",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "copydatabase",
+        "simpleexpand",
+        "simpleindex",
+        "simplesearch",
+        "xapian-check",
+        "xapian-compact",
+        "xapian-config",
+        "xapian-delve",
+        "xapian-metadata",
+        "xapian-pos",
+        "xapian-progsrv",
+        "xapian-quest",
+        "xapian-replicate",
+        "xapian-replicate-server",
+        "xapian-tcpsrv"
+    ],
+    "installed_libraries": [
+        "libxapian.so"
+    ],
+    "installed_directories": [
+        "/usr/include/xapian",
+        "/usr/lib/cmake/xapian",
+        "/usr/share/doc/xapian-core-{version}",
+        "/usr/share/xapian-core"
+    ]
+}

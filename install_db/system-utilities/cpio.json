@@ -1,0 +1,47 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/cpio/cpio-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "3394d444ca1905ea56c94b628b706a0b"}
+        }
+    ],
+    "dl_size": 1.6,
+    "inst_size": 21.0,
+    "sbu": 0.3,
+    "meta": {
+        "version": "2.15",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "texlive"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -e \"/^extern int (\\*xstat)/s/()/(const char * restrict,  struct stat * restrict)/\" -i src/extern.h",
+        "user: sed -e \"/^int (\\*xstat)/s/()/(const char * restrict,  struct stat * restrict)/\" -i src/global.c",
+        "user: ./configure --prefix=/usr --enable-mt --with-rmt=/usr/libexec/rmt",
+        "user: make -j{build_jobs}",
+        "user: makeinfo --html            -o doc/html      doc/cpio.texi",
+        "user: makeinfo --html --no-split -o doc/cpio.html doc/cpio.texi",
+        "user: makeinfo --plaintext       -o doc/cpio.txt  doc/cpio.texi",
+        "user[optional,if:texlive]: make -C doc pdf",
+        "user[optional,if:texlive]: make -C doc ps",
+        "user[test]: make check",
+        "root: make install",
+        "root: install -v -m755 -d /usr/share/doc/cpio-{version}/html",
+        "root: install -v -m644    doc/html/* /usr/share/doc/cpio-{version}/html",
+        "root: install -v -m644    doc/cpio.{html,txt} /usr/share/doc/cpio-{version}",
+        "root[optional,if:texlive]: install -v -m644 doc/cpio.{pdf,ps,dvi} /usr/share/doc/cpio-{version}"
+    ],
+    "installed_programs": [
+        "cpio",
+        "mt"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/cpio-{version}"
+    ]
+}

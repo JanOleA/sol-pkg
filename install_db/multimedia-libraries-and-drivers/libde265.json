@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/strukturag/libde265/releases/download/v{version}/libde265-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "e9a8ccb8185b5191e712b8a5fa1d1bfc"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 7.8,
+    "sbu": 0.2,
+    "meta": {
+        "version": "1.1.1",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [],
+            "optional": [
+                "sdl2",
+                "qt-5",
+                "ffmpeg"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "dec265"
+    ],
+    "installed_libraries": [
+        "libde265.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libde265"
+    ]
+}

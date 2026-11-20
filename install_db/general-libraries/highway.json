@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/google/highway/archive/{version}/highway-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "9d335797777e17f827c7980b8313a34b"}
+        }
+    ],
+    "dl_size": 3.6,
+    "inst_size": 41.0,
+    "sbu": 0.6,
+    "meta": {
+        "version": "1.4.0",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D BUILD_SHARED_LIBS=ON -G Ninja ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libhwy.so",
+        "libhwy_contrib.so",
+        "libhwy_test.so"
+    ],
+    "installed_directories": [
+        "/usr/include/hwy",
+        "/usr/lib/cmake/hwy"
+    ]
+}

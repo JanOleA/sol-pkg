@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/release-service/{version}/src/libkexiv2-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "a8e59525f1b204efafa0efb894597e25"}
+        }
+    ],
+    "dl_size": 0.05,
+    "inst_size": 4.1,
+    "sbu": 0.2,
+    "meta": {
+        "version": "26.04.3",
+        "dependencies": {
+            "required": [
+                "frameworks6",
+                "exiv2"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_WITH_QT6=ON -D BUILD_TESTING=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libKExiv2Qt6.so"
+    ],
+    "installed_directories": [
+        "$KF6_PREFIX/include/KExiv2Qt6",
+        "$KF6_PREFIX/lib/cmake/KExiv2Qt6"
+    ]
+}

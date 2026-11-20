@@ -1,0 +1,37 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/ip7z/7zip/archive/{version}/7zip-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "29f692dc18d150acbbd31a86e3ffe610"}
+        }
+    ],
+    "dl_size": 2.2,
+    "inst_size": 47.0,
+    "sbu": 1.4,
+    "meta": {
+        "version": "26.02",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "uasm"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -i 's/-Werror //g' CPP/7zip/7zip_gcc.mak",
+        "user: (for i in Bundles/{Alone,Alone7z,Format7zF,SFXCon} UI/Console; do\n    make -C CPP/7zip/$i -f ../../cmpl_gcc.mak || exit\ndone)",
+        "root: install -vDm755 CPP/7zip/Bundles/Alone{/b/g/7za,7z/b/g/7zr} \\\n                CPP/7zip/Bundles/Format7zF/b/g/7z.so        \\\n                CPP/7zip/UI/Console/b/g/7z                  \\\n                -t /usr/lib/7zip/                           &&\n\ninstall -vm755 CPP/7zip/Bundles/SFXCon/b/g/7zCon \\\n               /usr/lib/7zip/7zCon.sfx           &&\n\n(for i in 7z 7za 7zr; do\n    cat > /usr/bin/$i << EOF || exit\n#!/bin/sh\nexec /usr/lib/7zip/$i \"\\$@\"\nEOF\n    chmod 755 /usr/bin/$i || exit\ndone) &&\n\ncp -rv DOC -T /usr/share/doc/7zip-{version}"
+    ],
+    "installed_programs": [
+        "7z",
+        "7za",
+        "7zr"
+    ],
+    "installed_directories": [
+        "/usr/lib/7zip",
+        "/usr/share/doc/7zip-{version}"
+    ]
+}

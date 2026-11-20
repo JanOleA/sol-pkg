@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/KDAB/KDSoap/releases/download/kdsoap-{version}/kdsoap-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "fba550a6bd3b7f2e5da606f039e3e470"}
+        }
+    ],
+    "dl_size": 1.1,
+    "inst_size": 27.0,
+    "sbu": 0.3,
+    "meta": {
+        "version": "2.3.0",
+        "dependencies": {
+            "required": [
+                "qt6"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_DOCDIR=/usr/share/doc/kdsoap-{version} ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "kdwsdl2cpp-qt6"
+    ],
+    "installed_libraries": [
+        "libkdsoap-qt6.so",
+        "libkdsoap-server-qt6.so"
+    ],
+    "installed_directories": [
+        "/usr/lib/cmake/KDSoap-Qt6",
+        "/usr/share/doc/kdsoap-{version}-qt6",
+        "/usr/include/KDSoapClient-Qt6",
+        "/usr/include/KDSoapServer-Qt6"
+    ]
+}

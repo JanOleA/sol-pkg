@@ -1,0 +1,44 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/KDAB/KDDockWidgets/releases/download/v{version}/KDDockWidgets-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "6ad73ca8501c207d99116210054814aa"}
+        }
+    ],
+    "dl_size": 5.4,
+    "inst_size": 114.0,
+    "sbu": 0.6,
+    "meta": {
+        "version": "2.4.0",
+        "dependencies": {
+            "required": [
+                "fmt",
+                "qt6",
+                "vulkan-loader"
+            ],
+            "recommended": [],
+            "optional": [
+                "nlohmann-json",
+                "kdbindings",
+                "spdlog"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libkddockwidgets-qt6.so"
+    ],
+    "installed_directories": [
+        "$KF6_PREFIX/cmake/KDDockWidgets-qt6",
+        "$KF6_PREFIX/include/kddockwidgets-qt6",
+        "$KF6_PREFIX/share/doc/kddockwidgets"
+    ]
+}

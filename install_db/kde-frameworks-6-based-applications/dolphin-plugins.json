@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/release-service/{version}/src/dolphin-plugins-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "1f843c20b046f53cc238506d62c50640"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 28.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "26.04.3",
+        "dependencies": {
+            "required": [
+                "dolphin"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "fileviewsvnplugin.so",
+        "fileviewgitplugin.so",
+        "fileviewbazaarplugin.so",
+        "fileviewdropboxplugin.so",
+        "fileviewhgplugin.so",
+        "makefileactions.so",
+        "mountisoaction.so"
+    ]
+}

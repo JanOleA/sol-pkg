@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/h/html5lib/html5lib-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "6748742e2ec4cb99287a6bc82bcfe2b0"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/html5lib-{version}-python_3.14_buildfix-1.patch"
+            ],
+            "sums": {"md5sum": "2ee42a4d57c96fbfb2853339320e3f43"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 3.9,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.1",
+        "dependencies": {
+            "required": [
+                "six",
+                "webencodings"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../html5lib-{version}-python_3.14_buildfix-1.patch",
+        "user: sed -i 's/from pkg_resources import/from packaging.version import parse as/' setup.py",
+        "user: sed -i 's/import pkg_resources/pkg_resources = None/' setup.py",
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user html5lib"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/html5lib",
+        "/usr/lib/python3.14/site-packages/html5lib-{version}.dist-info"
+    ]
+}

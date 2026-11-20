@@ -1,0 +1,51 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/release-service/{version}/src/dolphin-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d16879ed6c66dbaff6e9123916c781c0"}
+        }
+    ],
+    "dl_size": 5.6,
+    "inst_size": 99.0,
+    "sbu": 0.9,
+    "meta": {
+        "version": "26.04.3",
+        "dependencies": {
+            "required": [
+                "frameworks6",
+                "phonon"
+            ],
+            "recommended": [],
+            "optional": [
+                "baloo-widgets",
+                "packagekit-qt",
+                "kio-extras"
+            ],
+            "runtime": [
+                "kio-extras"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "dolphin"
+    ],
+    "installed_libraries": [
+        "libdolphinvcs.so",
+        "libdolphinprivate.so"
+    ],
+    "installed_directories": [
+        "$KF6_PREFIX/include/Dolphin",
+        "$KF6_PREFIX/lib/cmake/DolphinVcs",
+        "$KF6_PREFIX/lib/plugins/dolphin",
+        "$KF6_PREFIX/share/doc/HTML/*/dolphin"
+    ]
+}

@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/simdutf/simdutf/archive/v{version}/simdutf-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "a20af35e2a7c9737d97b7beae96e7146"}
+        }
+    ],
+    "dl_size": 2.4,
+    "inst_size": 44.0,
+    "sbu": 0.3,
+    "sbu_tests": 1.1,
+    "meta": {
+        "version": "9.0.0",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D BUILD_SHARED_LIBS=ON -G Ninja ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "fastbase64",
+        "sutf"
+    ],
+    "installed_libraries": [
+        "libsimdutf.so"
+    ],
+    "installed_directories": [
+        "/usr/include/simdutf",
+        "/usr/lib/cmake/simdutf"
+    ]
+}

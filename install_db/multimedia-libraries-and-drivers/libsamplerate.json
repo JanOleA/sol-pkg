@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/libsndfile/libsamplerate/releases/download/{version}/libsamplerate-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "97c010fc25156c33cddc272c1935afab"}
+        }
+    ],
+    "dl_size": 3.2,
+    "inst_size": 15.0,
+    "sbu": 0.1,
+    "sbu_tests": 0.3,
+    "meta": {
+        "version": "0.2.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "alsa-lib",
+                "libsndfile",
+                "fftw"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/libsamplerate-{version}",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libsamplerate.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/libsamplerate-{version}"
+    ]
+}

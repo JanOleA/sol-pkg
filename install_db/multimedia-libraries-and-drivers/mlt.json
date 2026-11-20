@@ -1,0 +1,73 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/mltframework/mlt/releases/download/v{version}/mlt-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "259266dc466af040f33a8019a82b9936"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/mlt-{version}-ffmpeg-9.0.patch"
+            ],
+            "sums": {"md5sum": "b4d191921dd84df6c0488a2da6466c2c"}
+        }
+    ],
+    "dl_size": 6.5,
+    "inst_size": 49.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "7.40.0",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [
+                "ffmpeg",
+                "frei0r",
+                "libsamplerate",
+                "qt6",
+                "rnnoise"
+            ],
+            "optional": [
+                "doxygen",
+                "fftw",
+                "libexif",
+                "opencv",
+                "sdl2",
+                "swig",
+                "eigen",
+                "jack",
+                "ladspa-sdk",
+                "libebur128",
+                "movit",
+                "rtaudio",
+                "rubberband",
+                "sox",
+                "vid-stab"
+            ]
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../mlt-{version}-ffmpeg-9.0.patch",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D MOD_SOX=OFF -D MOD_MOVIT=OFF -D MOD_VIDSTAB=OFF -D MOD_JACKRACK=OFF -D MOD_RUBBERBAND=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "melt-7",
+        "melt"
+    ],
+    "installed_libraries": [
+        "libmlt-7.so",
+        "libmlt++-7.so"
+    ],
+    "installed_directories": [
+        "/usr/include/mlt-7",
+        "/usr/lib/mlt-7",
+        "/usr/lib/cmake/Mlt7",
+        "/usr/share/mlt-7"
+    ]
+}

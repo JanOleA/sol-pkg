@@ -1,0 +1,102 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://downloads.sourceforge.net/xine/xine-lib-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "9e1be39857b7a3cd7cc0f2b96331ff22"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/xine-lib-{version}-upstream_fixes-1.patch"
+            ],
+            "sums": {"md5sum": "af65b4849965a93e6338f447aa168bb9"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/xine-lib-{version}-gcc15_fixes-1.patch"
+            ],
+            "sums": {"md5sum": "f4d63a0871f80376fc227e4ea872e598"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/xine-lib-{version}-ffmpeg8.patch"
+            ],
+            "sums": {"md5sum": "017d702ea30f18300566ab130cb5f727"}
+        }
+    ],
+    "dl_size": 4.8,
+    "inst_size": 98.0,
+    "sbu": 0.5,
+    "meta": {
+        "version": "1.2.13",
+        "dependencies": {
+            "required": [
+                "ffmpeg",
+                "alsa-lib"
+            ],
+            "recommended": [
+                "libdvdnav"
+            ],
+            "optional": [
+                "pulseaudio",
+                "jack",
+                "aalib",
+                "faad2",
+                "flac",
+                "gdk-pixbuf",
+                "glu",
+                "imagemagick",
+                "liba52",
+                "libdvdcss",
+                "libmad",
+                "libmng",
+                "libnsl",
+                "libva",
+                "libvorbis",
+                "libvpx",
+                "mesa",
+                "samba",
+                "speex",
+                "doxygen",
+                "v4l-utils",
+                "directfb",
+                "libbluray",
+                "libcaca",
+                "libdca",
+                "libfame",
+                "libmodplug",
+                "libtheora",
+                "musepack",
+                "sdl1",
+                "vcdimager",
+                "wavpack"
+            ]
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../xine-lib-{version}-upstream_fixes-1.patch",
+        "user: patch -Np1 -i ../xine-lib-{version}-gcc15_fixes-1.patch",
+        "user: patch -Np1 -i ../xine-lib-{version}-ffmpeg8.patch",
+        "user: ./configure --prefix=/usr --disable-vcd --disable-w32dll --with-external-dvdnav --docdir=/usr/share/doc/xine-lib-{version}",
+        "user: make -j{build_jobs}",
+        "user[optional,if:doxygen]: doxygen doc/Doxyfile",
+        "root: make install",
+        "root[optional,if:doxygen]: install -v -m755 -d /usr/share/doc/xine-lib-{version}/api",
+        "root[optional,if:doxygen]: install -v -m644    doc/api/* /usr/share/doc/xine-lib-{version}/api"
+    ],
+    "installed_programs": [
+        "xine-config",
+        "xine-list-1.2"
+    ],
+    "installed_libraries": [
+        "libxine.so",
+        "/usr/lib/xine/plugins/2.8"
+    ],
+    "installed_directories": [
+        "/usr/include/xine",
+        "/usr/lib/xine",
+        "/usr/share/xine-lib",
+        "/usr/share/doc/xine-lib-{version}"
+    ]
+}

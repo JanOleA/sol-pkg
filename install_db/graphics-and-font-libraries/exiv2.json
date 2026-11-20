@@ -1,0 +1,50 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/Exiv2/exiv2/archive/v{version}/exiv2-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "3f3b2d9c3e73880ea8e6bd78c67ea56a"}
+        }
+    ],
+    "dl_size": 45.0,
+    "inst_size": 134.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "0.28.8",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [
+                "brotli",
+                "curl",
+                "inih"
+            ],
+            "optional": [
+                "libssh",
+                "doxygen",
+                "graphviz",
+                "libxslt"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D EXIV2_ENABLE_VIDEO=yes -D EXIV2_ENABLE_WEBREADY=yes -D EXIV2_ENABLE_CURL=yes -D EXIV2_BUILD_SAMPLES=no -D CMAKE_SKIP_INSTALL_RPATH=ON -G Ninja ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "exiv2"
+    ],
+    "installed_libraries": [
+        "libexiv2.so"
+    ],
+    "installed_directories": [
+        "/usr/include/exiv2",
+        "/usr/lib/cmake/exiv2"
+    ]
+}

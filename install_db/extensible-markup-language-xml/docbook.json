@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://archive.docbook.org/xml/{version}/docbook-xml-{version}.zip"
+            ],
+            "sums": {"md5sum": "03083e288e87a7e829e437358da7ef9e"}
+        }
+    ],
+    "dl_size": 0.09,
+    "inst_size": 1.2,
+    "sbu": 0.1,
+    "meta": {
+        "version": "4.5",
+        "dependencies": {
+            "required": [
+                "libxml2"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: install -v -d -m755 /usr/share/xml/docbook/xml-dtd-{version}",
+        "root: install -v -d -m755 /etc/xml",
+        "root: cp -v -af --no-preserve=ownership catalog.xml docbook.cat *.dtd ent/ *.mod /usr/share/xml/docbook/xml-dtd-{version}",
+        "root: xmlcatalog --noout --add \"rewriteSystem\" \"http://www.oasis-open.org/docbook/xml/{version}\" \"file:///usr/share/xml/docbook/xml-dtd-{version}\" /usr/share/xml/docbook/xml-dtd-{version}/catalog.xml",
+        "root: xmlcatalog --noout --add \"rewriteURI\" \"http://www.oasis-open.org/docbook/xml/{version}\" \"file:///usr/share/xml/docbook/xml-dtd-{version}\" /usr/share/xml/docbook/xml-dtd-{version}/catalog.xml",
+        "root: if [ ! -e /etc/xml/catalog ]; then\n    xmlcatalog --noout --create /etc/xml/catalog\nfi &&\n\nxmlcatalog --noout --add \"delegatePublic\"                   \\\n    \"-//OASIS//ENTITIES DocBook XML\"                        \\\n    \"file:///usr/share/xml/docbook/xml-dtd-{version}/catalog.xml\" \\\n    /etc/xml/catalog                                        &&\n\nxmlcatalog --noout --add \"delegatePublic\"                   \\\n    \"-//OASIS//DTD DocBook XML\"                             \\\n    \"file:///usr/share/xml/docbook/xml-dtd-{version}/catalog.xml\" \\\n    /etc/xml/catalog                                        &&\n\nxmlcatalog --noout --add \"delegateSystem\"                   \\\n    \"http://www.oasis-open.org/docbook/\"                    \\\n    \"file:///usr/share/xml/docbook/xml-dtd-{version}/catalog.xml\" \\\n    /etc/xml/catalog                                        &&\n\nxmlcatalog --noout --add \"delegateURI\"                      \\\n    \"http://www.oasis-open.org/docbook/\"                    \\\n    \"file:///usr/share/xml/docbook/xml-dtd-{version}/catalog.xml\" \\\n    /etc/xml/catalog",
+        "root: for DTDVERSION in 4.1.2 4.2 4.3 4.4\ndo\n  xmlcatalog --noout --add \"public\"                                  \\\n    \"-//OASIS//DTD DocBook XML V$DTDVERSION//EN\"                     \\\n    \"http://www.oasis-open.org/docbook/xml/$DTDVERSION/docbookx.dtd\" \\\n    /usr/share/xml/docbook/xml-dtd-{version}/catalog.xml\n\n  xmlcatalog --noout --add \"rewriteSystem\"              \\\n    \"http://www.oasis-open.org/docbook/xml/$DTDVERSION\" \\\n    \"file:///usr/share/xml/docbook/xml-dtd-{version}\"         \\\n    /usr/share/xml/docbook/xml-dtd-{version}/catalog.xml\n  \n  xmlcatalog --noout --add \"rewriteURI\"                 \\\n    \"http://www.oasis-open.org/docbook/xml/$DTDVERSION\" \\\n    \"file:///usr/share/xml/docbook/xml-dtd-{version}\"         \\\n    /usr/share/xml/docbook/xml-dtd-{version}/catalog.xml\ndone"
+    ],
+    "installed_directories": [
+        "/etc/xml",
+        "/usr/share/xml/docbook/xml-dtd-{version}"
+    ]
+}

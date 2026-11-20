@@ -1,0 +1,44 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/AcademySoftwareFoundation/Imath/releases/download/v{version}/Imath-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "7389e3bb124012e7dbbb99c3b2a5323c"}
+        }
+    ],
+    "dl_size": 0.7,
+    "inst_size": 162.0,
+    "sbu": 1.2,
+    "meta": {
+        "version": "3.2.2",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [
+                "boost",
+                "numpy"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D PYTHON=ON ..",
+        "user: make -j{build_jobs}",
+        "user[test]: make test",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libImath.so",
+        "libImath-3_2.so",
+        "libPyImath.so",
+        "libPyImath_Python3_14-3_2.so"
+    ],
+    "installed_directories": [
+        "/usr/include/Imath",
+        "/usr/lib/cmake/Imath"
+    ]
+}

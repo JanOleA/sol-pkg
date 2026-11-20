@@ -1,0 +1,40 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/fmtlib/fmt/archive/{version}/fmt-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "7be257d8bfad55bc9eabb1288ad895be"}
+        }
+    ],
+    "dl_size": 0.7,
+    "inst_size": 48.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "12.2.0",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBDIR=/usr/lib -D BUILD_SHARED_LIBS=ON -D FMT_TEST=OFF -G Ninja ..",
+        "user: ninja",
+        "user[test]: cmake -D FMT_TEST=ON ..",
+        "user[test]: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libfmt.so"
+    ],
+    "installed_directories": [
+        "/usr/include/fmt",
+        "/usr/lib/cmake/fmt"
+    ]
+}

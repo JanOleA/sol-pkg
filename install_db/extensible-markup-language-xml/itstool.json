@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/itstool/itstool/archive/{version}/itstool-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "e759b258617a912acce630de3fa43957"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/itstool-{version}-lxml-1.patch"
+            ],
+            "sums": {"md5sum": "34e3b6b1c50f12b0c8cc2a2ddf2f35c0"}
+        }
+    ],
+    "dl_size": 0.08,
+    "inst_size": 0.7,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.0.7",
+        "dependencies": {
+            "required": [
+                "docbook",
+                "lxml"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../itstool-{version}-lxml-1.patch",
+        "user: PYTHON=/usr/bin/python3 ./autogen.sh --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "user[test]: python3 tests/run_tests.py",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "itstool"
+    ],
+    "installed_directories": [
+        "/usr/share/itstool"
+    ]
+}

@@ -1,0 +1,70 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/strukturag/libheif/releases/download/v{version}/libheif-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "26fd31d0591ab927ef1a638de64cb2da"}
+        }
+    ],
+    "dl_size": 2.0,
+    "inst_size": 49.0,
+    "sbu": 0.6,
+    "meta": {
+        "version": "1.23.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "libaom",
+                "libde265",
+                "x265"
+            ],
+            "optional": [
+                "brotli",
+                "dav1d",
+                "doxygen",
+                "ffmpeg",
+                "gdk-pixbuf",
+                "libjpeg",
+                "libpng",
+                "tiff",
+                "libwebp",
+                "openjpeg2",
+                "sdl2",
+                "svt-av1",
+                "x264",
+                "kvaaar",
+                "openh264",
+                "openjph",
+                "uvg266",
+                "vvdec",
+                "vvenc",
+                "rav1e"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D WITH_GDK_PIXBUF=OFF -D WITH_OpenH264_DECODER=OFF -G Ninja ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "heif-convert",
+        "heif-dec",
+        "heif-enc",
+        "heif-info",
+        "heif-thumbnailer",
+        "heif-view"
+    ],
+    "installed_libraries": [
+        "libheif.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libheif",
+        "/usr/lib/libheif",
+        "/usr/lib/cmake/libheif"
+    ]
+}
