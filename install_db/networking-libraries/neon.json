@@ -1,0 +1,47 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://notroj.github.io/neon/neon-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "5e661a69b52d26d8baab0e61a783d419"}
+        }
+    ],
+    "dl_size": 0.9,
+    "inst_size": 84.0,
+    "sbu": 0.1,
+    "sbu_tests": 0.4,
+    "meta": {
+        "version": "0.37.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "gnutls",
+                "libproxy",
+                "libxml2",
+                "mitkrb",
+                "nss",
+                "xmlto",
+                "pakchois"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --with-ssl --enable-shared --disable-static",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "user[optional]: make docs",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "neon-config"
+    ],
+    "installed_libraries": [
+        "libneon.so"
+    ],
+    "installed_directories": [
+        "/usr/include/neon",
+        "/usr/share/doc/neon-{version}"
+    ]
+}

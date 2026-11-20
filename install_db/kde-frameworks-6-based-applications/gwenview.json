@@ -1,0 +1,49 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/release-service/{version}/src/gwenview-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "e5f5de769772d49975243e24dd95f3af"}
+        }
+    ],
+    "dl_size": 6.3,
+    "inst_size": 71.0,
+    "sbu": 0.6,
+    "meta": {
+        "version": "26.04.3",
+        "dependencies": {
+            "required": [
+                "exiv2",
+                "kimageannotator",
+                "frameworks6",
+                "lcms2"
+            ],
+            "recommended": [
+                "libkdcraw"
+            ],
+            "optional": [
+                "plasma-activities",
+                "cfitsio"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "gwenview",
+        "gwenview_importer"
+    ],
+    "installed_libraries": [
+        "libgwenviewlib.so",
+        "gvpart.so"
+    ],
+    "installed_directories": [
+        "$KF6_PREFIX/share/{gwenview,doc/HTML/*/gwenview}"
+    ]
+}

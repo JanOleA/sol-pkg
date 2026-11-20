@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/ksnip/kImageAnnotator/archive/v{version}/kImageAnnotator-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "12811a2611613152b8dccc266a8f4804"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 32.0,
+    "sbu": 0.5,
+    "meta": {
+        "version": "0.7.2",
+        "dependencies": {
+            "required": [
+                "kcolorpicker"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D BUILD_SHARED_LIBS=ON -D BUILD_WITH_QT6=ON ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libkImageAnnotator.so"
+    ],
+    "installed_directories": [
+        "/usr/include/kImageAnnotator-Qt6",
+        "/usr/lib/cmake/kImageAnnotator-Qt6",
+        "/usr/share/kImageAnnotator"
+    ]
+}

@@ -1,0 +1,52 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/metabrainz/libmusicbrainz/releases/download/release-{version}/libmusicbrainz-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "4cc5556aa40ff7ab8f8cb83965535bc3"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/libmusicbrainz-{version}-cmake_fixes-1.patch"
+            ],
+            "sums": {"md5sum": "96e6b1f9d67bf8f4f8172292e6871936"}
+        }
+    ],
+    "dl_size": 0.07,
+    "inst_size": 6.6,
+    "sbu": 0.1,
+    "meta": {
+        "version": "5.1.0",
+        "dependencies": {
+            "required": [
+                "cmake",
+                "libxml2",
+                "neon"
+            ],
+            "recommended": [],
+            "optional": [
+                "doxygen"
+            ]
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../libmusicbrainz-{version}-cmake_fixes-1.patch",
+        "user: sed -e 's/xmlErrorPtr /const xmlError */' -i src/xmlParser.cc",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_POLICY_VERSION_MINIMUM=3.5 ..",
+        "user: make -j{build_jobs}",
+        "user[optional,if:doxygen]: doxygen ../Doxyfile",
+        "root: make install",
+        "root[optional,if:doxygen]: rm -rf /usr/share/doc/libmusicbrainz-{version}",
+        "root[optional,if:doxygen]: cp -vr docs/ /usr/share/doc/libmusicbrainz-{version}"
+    ],
+    "installed_libraries": [
+        "libmusicbrainz5.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libmusicbrainz5",
+        "/usr/share/doc/libmusicbrainz-{version}"
+    ]
+}

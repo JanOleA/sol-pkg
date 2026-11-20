@@ -1,0 +1,37 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/ksnip/kColorPicker/archive/v{version}/kColorPicker-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "1efc91252446af0d7e5c467ea7d517e7"}
+        }
+    ],
+    "dl_size": 0.02,
+    "inst_size": 2.4,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.3.1",
+        "dependencies": {
+            "required": [
+                "cmake",
+                "qt6"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D BUILD_SHARED_LIBS=ON -D BUILD_WITH_QT6=ON ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libkColorPicker.so"
+    ],
+    "installed_directories": [
+        "/usr/lib/cmake/kColorPicker"
+    ]
+}

@@ -1,0 +1,51 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.libraw.org/data/LibRaw-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "18b348b6c461d92fac7fd991c816b50a"}
+        }
+    ],
+    "dl_size": 1.7,
+    "inst_size": 43.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.22.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "libjpeg",
+                "jasper",
+                "lcms2"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --enable-jpeg --enable-jasper --enable-lcms --disable-static --docdir=/usr/share/doc/libraw-{version}",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "4channels",
+        "dcraw_emu",
+        "dcraw_half",
+        "half_mt",
+        "mem_image",
+        "multirender_test",
+        "postprocessing_benchmark",
+        "raw-identify",
+        "rawtextdump",
+        "simple_dcraw",
+        "unprocessed_raw"
+    ],
+    "installed_libraries": [
+        "libraw.so",
+        "libraw_r.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libraw",
+        "/usr/share/doc/libraw-{version}"
+    ]
+}

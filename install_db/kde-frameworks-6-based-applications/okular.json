@@ -1,0 +1,57 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/release-service/{version}/src/okular-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "aad3a5d01cf615cb22b2a9ef3eb120ef"}
+        }
+    ],
+    "dl_size": 7.9,
+    "inst_size": 99.0,
+    "sbu": 0.9,
+    "meta": {
+        "version": "26.04.3",
+        "dependencies": {
+            "required": [
+                "frameworks6",
+                "plasma-activities"
+            ],
+            "recommended": [
+                "libkexiv2",
+                "tiff",
+                "phonon",
+                "poppler"
+            ],
+            "optional": [
+                "qca",
+                "discount",
+                "djvulibre",
+                "libspectre",
+                "libepub",
+                "libzip"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: SKIP_OPTIONAL='Discount;DjVuLibre;EPub;LibSpectre;LibZip'",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D FORCE_NOT_REQUIRED_DEPENDENCIES=\"$SKIP_OPTIONAL\" -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "okular"
+    ],
+    "installed_libraries": [
+        "Okular6Core.so"
+    ],
+    "installed_directories": [
+        "$KF6_PREFIX/include/okular",
+        "$KF6_PREFIX/lib/cmake/Okular6",
+        "$KF6_PREFIX/lib/plugins/okular",
+        "$KF6_PREFIX/share/okular",
+        "$KF6_PREFIX/share/doc/HTML/*/okular"
+    ]
+}

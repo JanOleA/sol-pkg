@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/release-service/{version}/src/libkdcraw-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "42d21bd4a6f133c2753dd59c434d5bd1"}
+        }
+    ],
+    "dl_size": 0.04,
+    "inst_size": 2.1,
+    "sbu": 0.1,
+    "meta": {
+        "version": "26.04.3",
+        "dependencies": {
+            "required": [
+                "frameworks6",
+                "libraw"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D QT_MAJOR_VERSION=6 -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libKDcrawQt6.so"
+    ],
+    "installed_directories": [
+        "$KF6_PREFIX/include/KDcrawQt6",
+        "$KF6_PREFIX/lib/cmake/KDcrawQt6"
+    ]
+}
