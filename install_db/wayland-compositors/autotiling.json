@@ -19,10 +19,7 @@
                 "i3ipc"
             ],
             "recommended": [],
-            "optional": [],
-            "runtime": [
-                "i3ipc"
-            ]
+            "optional": []
         }
     },
     "installation": [
