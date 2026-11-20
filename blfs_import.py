@@ -612,6 +612,13 @@ class Converter:
                 heading = n.text()
             elif n.tag == "p":
                 kind = next((c for c in n.classes if c in deps), None)
+                if kind is None and n.classes:
+                    # a misspelt class (tesseract has <p class="requrired">): go by the
+                    # heading above it if that names a kind
+                    kind = next((k for k in deps if heading.strip().lower().startswith(k)), None)
+                    if kind is not None:
+                        self.note(f"a dependency list has class '{' '.join(n.classes)}'; read as {kind} "
+                                  f"from its heading '{heading.strip()}'")
                 if kind is None:
                     continue
                 self._deps_paragraph(n, kind, heading, deps, runtime)

@@ -13,7 +13,9 @@
     "meta": {
         "version": "5.5.3",
         "dependencies": {
-            "required": [],
+            "required": [
+                "leptonica"
+            ],
             "recommended": [
                 "curl",
                 "icu",

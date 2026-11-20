@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/jordansissel/xdotool/archive/v{version}/xdotool-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "fc6864ebb381f8b50c37e2d46dbd37b1"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 1.3,
+    "sbu": 0.1,
+    "sbu_tests": 0.5,
+    "meta": {
+        "version": "4.20260303.1",
+        "dependencies": {
+            "required": [
+                "x7lib"
+            ],
+            "recommended": [],
+            "optional": [
+                "gnome-session",
+                "openbox",
+                "ruby",
+                "x7app",
+                "xorg-server"
+            ]
+        }
+    },
+    "installation": [
+        "user: make WITHOUT_RPATH_FIX=1",
+        "user[test]: cd t",
+        "user[test,may-fail]: make all-headless",
+        "user[test]: cd ..",
+        "root: make PREFIX=/usr INSTALLMAN=/usr/share/man install"
+    ],
+    "installed_programs": [
+        "xdotool"
+    ],
+    "installed_libraries": [
+        "libxdo.so"
+    ]
+}

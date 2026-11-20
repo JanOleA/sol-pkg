@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/p/psutil/psutil-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "a1c5c30f68a927053be09592d1a4be53"}
+        }
+    ],
+    "dl_size": 0.5,
+    "inst_size": 94.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "7.2.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "pytest",
+                "colorama",
+                "pyleak",
+                "pyperf",
+                "pypinfo",
+                "pytest-instafail",
+                "pytest-subtests",
+                "pytest-xdist"
+            ]
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user psutil",
+        "user[test,if:pytest,may-fail]: cp build/lib*/psutil/*.so psutil",
+        "user[test,if:pytest,may-fail]: python3 -m venv --system-site-packages testenv",
+        "user[test,if:pytest,may-fail]: testenv/bin/pip3 install colorama pytest-{instafail,subtests,xdist} psleak pyperf pypinfo",
+        "user[test,if:pytest,may-fail]: PSUTIL_DEBUG=1 testenv/bin/python3 -m pytest"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/psutil-{version}.dist-info"
+    ]
+}

@@ -1,0 +1,48 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://downloads.sourceforge.net/smartmontools/smartmontools-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "38c38b0b82db7fc4906cdd50d15a7931"}
+        }
+    ],
+    "dl_size": 1.1,
+    "inst_size": 24.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "7.5",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "curl",
+                "lynx",
+                "wget",
+                "gnupg"
+            ],
+            "runtime": [
+                "curl",
+                "lynx",
+                "wget",
+                "gnupg"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --docdir=/usr/share/doc/smartmontools-{version}",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "root: systemctl enable smartd"
+    ],
+    "installed_programs": [
+        "smartctl",
+        "smartd",
+        "update-smart-drivedb"
+    ],
+    "installed_directories": [
+        "/usr/share/smartmontools",
+        "/usr/share/doc/smartmontools-{version}",
+        "/etc/smartd_warning.d"
+    ]
+}

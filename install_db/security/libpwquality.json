@@ -28,7 +28,7 @@
         "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD/python",
         "root: make install",
         "root: pip3 install --no-index --find-links dist --no-user pwquality",
-        "root: mv /etc/pam.d/system-password{,.orig}",
+        "root: [ -e /etc/pam.d/system-password.orig ] || mv /etc/pam.d/system-password{,.orig}",
         "root: {config-file:etc/pam.d/system-password}"
     ],
     "installed_programs": [

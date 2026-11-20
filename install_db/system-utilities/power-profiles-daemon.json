@@ -1,0 +1,44 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/upower/power-profiles-daemon/-/archive/{version}/power-profiles-daemon-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "b72dbed7159cbeff972e9a20ddcc7388"}
+        }
+    ],
+    "dl_size": 0.08,
+    "inst_size": 1.6,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.30",
+        "dependencies": {
+            "required": [
+                "polkit",
+                "pygobject3",
+                "upower"
+            ],
+            "recommended": [],
+            "optional": [
+                "gtk-doc",
+                "python-dbusmock",
+                "umockdev",
+                "isort",
+                "mccabe"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D gtk_doc=false -D tests=false ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install",
+        "root: systemctl enable power-profiles-daemon",
+        "root[may-fail]: powerprofilesctl set performance"
+    ],
+    "installed_programs": [
+        "powerprofilesctl"
+    ]
+}

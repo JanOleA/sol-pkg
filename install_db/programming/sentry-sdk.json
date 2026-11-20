@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/getsentry/sentry-python/releases/download/{version}/sentry_sdk-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "98ab55219624150d1ab5d30ff90d20cb"}
+        }
+    ],
+    "dl_size": 1.0,
+    "inst_size": 11.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.68.0",
+        "dependencies": {
+            "required": [
+                "certifi",
+                "urllib3"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user sentry-sdk"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/sentry_sdk-{version}.dist-info",
+        "/usr/lib/python3.14/site-packages/sentry_sdk"
+    ]
+}

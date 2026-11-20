@@ -1,0 +1,56 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/linuxwacom/libwacom/releases/download/libwacom-{version}/libwacom-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "83baa1eb388d506b670d13a8a18ff224"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 17.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.19.1",
+        "dependencies": {
+            "required": [
+                "libevdev",
+                "libgudev"
+            ],
+            "recommended": [
+                "libxml2"
+            ],
+            "optional": [
+                "doxygen",
+                "git",
+                "librsvg",
+                "valgrind",
+                "pytest",
+                "python-libevdev",
+                "pyudev"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D tests=disabled",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: rm -rf /usr/share/libwacom",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "libwacom-list-devices",
+        "libwacom-list-local-devices",
+        "libwacom-show-stylus",
+        "libwacom-update-db"
+    ],
+    "installed_libraries": [
+        "libwacom.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libwacom-1.0",
+        "/usr/share/libwacom"
+    ]
+}

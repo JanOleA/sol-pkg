@@ -1,0 +1,28 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/p/pygdbmi/pygdbmi-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "34b1812e77469c6206002b3929798cab"}
+        }
+    ],
+    "dl_size": 0.03,
+    "inst_size": 280.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.11.0.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user pygdbmi"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/pygdbmi-{version}.dist-info"
+    ]
+}

@@ -1,0 +1,49 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/hramrach/lm-sensors/archive/V3-6-{version}/lm-sensors-3-6-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "44c733f509cd4a31494fd3e355152b0a"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 2.7,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "rrdtool",
+                "dmidecode"
+            ]
+        }
+    },
+    "installation": [
+        "user: make PREFIX=/usr BUILD_STATIC_LIB=0 MANDIR=/usr/share/man",
+        "root: make PREFIX=/usr BUILD_STATIC_LIB=0 MANDIR=/usr/share/man install",
+        "root: install -v -m755 -d /usr/share/doc/lm-sensors-3-6-{version}",
+        "root: cp -rv              README INSTALL doc/* /usr/share/doc/lm-sensors-3-6-{version}"
+    ],
+    "installed_programs": [
+        "fancontrol",
+        "isadump",
+        "isaset",
+        "pwmconfig",
+        "sensors",
+        "sensors-conf-convert",
+        "sensors-detect",
+        "optionally",
+        "sensord"
+    ],
+    "installed_libraries": [
+        "libsensors.so"
+    ],
+    "installed_directories": [
+        "/etc/sensors.d",
+        "/usr/include/sensors",
+        "/usr/share/doc/lm-sensors-3-6-{version}"
+    ]
+}

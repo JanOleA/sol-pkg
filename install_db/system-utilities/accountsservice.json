@@ -1,0 +1,53 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/accountsservice/accountsservice/-/archive/{version}/accountsservice-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "61f56055b9d4564ad29bab799222e386"}
+        }
+    ],
+    "dl_size": 0.6,
+    "inst_size": 11.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "26.27.3",
+        "dependencies": {
+            "required": [
+                "polkit"
+            ],
+            "recommended": [
+                "glib2",
+                "vala"
+            ],
+            "optional": [
+                "gtk-doc",
+                "xmlto",
+                "python-dbusmock",
+                "pygobject3"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -i '/^SIMULATED_SYSTEM_LOCALE/s/en_IE.UTF-8/en_HK.iso88591/' tests/test-daemon.py",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D admin_group=adm",
+        "user: ninja",
+        "user[test,may-fail]: ninja test",
+        "root: ninja install",
+        "root: {config-file:etc/polkit-1/rules.d/40-adm.rules}"
+    ],
+    "installed_programs": [
+        "accounts-daemon"
+    ],
+    "installed_libraries": [
+        "libaccountsservice.so"
+    ],
+    "installed_directories": [
+        "/usr/include/accountsservice-1.0",
+        "/usr/share/accountsservice",
+        "/usr/share/gtk-doc/html/libaccountsservice",
+        "/var/lib/AccountsService"
+    ]
+}

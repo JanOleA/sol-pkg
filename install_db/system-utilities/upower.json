@@ -1,0 +1,55 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/upower/upower/-/archive/v{version}/upower-v{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "bf09da2eb695224e249e38077460414c"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 12.0,
+    "sbu": 0.1,
+    "sbu_tests": 0.8,
+    "meta": {
+        "version": "1.91.3",
+        "dependencies": {
+            "required": [
+                "libgudev",
+                "libusb"
+            ],
+            "recommended": [
+                "polkit"
+            ],
+            "optional": [
+                "glib2",
+                "gtk-doc",
+                "libxslt",
+                "docbook-xsl",
+                "pygobject3",
+                "python-dbusmock",
+                "umockdev",
+                "libimobiledevice"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D gtk-doc=false -D man=false",
+        "user: ninja",
+        "user[test,may-fail]: LC_ALL=C ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "upower"
+    ],
+    "installed_libraries": [
+        "libupower-glib.so"
+    ],
+    "installed_directories": [
+        "/etc/UPower",
+        "/usr/include/libupower-glib",
+        "/var/lib/upower"
+    ]
+}
