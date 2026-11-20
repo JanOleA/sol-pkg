@@ -28,7 +28,7 @@
         "user: make -j{build_jobs}",
         "root: make install",
         "root: if [ \"$KF6_PREFIX\" != /usr ]; then\nfor d in sysusers.d tmpfiles.d; do\n  install -vDm644 $KF6_PREFIX/lib/$d/plasmalogin.conf /usr/lib/$d/plasmalogin.conf\n  rm -v $KF6_PREFIX/lib/$d/plasmalogin.conf\n  rmdir --ignore-fail-on-non-empty $KF6_PREFIX/lib/$d\ndone\nfi",
-        "root: systemd-sysusers plasmalogin.conf",
+        "root: getent group  plasmalogin > /dev/null || groupadd -g 66 plasmalogin\ngetent passwd plasmalogin > /dev/null || useradd -c 'Plasma Login Manager Greeter' -d /var/lib/plasmalogin -u 66 -g plasmalogin -s /bin/false plasmalogin",
         "root: systemd-tmpfiles --create plasmalogin.conf",
         "root: {config-file:etc/pam.d/plasmalogin}",
         "root: {config-file:etc/pam.d/plasmalogin-autologin}",
@@ -46,7 +46,8 @@
         "Commented out of the book's Plasma build list: built on its own after Plasma, which it builds against (PlasmaQuick, LayerShellQt, plasma-workspace, libkscreen). Record the hand-built Plasma with `sol-pkg add plasma-all <version>` first.",
         "-D INSTALL_PAM_CONFIGURATION=OFF: upstream only ships PAM files for Fedora, SUSE, Arch, Debian and KDE Linux, picked from /etc/os-release, and stops with an error for any other ID (lfs, sollinux). The PAM files here follow BLFS's SDDM page (which this is a fork of), plus kwallet-pam's lines so the wallet is unlocked at login (the leading - skips them if pam_kwallet5.so is missing).",
         "-D CMAKE_INSTALL_SYSCONFDIR=/etc and -D CMAKE_INSTALL_LOCALSTATEDIR=/var: otherwise with the /opt/kf6 prefix the config (plasmalogin.conf), state directory (the plasmalogin user's home) and log would be under /opt/kf6/etc and /opt/kf6/var.",
-        "The sysusers.d and tmpfiles.d files are installed relative to the prefix, where systemd doesn't look; they're moved to /usr/lib, then the plasmalogin user and /var/lib/plasmalogin are created.",
+        "The sysusers.d and tmpfiles.d files are installed relative to the prefix, where systemd doesn't look; they're moved to /usr/lib, and systemd-tmpfiles creates /var/lib/plasmalogin and /run/plasmalogin from the tmpfiles one.",
+        "The plasmalogin user and group are made with groupadd/useradd as BLFS does for SDDM (uid/gid 64): LFS builds systemd with -D sysusers=false, so there is no systemd-sysusers. 66 is unused in BLFS's list of reserved IDs (postlfs/users.html: 64 sddm, 65 lightdm, 70 scanner). The getent checks let the steps be rerun. The sysusers.d file is kept for reference, but nothing reads it.",
         "The service is aliased display-manager.service: `systemctl enable plasmalogin` fails if another display manager (e.g. sddm) is enabled; disable that one first. It starts at the next boot (or `systemctl start plasmalogin`)."
     ]
 }
