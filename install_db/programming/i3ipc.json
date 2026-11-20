@@ -19,10 +19,7 @@
                 "python-xlib"
             ],
             "recommended": [],
-            "optional": [],
-            "runtime": [
-                "python-xlib"
-            ]
+            "optional": []
         }
     },
     "installation": [
