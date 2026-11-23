@@ -7,8 +7,9 @@
             "sums": {"md5sum": "e669c668266267a8566d3accad9f7c68"}
         }
     ],
-    "dl_size": 0,
-    "inst_size": 0,
+    "dl_size": 2.2,
+    "inst_size": 30.0,
+    "sbu": 0.5,
     "meta": {
         "version": "2026.3",
         "dependencies": {
@@ -50,5 +51,8 @@
         "/usr/lib/tmpfiles.d",
         "/usr/libexec/libostree",
         "/usr/share/ostree/trusted.gpg.d"
+    ],
+    "notes": [
+        "The build time (sbu) is an estimate; the book gives none."
     ]
 }

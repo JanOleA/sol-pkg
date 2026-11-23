@@ -2,7 +2,7 @@
 """Validate the package database in install_db/.
 
 Usage:
-    validate_db.py [-v|--verbose] [--strict] [--no-optional] [--installed FILE]
+    validate_db.py [-v|--verbose] [--strict] [--no-optional | --summary] [--installed FILE]
 
 Errors make validation fail. Warnings (e.g. a dependency that has no package
 file yet) are printed but only fail validation with --strict.
@@ -10,6 +10,11 @@ file yet) are printed but only fail validation with --strict.
     --no-optional   leave out the warnings about optional dependencies that
                     have no package file (most packages list many you'll never
                     install); only their number is shown
+    --summary       group the warnings by what to do about them: missing
+                    required/recommended dependencies (each with the packages
+                    that need it), if:/if-not: tags naming unpackaged packages,
+                    other warnings, then only a count and the most wanted of
+                    the missing optional dependencies
     --installed FILE
                     read installed packages from FILE instead of
                     installed.json in the state directory, e.g. a test copy
@@ -594,6 +599,61 @@ def validate_groups(known_packages: set[str], errors: list[str], warnings: list[
 
 # "[pkg] meta.dependencies.optional: 'x' is not in the database or installed packages"
 OPTIONAL_DEP_WARNING_RE = re.compile(r"^\[[^\]]+\] meta\.dependencies\.optional: ")
+# the same for any kind, and for if:/if-not: tags, taken apart for --summary
+MISSING_DEP_RE = re.compile(r"^\[([^\]]+)\] meta\.dependencies\.(\w+): '([^']+)' is not in the database")
+MISSING_TAG_RE = re.compile(r"^\[([^\]]+)\] installation\[(\d+)\]: '(if(?:-not)?):([^']+)' refers to a package not in")
+SUMMARY_TOP_OPTIONAL = 10
+
+
+def summarize(errors: list[str], warnings: list[str]) -> None:
+    """--summary: the warnings grouped by what to do about them, most important first:
+    missing required/recommended/runtime dependencies (by the missing package, with
+    who needs it), if:/if-not: tags naming unpackaged packages, other warnings, and
+    only a count (plus the most wanted) for missing optional dependencies."""
+    needed: dict[str, list[str]] = {}       # missing package -> ["pkg (required)", ...]
+    tags: dict[str, list[str]] = {}         # missing package -> ["pkg step 3 (if)", ...]
+    optional: dict[str, set[str]] = {}      # missing package -> {pkg, ...}
+    other: list[str] = []
+    for w in warnings:
+        if m := MISSING_DEP_RE.match(w):
+            pkg, kind, dep = m.groups()
+            if kind == "optional":
+                optional.setdefault(dep, set()).add(pkg)
+            else:
+                needed.setdefault(dep, []).append(pkg if kind == "required" else f"{pkg} ({kind})")
+        elif m := MISSING_TAG_RE.match(w):
+            pkg, idx, kind, dep = m.groups()
+            tags.setdefault(dep, []).append(f"{pkg} step {idx} ({kind})")
+        else:
+            other.append(w)
+
+    if errors:
+        print(f"Errors ({len(errors)}):")
+        for e in errors:
+            print("- " + e)
+        print()
+    if needed:
+        print(f"Required/recommended dependencies not packaged or installed ({len(needed)}):")
+        for dep in sorted(needed, key=lambda d: (-len(needed[d]), d.lower())):
+            print(f"- {dep}: needed by {', '.join(sorted(needed[dep]))}")
+        print()
+    if tags:
+        print(f"if:/if-not: tags naming packages not packaged or installed ({len(tags)}):")
+        for dep in sorted(tags, key=str.lower):
+            print(f"- {dep}: {', '.join(tags[dep])}")
+        print()
+    if other:
+        print(f"Other warnings ({len(other)}):")
+        for w in other:
+            print("- " + w)
+        print()
+    if optional:
+        refs = sum(len(v) for v in optional.values())
+        top = sorted(optional, key=lambda d: (-len(optional[d]), d.lower()))[:SUMMARY_TOP_OPTIONAL]
+        print(f"Optional dependencies not packaged: {len(optional)} packages, {refs} mentions. "
+              f"Most often named:")
+        print("  " + ", ".join(f"{d} ({len(optional[d])})" for d in top))
+        print()
 
 
 def main() -> int:
@@ -601,6 +661,7 @@ def main() -> int:
     verbose = any(a in ("-v", "--verbose") for a in args)
     strict = "--strict" in args
     no_optional = "--no-optional" in args
+    summary = "--summary" in args
     installed_path = INSTALLED_PATH
     if "--installed" in args:
         i = args.index("--installed")
@@ -637,6 +698,12 @@ def main() -> int:
         errors.append(f"[deps] required dependency cycle: {' -> '.join(cycle)}")
 
     validate_groups(known_packages, errors, warnings)
+
+    if summary:
+        summarize(errors, warnings)
+        failed = bool(errors) or (strict and bool(warnings))
+        print(f"Validation: {'FAIL' if failed else 'PASS'} ({len(errors)} errors, {len(warnings)} warnings)")
+        return 1 if failed else 0
 
     hidden = 0
     if no_optional:

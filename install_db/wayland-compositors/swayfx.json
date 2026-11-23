@@ -9,6 +9,7 @@
     ],
     "dl_size": 17,
     "inst_size": 26.0,
+    "sbu": 0.4,
     "meta": {
         "version": "0.6.1",
         "dependencies": {
@@ -26,8 +27,7 @@
                 "libinput",
                 "libdrm"
             ],
-            "recommended": [
-            ],
+            "recommended": [],
             "optional": [
                 "gdk-pixbuf",
                 "scdoc",
@@ -55,5 +55,8 @@
     "installed_directories": [
         "/etc/sway",
         "/usr/share/backgrounds/sway"
+    ],
+    "notes": [
+        "The build time (sbu) is an estimate; the book gives none."
     ]
 }

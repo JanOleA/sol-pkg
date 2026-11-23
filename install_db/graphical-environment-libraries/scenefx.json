@@ -9,6 +9,7 @@
     ],
     "dl_size": 0.1,
     "inst_size": 2.0,
+    "sbu": 0.2,
     "meta": {
         "version": "0.5",
         "dependencies": {
@@ -25,8 +26,7 @@
             "recommended": [
                 "lcms2"
             ],
-            "optional": [
-            ]
+            "optional": []
         }
     },
     "installation": [
@@ -41,5 +41,8 @@
     ],
     "installed_directories": [
         "/usr/include/scenefx-0.5"
+    ],
+    "notes": [
+        "The build time (sbu) is an estimate; the book gives none."
     ]
 }

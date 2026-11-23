@@ -26,14 +26,19 @@ Installed packages (installed_db.py):
                               OPTIONS: --no-recommended, --with PKG[,PKG...], --rebuilds,
                               --installed FILE (a test copy of installed.json), --skip-tests
   add PKG[=VERSION]...        record packages installed by hand
+  forget PKG... [--force]     drop install records (files are left alone); --force for
+                              packages the runner installed (removes their file list)
 
 Package database:
   sync [GIT OPTIONS]          update this tool and its database: git pull --ff-only
   validate [-v] [--strict]    check install_db (validate_db.py)
            [--no-optional]    hide warnings about optional deps without a package file
+           [--summary]        group the warnings: missing required deps first, optional ones counted
            [--installed FILE] use FILE instead of installed.json
   index                       list every package file in install_db (generate_index.py)
   import PAGE... [OPTIONS]    draft packages from the BLFS or SLFS book (blfs_import.py)
+  test [-v] [PATTERN]         run the tools' own tests (tests/; unittest, no root needed);
+                              PATTERN: e.g. 'test_deps*.py'
 
 `sol-pkg help COMMAND` shows the full help of the script behind COMMAND.
 
@@ -58,6 +63,7 @@ COMMANDS = {
     "available": ("installed_db.py", ["available"]),
     "owner":    ("installed_db.py", ["owner"]),
     "add":      ("installed_db.py", ["add"]),
+    "forget":   ("installed_db.py", ["forget"]),
     "deps":     ("deps.py", []),
     "validate": ("validate_db.py", []),
     "index":    ("generate_index.py", []),
@@ -93,6 +99,12 @@ def main(argv: list[str]) -> int:
         # --ff-only: if local commits and upstream have diverged, stop and say so
         # rather than making a merge commit
         os.execv(git, [git, "-C", str(HERE), "pull", "--ff-only", *args])
+    if cmd == "test":
+        verbose = [a for a in args if a == "-v"]
+        pattern = [a for a in args if a != "-v"]
+        os.execv(sys.executable, [sys.executable, "-m", "unittest", "discover", *verbose,
+                                  "-s", str(HERE / "tests"), "-t", str(HERE),
+                                  *(["-p", pattern[0]] if pattern else [])])
     if cmd not in COMMANDS:
         print(f"sol-pkg: unknown command '{cmd}' (sol-pkg --help lists them)", file=sys.stderr)
         return 2

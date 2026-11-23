@@ -20,6 +20,12 @@ Usage:
                                        e.g. ones built by hand from the book. A
                                        package in install_db takes its meta from
                                        there; any other needs =VERSION.
+    installed_db.py forget PKG... [--force]
+                                       drop install records, e.g. a mistaken or
+                                       duplicate add; files on disk are left alone.
+                                       A package with a file list (installed by
+                                       the runner) needs --force, and its list
+                                       is removed too
     installed_db.py owner PATH...      which package lists contain PATH
     installed_db.py list [PATTERN...] [--outdated | --needs-rebuild]
                                        installed packages; a PATTERN is a glob
@@ -235,6 +241,43 @@ def cmd_add(args: list[str]) -> int:
     return 0
 
 
+def cmd_forget(args: list[str]) -> int:
+    """forget PKG... [--force]: drop install records (e.g. a mistaken or duplicate
+    `add`). Files on disk are never touched. A package installed by the runner
+    has a file list; forgetting it needs --force, and its list is removed too."""
+    force = "--force" in args
+    names = [a for a in args if a != "--force"]
+    if not names:
+        print("error: forget needs a package name", file=sys.stderr)
+        return 2
+    db = _require_db()
+    if db is None:
+        return 1
+    pkgs = db["installed_packages"]
+    for name in names:
+        if name not in pkgs:
+            close = [k for k in pkgs if k.lower() == name.lower()]
+            hint = f" (installed: {', '.join(close)})" if close else ""
+            print(f"error: {name} is not installed{hint}", file=sys.stderr)
+            return 1
+        files = (pkgs[name].get("installed") or {}).get("files")
+        if files and not force:
+            print(f"error: {name} was installed by the runner and has a file list ({files}); "
+                  "forgetting it leaves its files on disk unowned. Use --force to do it anyway.",
+                  file=sys.stderr)
+            return 1
+    for name in names:
+        users = sorted(k for k, v in pkgs.items() if k not in names
+                       and name in v.get("dependencies", {}).get("required", []))
+        files = (pkgs.pop(name).get("installed") or {}).get("files")
+        if files:
+            Path(files).unlink(missing_ok=True)
+        print(f"Forgot {name}" + (f" and removed {files}" if files else "")
+              + (f"; still required by installed {', '.join(users)}" if users else ""))
+    save_db(db)
+    return 0
+
+
 def cmd_owner(paths: list[str]) -> int:
     lists = {p.stem: set(read_list(p)) for p in sorted(FILES_DIR.glob("*.list"))} if FILES_DIR.is_dir() else {}
     status = 0
@@ -418,6 +461,8 @@ def cmd_files(name: str) -> int:
 def main(argv: list[str]) -> int:
     if len(argv) >= 2 and argv[0] == "add":
         return cmd_add(argv[1:])
+    if len(argv) >= 2 and argv[0] == "forget":
+        return cmd_forget(argv[1:])
     if len(argv) >= 2 and argv[0] == "owner":
         return cmd_owner(argv[1:])
     if argv and argv[0] == "list":

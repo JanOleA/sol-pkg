@@ -15,12 +15,13 @@ install_db/
                             security/linux-pam/etc/pam.d/system-auth
 sol-pkg                     runs all of the scripts below; see "The sol-pkg command"
 generate_index.py           list every package and its file      (the tools build this index on demand)
-validate_db.py              check every package                  (-v, --strict, --no-optional, --installed)
+validate_db.py              check every package                  (-v, --strict, --no-optional, --summary, --installed)
 runner.py                   build and install one package        (see --help)
 installed_db.py             list, info, files, owner, add, available
 deps.py                     dependencies of packages, in build order (sol-pkg deps)
 blfs_import.py              draft a package from a BLFS or SLFS book page (see below)
 drafts/                     the drafts it writes (not in git)
+tests/                      the tools' own tests (sol-pkg test)
 ```
 
 The runner keeps its working files in `/blfs_sources`, which also holds the
@@ -83,11 +84,15 @@ sol-pkg deps git --no-recommended --with doxygen
 sol-pkg list --needs-rebuild             packages to rebuild since a package listing them in
                                          meta.rebuilds was installed
 sol-pkg add pip=25.2                     record a package installed by hand
+sol-pkg forget pyyaml                    drop an install record (a mistaken or duplicate add);
+                                         files are left alone, --force for runner installs
 
 sol-pkg sync                             git pull --ff-only in this directory
 sol-pkg validate                         validate_db.py
+sol-pkg validate --summary               ... warnings grouped: missing required deps first
 sol-pkg index                            generate_index.py
 sol-pkg import wget                      blfs_import.py
+sol-pkg test                             the tools' own tests (tests/)
 sol-pkg help install                     the full help of the script behind a command
 ```
 
@@ -98,7 +103,7 @@ takes the same arguments.
 
 `sol-pkg deps PKG` (deps.py) lists what installing PKG takes, in the order to
 install it, why each package is there, and roughly how long each takes to
-build (from its `sbu`; one SBU is taken as 3.5 minutes, and `--skip-tests`
+build (from its `sbu`; one SBU is taken as `SBU_MINUTES` minutes, 4 here, and `--skip-tests`
 leaves the time for tests out). `sol-pkg install --with-deps` shows the same list.
 The dependencies:
 
@@ -175,7 +180,7 @@ uses every feature.
 |---|---|---|
 | `download` | yes | list of `{"urls": [...], "sums": {...}, "optional": bool}`; the first entry is the source tarball. May be `[]` for a package that only runs steps, e.g. one that installs config files |
 | `dl_size`, `inst_size` | yes | sizes in MB, from the book |
-| `sbu`, `sbu_tests` | no | the book's estimated build time in SBU, and the extra time for its tests when the book gives that separately ("add 4.1 SBU for tests"); the install plan shows them in minutes, at `SBU_MINUTES` (3.5) in deps.py, and leaves `sbu_tests` out with `--skip-tests` |
+| `sbu`, `sbu_tests` | no | the book's estimated build time in SBU, and the extra time for its tests when the book gives that separately ("add 4.1 SBU for tests"); the install plan shows them in minutes, at `SBU_MINUTES` (4) in deps.py, and leaves `sbu_tests` out with `--skip-tests` |
 | `meta.version` | yes | the package version; everywhere else, write `{version}` |
 | `meta.dependencies` | yes | `required`, `recommended`, `optional`: lists of package names; optionally `runtime`: which of those are only needed to run the package, not to build it, or that the book says to install after it (cups's "Required (Postinstall)" cups-filters); these are installed after the package |
 | `meta.license` | no | |
@@ -402,6 +407,26 @@ correctly. To import:
 
 Pages that build many tarballs in one loop (`x7lib`, `x7app`, `x7font`, KDE
 Frameworks, Plasma) are a different shape and are not supported yet.
+
+## Tests
+
+`sol-pkg test` (or `python3 -m unittest discover -s tests -t .` here) runs the
+tools' own tests. They use only the standard library, need no root and touch
+nothing outside a temporary directory, so they run on the LFS system and on
+the host alike. `sol-pkg test -v` names each test; `sol-pkg test 'test_deps*.py'`
+runs one file.
+
+- `test_validate.py`: step syntax, single packages, `--summary`, and that the
+  whole install_db validates without errors;
+- `test_deps.py`: build order, runtime dependencies and cycles broken through
+  `meta.rebuilds`, on a small made-up database, plus gdk-pixbuf's real plan;
+- `test_runner.py`: which steps run (tags), build jobs, placeholders, and where
+  a source archive unpacks;
+- `test_installed_db.py`: `add` and `forget`, against a temporary state directory;
+- `test_import.py`: the importer on real book pages (skipped when a book isn't in
+  `books/`), one test per page shape or past bug.
+
+When fixing a bug in the tools, add a test that fails without the fix.
 
 ## Not done yet
 

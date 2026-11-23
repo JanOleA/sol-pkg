@@ -9,6 +9,7 @@
     ],
     "dl_size": 1.9,
     "inst_size": 25.0,
+    "sbu": 0.3,
     "meta": {
         "version": "1.8.2",
         "dependencies": {
@@ -35,6 +36,7 @@
         "/usr/share/doc/jq-{version}"
     ],
     "notes": [
-        "jq uses its bundled copy of the Oniguruma regex library (BLFS has none), so this also installs libonig.so, oniguruma.h and onig-config."
+        "jq uses its bundled copy of the Oniguruma regex library (BLFS has none), so this also installs libonig.so, oniguruma.h and onig-config.",
+        "The build time (sbu) is an estimate; the book gives none."
     ]
 }

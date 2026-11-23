@@ -7,8 +7,9 @@
             "sums": {"md5sum": "f20f8b81b9bc979db057a9c2e717cf14"}
         }
     ],
-    "dl_size": 0,
-    "inst_size": 0,
+    "dl_size": 1.4,
+    "inst_size": 40.0,
+    "sbu": 0.6,
     "meta": {
         "version": "1.18.1",
         "dependencies": {
@@ -72,6 +73,7 @@
         "/usr/share/flatpak"
     ],
     "notes": [
-        "The flatpak user and group are made with groupadd/useradd: upstream ships a sysusers.d file for them, but LFS builds systemd without systemd-sysusers. The system helper (the root D-Bus service used for system-wide installs by normal users, e.g. from Discover) looks the user up and fails with 'User flatpak does not exist in password file entry' without it. 67 is unused in BLFS's list of reserved IDs (66 is plasmalogin here). The getent checks let the step be rerun."
+        "The flatpak user and group are made with groupadd/useradd: upstream ships a sysusers.d file for them, but LFS builds systemd without systemd-sysusers. The system helper (the root D-Bus service used for system-wide installs by normal users, e.g. from Discover) looks the user up and fails with 'User flatpak does not exist in password file entry' without it. 67 is unused in BLFS's list of reserved IDs (66 is plasmalogin here). The getent checks let the step be rerun.",
+        "The build time (sbu) is an estimate; the book gives none."
     ]
 }

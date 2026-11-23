@@ -7,13 +7,18 @@
             "sums": {"sha256sum": "e71d93de41e8e4b2554c36d2ae51758112a21ecf3a8c98605a2c689251e62987"}
         }
     ],
-    "dl_size": 1.9,
-    "inst_size": 0,
+    "dl_size": 2.0,
+    "inst_size": 20.0,
+    "sbu": 0.3,
     "meta": {
         "version": "2.71.0",
         "dependencies": {
-            "required": ["cmake"],
-            "recommended": ["pkgconf"],
+            "required": [
+                "cmake"
+            ],
+            "recommended": [
+                "pkgconf"
+            ],
             "optional": []
         }
     },
@@ -27,5 +32,8 @@
     "installed_programs": [
         "fastfetch",
         "flashfetch"
+    ],
+    "notes": [
+        "The build time (sbu) is an estimate; the book gives none."
     ]
 }

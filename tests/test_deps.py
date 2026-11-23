@@ -1,0 +1,145 @@
+"""deps.py: build order, which dependencies are pulled in, runtime dependencies,
+installed packages, and cycles broken through meta.rebuilds. Uses a small
+temporary install_db, plus one plan against the real one."""
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+import deps  # noqa: E402
+from generate_index import build_index  # noqa: E402
+
+
+def pkg(required=(), recommended=(), optional=(), runtime=(), rebuilds=(), version="1.0") -> dict:
+    meta = {"version": version,
+            "dependencies": {"required": list(required), "recommended": list(recommended),
+                             "optional": list(optional)}}
+    if runtime:
+        meta["dependencies"]["runtime"] = list(runtime)
+    if rebuilds:
+        meta["rebuilds"] = list(rebuilds)
+    return {"download": [], "dl_size": 0, "inst_size": 0, "sbu": 1, "meta": meta,
+            "installation": ["user: true"]}
+
+
+class FakeDB:
+    """A temporary install_db that deps.resolve() reads instead of the real one."""
+
+    def __init__(self, packages: dict[str, dict]):
+        self.dir = tempfile.TemporaryDirectory()
+        root = Path(self.dir.name)
+        for name, data in packages.items():
+            (root / "cat").mkdir(exist_ok=True)
+            (root / "cat" / f"{name}.json").write_text(json.dumps(data))
+        index, errors = build_index(root)
+        assert not errors, errors
+        self.patches = [mock.patch.object(deps, "load_index", lambda: index),
+                        mock.patch.object(deps, "DB_ROOT", root)]
+
+    def __enter__(self):
+        for p in self.patches:
+            p.start()
+        return self
+
+    def __exit__(self, *exc):
+        for p in self.patches:
+            p.stop()
+        self.dir.cleanup()
+
+
+def plan_for(packages, targets, installed=None, **kw) -> deps.Plan:
+    with FakeDB(packages):
+        return deps.resolve(targets, installed or {}, **kw)
+
+
+class Order(unittest.TestCase):
+    def test_required_chain(self):
+        plan = plan_for({"a": pkg(required=["b"]), "b": pkg(required=["c"]), "c": pkg()}, ["a"])
+        self.assertEqual(plan.order, ["c", "b", "a"])
+        self.assertTrue(plan.ok)
+
+    def test_recommended_unless_turned_off(self):
+        db = {"a": pkg(recommended=["b"]), "b": pkg()}
+        self.assertEqual(plan_for(db, ["a"]).order, ["b", "a"])
+        self.assertEqual(plan_for(db, ["a"], recommended=False).order, ["a"])
+
+    def test_optional_only_when_named(self):
+        db = {"a": pkg(optional=["b", "c"]), "b": pkg(), "c": pkg()}
+        self.assertEqual(plan_for(db, ["a"]).order, ["a"])
+        self.assertEqual(plan_for(db, ["a"], with_optional=frozenset({"c"})).order, ["c", "a"])
+
+    def test_runtime_dependency_comes_after(self):
+        db = {"a": pkg(required=["b"], runtime=["b"]), "b": pkg()}
+        self.assertEqual(plan_for(db, ["a"]).order, ["a", "b"])
+
+    def test_runtime_cycle_resolves(self):
+        # a needs b to run, b needs a to build
+        db = {"a": pkg(required=["b"], runtime=["b"]), "b": pkg(required=["a"])}
+        plan = plan_for(db, ["a"])
+        self.assertTrue(plan.ok)
+        self.assertEqual(plan.order, ["a", "b"])
+
+
+class InstalledAndMissing(unittest.TestCase):
+    def test_installed_skipped(self):
+        db = {"a": pkg(required=["b"]), "b": pkg(required=["c"]), "c": pkg()}
+        installed = {"b": {"version": "1.0", "dependencies": db["b"]["meta"]["dependencies"]}}
+        plan = plan_for(db, ["a"], installed)
+        self.assertEqual(plan.order, ["a"])  # c isn't looked at: b is already built
+        self.assertIn("b", plan.installed)
+
+    def test_missing_reported(self):
+        plan = plan_for({"a": pkg(required=["nope"])}, ["a"])
+        self.assertFalse(plan.ok)
+        self.assertIn("nope", plan.missing)
+
+    def test_outdated_reported(self):
+        db = {"a": pkg(required=["b"]), "b": pkg(version="2.0")}
+        installed = {"b": {"version": "1.0", "dependencies": db["b"]["meta"]["dependencies"]}}
+        plan = plan_for(db, ["a"], installed)
+        self.assertEqual(plan.outdated.get("b"), ("1.0", "2.0"))
+
+
+class Cycles(unittest.TestCase):
+    def test_cycle_broken_through_rebuilds(self):
+        # the gdk-pixbuf <-> glycin case: gdk-pixbuf first without glycin, then
+        # glycin, then gdk-pixbuf again
+        db = {"gdk-pixbuf": pkg(recommended=["glycin"]),
+              "glycin": pkg(recommended=["gdk-pixbuf"], rebuilds=["gdk-pixbuf"])}
+        plan = plan_for(db, ["gdk-pixbuf"])
+        self.assertTrue(plan.ok)
+        self.assertEqual(plan.order, ["gdk-pixbuf", "glycin"])
+        self.assertEqual(plan.rebuilds, {"glycin": ["gdk-pixbuf"]})
+        self.assertEqual(plan.built_without, {"gdk-pixbuf": ["glycin"]})
+
+    def test_cycle_without_rebuilds_is_reported(self):
+        plan = plan_for({"a": pkg(required=["b"]), "b": pkg(required=["a"])}, ["a"])
+        self.assertFalse(plan.ok)
+        self.assertIsNotNone(plan.cycle)
+
+    def test_installed_package_only_marked_unless_asked(self):
+        db = {"linux-pam": pkg(rebuilds=["shadow"]), "shadow": pkg()}
+        installed = {"shadow": {"version": "1.0", "dependencies": db["shadow"]["meta"]["dependencies"]}}
+        plan = plan_for(db, ["linux-pam"], installed)
+        self.assertEqual(plan.marks, {"linux-pam": ["shadow"]})
+        plan = plan_for(db, ["linux-pam"], installed, rebuild_installed=True)
+        self.assertEqual(plan.rebuilds, {"linux-pam": ["shadow"]})
+
+
+class RealDatabase(unittest.TestCase):
+    def test_gdk_pixbuf_gets_glycin_and_a_rebuild(self):
+        """Regression: glycin must be pulled in for gdk-pixbuf, which loads no
+        images without it, and gdk-pixbuf rebuilt after it."""
+        plan = deps.resolve(["gdk-pixbuf"], {})
+        self.assertIn("glycin", plan.order)
+        self.assertLess(plan.order.index("gdk-pixbuf"), plan.order.index("glycin"))
+        self.assertIn("gdk-pixbuf", plan.rebuilds.get("glycin", []))
+
+
+if __name__ == "__main__":
+    unittest.main()

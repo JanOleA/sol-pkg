@@ -1,0 +1,154 @@
+"""validate_db.py: step syntax, single packages, the --summary grouping, and the
+whole install_db (which must always validate without errors)."""
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+import validate_db as v  # noqa: E402
+
+
+def package(**over) -> dict:
+    """A minimal valid package; keyword arguments replace top-level keys."""
+    data = {
+        "download": [{"urls": ["https://example.org/foo-{version}.tar.xz"],
+                      "sums": {"md5sum": "0" * 32}}],
+        "dl_size": 1.0,
+        "inst_size": 2.0,
+        "meta": {"version": "1.2.3",
+                 "dependencies": {"required": [], "recommended": [], "optional": []}},
+        "installation": ["user: ./configure --prefix=/usr", "user: make -j{build_jobs}",
+                         "root: make install"],
+    }
+    data.update(over)
+    return data
+
+
+class StepSyntax(unittest.TestCase):
+    def test_parse_step(self):
+        self.assertEqual(v.parse_step("user: make"), ("user", [], "make"))
+        self.assertEqual(v.parse_step("root[test,may-fail]: make check"),
+                         ("root", ["test", "may-fail"], "make check"))
+        role, tags, body = v.parse_step("root: cat > /etc/x << EOF\na\nEOF")
+        self.assertEqual(body, "cat > /etc/x << EOF\na\nEOF")
+        self.assertIsNone(v.parse_step("make install"))
+
+    def test_conditional_tag(self):
+        self.assertEqual(v.conditional_tag("if:glycin"), (True, "glycin"))
+        self.assertEqual(v.conditional_tag("if-not:opencv"), (False, "opencv"))
+        self.assertIsNone(v.conditional_tag("test"))
+
+
+class ValidateItem(unittest.TestCase):
+    def check(self, data: dict, known=frozenset()) -> tuple[list[str], list[str]]:
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "foo.json"
+            p.write_text(json.dumps(data))
+            errors, warnings = [], []
+            v.validate_item("foo", p, set(known), errors, warnings)
+            return errors, warnings
+
+    def test_minimal_package_is_valid(self):
+        self.assertEqual(self.check(package()), ([], []))
+
+    def test_missing_required_key(self):
+        data = package()
+        del data["dl_size"]
+        errors, _ = self.check(data)
+        self.assertTrue(any("dl_size" in e for e in errors), errors)
+
+    def test_review_key_from_importer_is_rejected(self):
+        errors, _ = self.check(package(_review=["check this"]))
+        self.assertTrue(any("_review" in e for e in errors), errors)
+
+    def test_trailing_and_is_an_error(self):
+        errors, _ = self.check(package(installation=["user: make &&"]))
+        self.assertTrue(errors)
+
+    def test_unknown_tag_and_placeholder(self):
+        errors, _ = self.check(package(installation=["user[sometimes]: make {jobs}"]))
+        self.assertTrue(any("sometimes" in e for e in errors), errors)
+        self.assertTrue(any("{jobs}" in e for e in errors), errors)
+
+    def test_shell_variables_are_not_placeholders(self):
+        errors, _ = self.check(package(installation=["user: echo ${FOO} {a,b}"]))
+        self.assertEqual(errors, [])
+
+    def test_missing_dependency_and_if_tag_warn(self):
+        data = package(installation=["user[if:bar]: make"])
+        data["meta"]["dependencies"]["required"] = ["baz"]
+        errors, warnings = self.check(data)
+        self.assertEqual(errors, [])
+        self.assertTrue(any("'baz'" in w for w in warnings), warnings)
+        self.assertTrue(any("if:bar" in w for w in warnings), warnings)
+        self.assertEqual(self.check(data, known={"bar", "baz"}), ([], []))
+
+    def test_spelled_out_version_warns(self):
+        _, warnings = self.check(package(installed_directories=["/usr/share/doc/foo-1.2.3"]))
+        self.assertTrue(any("spelled out" in w for w in warnings), warnings)
+
+
+class RequiredCycles(unittest.TestCase):
+    def test_cycle_found(self):
+        pkgs = {n: package() for n in "abc"}
+        pkgs["a"]["meta"]["dependencies"]["required"] = ["b"]
+        pkgs["b"]["meta"]["dependencies"]["required"] = ["a"]
+        cycles = v.find_required_cycles(pkgs)
+        self.assertEqual(len(cycles), 1)
+        self.assertEqual(set(cycles[0]), {"a", "b"})
+
+    def test_no_cycle(self):
+        pkgs = {n: package() for n in "ab"}
+        pkgs["a"]["meta"]["dependencies"]["required"] = ["b"]
+        self.assertEqual(v.find_required_cycles(pkgs), [])
+
+
+class Summary(unittest.TestCase):
+    def test_grouping(self):
+        warnings = [
+            "[mesa] meta.dependencies.required: 'x7lib' is not in the database or installed packages",
+            "[cairo] meta.dependencies.recommended: 'x7lib' is not in the database or installed packages",
+            "[numpy] meta.dependencies.required: 'cython' is not in the database or installed packages",
+            "[stow] installation[2]: 'if:perl-test-output' refers to a package not in the database or installed packages",
+            "[7zip] meta.dependencies.optional: 'uasm' is not in the database or installed packages",
+            "[foo] meta.dependencies.optional: 'uasm' is not in the database or installed packages",
+            "[scenefx] version 0.5 is spelled out in installed_libraries[0]; use {version}",
+        ]
+        out = io.StringIO()
+        with redirect_stdout(out):
+            v.summarize([], warnings)
+        text = out.getvalue()
+        self.assertIn("- x7lib: needed by cairo (recommended), mesa", text)
+        self.assertIn("- perl-test-output: stow step 2 (if)", text)
+        self.assertIn("[scenefx] version 0.5", text)
+        self.assertIn("1 packages, 2 mentions", text)
+        # most-needed missing package first, sections in order of importance
+        self.assertLess(text.index("x7lib"), text.index("cython"))
+        self.assertLess(text.index("Required/recommended"), text.index("if:/if-not:"))
+        self.assertLess(text.index("if:/if-not:"), text.index("Other warnings"))
+        self.assertLess(text.index("Other warnings"), text.index("Optional dependencies"))
+
+
+class WholeDatabase(unittest.TestCase):
+    def test_install_db_has_no_errors(self):
+        """Every package in install_db validates (warnings are fine: they name
+        packages that aren't packaged or installed on this machine)."""
+        with tempfile.TemporaryDirectory() as state:
+            Path(state, "installed.json").write_text('{"installed_groups": [], "installed_packages": {}}')
+            env = {**os.environ, "LFS_INSTALLER_STATE": state}
+            r = subprocess.run([sys.executable, str(ROOT / "validate_db.py"), "--summary"],
+                               capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("(0 errors,", r.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

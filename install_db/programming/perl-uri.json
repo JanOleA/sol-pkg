@@ -7,8 +7,9 @@
             "sums": {"md5sum": "77df061af47e25e3c53d18bd2d562ad8"}
         }
     ],
-    "dl_size": 0,
-    "inst_size": 0,
+    "dl_size": 0.13,
+    "inst_size": 1.0,
+    "sbu": 0.1,
     "meta": {
         "version": "5.35",
         "dependencies": {
@@ -30,5 +31,8 @@
         "user: make -j{build_jobs}",
         "user: make test",
         "root: make install"
+    ],
+    "notes": [
+        "The build time (sbu) is an estimate; the book gives none."
     ]
 }

@@ -44,7 +44,9 @@
         "root: install -v -m755    contrib/ssh-copy-id /usr/bin",
         "root: install -v -m644    contrib/ssh-copy-id.1 /usr/share/man/man1",
         "root: install -v -m755 -d /usr/share/doc/openssh-{version}",
-        "root: install -v -m644    INSTALL LICENCE OVERVIEW README* /usr/share/doc/openssh-{version}"
+        "root: install -v -m644    INSTALL LICENCE OVERVIEW README* /usr/share/doc/openssh-{version}",
+        "root[if:linux-pam]: [ -e /etc/pam.d/sshd ] || { sed 's@d/login@d/sshd@g' /etc/pam.d/login > /etc/pam.d/sshd && chmod 644 /etc/pam.d/sshd; }",
+        "root[if:linux-pam]: grep -qx 'UsePAM yes' /etc/ssh/sshd_config || echo 'UsePAM yes' >> /etc/ssh/sshd_config"
     ],
     "installed_programs": [
         "scp",
@@ -61,5 +63,8 @@
         "/etc/ssh",
         "/usr/share/doc/openssh-{version}",
         "/var/lib/sshd"
+    ],
+    "notes": [
+        "With Linux-PAM installed, the book's optional PAM setup is done (/etc/pam.d/sshd from /etc/pam.d/login, UsePAM yes). The book says ssh only uses PAM for passwords, but the PAM session is also what registers an ssh login with logind (pam_systemd): without it, ssh logins get no XDG_RUNTIME_DIR (the profile falls back to /tmp/xdg-$USER) and `systemctl --user` fails with 'Failed to connect to user scope bus'. Restart sshd after changing it."
     ]
 }

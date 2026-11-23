@@ -7,8 +7,9 @@
             "sums": {"md5sum": "c05210fd9ba3ffacfe274a1cbc59c96b"}
         }
     ],
-    "dl_size": 0,
-    "inst_size": 0,
+    "dl_size": 0.08,
+    "inst_size": 1.0,
+    "sbu": 0.1,
     "meta": {
         "version": "1.5.3",
         "dependencies": {
@@ -35,5 +36,8 @@
     ],
     "installed_directories": [
         "/usr/include/wofi-1"
+    ],
+    "notes": [
+        "The build time (sbu) is an estimate; the book gives none."
     ]
 }
