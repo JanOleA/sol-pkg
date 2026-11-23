@@ -720,6 +720,11 @@ def main() -> int:
                 cfg, {n: d["meta"] for n, d in packages.items() if isinstance(d.get("meta"), dict)})
             errors.extend(f"[system.toml] {e}" for e in cfg_errors)
             warnings.extend(f"[system.toml] {w}" for w in cfg_warnings)
+            # a recommended dependency system.toml leaves out is decided, not missing
+            def decided(w: str) -> bool:
+                m = MISSING_DEP_RE.match(w)
+                return bool(m) and m.group(2) == "recommended" and m.group(3) in cfg.without_for(m.group(1))
+            warnings = [w for w in warnings if not decided(w)]
 
     if summary:
         summarize(errors, warnings)

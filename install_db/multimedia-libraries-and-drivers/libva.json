@@ -18,13 +18,23 @@
                 "libdrm"
             ],
             "recommended": [
-                "mesa"
+                "mesa",
+                "intel-vaapi-driver",
+                "intel-media-driver"
             ],
             "optional": [
                 "doxygen",
                 "wayland",
                 "intel-gpu-tools"
+            ],
+            "runtime": [
+                "intel-vaapi-driver",
+                "intel-media-driver"
             ]
+        },
+        "dependency_notes": {
+            "intel-vaapi-driver": "for Intel GPUs provided with Haswell CPUs or earlier",
+            "intel-media-driver": "for Intel GPUs provided with Broadwell CPUs or later and Intel Arc GPUs"
         }
     },
     "installation": [

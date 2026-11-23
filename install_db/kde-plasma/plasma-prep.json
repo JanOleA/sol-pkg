@@ -58,13 +58,13 @@
                 "kio-extras",
                 "smartmontools",
                 "xdg-desktop-portal",
-                "xwayland",
-                "socat"
+                "xwayland"
             ],
             "optional": [
                 "glu",
                 "ibus",
-                "qtwebengine"
+                "qtwebengine",
+                "socat"
             ],
             "runtime": [
                 "accountsservice",
@@ -86,6 +86,6 @@
         "AppStream is recommended here (the book lists it as optional) and must be built with -D qt=true: the book's build list says discover needs it (otherwise comment discover out of the list).",
         "Recommended: the Python modules psutil, pygdbmi, sentry-sdk and urllib3 are for drkonqi; without them its build downloads them with pip. libwacom and the Xorg Wacom driver are for wacomtablet; lm-sensors, pciutils and power-profiles-daemon for the system monitor, info center and power management.",
         "Recommended at runtime: AccountsService, breeze-icons, kio-extras, smartmontools, xdg-desktop-portal and Xwayland.",
-        "socat is recommended here (the book lists it as optional): kwallet-pam builds without it, but its pam_kwallet_init script needs it at runtime to unlock the wallet at login."
+        "socat is optional, as in the book, and pulled in by system.toml: kwallet-pam builds without it, but its pam_kwallet_init script needs it at runtime to unlock the wallet at login."
     ]
 }

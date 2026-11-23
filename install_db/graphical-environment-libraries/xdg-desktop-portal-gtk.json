@@ -17,10 +17,10 @@
                 "gtk3",
                 "xdg-desktop-portal"
             ],
-            "recommended": [],
-            "optional": [
+            "recommended": [
                 "gnome-desktop"
-            ]
+            ],
+            "optional": []
         },
         "dependency_notes": {
             "gnome-desktop": "for compiling more portal interfaces"

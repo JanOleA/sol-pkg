@@ -16,10 +16,10 @@
             "required": [
                 "frameworks6"
             ],
-            "recommended": [
+            "recommended": [],
+            "optional": [
                 "opencv"
-            ],
-            "optional": []
+            ]
         }
     },
     "installation": [
@@ -41,6 +41,6 @@
         "$KF6_PREFIX/lib/qml/org/kde/kquickimageeditor"
     ],
     "notes": [
-        "The book lists opencv as optional, but WITH_OPENCV defaults to ON and then find_package(OpenCV) is REQUIRED; without opencv the build passes -D WITH_OPENCV=OFF (a slower stack blur)."
+        "opencv is optional, as in the book, and pulled in by system.toml. WITH_OPENCV defaults to ON and then find_package(OpenCV) is REQUIRED, so without opencv the build passes -D WITH_OPENCV=OFF (a slower stack blur)."
     ]
 }

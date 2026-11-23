@@ -18,6 +18,22 @@
 with = ["zimg"]
 reason = "zscale filter: the dotfiles' screenshot script converts HDR screenshots to sRGB with it"
 
+[packages.kquickimageeditor]
+with = ["opencv"]
+reason = "OpenCV's stack blur is faster; plasma-prep builds opencv anyway"
+
+[packages.plasma-prep]
+with = ["socat"]
+reason = "kwallet-pam's pam_kwallet_init needs socat at runtime to unlock the wallet at login"
+
+[packages.xdg-desktop-portal-gtk]
+without = ["gnome-desktop"]
+reason = "not GNOME: gnome-desktop is only for the GNOME wallpaper portal (built with -D wallpaper=disabled)"
+
+[packages.libva]
+without = ["intel-vaapi-driver", "intel-media-driver"]
+reason = "no Intel GPU: VA-API comes from Mesa (nouveau, radeonsi)"
+
 # Examples:
 #
 # [packages.gdk-pixbuf]
