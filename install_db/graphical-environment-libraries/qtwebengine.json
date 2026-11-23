@@ -42,6 +42,9 @@
                 "re2c",
                 "snappy"
             ]
+        },
+        "dependency_notes": {
+            "pulseaudio": "or both"
         }
     },
     "installation": [

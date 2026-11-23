@@ -33,6 +33,13 @@
                 "ragel",
                 "wasm-micro-runtime"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "required for Pango; GObject Introspection required for building GNOME",
+            "graphite2": "required for building texlive-20260301 or LibreOffice-26.2.5.2 with system harfbuzz",
+            "cairo": "circular: build cairo and all its recommended dependencies, including harfbuzz, first, then rebuild harfbuzz if the cairo backend is needed",
+            "glfw": "all three for the hb-gpu utility",
+            "fonttools": "Python 3 module, for the test suite"
         }
     },
     "installation": [

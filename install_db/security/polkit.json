@@ -23,6 +23,9 @@
                 "linux-pam"
             ],
             "optional": []
+        },
+        "dependency_notes": {
+            "glib2": "GObject Introspection recommended"
         }
     },
     "installation": [

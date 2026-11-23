@@ -24,6 +24,10 @@
                 "doxygen",
                 "libxslt"
             ]
+        },
+        "dependency_notes": {
+            "libXdmcp": "required for Mesa-26.1.7",
+            "doxygen": "to generate API documentation"
         }
     },
     "installation": [

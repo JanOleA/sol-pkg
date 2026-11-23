@@ -27,6 +27,12 @@
                 "openssh",
                 "docker"
             ]
+        },
+        "dependency_notes": {
+            "cmake": "can be used instead of the configure script",
+            "libgcrypt": "can be used instead of OpenSSL",
+            "openssh": "for some tests",
+            "docker": "for some tests"
         }
     },
     "installation": [

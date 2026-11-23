@@ -25,6 +25,10 @@
                 "tiff",
                 "doxygen"
             ]
+        },
+        "dependency_notes": {
+            "git": "for tests",
+            "doxygen": "to build the API documentation"
         }
     },
     "installation": [

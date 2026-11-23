@@ -28,6 +28,11 @@
                 "libbpf",
                 "sdl-image"
             ]
+        },
+        "dependency_notes": {
+            "qt6": "for qv4l2 and qvidcap",
+            "llvm": "with Clang and target BPF",
+            "libbpf": "for infrared remote control decoders based on BPF"
         }
     },
     "installation": [

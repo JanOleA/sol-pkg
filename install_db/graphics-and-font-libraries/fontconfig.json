@@ -26,6 +26,11 @@
                 "libxml2",
                 "texlive"
             ]
+        },
+        "dependency_notes": {
+            "bubblewrap": "used by some tests",
+            "libarchive": "both used by some tests for downloading and extracting test files",
+            "texlive": "or install-tl-unx"
         }
     },
     "installation": [

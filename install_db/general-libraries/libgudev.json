@@ -21,6 +21,10 @@
                 "gtk-doc",
                 "umockdev"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "GObject Introspection required for GNOME",
+            "umockdev": "for testing"
         }
     },
     "installation": [

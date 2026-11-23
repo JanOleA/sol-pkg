@@ -33,6 +33,11 @@
                 "gtk",
                 "xmltoman"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "GObject Introspection recommended",
+            "gtk": "deprecated",
+            "xmltoman": "for generating documentation"
         }
     },
     "installation": [

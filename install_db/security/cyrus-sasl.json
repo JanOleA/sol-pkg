@@ -36,6 +36,11 @@
                 "dmalloc",
                 "pod-pom-view-restructured"
             ]
+        },
+        "dependency_notes": {
+            "sphinx": "needed for regenerating the documentation",
+            "berkeley-db": "deprecated",
+            "pod-pom-view-restructured": "needed for regenerating the documentation"
         }
     },
     "installation": [

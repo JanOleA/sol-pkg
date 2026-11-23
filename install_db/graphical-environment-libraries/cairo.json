@@ -36,6 +36,9 @@
                 "libspectre"
             ]
         },
+        "dependency_notes": {
+            "glib2": "required for most GUIs"
+        },
         "rebuilds": [
             "harfbuzz"
         ]

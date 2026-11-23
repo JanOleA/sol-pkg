@@ -29,6 +29,12 @@
                 "docutils",
                 "gi-docgen"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection",
+            "dav1d": "to support embedded AVIF in SVG",
+            "docutils": "for man pages",
+            "gi-docgen": "for documentation"
         }
     },
     "installation": [

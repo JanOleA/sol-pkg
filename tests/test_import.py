@@ -99,6 +99,14 @@ class BLFS(unittest.TestCase):
         draft, _ = import_page("tesseract")["tesseract"]
         self.assertIn("leptonica", draft["meta"]["dependencies"]["required"])
 
+    def test_dependency_remarks_kept(self):
+        # the remark that would have stopped glycin being left out of gdk-pixbuf
+        draft, _ = import_page("gdk-pixbuf")["gdk-pixbuf"]
+        notes = draft["meta"]["dependency_notes"]
+        self.assertTrue(notes["glycin"].startswith("circular: build gdk-pixbuf without glycin first"))
+        self.assertEqual(notes["libavif"], "runtime, deprecated")
+        self.assertNotIn("shared-mime-info", notes)  # no remark in the book
+
     def test_python_venv_rewritten(self):
         # each step is a new shell, so activate/deactivate can't work
         draft, _ = import_page("fuse")["fuse"]

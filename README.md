@@ -17,7 +17,9 @@ sol-pkg                     runs all of the scripts below; see "The sol-pkg comm
 generate_index.py           list every package and its file      (the tools build this index on demand)
 validate_db.py              check every package                  (-v, --strict, --no-optional, --summary, --installed)
 runner.py                   build and install one package        (see --help)
-installed_db.py             list, info, files, owner, add, available
+installed_db.py             list, info, files, owner, add, forget, available
+system_config.py            the system's build choices in system.toml (sol-pkg choices)
+system.toml                 those choices: optional deps wanted, recommended ones left out, ...
 deps.py                     dependencies of packages, in build order (sol-pkg deps)
 blfs_import.py              draft a package from a BLFS or SLFS book page (see below)
 drafts/                     the drafts it writes (not in git)
@@ -81,6 +83,9 @@ sol-pkg available                        packages in install_db not installed ye
 sol-pkg available --ready                ... only those that can be built now
 sol-pkg deps git                         what installing git takes, in build order
 sol-pkg deps git --no-recommended --with doxygen
+sol-pkg choices ffmpeg                   what there is to choose for ffmpeg, with the book's
+                                         remarks, and what system.toml decides
+sol-pkg choices                          what system.toml sets, checked against install_db
 sol-pkg list --needs-rebuild             packages to rebuild since a package listing them in
                                          meta.rebuilds was installed
 sol-pkg add pip=25.2                     record a package installed by hand
@@ -139,6 +144,46 @@ The dependencies:
 - each install record says why the package was installed: `"reason":
   "requested"` or e.g. `"recommended by git"` (`sol-pkg info` shows it).
 
+### Choices: system.toml
+
+What this system wants differently from the book is kept in one file,
+[system.toml](system.toml), with the reason for each choice, instead of in the
+package files (which stay as the book has them) or in command-line options that
+are forgotten after the install:
+
+```toml
+[defaults]                  # for every package
+with = ["vala"]             # optional dependencies to pull in wherever they are listed
+without = ["sphinx"]        # recommended dependencies never to pull in
+optional = false            # run [optional] steps (mostly extra documentation)
+skip_tests = false          # leave out [test] steps
+
+[packages.ffmpeg]           # for one package; overrides [defaults]
+with = ["zimg"]
+skip_tests = true
+reason = "zscale filter for HDR screenshots"
+```
+
+- `deps` and `install --with-deps` pull in `with` and leave out `without`, on top
+  of `--with`, `--without PKG,...` and `--no-recommended` on the command line. A
+  plan names what system.toml pulled in ("optional (system.toml) by ffmpeg") and
+  which recommended dependencies were left out. `without` never applies to a
+  required dependency.
+- `optional` and `skip_tests` switch on `--optional` / `--skip-tests` for the
+  packages they apply to, also inside a `--with-deps` run; the command-line
+  options only add to that. The install record keeps what the file decided
+  (`"config"` in installed.json; `sol-pkg info` shows it).
+- `--no-config` (deps, install) ignores the file; `SOL_PKG_CONFIG=FILE` reads
+  another one.
+- `sol-pkg choices PKG` shows, before installing, everything there is to decide:
+  each dependency with the book's remark on it ("runtime, deprecated", "circular:
+  build gdk-pixbuf without glycin first, ..."), whether it is installed or what
+  system.toml does with it, and the package's `[optional]`, `[test]` and `if:`
+  steps. `sol-pkg choices` alone lists what the file sets and checks it.
+- `sol-pkg validate` checks the file too: a `without` naming a required
+  dependency is an error; choices that change nothing (a `with` that isn't one of
+  the package's optional dependencies, an unknown package) are warnings.
+
 ### Rebuilds
 
 Some packages add features to ones built before them, and the book says to
@@ -184,6 +229,7 @@ uses every feature.
 | `meta.version` | yes | the package version; everywhere else, write `{version}` |
 | `meta.dependencies` | yes | `required`, `recommended`, `optional`: lists of package names; optionally `runtime`: which of those are only needed to run the package, not to build it, or that the book says to install after it (cups's "Required (Postinstall)" cups-filters); these are installed after the package |
 | `meta.license` | no | |
+| `meta.dependency_notes` | no | the book's remark on a dependency, by name: `{"libavif": "runtime, deprecated"}`; the importer fills it in, `sol-pkg choices` shows it |
 | `meta.rebuilds` | no | installed packages to rebuild once this one is installed, e.g. `["shadow", "systemd"]` for linux-pam (see [Dependencies](#dependencies)) |
 | `installation` | yes | the build steps, in order (below) |
 | `max_build_jobs` | no | number, or an expression like `"{mem_gb} / 2"`; default and upper limit is nproc + 1 |
@@ -350,8 +396,8 @@ python3 blfs_import.py socat --fetch-sums        # from SLFS (not in BLFS)
 ```
 
 It takes from the page:
-- the downloads, sizes, version, dependencies (including which are runtime-only)
-  and Contents;
+- the downloads, sizes, version, dependencies (including which are runtime-only,
+  and the book's remark on each, such as "(for PDF support)") and Contents;
 - one step per command, splitting `a &&` chains, but keeping each
   `pushd … popd` together in one step (the directory stack isn't kept between
   steps);

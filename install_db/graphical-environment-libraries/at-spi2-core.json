@@ -27,6 +27,10 @@
             "runtime": [
                 "gsettings-desktop-schemas"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "GObject Introspection required for GNOME",
+            "gsettings-desktop-schemas": "Runtime"
         }
     },
     "installation": [

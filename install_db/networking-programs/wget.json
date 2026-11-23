@@ -30,6 +30,11 @@
             "runtime": [
                 "make-ca"
             ]
+        },
+        "dependency_notes": {
+            "perl-http-daemon": "for the test suite",
+            "perl-io-socket-ssl": "for the test suite",
+            "valgrind": "for the test suite"
         }
     },
     "installation": [

@@ -29,6 +29,9 @@
                 "gi-docgen",
                 "valgrind"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "GObject Introspection recommended"
         }
     },
     "installation": [

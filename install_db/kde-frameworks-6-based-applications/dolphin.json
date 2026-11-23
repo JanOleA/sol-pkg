@@ -26,6 +26,10 @@
             "runtime": [
                 "kio-extras"
             ]
+        },
+        "dependency_notes": {
+            "baloo-widgets": "for the metadata features of Dolphin",
+            "kio-extras": "for mounting SMB shares"
         }
     },
     "installation": [

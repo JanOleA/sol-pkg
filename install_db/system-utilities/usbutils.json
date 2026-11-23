@@ -23,6 +23,9 @@
             "runtime": [
                 "hwdata"
             ]
+        },
+        "dependency_notes": {
+            "hwdata": "runtime"
         }
     },
     "installation": [

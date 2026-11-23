@@ -29,6 +29,9 @@
                 "python-libevdev",
                 "pyudev"
             ]
+        },
+        "dependency_notes": {
+            "valgrind": "optional for some tests"
         }
     },
     "installation": [

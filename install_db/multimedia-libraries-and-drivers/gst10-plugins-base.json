@@ -43,6 +43,11 @@
                 "orc",
                 "tremor"
             ]
+        },
+        "dependency_notes": {
+            "cdparanoia": "for building the CDDA plugin",
+            "glib2": "with GObject Introspection",
+            "gtk3": "for examples"
         }
     },
     "installation": [

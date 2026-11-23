@@ -23,6 +23,9 @@
                 "libxslt",
                 "xorg-sgml-doctools"
             ]
+        },
+        "dependency_notes": {
+            "xorg-sgml-doctools": "for documentation"
         }
     },
     "installation": [

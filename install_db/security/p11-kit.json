@@ -27,6 +27,9 @@
                 "make-ca",
                 "nss"
             ]
+        },
+        "dependency_notes": {
+            "nss": "runtime"
         }
     },
     "installation": [

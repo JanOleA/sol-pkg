@@ -28,6 +28,10 @@
                 "gtk-doc",
                 "pygobject3"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection",
+            "pygobject3": "for one test"
         }
     },
     "installation": [

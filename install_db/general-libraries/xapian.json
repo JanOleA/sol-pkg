@@ -19,6 +19,9 @@
             "optional": [
                 "valgrind"
             ]
+        },
+        "dependency_notes": {
+            "valgrind": "for tests"
         }
     },
     "installation": [

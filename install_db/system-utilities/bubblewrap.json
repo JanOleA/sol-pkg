@@ -21,6 +21,10 @@
                 "bash-completion",
                 "selinux"
             ]
+        },
+        "dependency_notes": {
+            "libxslt": "to generate manual pages",
+            "libseccomp": "built with python bindings, for tests"
         }
     },
     "installation": [

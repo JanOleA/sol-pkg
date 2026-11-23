@@ -52,6 +52,15 @@
                 "polkit",
                 "wpa_supplicant"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection",
+            "newt": "for nmtui",
+            "polkit": "runtime",
+            "wpa_supplicant": "runtime, built with D-Bus support",
+            "dbus-python": "for the test suite",
+            "gnutls": "can be used instead of nss-3.126",
+            "llvm": "with Clang and the BPF target"
         }
     },
     "installation": [

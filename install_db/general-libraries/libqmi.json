@@ -25,6 +25,9 @@
                 "help2man",
                 "libqrtr-glib"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "GObject Introspection recommended"
         }
     },
     "installation": [

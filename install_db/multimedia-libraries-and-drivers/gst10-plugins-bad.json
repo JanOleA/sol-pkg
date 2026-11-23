@@ -108,6 +108,18 @@
                 "zbar",
                 "zvbi"
             ]
+        },
+        "dependency_notes": {
+            "libaom": "for chroma subsampling outside of YUV420",
+            "svt-av1": "only supports YUV420",
+            "gtk3": "for examples",
+            "gst10-plugins-good": "for one test",
+            "libexif": "for one test",
+            "libgcrypt": "for SSL support in the hls plugin, if both are not installed OpenSSL will be used instead",
+            "opencv": "with additional modules",
+            "glslc": "for Vulkan plugin",
+            "wayland": "GTK-3.24.52 must have been compiled with wayland support",
+            "gsm": "currently broken"
         }
     },
     "installation": [

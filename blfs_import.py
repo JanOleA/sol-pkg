@@ -328,6 +328,36 @@ def flatten_blocks(node: Node) -> list[tuple[str, Node]]:
     return out
 
 
+def paragraph_remarks(text: str, link_texts: list[str]) -> list[str | None]:
+    """The parenthesised remark right after each link in a dependency paragraph,
+    e.g. "libavif-1.4.2 (runtime, deprecated)" -> "runtime, deprecated"; None where
+    there is none. Taken from the paragraph's text, so a remark that holds a link
+    of its own ("(built after X)") is kept whole."""
+    text = " ".join(text.split())
+    out, pos = [], 0
+    for lt in link_texts:
+        lt = " ".join(lt.split())
+        i = text.find(lt, pos) if lt else -1
+        if i < 0:
+            out.append(None)
+            continue
+        pos = i + len(lt)
+        rest = text[pos:]
+        stripped = rest.lstrip()
+        if not stripped.startswith("("):
+            out.append(None)
+            continue
+        depth, start = 0, len(rest) - len(stripped)
+        for j, ch in enumerate(rest[start:], start):
+            depth += {"(": 1, ")": -1}.get(ch, 0)
+            if depth == 0:
+                out.append(" ".join(rest[start + 1:j].split()) or None)
+                break
+        else:
+            out.append(None)
+    return out
+
+
 def split_list(text: str) -> list[str]:
     """'a, b and c' -> [a, b, c], leaving brace expansions like /etc/{a,b} whole."""
     out, depth, cur, i = [], 0, "", 0
@@ -518,6 +548,7 @@ class Converter:
         self.files: dict[str, str] = {}  # path inside the files dir -> content
         self.uses_units = False  # a step installs a unit from blfs-systemd-units
         self.venv: str | None = None  # venv activated by an earlier command, until deactivate
+        self.dep_notes: dict[str, str] = {}  # dependency -> the book's remark on it
 
     def note(self, msg: str) -> None:
         self.review.append(msg)
@@ -739,6 +770,7 @@ class Converter:
                 after[id(c)] = ""
             elif cur is not None:
                 after[id(cur)] += c if isinstance(c, str) else c.raw_text()
+        remarks = dict(zip(map(id, links), paragraph_remarks(p.text(), [a.text() for a in links])))
         depth = 0
         for a in links:
             ctx = after[id(a)]
@@ -756,6 +788,7 @@ class Converter:
                     name = anchor if anchor and anchor != stem else stem
                     if not any(name in v for v in deps.values()):
                         deps[kind].append(name)
+                        self._remark(name, remarks[id(a)])
                     if other != "blfs":
                         self.note(f"{kind} dependency '{a.text()}' is from the {other.upper()} book; "
                                   f"recorded as '{name}', check that it matches a package")
@@ -767,6 +800,7 @@ class Converter:
                 name = slug(re.sub(r"-\d[\w.]*$", "", a.text()))
                 if name and PACKAGE_NAME_RE.match(name) and not any(name in v for v in deps.values()):
                     deps[kind].append(name)
+                    self._remark(name, remarks[id(a)])
                     self.note(f"{kind} dependency '{a.text()}' is not in the book ({a.attrs.get('href')}); "
                               f"recorded as '{name}'")
                 continue
@@ -792,8 +826,13 @@ class Converter:
             if name == self.name or any(name in v for v in deps.values()):
                 continue
             deps[kind].append(name)
+            self._remark(name, remarks[id(a)])
             if heading_runtime or RUNTIME_RE.search(ctx.split(")")[0]):
                 runtime.append(name)
+
+    def _remark(self, name: str, remark: str | None) -> None:
+        if remark:
+            self.dep_notes[name] = remark
 
     # -- installation
 
@@ -1019,7 +1058,8 @@ class Converter:
             "inst_size": inst_size if inst_size is not None else 0,
             **({"sbu": self.sbu} if self.sbu is not None else {}),
             **({"sbu_tests": self.sbu_tests} if self.sbu_tests is not None else {}),
-            "meta": {"version": version, "dependencies": deps},
+            "meta": {"version": version, "dependencies": deps,
+                     **({"dependency_notes": self.dep_notes} if self.dep_notes else {})},
             "installation": steps,
         }
         if self.uses_units and SYSTEMD_UNITS_PKG not in deps["required"]:

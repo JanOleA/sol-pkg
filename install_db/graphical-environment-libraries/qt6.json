@@ -68,6 +68,13 @@
                 "bluez"
             ]
         },
+        "dependency_notes": {
+            "ffmpeg": "for the QtMultimedia backend",
+            "gst10-plugins-bad": "for the QtMultimedia backend",
+            "wayland": "Mesa must be built with Wayland EGL backend",
+            "bluez": "for sdpscanner, and at runtime for QtConnectivity module",
+            "llvm": "with Clang"
+        },
         "rebuilds" : [
             "poppler",
             "kf6-intro",

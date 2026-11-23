@@ -50,6 +50,9 @@
                 "twolame",
                 "wavpack"
             ]
+        },
+        "dependency_notes": {
+            "gtk3": "for examples"
         }
     },
     "installation": [

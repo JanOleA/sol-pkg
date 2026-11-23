@@ -25,6 +25,10 @@
                 "xmlto",
                 "pakchois"
             ]
+        },
+        "dependency_notes": {
+            "nss": "for some tests",
+            "xmlto": "to regenerate the documentation"
         }
     },
     "installation": [

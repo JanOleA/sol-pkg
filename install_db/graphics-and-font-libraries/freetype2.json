@@ -37,6 +37,9 @@
             "runtime": [
                 "harfbuzz"
             ]
+        },
+        "dependency_notes": {
+            "harfbuzz": "runtime"
         }
     },
     "installation": [

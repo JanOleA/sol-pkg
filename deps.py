@@ -2,13 +2,16 @@
 """Work out what installing packages takes: their dependencies, in build order.
 
 Usage:
-    deps.py PKG... [--no-recommended] [--with PKG[,PKG...]]... [--rebuilds]
-            [--installed FILE] [--skip-tests]
+    deps.py PKG... [--no-recommended] [--with PKG[,PKG...]]... [--without PKG[,PKG...]]...
+            [--rebuilds] [--installed FILE] [--skip-tests] [--no-config]
 
     --no-recommended   leave out recommended dependencies (pulled in by default,
                        as BLFS asks for them "for a clean and trouble-free build")
     --with PKG,...     also pull in these optional dependencies wherever a
                        package lists them; may be given several times
+    --without PKG,...  leave out these recommended dependencies wherever a
+                       package lists them; may be given several times
+    --no-config        ignore system.toml (see system_config.py)
     --rebuilds         also rebuild installed packages outside the plan that a
                        planned package lists in meta.rebuilds (otherwise they
                        are only marked; see `sol-pkg list --needs-rebuild`)
@@ -17,8 +20,9 @@ Usage:
                        installed.json in the state directory, e.g. a test copy
 
 Which dependencies are pulled in:
-  * required: always; recommended: unless --no-recommended; optional: only
-    those named with --with.
+  * required: always; recommended: unless --no-recommended, --without or
+    system.toml's `without` leaves them out; optional: only those named with
+    --with or system.toml's `with`.
   * Installed packages (in installed.json) are not rebuilt, and their build
     dependencies are not looked at. Their runtime dependencies are: one that
     is missing (e.g. because an earlier run stopped right after the package)
@@ -62,6 +66,7 @@ class Plan:
     rebuilds: dict[str, list[str]] = field(default_factory=dict)  # pkg -> packages rebuilt right after it
     marks: dict[str, list[str]] = field(default_factory=dict)   # pkg -> installed packages only marked
     sbu: dict[str, tuple[float | None, float | None]] = field(default_factory=dict)  # pkg -> (build, tests)
+    left_out: dict[str, list[str]] = field(default_factory=dict)  # pkg -> recommended deps left out (--without, system.toml)
 
     @property
     def walk(self) -> set[str]:
@@ -78,14 +83,18 @@ class _Cycle(Exception):
 
 
 def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = True,
-            with_optional: frozenset[str] = frozenset(), rebuild_installed: bool = False) -> Plan:
-    """installed: the installed_packages object of installed.json."""
+            with_optional: frozenset[str] = frozenset(), rebuild_installed: bool = False,
+            without: frozenset[str] = frozenset(), config=None) -> Plan:
+    """installed: the installed_packages object of installed.json. with_optional and
+    without apply to every package; config (system_config.SystemConfig) adds its
+    [defaults] and per-package with/without."""
     index = load_index()
     metas: dict[str, dict] = {}
     sbus: dict[str, tuple] = {}
     deferred: set[tuple[str, str]] = set()  # (A, B): A is built without B first, B after it
     while True:
-        plan = _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred, sbus)
+        plan = _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred, sbus,
+                             without, config)
         if plan.cycle is None:
             break
         # break the cycle at an edge A -> B where B's meta.rebuilds lists A
@@ -115,7 +124,7 @@ def _predict_rebuilds(plan: Plan, installed: dict[str, dict], metas: dict[str, d
 
 
 def _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred,
-                  sbus=None) -> Plan:
+                  sbus=None, without=frozenset(), config=None) -> Plan:
     sbus = {} if sbus is None else sbus
     plan = Plan()
     state: dict[str, str] = {}   # "visiting" while its build deps are being placed, then "done"
@@ -134,11 +143,23 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
         """(dependency, kind, runtime only) for the dependencies that are pulled in."""
         deps = meta(name)["dependencies"]
         runtime = set(deps.get("runtime", []))
+        cfg_with = config.with_for(name) if config else set()
+        leave_out = set(without) | (config.without_for(name) if config else set())
         out = []
         for kind in KINDS:
             for d in deps.get(kind, []):
-                if kind == "required" or (kind == "recommended" and recommended) or d in with_optional:
+                if kind == "required":
                     out.append((d, kind, d in runtime))
+                elif kind == "recommended" and recommended:
+                    if d in leave_out:
+                        if d not in plan.left_out.setdefault(name, []):
+                            plan.left_out[name].append(d)
+                    else:
+                        out.append((d, kind, d in runtime))
+                elif kind == "optional" and d in with_optional:
+                    out.append((d, kind, d in runtime))
+                elif kind == "optional" and d in cfg_with:
+                    out.append((d, "optional (system.toml)", d in runtime))
         return out
 
     def visit(name: str, why: str, runtime_only: bool = False) -> None:
@@ -240,6 +261,10 @@ def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False) -> None
               f"{format_minutes(total * SBU_MINUTES)} at {SBU_MINUTES:g} min per SBU")
         if unknown:
             print(f"  no estimate for {len(unknown)}: {', '.join(unknown)}")
+        for n, deps_ in sorted(plan.left_out.items()):
+            if n in plan.order:
+                print(f"note: {n} is built without its recommended {', '.join(deps_)} "
+                      "(--without or system.toml)")
         for n, rs in plan.marks.items():
             print(f"note: {n} lists {', '.join(rs)} in meta.rebuilds; {'it is' if len(rs) == 1 else 'they are'} "
                   "installed and will be marked as needing a rebuild (--rebuilds: rebuild in this run)")
@@ -258,6 +283,7 @@ def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False) -> None
 
 def main(argv: list[str]) -> int:
     targets, recommended, with_optional, rebuild_installed = [], True, set(), False
+    without, use_config = set(), True
     installed_path = None
     skip_tests = False
     it = iter(argv)
@@ -275,6 +301,14 @@ def main(argv: list[str]) -> int:
                 print("error: --with needs package names", file=sys.stderr)
                 return 2
             with_optional |= {v.strip() for v in value.split(",") if v.strip()}
+        elif a == "--without":
+            value = next(it, None)
+            if not value:
+                print("error: --without needs package names", file=sys.stderr)
+                return 2
+            without |= {v.strip() for v in value.split(",") if v.strip()}
+        elif a == "--no-config":
+            use_config = False
         elif a == "--skip-tests":
             skip_tests = True
         elif a == "--installed":
@@ -304,7 +338,14 @@ def main(argv: list[str]) -> int:
         print(f"error: not in install_db: {', '.join(unknown)}", file=sys.stderr)
         return 1
 
-    plan = resolve(targets, installed, recommended, frozenset(with_optional), rebuild_installed)
+    import system_config
+    try:
+        config = system_config.load(enabled=use_config)
+    except system_config.ConfigError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    plan = resolve(targets, installed, recommended, frozenset(with_optional), rebuild_installed,
+                   frozenset(without), config)
     print_plan(targets, plan, skip_tests)
     return 0 if plan.ok else 1
 

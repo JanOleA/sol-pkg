@@ -22,6 +22,10 @@
                 "umockdev",
                 "asciidoc"
             ]
+        },
+        "dependency_notes": {
+            "umockdev": "for testing",
+            "asciidoc": "for documentation"
         }
     },
     "installation": [

@@ -26,6 +26,10 @@
                 "libyuv",
                 "rav1e"
             ]
+        },
+        "dependency_notes": {
+            "svt-av1": "only supports YUV420",
+            "libaom": "for chroma subsampling outside YUV420"
         }
     },
     "installation": [

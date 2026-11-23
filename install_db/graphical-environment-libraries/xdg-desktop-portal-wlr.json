@@ -28,6 +28,9 @@
             "optional": [
                 "scdoc"
             ]
+        },
+        "dependency_notes": {
+            "xdg-desktop-portal-gtk": "for providing most portals interfaces like getting the preferred file manager"
         }
     },
     "installation": [

@@ -20,6 +20,9 @@
             "optional": [
                 "pytest"
             ]
+        },
+        "dependency_notes": {
+            "pytest": "for testing Python3 bindings"
         }
     },
     "installation": [

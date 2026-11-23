@@ -24,6 +24,9 @@
                 "freeglut",
                 "giflib"
             ]
+        },
+        "dependency_notes": {
+            "sdl2": "for improved 3D Acceleration"
         }
     },
     "installation": [

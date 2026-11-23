@@ -19,6 +19,9 @@
             ],
             "recommended": [],
             "optional": []
+        },
+        "dependency_notes": {
+            "vlc": "gui is not needed"
         }
     },
     "installation": [

@@ -19,6 +19,9 @@
             ],
             "recommended": [],
             "optional": []
+        },
+        "dependency_notes": {
+            "doxygen": "at run time"
         }
     },
     "installation": [

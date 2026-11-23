@@ -50,6 +50,16 @@
                 "tk",
                 "perl-io-socket-ssl"
             ]
+        },
+        "dependency_notes": {
+            "curl": "needed to use Git over http, https, ftp or ftps",
+            "apache": "for some tests",
+            "fcron": "runtime, for scheduling git maintenance jobs",
+            "gnupg": "runtime, may be used to sign Git commits or tags, or verify the signatures of them",
+            "openssh": "runtime, needed to use Git over ssh",
+            "tk": "gitk, a simple Git repository viewer, uses Tk at runtime",
+            "authen-sasl": "runtime, for git send-email",
+            "perl-io-socket-ssl": "runtime, for git send-email to connect to a SMTP server with SSL encryption"
         }
     },
     "installation": [

@@ -21,6 +21,9 @@
             "optional": [
                 "gnome-desktop"
             ]
+        },
+        "dependency_notes": {
+            "gnome-desktop": "for compiling more portal interfaces"
         }
     },
     "installation": [

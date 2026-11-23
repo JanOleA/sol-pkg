@@ -31,6 +31,9 @@
             "runtime": [
                 "v4l-utils"
             ]
+        },
+        "dependency_notes": {
+            "v4l-utils": "runtime"
         }
     },
     "installation": [

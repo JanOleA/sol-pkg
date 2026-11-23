@@ -27,6 +27,12 @@
                 "jing",
                 "weasyprint"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "GObject Introspection required for the tests",
+            "graphviz": "Required for valadoc",
+            "dbus": "Required for the tests",
+            "libxslt": "Required for generating the documentation"
         }
     },
     "installation": [

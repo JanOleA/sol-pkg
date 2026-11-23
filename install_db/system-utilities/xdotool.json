@@ -25,6 +25,9 @@
                 "x7app",
                 "xorg-server"
             ]
+        },
+        "dependency_notes": {
+            "xorg-server": "for the Xvfb program"
         }
     },
     "installation": [

@@ -29,6 +29,15 @@
                 "pygobject3",
                 "berkeley-db"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection",
+            "vala": "both required for GNOME",
+            "doxygen": "for the API documentation",
+            "graphviz": "for the API documentation",
+            "gtk-doc": "for the API documentation",
+            "pygobject3": "for some tests",
+            "berkeley-db": "deprecated"
         }
     },
     "installation": [

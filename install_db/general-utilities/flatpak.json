@@ -47,6 +47,13 @@
                 "valgrind",
                 "xmlto"
             ]
+        },
+        "dependency_notes": {
+            "ostree": "with cURL and gpgme",
+            "xdg-desktop-portal": "with libportal",
+            "dconf": "wanted if using a GNOME app via Flatpak",
+            "malcontent": "for parental features",
+            "socat": "for tests"
         }
     },
     "installation": [

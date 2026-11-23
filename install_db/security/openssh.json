@@ -31,6 +31,11 @@
                 "net-tools",
                 "sysstat"
             ]
+        },
+        "dependency_notes": {
+            "gdb": "for tests",
+            "linux-pam": "PAM configuration files from Shadow-4.20.2 are used to create openssh ones",
+            "x7app": "or Xorg build environment, see Command Explanations"
         }
     },
     "installation": [

@@ -44,6 +44,12 @@
                 "xdg-desktop-portal-gtk",
                 "xdg-desktop-portal-wlr"
             ]
+        },
+        "dependency_notes": {
+            "dbus": "at runtime",
+            "docutils": "for building the manual pages",
+            "geoclue2": "for the “location” portal",
+            "umockdev": "for running tests"
         }
     },
     "installation": [

@@ -40,6 +40,13 @@
                 "sysprof",
                 "wstest"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection",
+            "apache": "required to run the test suite",
+            "curl": "required to run the test suite",
+            "mitkrb": "required to run the test suite",
+            "samba": "ntlm_auth is required to run the test suite"
         }
     },
     "installation": [

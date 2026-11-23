@@ -30,6 +30,11 @@
                 "fonttools",
                 "graphite-font"
             ]
+        },
+        "dependency_notes": {
+            "texlive": "or install-tl-unx",
+            "dblatex": "for PDF docs",
+            "fonttools": "Python 3 module"
         }
     },
     "installation": [

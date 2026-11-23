@@ -32,6 +32,9 @@
             "optional": [
                 "texlive"
             ]
+        },
+        "dependency_notes": {
+            "texlive": "for documentation"
         }
     },
     "installation": [

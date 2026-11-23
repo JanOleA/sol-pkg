@@ -23,6 +23,9 @@
                 "xmlto",
                 "asciidoc"
             ]
+        },
+        "dependency_notes": {
+            "asciidoc": "to build additional documentation"
         }
     },
     "installation": [

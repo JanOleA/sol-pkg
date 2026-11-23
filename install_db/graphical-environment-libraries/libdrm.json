@@ -28,6 +28,14 @@
                 "valgrind",
                 "cunit"
             ]
+        },
+        "dependency_notes": {
+            "x7lib": "for Intel KMS API support required by Mesa",
+            "cairo": "for tests",
+            "cmake": "could be used to find dependencies without pkgconfig files",
+            "libxslt": "to build manual pages",
+            "libatomic_ops": "required by architectures without native atomic operations",
+            "cunit": "for AMDGPU tests"
         }
     },
     "installation": [

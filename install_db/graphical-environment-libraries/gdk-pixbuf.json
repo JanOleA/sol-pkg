@@ -35,6 +35,17 @@
                 "libjxl",
                 "librsvg"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "GObject Introspection required for GNOME",
+            "glycin": "circular: build gdk-pixbuf without glycin first, then build glycin with all its recommended dependencies, and rebuild gdk-pixbuf again",
+            "gi-docgen": "to generate documentation",
+            "libavif": "runtime, deprecated",
+            "libjpeg": "deprecated",
+            "libjxl": "runtime, deprecated",
+            "libpng": "deprecated",
+            "librsvg": "runtime, deprecated",
+            "tiff": "deprecated"
         }
     },
     "installation": [

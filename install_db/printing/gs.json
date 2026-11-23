@@ -46,6 +46,10 @@
                 "libwebp",
                 "installing"
             ]
+        },
+        "dependency_notes": {
+            "cups": "required for building the “cups” device backend, which is needed by cups-filters",
+            "fontconfig": "required if you are installing any of the suggested fonts"
         }
     },
     "installation": [

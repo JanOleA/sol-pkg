@@ -27,6 +27,9 @@
                 "ducktype",
                 "yelp-tools"
             ]
+        },
+        "dependency_notes": {
+            "x7lib": "for dbus-launch program"
         }
     },
     "installation": [

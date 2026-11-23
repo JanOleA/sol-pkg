@@ -26,6 +26,11 @@
                 "gi-docgen",
                 "umockdev"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection",
+            "hwdata": "for usb.ids data file, which is also required for the tests",
+            "umockdev": "for full test coverage"
         }
     },
     "installation": [

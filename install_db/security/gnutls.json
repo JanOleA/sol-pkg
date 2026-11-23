@@ -39,6 +39,11 @@
                 "leancrypto",
                 "trousers"
             ]
+        },
+        "dependency_notes": {
+            "net-tools": "used during the test suite",
+            "valgrind": "used during the test suite",
+            "trousers": "Trusted Platform Module support"
         }
     },
     "installation": [

@@ -46,6 +46,15 @@
                 "adwaita-icon-theme",
                 "evince"
             ]
+        },
+        "dependency_notes": {
+            "adwaita-icon-theme": "at runtime; default for some gtk3 settings keys",
+            "docbook-xsl": "for generating manual pages",
+            "hicolor-icon-theme": "needed for tests",
+            "libxslt": "for generating manual pages",
+            "glib2": "with GObject Introspection",
+            "evince": "runtime for the print previewer",
+            "pyatspi2": "for tests"
         }
     },
     "installation": [

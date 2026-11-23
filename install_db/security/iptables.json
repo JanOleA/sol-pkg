@@ -22,6 +22,12 @@
                 "libnetfilter-conntrack",
                 "nftables"
             ]
+        },
+        "dependency_notes": {
+            "libpcap": "required for BPF compiler or nfsynproxy support",
+            "bpf-utils": "required for Berkeley Packet Filter support",
+            "libnfnetlink": "required for connlabel support",
+            "libnetfilter-conntrack": "required for connlabel support"
         }
     },
     "installation": [

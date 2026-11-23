@@ -24,6 +24,12 @@
                 "libidn",
                 "valgrind"
             ]
+        },
+        "dependency_notes": {
+            "gtk-doc": "for documentation",
+            "icu": "may be used instead of libidn2",
+            "libidn": "may be used instead of libidn2",
+            "valgrind": "for tests"
         }
     },
     "installation": [

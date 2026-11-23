@@ -4,7 +4,8 @@
 Usage:
     runner.py PACKAGE [--optional] [--skip-tests] [--resume] [--step] [--keep] [--dry-run]
                       [--user NAME] [--download-only | --no-download] [--insecure-tls]
-                      [--with-deps [--yes] [--no-recommended] [--with PKG,...] [--rebuilds]]
+                      [--with-deps [--yes] [--no-recommended] [--with PKG,...] [--without PKG,...]
+                                   [--rebuilds]] [--no-config]
 
     --optional   also run steps tagged [optional]
     --skip-tests skip steps tagged [test]
@@ -15,7 +16,8 @@ Usage:
     --keep       keep the unpacked source tree after a successful install
     --with-deps  first install the dependencies that are not installed yet, in
                  build order (see deps.py): required, recommended (unless
-                 --no-recommended) and the optional ones named with --with.
+                 --no-recommended or left out with --without) and the optional
+                 ones named with --with; plus system.toml's choices.
                  Shows the plan and asks first (--yes: don't ask). All sources
                  are fetched before anything is built. --optional applies only
                  to PACKAGE; the other options to every package. If a package
@@ -25,6 +27,9 @@ Usage:
                  its installed dependencies; others are only marked
                  (--rebuilds: rebuild those too).
     --dry-run    print the steps (with placeholders filled in) and exit
+    --no-config  ignore system.toml (system_config.py): its with/without for
+                 the plan, and its optional/skip_tests, which otherwise switch
+                 on --optional / --skip-tests for the packages it names
     --user NAME  unprivileged user for 'user:' steps (default: builder)
     --download-only  fetch the missing sources and exit (needs write access to
                  SOURCES_DIR, not root)
@@ -87,6 +92,7 @@ from typing import NamedTuple
 
 import deps
 import installed_db
+import system_config
 from validate_db import (
     CONFIG_FILE_RE,
     DB_ROOT,
@@ -526,6 +532,7 @@ def parse_args(argv: list[str]) -> dict:
             "download_only": False, "no_download": False, "insecure_tls": False,
             "user": DEFAULT_BUILD_USER, "package": None,
             "with_deps": False, "yes": False, "no_recommended": False, "with": set(), "rebuilds": False,
+            "without": set(), "no_config": False, "config": {},
             "reason": "requested"}
     it = iter(argv)
     for a in it:
@@ -563,6 +570,11 @@ def parse_args(argv: list[str]) -> dict:
         elif a == "--with":
             value = next(it, None) or sys.exit("--with needs package names, e.g. --with doxygen,graphviz")
             opts["with"] |= {v.strip() for v in value.split(",") if v.strip()}
+        elif a == "--without":
+            value = next(it, None) or sys.exit("--without needs package names, e.g. --without sphinx")
+            opts["without"] |= {v.strip() for v in value.split(",") if v.strip()}
+        elif a == "--no-config":
+            opts["no_config"] = True
         elif a == "--reason":  # set by --with-deps for each dependency it installs
             opts["reason"] = next(it, None) or sys.exit("--reason needs a text")
         elif a.startswith("-"):
@@ -575,9 +587,32 @@ def parse_args(argv: list[str]) -> dict:
         sys.exit(__doc__)
     if opts["download_only"] and opts["no_download"]:
         sys.exit("--download-only and --no-download contradict each other")
-    if not opts["with_deps"] and (opts["yes"] or opts["no_recommended"] or opts["with"] or opts["rebuilds"]):
-        sys.exit("--yes, --no-recommended, --with and --rebuilds only work with --with-deps")
+    if not opts["with_deps"] and (opts["yes"] or opts["no_recommended"] or opts["with"] or opts["without"]
+                                  or opts["rebuilds"]):
+        sys.exit("--yes, --no-recommended, --with, --without and --rebuilds only work with --with-deps")
     return opts
+
+
+def load_config(opts: dict) -> system_config.SystemConfig:
+    try:
+        return system_config.load(enabled=not opts["no_config"])
+    except system_config.ConfigError as e:
+        raise RunnerError(str(e)) from None
+
+
+def apply_config(opts: dict, cfg: system_config.SystemConfig, name: str) -> list[str]:
+    """Switch on --optional / --skip-tests for name where system.toml asks for it
+    (the command line can only add to that), and keep what the file decides for
+    the install record. Returns what changed, to show."""
+    changed = []
+    if not opts["optional"] and cfg.optional_steps(name):
+        opts["optional"] = True
+        changed.append(f"[optional] steps on ({cfg.where(name, 'optional')} in system.toml)")
+    if not opts["skip_tests"] and cfg.skip_tests(name):
+        opts["skip_tests"] = True
+        changed.append(f"[test] steps skipped ({cfg.where(name, 'skip_tests')} in system.toml)")
+    opts["config"] = cfg.record(name)
+    return changed
 
 
 def load_package(name: str) -> tuple[dict, Path]:
@@ -601,6 +636,7 @@ def finish_install(name: str, data: dict, start_ns: int | None, opts: dict, may_
         "optional": opts["optional"], "skip_tests": opts["skip_tests"], "may_failed": may_failed,
         "skipped": skipped,
         "reason": opts["reason"],
+        **({"config": opts["config"]} if opts.get("config") else {}),
         "build_seconds": int(round(build_seconds)),
         "files": None,
     }
@@ -726,8 +762,10 @@ def install_with_deps(opts: dict) -> int:
     installed = installed_db.load_db()["installed_packages"]
     if name not in load_index():
         raise RunnerError(f"package '{name}' is not in install_db")
+    cfg = load_config(opts)
     plan = deps.resolve([name], installed, recommended=not opts["no_recommended"],
-                        with_optional=frozenset(opts["with"]), rebuild_installed=opts["rebuilds"])
+                        with_optional=frozenset(opts["with"]), rebuild_installed=opts["rebuilds"],
+                        without=frozenset(opts["without"]), config=cfg)
     deps.print_plan([name], plan, skip_tests=opts["skip_tests"])
     if not plan.ok:
         print("\nNothing was installed.")
@@ -737,7 +775,8 @@ def install_with_deps(opts: dict) -> int:
 
     packages = {n: load_package(n)[0] for n in plan.order}
     full = {n: f"{n}-{d['meta']['version']}" for n, d in packages.items()}
-    wants_optional = {n: opts["optional"] and n == name for n in plan.order}
+    # --optional is for the requested package; system.toml can ask for any of them
+    wants_optional = {n: (opts["optional"] and n == name) or cfg.optional_steps(n) for n in plan.order}
 
     if opts["download_only"]:
         for n in plan.order:
@@ -773,7 +812,8 @@ def install_with_deps(opts: dict) -> int:
             fetch_sources(full[n], packages[n], wants_optional[n], opts["insecure_tls"])
 
     common = [flag for flag, key in (("--skip-tests", "skip_tests"), ("--step", "step"), ("--keep", "keep"),
-                                     ("--no-download", "no_download"), ("--insecure-tls", "insecure_tls"))
+                                     ("--no-download", "no_download"), ("--insecure-tls", "insecure_tls"),
+                                     ("--no-config", "no_config"))
               if opts[key]] + ["--user", opts["user"]]
     env = dict(os.environ, __RUNNER_PARENT_LOCK=str(os.getpid()))
     index = load_index()
@@ -791,8 +831,8 @@ def install_with_deps(opts: dict) -> int:
         print(f"\n{'=' * 70}\n[{label}] {n}  ({why})\n{'=' * 70}", flush=True)
         args = [sys.executable, str(Path(__file__).resolve()), n, *common, "--reason",
                 installed.get(n, {}).get("installed", {}).get("reason", why) if is_rebuild else why]
-        if wants_optional.get(n):
-            args.append("--optional")
+        if opts["optional"] and n == name:
+            args.append("--optional")  # system.toml's choices are applied by the run itself
         if opts["resume"] and n in resumable and not is_rebuild:
             args.append("--resume")
             resumable.remove(n)
@@ -840,6 +880,8 @@ def main() -> int:
     data, files_dir = load_package(name)
     version = data["meta"]["version"]
     full = f"{name}-{version}"
+    for change in apply_config(opts, load_config(opts), name):
+        print(f"{name}: {change}")
 
     values, steps = filled_steps(data)
 

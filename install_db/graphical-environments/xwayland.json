@@ -39,6 +39,14 @@
             "runtime": [
                 "x7app"
             ]
+        },
+        "dependency_notes": {
+            "x7app": "runtime",
+            "x7font": "only font-util",
+            "git": "to download packages needed for the tests",
+            "x7legacy": "only bdftopcf, for building fonts required for the tests",
+            "rendercheck": "for tests",
+            "weston": "for tests"
         }
     },
     "installation": [

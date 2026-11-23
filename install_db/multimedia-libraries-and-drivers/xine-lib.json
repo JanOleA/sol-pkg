@@ -72,6 +72,10 @@
                 "vcdimager",
                 "wavpack"
             ]
+        },
+        "dependency_notes": {
+            "libva": "requires GLU-9.0.3",
+            "doxygen": "to create the API documentation"
         }
     },
     "installation": [

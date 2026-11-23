@@ -20,6 +20,10 @@
             "optional": [
                 "libxml2"
             ]
+        },
+        "dependency_notes": {
+            "xorg-env": "needed for the instructions below",
+            "libxml2": "required to run the tests"
         }
     },
     "installation": [

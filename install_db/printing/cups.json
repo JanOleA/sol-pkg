@@ -38,6 +38,9 @@
                 "gutenprint",
                 "hplip"
             ]
+        },
+        "dependency_notes": {
+            "hplip": "HP printers"
         }
     },
     "installation": [

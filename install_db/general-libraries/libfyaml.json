@@ -27,6 +27,12 @@
                 "jq",
                 "check"
             ]
+        },
+        "dependency_notes": {
+            "libyaml": "for YAML 0.1 support",
+            "llvm": "with Clang",
+            "sphinx_rtd_theme": "for documentation",
+            "check": "for additional tests"
         }
     },
     "installation": [

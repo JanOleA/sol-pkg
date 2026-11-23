@@ -1,0 +1,29 @@
+# SolLinux build choices: which optional dependencies to pull in, which
+# recommended ones to leave out, and whether to run [optional] and [test] steps.
+# The package files stay as the book has them; what this system wants differs
+# from the book here, with the reason, so it can be checked later.
+#
+#   sol-pkg choices PKG     what there is to choose for PKG (with the book's remarks)
+#   sol-pkg choices         what this file sets, checked against install_db
+#
+# deps/install --no-config ignore this file; see `sol-pkg help choices`.
+
+[defaults]
+# with = []          # optional dependencies to pull in wherever a package lists them
+# without = []       # recommended dependencies never to pull in
+# optional = false   # run [optional] steps (mostly extra documentation) everywhere
+# skip_tests = false # leave out [test] steps everywhere
+
+[packages.ffmpeg]
+with = ["zimg"]
+reason = "zscale filter: the dotfiles' screenshot script converts HDR screenshots to sRGB with it"
+
+# Examples:
+#
+# [packages.gdk-pixbuf]
+# with = ["librsvg"]
+# reason = "..."
+#
+# [packages.qt6]
+# skip_tests = true
+# reason = "the test suite takes hours"

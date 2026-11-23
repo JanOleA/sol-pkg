@@ -36,6 +36,12 @@
                 "sjpeg",
                 "skcms"
             ]
+        },
+        "dependency_notes": {
+            "asciidoc": "for man pages",
+            "graphviz": "for documentation",
+            "gdk-pixbuf": "for the plugin",
+            "java": "for the JAR"
         }
     },
     "installation": [

@@ -22,6 +22,9 @@
             "runtime": [
                 "llvm"
             ]
+        },
+        "dependency_notes": {
+            "llvm": "with Clang, runtime"
         }
     },
     "installation": [

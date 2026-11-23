@@ -19,6 +19,9 @@
                 "libpng",
                 "gtk3"
             ]
+        },
+        "dependency_notes": {
+            "gtk3": "for tests and demos"
         }
     },
     "installation": [

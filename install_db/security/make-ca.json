@@ -24,6 +24,10 @@
                 "p11-kit",
                 "nss"
             ]
+        },
+        "dependency_notes": {
+            "p11-kit": "runtime, built after libtasn1-4.21.0, required in the following instructions to generate certificate stores from trust anchors, and each time make-ca is run",
+            "nss": "to generate a shared NSSDB"
         }
     },
     "installation": [

@@ -22,6 +22,10 @@
                 "cython",
                 "lcov"
             ]
+        },
+        "dependency_notes": {
+            "which": "needed for tests",
+            "cython": "for python bindings"
         }
     },
     "installation": [

@@ -21,6 +21,9 @@
                 "libsndfile",
                 "fftw"
             ]
+        },
+        "dependency_notes": {
+            "fftw": "for tests"
         }
     },
     "installation": [

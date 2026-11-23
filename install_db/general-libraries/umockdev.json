@@ -26,6 +26,12 @@
                 "which",
                 "libgphoto2"
             ]
+        },
+        "dependency_notes": {
+            "pygobject3": "for tests",
+            "valgrind": "for tests",
+            "which": "for one test",
+            "libgphoto2": "for tests"
         }
     },
     "installation": [

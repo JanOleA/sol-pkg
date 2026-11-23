@@ -26,6 +26,10 @@
             "runtime": [
                 "graphviz"
             ]
+        },
+        "dependency_notes": {
+            "graphviz": "runtime, for visualizing class hierarchy graphs",
+            "pytest": "for testing"
         }
     },
     "installation": [

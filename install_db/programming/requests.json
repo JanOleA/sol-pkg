@@ -38,6 +38,10 @@
                 "pytest-xdist",
                 "trustme"
             ]
+        },
+        "dependency_notes": {
+            "p11-kit": "both needed to use system https: certificates, removing an unnecessary dependency on the Certifi module",
+            "pysocks": "also needed for testing"
         }
     },
     "installation": [

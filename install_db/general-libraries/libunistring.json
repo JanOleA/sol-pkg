@@ -19,6 +19,9 @@
             "optional": [
                 "texlive"
             ]
+        },
+        "dependency_notes": {
+            "texlive": "or install-tl-unx"
         }
     },
     "installation": [

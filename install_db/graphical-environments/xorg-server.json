@@ -36,6 +36,11 @@
                 "libtirpc",
                 "xorg-libinput-driver"
             ]
+        },
+        "dependency_notes": {
+            "x7font": "only font-util",
+            "libepoxy": "needed for glamor",
+            "xorg-libinput-driver": "runtime"
         }
     },
     "installation": [

@@ -19,6 +19,9 @@
                 "xmlto",
                 "1"
             ]
+        },
+        "dependency_notes": {
+            "xmlto": "required if you run make after make clean"
         }
     },
     "installation": [

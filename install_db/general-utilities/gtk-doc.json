@@ -30,6 +30,9 @@
                 "parameterized",
                 "yelp-tools"
             ]
+        },
+        "dependency_notes": {
+            "fop": "XML PDF support"
         }
     },
     "installation": [

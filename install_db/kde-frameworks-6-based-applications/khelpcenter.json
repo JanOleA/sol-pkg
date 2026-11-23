@@ -27,6 +27,9 @@
             "runtime": [
                 "kio-extras"
             ]
+        },
+        "dependency_notes": {
+            "kio-extras": "for displaying man pages and info pages"
         }
     },
     "installation": [

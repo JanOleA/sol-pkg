@@ -20,6 +20,9 @@
             "optional": [
                 "doxygen"
             ]
+        },
+        "dependency_notes": {
+            "doxygen": "for documentation"
         }
     },
     "installation": [

@@ -52,6 +52,12 @@
             "runtime": [
                 "wireplumber"
             ]
+        },
+        "dependency_notes": {
+            "wireplumber": "runtime",
+            "libdrm": "for one example and libcamera support",
+            "sdl2": "for some examples",
+            "graphviz": "for documentation"
         }
     },
     "installation": [

@@ -20,6 +20,9 @@
                 "yasm"
             ],
             "optional": []
+        },
+        "dependency_notes": {
+            "yasm": "for building the package with optimized assembly routine"
         }
     },
     "installation": [

@@ -86,6 +86,18 @@
                 "zvbi",
                 "zimg"
             ]
+        },
+        "dependency_notes": {
+            "libaom": "for chroma subsampling outside of YUV420",
+            "svt-av1": "only supports YUV420",
+            "libcdio": "to identify and play CDs",
+            "libdrm": "for “kmsgrab” input",
+            "libplacebo": "for hardware accelerated color spaces and HDR tonemapping",
+            "texlive": "or install-tl-unx",
+            "libnut": "Git checkout",
+            "libvpl": "for non-vaapi QuickSync",
+            "intel-mediasdk": "Haswell/4000 series or below",
+            "intel-onevpl": "Broadwell/5000+"
         }
     },
     "installation": [

@@ -53,6 +53,17 @@
                 "shared-mime-info",
                 "desktop-file-utils"
             ]
+        },
+        "dependency_notes": {
+            "cairo": "for some GObject Introspection tests",
+            "dbus": "for some tests",
+            "bindfs": "both needed for one test",
+            "gdb": "for bindings",
+            "gjs": "for some GObject Introspection tests",
+            "gtk-doc": "for GObject Introspection documentation",
+            "gi-docgen": "to build API documentation",
+            "glib-networking": "for some tests, but this is a circular dependency",
+            "markdown": "both for g-ir-doc-tool"
         }
     },
     "installation": [

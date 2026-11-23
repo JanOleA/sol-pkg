@@ -67,6 +67,9 @@ OPTIONAL_META_KEYS = {
     # e.g. linux-pam: shadow, systemd; harfbuzz: cairo (which also breaks the
     # cairo <-> harfbuzz cycle: cairo is built first without it)
     "rebuilds": list,
+    # the book's remark on a dependency, by name: {"libavif": "runtime, deprecated"}
+    # (shown by `sol-pkg choices`)
+    "dependency_notes": dict,
 }
 
 REQUIRED_DEPS_KEYS = {
@@ -460,6 +463,13 @@ def validate_item(name: str, path: Path, known_packages: set[str],
                 seen_rebuilds.add(r)
 
         deps = meta.get("dependencies")
+        if isinstance(meta.get("dependency_notes"), dict) and isinstance(deps, dict):
+            listed = {d for k in REQUIRED_DEPS_KEYS for d in deps.get(k, []) if isinstance(deps.get(k), list)}
+            for d, remark in meta["dependency_notes"].items():
+                if not isinstance(remark, str) or not remark.strip():
+                    errors.append(f"[{name}] meta.dependency_notes: '{d}' must be a non-empty string")
+                elif d not in listed:
+                    warnings.append(f"[{name}] meta.dependency_notes: '{d}' is not one of its dependencies")
         if isinstance(deps, dict):
             for k in sorted(set(deps) - set(REQUIRED_DEPS_KEYS) - {"runtime"}):
                 errors.append(f"[{name}] meta.dependencies: unknown key '{k}'")
@@ -698,6 +708,18 @@ def main() -> int:
         errors.append(f"[deps] required dependency cycle: {' -> '.join(cycle)}")
 
     validate_groups(known_packages, errors, warnings)
+
+    import system_config  # here: it imports this module
+    try:
+        cfg = system_config.load()
+    except system_config.ConfigError as e:
+        errors.append(f"[system.toml] {e}")
+    else:
+        if cfg.path is not None:
+            cfg_errors, cfg_warnings = system_config.check(
+                cfg, {n: d["meta"] for n, d in packages.items() if isinstance(d.get("meta"), dict)})
+            errors.extend(f"[system.toml] {e}" for e in cfg_errors)
+            warnings.extend(f"[system.toml] {w}" for w in cfg_warnings)
 
     if summary:
         summarize(errors, warnings)

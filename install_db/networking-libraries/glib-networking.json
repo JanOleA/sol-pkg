@@ -24,6 +24,9 @@
             "optional": [
                 "libproxy"
             ]
+        },
+        "dependency_notes": {
+            "gsettings-desktop-schemas": "for the applications using this package to use proxy server settings in GNOME"
         }
     },
     "installation": [

@@ -26,6 +26,9 @@
                 "isort",
                 "mccabe"
             ]
+        },
+        "dependency_notes": {
+            "pygobject3": "pycairo is not needed"
         }
     },
     "installation": [

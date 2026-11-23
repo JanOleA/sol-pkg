@@ -24,6 +24,9 @@
             ],
             "recommended": [],
             "optional": []
+        },
+        "dependency_notes": {
+            "which": "for the dictionaries"
         }
     },
     "installation": [

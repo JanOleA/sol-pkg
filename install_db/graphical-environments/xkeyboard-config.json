@@ -23,6 +23,9 @@
                 "xdist",
                 "x7app"
             ]
+        },
+        "dependency_notes": {
+            "xdist": "speeds up the tests"
         }
     },
     "installation": [

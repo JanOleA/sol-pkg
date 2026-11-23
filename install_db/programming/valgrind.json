@@ -23,6 +23,12 @@
                 "llvm",
                 "which"
             ]
+        },
+        "dependency_notes": {
+            "docbook": "for tests",
+            "gdb": "for tests",
+            "llvm": "with Clang",
+            "which": "for tests"
         }
     },
     "installation": [

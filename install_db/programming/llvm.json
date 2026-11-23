@@ -42,6 +42,13 @@
                 "ocaml",
                 "z3"
             ]
+        },
+        "dependency_notes": {
+            "psutil": "for tests",
+            "PyYAML": "for tests",
+            "rsync": "for tests",
+            "texlive": "or install-tl-unx",
+            "myst-parser": "for building documentation"
         }
     },
     "installation": [

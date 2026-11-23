@@ -30,6 +30,9 @@
             "runtime": [
                 "p11-kit"
             ]
+        },
+        "dependency_notes": {
+            "p11-kit": "runtime"
         }
     },
     "installation": [

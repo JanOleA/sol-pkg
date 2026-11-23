@@ -18,6 +18,9 @@
             ],
             "recommended": [],
             "optional": []
+        },
+        "dependency_notes": {
+            "xorg-env": "should be set for the following instructions to work"
         }
     },
     "installation": [

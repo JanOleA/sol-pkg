@@ -25,6 +25,9 @@
                 "pyflakes",
                 "pytest"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection"
         }
     },
     "installation": [

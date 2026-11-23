@@ -33,6 +33,15 @@
                 "pytest",
                 "check"
             ]
+        },
+        "dependency_notes": {
+            "valgrind": "to run the tests",
+            "gtk3": "to build the GUI event viewer",
+            "libunwind": "required for tests",
+            "sphinx_rtd_theme": "required to build documentation",
+            "pyparsing": "for one non-root test",
+            "pytest": "for another non-root test",
+            "check": "for another non-root test"
         }
     },
     "installation": [

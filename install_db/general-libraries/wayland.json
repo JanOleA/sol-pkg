@@ -23,6 +23,10 @@
                 "xmlto",
                 "mdbook"
             ]
+        },
+        "dependency_notes": {
+            "xmlto": "to build the API documentation",
+            "mdbook": "to build the manual pages"
         }
     },
     "installation": [

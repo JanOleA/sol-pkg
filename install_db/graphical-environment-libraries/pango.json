@@ -29,6 +29,13 @@
                 "libthai",
                 "sysprof"
             ]
+        },
+        "dependency_notes": {
+            "fontconfig": "must be built with FreeType-2.14.3 using harfBuzz-14.3.1",
+            "glib2": "GObject Introspection required for GNOME",
+            "cairo": "built after harfBuzz-14.3.1",
+            "docutils": "to generate manual pages",
+            "gi-docgen": "to generate documentation"
         }
     },
     "installation": [

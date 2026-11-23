@@ -31,6 +31,9 @@
                 "tiff"
             ],
             "optional": []
+        },
+        "dependency_notes": {
+            "dejavu-fonts": "the build fails if they are not installed, although they are only required for the tests"
         }
     },
     "installation": [

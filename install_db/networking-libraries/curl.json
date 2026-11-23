@@ -21,6 +21,9 @@
                 "make-ca"
             ],
             "optional": []
+        },
+        "dependency_notes": {
+            "nghttp2": "required to use the system cURL in Rustc"
         }
     },
     "installation": [

@@ -22,6 +22,9 @@
                 "git",
                 "xmlto"
             ]
+        },
+        "dependency_notes": {
+            "git": "for tests"
         }
     },
     "installation": [

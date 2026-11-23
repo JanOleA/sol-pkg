@@ -29,6 +29,12 @@
             "runtime": [
                 "six"
             ]
+        },
+        "dependency_notes": {
+            "six": "Python 3 module, required at run-time to use GDB scripts from various LFS/BLFS packages with Python 3 installed in LFS",
+            "gcc": "ada, gfortran, and go are used for tests",
+            "rust": "used for some tests",
+            "systemtap": "run-time, used for tests"
         }
     },
     "installation": [

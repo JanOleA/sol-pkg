@@ -27,6 +27,10 @@
                 "wget",
                 "gnupg"
             ]
+        },
+        "dependency_notes": {
+            "wget": "download tools",
+            "gnupg": "encrypted hard disks"
         }
     },
     "installation": [

@@ -38,6 +38,13 @@
                 "ruby",
                 "zip"
             ]
+        },
+        "dependency_notes": {
+            "apache-ant": "to produce “webhelp” documents",
+            "libxslt": "or any other XSLT processor",
+            "ruby": "to utilize the “epub” stylesheets",
+            "zip": "to produce “epub3” documents",
+            "xerces2-java": "used with apache-ant-1.10.17 to produce “webhelp” documents"
         }
     },
     "installation": [

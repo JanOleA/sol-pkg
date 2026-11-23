@@ -28,6 +28,12 @@
                 "hotdoc",
                 "libdw"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "GObject Introspection required for GNOME",
+            "gtk3": "for examples",
+            "gsl": "used by one test if installed",
+            "rust": "for IEEE 1588:2008 PTP clock support"
         }
     },
     "installation": [

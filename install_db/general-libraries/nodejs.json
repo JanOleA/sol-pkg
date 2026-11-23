@@ -29,6 +29,9 @@
                 "http-parser",
                 "npm"
             ]
+        },
+        "dependency_notes": {
+            "npm": "an internal copy of npm will be installed if not present"
         }
     },
     "installation": [

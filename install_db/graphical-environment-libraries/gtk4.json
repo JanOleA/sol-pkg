@@ -58,6 +58,17 @@
                 "evince",
                 "highlight"
             ]
+        },
+        "dependency_notes": {
+            "adwaita-icon-theme": "runtime, default for some gtk4 settings keys",
+            "gst10-plugins-good": "runtime, built with libvpx-1.16.0",
+            "hicolor-icon-theme": "needed for tests and for defaults",
+            "xdg-desktop-portal": "runtime, with the backend suitable for your desktop environment, for example xdg-desktop-portal-gnome-50.0",
+            "glib2": "with GObject Introspection",
+            "avahi": "for some tests",
+            "evince": "runtime for the print previewer",
+            "highlight": "runtime, only used by gtk4-demo for syntax highlighting of demo source code",
+            "pydbus": "for some tests"
         }
     },
     "installation": [

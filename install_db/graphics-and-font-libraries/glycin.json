@@ -44,6 +44,11 @@
                 "bubblewrap"
             ]
         },
+        "dependency_notes": {
+            "bubblewrap": "runtime",
+            "glib2": "GObject Introspection recommended",
+            "gtk4": "for the test suite"
+        },
         "rebuilds": [
             "gdk-pixbuf"
         ]

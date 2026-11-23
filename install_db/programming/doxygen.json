@@ -29,6 +29,13 @@
                 "xapian",
                 "javacc"
             ]
+        },
+        "dependency_notes": {
+            "qt6": "for doxywizard",
+            "libxml2": "required for the tests",
+            "llvm": "with clang",
+            "texlive": "or install-tl-unx",
+            "xapian": "for doxyindexer"
         }
     },
     "installation": [

@@ -20,6 +20,9 @@
             "optional": [
                 "doxygen"
             ]
+        },
+        "dependency_notes": {
+            "yasm": "or NASM-3.02"
         }
     },
     "installation": [

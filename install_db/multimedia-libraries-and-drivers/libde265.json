@@ -22,6 +22,10 @@
                 "qt-5",
                 "ffmpeg"
             ]
+        },
+        "dependency_notes": {
+            "sdl2": "for YUV overlay output support of dec265",
+            "ffmpeg": "for building sherlock265"
         }
     },
     "installation": [

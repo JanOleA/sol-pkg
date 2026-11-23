@@ -26,6 +26,9 @@
             "runtime": [
                 "gpm"
             ]
+        },
+        "dependency_notes": {
+            "gpm": "runtime"
         }
     },
     "installation": [

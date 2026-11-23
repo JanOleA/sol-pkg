@@ -26,6 +26,9 @@
                 "libsecret",
                 "efl"
             ]
+        },
+        "dependency_notes": {
+            "gcr4": "or Gcr-3.41.2"
         }
     },
     "installation": [

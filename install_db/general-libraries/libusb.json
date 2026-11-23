@@ -19,6 +19,10 @@
                 "doxygen",
                 "umockdev"
             ]
+        },
+        "dependency_notes": {
+            "doxygen": "for generating documentation",
+            "umockdev": "for the test suite"
         }
     },
     "installation": [

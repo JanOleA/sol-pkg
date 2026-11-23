@@ -21,6 +21,9 @@
                 "gtk-doc",
                 "libstemmer"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "GObject Introspection recommended"
         }
     },
     "installation": [

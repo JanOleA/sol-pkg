@@ -22,6 +22,9 @@
             ],
             "recommended": [],
             "optional": []
+        },
+        "dependency_notes": {
+            "pango": "with Cairo"
         }
     },
     "installation": [

@@ -25,6 +25,9 @@
                 "jbig-kit",
                 "lerc"
             ]
+        },
+        "dependency_notes": {
+            "freeglut": "required for tiffgt"
         }
     },
     "installation": [

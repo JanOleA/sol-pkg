@@ -31,6 +31,9 @@
                 "libepub",
                 "libzip"
             ]
+        },
+        "dependency_notes": {
+            "poppler": "built with Qt6, required for PDF support"
         }
     },
     "installation": [

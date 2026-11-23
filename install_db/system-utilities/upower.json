@@ -31,6 +31,10 @@
                 "umockdev",
                 "libimobiledevice"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection",
+            "umockdev": "for part of the test suite"
         }
     },
     "installation": [

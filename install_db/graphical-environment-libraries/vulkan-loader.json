@@ -29,6 +29,9 @@
                 "mesa"
             ]
         },
+        "dependency_notes": {
+            "mesa": "for Vulkan drivers"
+        },
         "rebuilds": [
             "mesa"
         ]

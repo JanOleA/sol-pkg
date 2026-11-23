@@ -22,6 +22,9 @@
                 "docutils"
             ],
             "optional": []
+        },
+        "dependency_notes": {
+            "docutils": "to generate man pages"
         }
     },
     "installation": [

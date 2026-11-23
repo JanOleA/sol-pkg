@@ -39,6 +39,9 @@
                 "jack",
                 "sndio"
             ]
+        },
+        "dependency_notes": {
+            "x7lib": "if those are not present, the corresponding modules are not built"
         }
     },
     "installation": [

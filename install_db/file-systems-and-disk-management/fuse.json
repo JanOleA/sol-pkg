@@ -22,6 +22,12 @@
                 "which",
                 "looseversion"
             ]
+        },
+        "dependency_notes": {
+            "doxygen": "to rebuild the API documentation",
+            "pytest": "required for tests",
+            "which": "required for tests",
+            "looseversion": "for tests"
         }
     },
     "installation": [

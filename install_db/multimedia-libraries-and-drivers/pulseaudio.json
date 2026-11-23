@@ -44,6 +44,11 @@
                 "tdb",
                 "webrtc-audioprocessing"
             ]
+        },
+        "dependency_notes": {
+            "doxygen": "for documentation",
+            "sbc": "Bluetooth support",
+            "check": "for testing"
         }
     },
     "installation": [

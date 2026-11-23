@@ -30,6 +30,10 @@
                 "gtk-doc",
                 "libxkbcommon"
             ]
+        },
+        "dependency_notes": {
+            "bubblewrap": "needed for thumbnailers in Nautilus",
+            "glib2": "with GObject Introspection"
         }
     },
     "installation": [

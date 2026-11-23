@@ -24,6 +24,11 @@
                 "doxygen",
                 "texlive"
             ]
+        },
+        "dependency_notes": {
+            "freeglut": "required for jiv",
+            "doxygen": "needed for generating html documentation",
+            "texlive": "needed to regenerate the pdf documentation"
         }
     },
     "installation": [

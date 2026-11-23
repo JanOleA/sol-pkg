@@ -21,6 +21,9 @@
                 "doxygen",
                 "graphviz"
             ]
+        },
+        "dependency_notes": {
+            "graphviz": "for dot tool"
         }
     },
     "installation": [

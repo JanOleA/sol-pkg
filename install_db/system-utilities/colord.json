@@ -35,6 +35,11 @@
                 "argyllcms",
                 "bash-completion"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "GObject Introspection recommended",
+            "colord-gtk": "to build the example tools",
+            "libxslt": "to build the man pages"
         }
     },
     "installation": [

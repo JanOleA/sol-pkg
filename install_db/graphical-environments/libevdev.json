@@ -20,6 +20,10 @@
                 "valgrind",
                 "check"
             ]
+        },
+        "dependency_notes": {
+            "valgrind": "optional for tests",
+            "check": "required for tests"
         }
     },
     "installation": [

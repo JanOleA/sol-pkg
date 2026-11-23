@@ -33,6 +33,10 @@
             "runtime": [
                 "xkeyboard-config"
             ]
+        },
+        "dependency_notes": {
+            "xkeyboard-config": "runtime",
+            "doxygen": "for generating the documentation"
         }
     },
     "installation": [

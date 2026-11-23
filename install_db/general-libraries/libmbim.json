@@ -22,6 +22,9 @@
                 "bash-completion",
                 "help2man"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection"
         }
     },
     "installation": [

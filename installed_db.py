@@ -396,6 +396,11 @@ def cmd_info(names: list[str]) -> int:
         if "optional" in rec:
             flags = [f for f in ("optional", "skip_tests") if rec.get(f)]
             print(f"  options:      {', '.join('--' + f.replace('_', '-') for f in flags) or 'none'}")
+        if rec.get("config"):
+            cfg = rec["config"]
+            parts = [f"{k} {', '.join(v)}" if isinstance(v, list) else k for k, v in cfg.items()
+                     if k != "reason"]
+            print(f"  system.toml:  {'; '.join(parts)}" + (f" ({cfg['reason']})" if cfg.get("reason") else ""))
         if rec.get("skipped"):
             print(f"  skipped:      steps {', '.join(map(str, rec['skipped']))} (--step)")
         if rec.get("may_failed"):

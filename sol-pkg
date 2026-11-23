@@ -6,8 +6,9 @@ Usage: sol-pkg COMMAND [ARGS...]
 Installing (runner.py; run as root):
   install PKG [OPTIONS]       build and install PKG; OPTIONS: --optional, --skip-tests,
                               --resume, --step, --keep, --with-deps (--yes,
-                              --no-recommended, --with PKG,..., --rebuilds), --no-download,
-                              --insecure-tls, --user NAME
+                              --no-recommended, --with PKG,..., --without PKG,...,
+                              --rebuilds), --no-download, --insecure-tls, --user NAME,
+                              --no-config
   steps PKG [OPTIONS]         show which steps would run and which sources are present
   download PKG [--optional]   only download PKG's sources (no root needed)
 
@@ -28,6 +29,13 @@ Installed packages (installed_db.py):
   add PKG[=VERSION]...        record packages installed by hand
   forget PKG... [--force]     drop install records (files are left alone); --force for
                               packages the runner installed (removes their file list)
+
+Choices (system.toml; system_config.py):
+  choices PKG...              what there is to choose for PKG: its dependencies with the
+                              book's remarks, which are installed, what system.toml
+                              decides, and its [optional]/[test] steps
+  choices                     what system.toml sets, checked against install_db
+                              (install and deps also take --without PKG,... and --no-config)
 
 Package database:
   sync [GIT OPTIONS]          update this tool and its database: git pull --ff-only
@@ -65,6 +73,7 @@ COMMANDS = {
     "add":      ("installed_db.py", ["add"]),
     "forget":   ("installed_db.py", ["forget"]),
     "deps":     ("deps.py", []),
+    "choices":  ("system_config.py", []),
     "validate": ("validate_db.py", []),
     "index":    ("generate_index.py", []),
     "import":   ("blfs_import.py", []),

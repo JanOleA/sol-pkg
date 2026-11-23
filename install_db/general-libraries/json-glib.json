@@ -21,6 +21,9 @@
                 "docutils",
                 "gi-docgen"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "GObject Introspection required if building GNOME"
         }
     },
     "installation": [

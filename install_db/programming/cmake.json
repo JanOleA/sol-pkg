@@ -33,6 +33,15 @@
                 "jsoncpp",
                 "rhash"
             ]
+        },
+        "dependency_notes": {
+            "gcc": "for gfortran",
+            "git": "for use during tests",
+            "mercurial": "for use during tests",
+            "openjdk": "for use during tests",
+            "qt6": "for the Qt-based GUI",
+            "sphinx": "for building documents",
+            "subversion": "for testing"
         }
     },
     "installation": [

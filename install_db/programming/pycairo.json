@@ -20,6 +20,9 @@
             "optional": [
                 "pytest"
             ]
+        },
+        "dependency_notes": {
+            "pytest": "for tests"
         }
     },
     "installation": [

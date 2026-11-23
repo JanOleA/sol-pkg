@@ -28,6 +28,9 @@
                 "libsoup",
                 "libsoup3"
             ]
+        },
+        "dependency_notes": {
+            "gpgme": "required for Flatpak"
         }
     },
     "installation": [

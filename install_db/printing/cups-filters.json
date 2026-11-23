@@ -30,6 +30,9 @@
             "runtime": [
                 "cups-browsed"
             ]
+        },
+        "dependency_notes": {
+            "cups-browsed": "if you need Network Discovery capabilities"
         }
     },
     "installation": [

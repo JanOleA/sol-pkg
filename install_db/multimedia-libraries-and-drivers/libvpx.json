@@ -30,6 +30,11 @@
                 "curl",
                 "doxygen"
             ]
+        },
+        "dependency_notes": {
+            "which": "so configure can find yasm",
+            "curl": "to download test files",
+            "doxygen": "to build documentation"
         }
     },
     "installation": [

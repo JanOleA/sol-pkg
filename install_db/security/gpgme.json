@@ -22,6 +22,9 @@
             "optional": [
                 "doxygen"
             ]
+        },
+        "dependency_notes": {
+            "gnupg": "as per upstream recommendation"
         }
     },
     "installation": [

@@ -20,6 +20,9 @@
                 "matplotlib",
                 "pytest"
             ]
+        },
+        "dependency_notes": {
+            "matplotlib": "also needed for tests"
         }
     },
     "installation": [

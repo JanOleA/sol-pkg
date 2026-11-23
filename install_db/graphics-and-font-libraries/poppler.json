@@ -43,6 +43,11 @@
                 "gtk-doc",
                 "gtk3"
             ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection",
+            "qt6": "required for PDF support in okular-26.04.3",
+            "git": "for downloading test files"
         }
     },
     "installation": [
