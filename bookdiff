@@ -33,10 +33,12 @@
    switch:PACKAGES_REMOVE_DISABLED   the book uses -D PACKAGES_REMOVE_DISABLED=ON, not here
    (+ 21 optional dependencies; -v lists them)
 == flatpak (general-utilities/flatpak.json; SLFS general/flatpak.html)
-   dep:nvidia                 recommended in the book, not listed here
-   dep:nvidia-r580            recommended in the book, not listed here
-   one_of:nvidia/nvidia-r580  alternatives (one of them will do) in the book, not here
-   tied:tests                 -D tests=false is fixed here; the book ties it to socat: "-D tests=false: This parameter disables tests. Remove this parameter if you have socat installed."
+   dep:mesa                        a runtime dependency here only
+   dep:nvidia                      a runtime dependency here only
+   dep:nvidia-r580                 a runtime dependency here only
+   one_of:mesa/nvidia/nvidia-r580  alternatives (one of them will do) here, not in the book
+   one_of:nvidia/nvidia-r580       alternatives (one of them will do) in the book, not here
+   tied:tests                      -D tests=false is fixed here; the book ties it to socat: "-D tests=false: This parameter disables tests. Remove this parameter if you have socat installed."
 == gcr (gnome-libraries-and-desktop/gcr.json; BLFS gnome/gcr.html)
    tied:gtk_doc  -D gtk_doc=true is fixed here; the book ties it to gi-docgen: "-D gtk_doc=true: Allow building this package without Gi-DocGen-2026.1 installed. If you have Gi-DocGen-2026.1 installed and you wish to rebuild and install the "
    (+ 1 choice without an option; -v lists them)

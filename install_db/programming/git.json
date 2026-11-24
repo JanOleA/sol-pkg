@@ -50,7 +50,8 @@
                 "openssh",
                 "subversion",
                 "tk",
-                "perl-io-socket-ssl"
+                "perl-io-socket-ssl",
+                "authen-sasl"
             ]
         },
         "dependency_notes": {

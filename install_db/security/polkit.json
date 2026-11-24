@@ -22,7 +22,10 @@
                 "libxslt",
                 "linux-pam"
             ],
-            "optional": []
+            "optional": [],
+            "runtime": [
+                "systemd"
+            ]
         },
         "dependency_notes": {
             "glib2": "GObject Introspection recommended"

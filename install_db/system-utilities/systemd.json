@@ -14,8 +14,17 @@
         "version": "261.2",
         "dependencies": {
             "required": [],
-            "recommended": [],
-            "optional": []
+            "recommended": [
+                "linux-pam",
+                "polkit"
+            ],
+            "optional": [],
+            "runtime": [
+                "polkit"
+            ]
+        },
+        "dependency_notes": {
+            "polkit": "runtime"
         }
     },
     "installation": [

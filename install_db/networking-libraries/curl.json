@@ -20,7 +20,10 @@
                 "nghttp2",
                 "make-ca"
             ],
-            "optional": []
+            "optional": [],
+            "runtime": [
+                "make-ca"
+            ]
         },
         "dependency_notes": {
             "nghttp2": "required to use the system cURL in Rustc"

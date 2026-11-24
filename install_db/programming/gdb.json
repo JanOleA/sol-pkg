@@ -27,7 +27,8 @@
                 "systemtap"
             ],
             "runtime": [
-                "six"
+                "six",
+                "systemtap"
             ]
         },
         "dependency_notes": {

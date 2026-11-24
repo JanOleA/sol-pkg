@@ -36,7 +36,9 @@
                 "apache-ant",
                 "libxslt",
                 "ruby",
-                "zip"
+                "zip",
+                "saxon6",
+                "xerces2-java"
             ]
         },
         "dependency_notes": {

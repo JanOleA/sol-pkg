@@ -27,7 +27,9 @@
                 "docbook-xsl",
                 "fop",
                 "libxslt",
-                "lynx"
+                "lynx",
+                "dblatex",
+                "w3m"
             ]
         }
     },

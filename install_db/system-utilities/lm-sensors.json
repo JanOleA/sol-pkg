@@ -18,6 +18,9 @@
             "optional": [
                 "rrdtool",
                 "dmidecode"
+            ],
+            "runtime": [
+                "dmidecode"
             ]
         },
         "dependency_notes": {

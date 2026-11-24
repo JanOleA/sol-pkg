@@ -195,6 +195,14 @@ class SLFS(unittest.TestCase):
         self.assertTrue(any("socat-{version}" in u for u in urls), urls)
         self.assertTrue(any(u.endswith(".patch") for u in urls), urls)
 
+    def test_runtime_alternatives_linked_by_url(self):
+        # flatpak: "Recommended Runtime: drivers (NVIDIA (NVIDIA or NVIDIA-r580) or Mesa)".
+        # The links are URLs to GLFS, which once skipped the runtime marking, and the
+        # bracket opened before the first link once ended the group after NVIDIA-r580
+        deps = import_page("flatpak", "slfs")["flatpak"][0]["meta"]["dependencies"]
+        self.assertEqual(deps["one_of"], [["nvidia", "nvidia-r580", "mesa"]])
+        self.assertLessEqual({"nvidia", "nvidia-r580", "mesa"}, set(deps["runtime"]))
+
     def test_note_box_before_download(self):
         # Go's page has a Note (an <h3>) before the Download line, which once
         # ended the introduction early: "no download URL in Package Information"

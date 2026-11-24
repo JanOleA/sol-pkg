@@ -29,6 +29,9 @@
                 "dblatex",
                 "fonttools",
                 "graphite-font"
+            ],
+            "runtime": [
+                "graphite-font"
             ]
         },
         "dependency_notes": {

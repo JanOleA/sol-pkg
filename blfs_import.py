@@ -831,6 +831,8 @@ class Converter:
                     if not any(name in v for v in deps.values()):
                         deps[kind].append(name)
                         self._remark(name, remarks[id(a)])
+                        if heading_runtime or RUNTIME_RE.search(ctx.split(")")[0]):
+                            runtime.append(name)  # SLFS: "Recommended Runtime" GPU drivers
                     if other != "blfs":
                         self.note(f"{kind} dependency '{a.text()}' is from the {other.upper()} book; "
                                   f"recorded as '{name}', check that it matches a package")
@@ -847,6 +849,8 @@ class Converter:
                 if name and PACKAGE_NAME_RE.match(name) and not any(name in v for v in deps.values()):
                     deps[kind].append(name)
                     self._remark(name, remarks[id(a)])
+                    if heading_runtime or RUNTIME_RE.search(ctx.split(")")[0]):
+                        runtime.append(name)
                     self.note(f"{kind} dependency '{a.text()}' is not in the book ({a.attrs.get('href')}); "
                               f"recorded as '{name}'")
                 continue
@@ -888,7 +892,9 @@ class Converter:
             prev = None
             while prev != text:  # drop remarks, innermost first: "(or both)", "(for X (see below))"
                 prev, text = text, re.sub(r"\([^()]*\)", "", text)
-            return " ".join(text.split()).lower()
+            # then a bracket left open or closed across links: "(NVIDIA (NVIDIA or
+            # NVIDIA-r580) or Mesa)" is one choice of three
+            return " ".join(text.replace("(", " ").replace(")", " ").split()).lower()
 
         # the text between each top-level link and the next one, with nested links' text
         seps = []

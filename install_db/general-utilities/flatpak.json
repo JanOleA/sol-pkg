@@ -35,7 +35,9 @@
                 "libXau",
                 "xdg-dbus-proxy",
                 "xdg-desktop-portal",
-                "mesa"
+                "mesa",
+                "nvidia",
+                "nvidia-r580"
             ],
             "optional": [
                 "dconf",
@@ -46,6 +48,18 @@
                 "socat",
                 "valgrind",
                 "xmlto"
+            ],
+            "runtime": [
+                "mesa",
+                "nvidia",
+                "nvidia-r580"
+            ],
+            "one_of": [
+                [
+                    "mesa",
+                    "nvidia",
+                    "nvidia-r580"
+                ]
             ]
         },
         "dependency_notes": {

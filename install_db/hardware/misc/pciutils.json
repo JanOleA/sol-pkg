@@ -15,7 +15,8 @@
         "dependencies": {
             "required": [],
             "recommended": ["hwdata"],
-            "optional": []
+            "optional": [],
+            "runtime": ["hwdata"]
         },
         "dependency_notes": {
             "hwdata": "runtime"
