@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+import options  # noqa: E402
 import runner  # noqa: E402
 import system_config as sc  # noqa: E402
 from blfs_import import paragraph_remarks  # noqa: E402
@@ -33,7 +34,7 @@ skip_tests = true
 reason = "zscale"
 
 [packages.qt6]
-optional = true
+options = { docs = true }
 without = ["qtwebengine-docs"]
 """
 
@@ -50,7 +51,8 @@ class Loading(unittest.TestCase):
         self.assertEqual(cfg.without_for("qt6"), {"sphinx", "qtwebengine-docs"})
         self.assertTrue(cfg.skip_tests("ffmpeg"))
         self.assertFalse(cfg.skip_tests("qt6"))
-        self.assertTrue(cfg.optional_steps("qt6"))
+        self.assertTrue(cfg.option("qt6", "docs"))
+        self.assertIsNone(cfg.option("ffmpeg", "docs"))
         self.assertEqual(cfg.where("ffmpeg", "with", "zimg"), "[packages.ffmpeg]")
         self.assertEqual(cfg.where("ffmpeg", "with", "vala"), "[defaults]")
 
@@ -72,6 +74,7 @@ class Loading(unittest.TestCase):
             ("[defaults]\nreason = \"no\"\n", "unknown key 'reason'"),
             ("[other]\n", "unknown table"),
             ("[packages.x]\nwith = [\"has space\"]\n", "not a package name"),
+            ("[packages.x]\noptions = { docs = \"yes\" }\n", "NAME = true/false"),
             ("[packages.x\n", "system.toml"),  # TOML syntax error
         ]:
             with self.subTest(text=text), self.assertRaises(sc.ConfigError) as cm:
@@ -79,11 +82,18 @@ class Loading(unittest.TestCase):
             self.assertIn(expect, str(cm.exception))
 
 
+def meta(required=(), recommended=(), optional=()) -> dict:
+    return {"meta": {"dependencies": {"required": list(required), "recommended": list(recommended),
+                                      "optional": list(optional)}}, "installation": []}
+
+
 class Check(unittest.TestCase):
     METAS = {
-        "ffmpeg": {"dependencies": {"required": [], "recommended": ["nasm"], "optional": ["zimg", "frei0r"]}},
-        "zimg": {"dependencies": {"required": [], "recommended": [], "optional": []}},
-        "nasm": {"dependencies": {"required": [], "recommended": [], "optional": []}},
+        "ffmpeg": {**meta(recommended=["nasm"], optional=["zimg", "frei0r"]),
+                   "options": {"zimg": {"description": "z", "needs": ["zimg"], "on": "--enable-libzimg"}},
+                   "installation": ["user: ./configure {opt:zimg}"]},
+        "zimg": meta(),
+        "nasm": meta(),
     }
 
     def check(self, text):
@@ -93,7 +103,7 @@ class Check(unittest.TestCase):
         self.assertEqual(self.check('[packages.ffmpeg]\nwith = ["zimg"]\nwithout = ["nasm"]\n'), ([], []))
 
     def test_without_required_is_an_error(self):
-        metas = dict(self.METAS, foo={"dependencies": {"required": ["nasm"], "recommended": [], "optional": []}})
+        metas = dict(self.METAS, foo=meta(required=["nasm"]))
         errors, _ = sc.check(config('[packages.foo]\nwithout = ["nasm"]\n'), metas)
         self.assertTrue(any("can't be left out" in e for e in errors), errors)
 
@@ -106,6 +116,13 @@ class Check(unittest.TestCase):
         self.assertIn("'zimg' is not one of ffmpeg's recommended", text)
         self.assertIn("'nope' is not in install_db", text)
         self.assertIn("no package lists 'nasm' as optional", text)
+
+    def test_unknown_option_warns(self):
+        _, w = self.check('[packages.ffmpeg]\noptions = { zimg = true, nope = false }\n[defaults]\noptions = { zzz = true }\n')
+        text = "\n".join(w)
+        self.assertIn("ffmpeg has no option 'nope' (its options: zimg)", text)
+        self.assertIn("no package has an option 'zzz'", text)
+        self.assertNotIn("'zimg'", text.split("nope")[0])
 
     def test_with_unpackaged_warns(self):
         _, w = self.check('[packages.ffmpeg]\nwith = ["frei0r"]\n')
@@ -138,22 +155,77 @@ class Plans(unittest.TestCase):
 
 
 class RunnerOptions(unittest.TestCase):
+    DATA = {"meta": {"version": "1", "dependencies": {"required": [], "recommended": ["gnome-desktop"], "optional": []}},
+            "download": [], "installation": ["user[opt:docs]: make docs", "user: meson {opt:wallpaper}"],
+            "options": {"wallpaper": {"description": "w", "needs": ["gnome-desktop"],
+                                      "on": "-D wallpaper=enabled", "off": "-D wallpaper=disabled"}}}
+
     def opts(self, **kw):
-        return {"optional": False, "skip_tests": False, "config": {}, **kw}
+        return {"optional": False, "opt": {}, "without": set(), "skip_tests": False, "config": {}, **kw}
 
-    def test_config_switches_steps(self):
-        cfg = config('[packages.qt6]\noptional = true\nskip_tests = true\nreason = "slow"\n')
+    def test_config_options_and_skip_tests(self):
+        cfg = config('[packages.p]\noptions = { docs = true }\nskip_tests = true\nreason = "slow"\n')
         opts = self.opts()
-        changed = runner.apply_config(opts, cfg, "qt6")
-        self.assertTrue(opts["optional"] and opts["skip_tests"])
-        self.assertEqual(len(changed), 2)
-        self.assertEqual(opts["config"], {"optional": True, "skip_tests": True, "reason": "slow"})
+        values, shown = runner.apply_config(opts, cfg, "p", self.DATA, set())
+        self.assertEqual(values["docs"], (True, "system.toml [packages.p]"))
+        self.assertTrue(opts["skip_tests"])
+        self.assertEqual(opts["config"], {"options": {"docs": True}, "skip_tests": True, "reason": "slow"})
 
-    def test_command_line_already_on(self):
-        opts = self.opts(optional=True)
-        self.assertEqual(runner.apply_config(opts, config(""), "qt6"), [])
-        self.assertTrue(opts["optional"])
-        self.assertEqual(opts["config"], {})
+    def test_unknown_command_line_option(self):
+        with self.assertRaises(runner.RunnerError):
+            runner.apply_config(self.opts(opt={"nope": True}), config(""), "p", self.DATA, set())
+
+
+class Deciding(unittest.TestCase):
+    """options.decide(): command line, then system.toml, then default, then needs."""
+    DATA = RunnerOptions.DATA
+
+    def decide(self, installed=(), cfg="", **kw):
+        return {o: v[0] for o, v in options.decide(self.DATA, "p", set(installed), config(cfg), **kw).items()}
+
+    def test_needs_follow_installed(self):
+        self.assertEqual(self.decide(), {"wallpaper": False, "docs": False})
+        self.assertTrue(self.decide(["gnome-desktop"])["wallpaper"])
+
+    def test_without_turns_switch_off(self):
+        # the user's case: without = ["gnome-desktop"] gives -D wallpaper=disabled,
+        # even if gnome-desktop is installed for something else
+        cfg = '[packages.p]\nwithout = ["gnome-desktop"]\n'
+        self.assertFalse(self.decide(["gnome-desktop"], cfg)["wallpaper"])
+        self.assertFalse(self.decide(["gnome-desktop"], without=frozenset({"gnome-desktop"}))["wallpaper"])
+
+    def test_precedence(self):
+        cfg = '[defaults]\noptions = { docs = true }\n[packages.p]\noptions = { wallpaper = false }\n'
+        self.assertEqual(self.decide(["gnome-desktop"], cfg), {"wallpaper": False, "docs": True})
+        self.assertTrue(self.decide([], cfg, cli={"wallpaper": True})["wallpaper"])
+        self.assertTrue(self.decide([], "", cli_all=True)["wallpaper"])
+
+    def test_default_key(self):
+        data = dict(self.DATA, options={"wallpaper": dict(self.DATA["options"]["wallpaper"], default=True)})
+        self.assertTrue(options.decide(data, "p", set())["wallpaper"][0])
+
+
+class OptionPlans(unittest.TestCase):
+    DB = {"app": dict(pkg(recommended=["gd"], optional=["extra"]),
+                      options={"wallpaper": {"description": "w", "needs": ["gd"], "off": "-D w=off"},
+                               "fancy": {"description": "f", "needs": ["extra"], "on": "--fancy"}},
+                      installation=["user: ./configure {opt:wallpaper} {opt:fancy}"]),
+          "gd": pkg(), "extra": pkg()}
+
+    def test_option_on_pulls_in_needs(self):
+        plan = plan_for(self.DB, ["app"], options={"fancy": True})
+        self.assertIn("extra", plan.order)
+        self.assertEqual(plan.reason["extra"], "optional (option fancy) by app")
+
+    def test_option_off_leaves_needs_out(self):
+        plan = plan_for(self.DB, ["app"], config=config('[packages.app]\noptions = { wallpaper = false }\n'))
+        self.assertEqual(plan.order, ["app"])
+        self.assertEqual(plan.left_out, {"app": ["gd"]})
+
+    def test_command_line_beats_config(self):
+        cfg = config('[packages.app]\nwithout = ["gd"]\n')
+        self.assertNotIn("gd", plan_for(self.DB, ["app"], config=cfg).order)
+        self.assertIn("gd", plan_for(self.DB, ["app"], config=cfg, options={"wallpaper": True}).order)
 
 
 class BookRemarks(unittest.TestCase):

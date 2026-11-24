@@ -35,7 +35,7 @@
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D AVIF_CODEC_AOM=SYSTEM -D AVIF_CODEC_DAV1D=SYSTEM -D AVIF_CODEC_SVT=SYSTEM -D AVIF_BUILD_GDK_PIXBUF=OFF -D AVIF_LIBYUV=OFF -G Ninja ..",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D AVIF_CODEC_AOM=SYSTEM -D AVIF_CODEC_DAV1D=SYSTEM -D AVIF_CODEC_SVT=SYSTEM -D AVIF_BUILD_GDK_PIXBUF=OFF {opt:libyuv} {opt:rav1e} -G Ninja ..",
         "user: ninja",
         "user[test]: cmake .. -D AVIF_GTEST=LOCAL -D AVIF_BUILD_TESTS=ON",
         "user[test]: ninja && ninja test",
@@ -47,5 +47,21 @@
     "installed_directories": [
         "/usr/include/avif",
         "/usr/lib/cmake/libavif"
-    ]
+    ],
+    "options": {
+        "libyuv": {
+            "description": "libyuv for faster colour conversion",
+            "needs": [
+                "libyuv"
+            ],
+            "off": "-D AVIF_LIBYUV=OFF"
+        },
+        "rav1e": {
+            "description": "rav1e as an additional AV1 encoder",
+            "needs": [
+                "rav1e"
+            ],
+            "on": "-D AVIF_CODEC_RAV1E=SYSTEM"
+        }
+    }
 }

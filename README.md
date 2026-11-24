@@ -19,7 +19,8 @@ validate_db.py              check every package                  (-v, --strict, 
 runner.py                   build and install one package        (see --help)
 installed_db.py             list, info, files, owner, add, forget, available
 system_config.py            the system's build choices in system.toml (sol-pkg choices)
-system.toml                 those choices: optional deps wanted, recommended ones left out, ...
+system.toml                 those choices: optional deps wanted, recommended ones left out, options, ...
+options.py                  package options: the book's choices for one package (see "Options")
 deps.py                     dependencies of packages, in build order (sol-pkg deps)
 blfs_import.py              draft a package from a BLFS or SLFS book page (see below)
 drafts/                     the drafts it writes (not in git)
@@ -131,7 +132,7 @@ The dependencies:
   terminal), and takes `--no-recommended` and `--with` like `deps`;
 - it fetches and checks every package's sources before building anything;
 - it runs the runner once per package, so `if:` tags see what was installed
-  earlier in the same run. `--optional` applies only to PKG; `--skip-tests`,
+  earlier in the same run. `--opt` and `--optional` apply only to PKG; `--skip-tests`,
   `--step`, `--keep`, `--no-download`, `--insecure-tls` and `--user` to all;
 - it stops at the first failure. Fix it, then rerun with `--with-deps
   --resume`: finished packages are installed by then and drop out of the plan,
@@ -155,13 +156,13 @@ are forgotten after the install:
 [defaults]                  # for every package
 with = ["vala"]             # optional dependencies to pull in wherever they are listed
 without = ["sphinx"]        # recommended dependencies never to pull in
-optional = false            # run [optional] steps (mostly extra documentation)
+options = { docs = false }  # package options on or off wherever a package has them
 skip_tests = false          # leave out [test] steps
 
-[packages.ffmpeg]           # for one package; overrides [defaults]
-with = ["zimg"]
+[packages.openssh]          # for one package; overrides [defaults]
+options = { service = true }
 skip_tests = true
-reason = "zscale filter for HDR screenshots"
+reason = "sshd at boot"
 ```
 
 - `deps` and `install --with-deps` pull in `with` and leave out `without`, on top
@@ -169,20 +170,66 @@ reason = "zscale filter for HDR screenshots"
   plan names what system.toml pulled in ("optional (system.toml) by ffmpeg") and
   which recommended dependencies were left out. `without` never applies to a
   required dependency.
-- `optional` and `skip_tests` switch on `--optional` / `--skip-tests` for the
-  packages they apply to, also inside a `--with-deps` run; the command-line
-  options only add to that. The install record keeps what the file decided
-  (`"config"` in installed.json; `sol-pkg info` shows it).
+- `options` switches package options (see [Options](#options)) on or off, also
+  inside a `--with-deps` run; `--opt` on the command line overrides it for the
+  requested package. `skip_tests` switches on `--skip-tests`. The install record
+  keeps what the file decided (`"config"` in installed.json) and every option's
+  value (`"options"`); `sol-pkg info` shows both.
 - `--no-config` (deps, install) ignores the file; `SOL_PKG_CONFIG=FILE` reads
   another one.
 - `sol-pkg choices PKG` shows, before installing, everything there is to decide:
   each dependency with the book's remark on it ("runtime, deprecated", "circular:
   build gdk-pixbuf without glycin first, ..."), whether it is installed or what
-  system.toml does with it, and the package's `[optional]`, `[test]` and `if:`
-  steps. `sol-pkg choices` alone lists what the file sets and checks it.
+  system.toml does with it; each option with its description, whether it is on
+  and why; and the package's `[test]` and `if:` steps. `sol-pkg choices` alone
+  lists what the file sets and checks it.
 - `sol-pkg validate` checks the file too: a `without` naming a required
   dependency is an error; choices that change nothing (a `with` that isn't one of
-  the package's optional dependencies, an unknown package) are warnings.
+  the package's optional dependencies, an option a package doesn't have, an
+  unknown package) are warnings. A recommended dependency the file leaves out is
+  decided, so the validator doesn't warn that it isn't packaged.
+
+### Options
+
+The book offers choices for many packages: steps to run only if you want them
+(documentation, extra test suites, starting a daemon at boot, extra components,
+configuration files), and build switches to add or change ("Command
+Explanations"). Each package lists its choices under `"options"`, with the
+book's reason as the description:
+
+```json
+"options": {
+    "wallpaper": {
+        "description": "the wallpaper portal, which is only for GNOME",
+        "needs": ["gnome-desktop"],
+        "on": "-D wallpaper=enabled",
+        "off": "-D wallpaper=disabled"
+    },
+    "service": {"description": "install and enable sshd.service: to start the SSH server at boot"}
+}
+```
+
+- A step tagged `[opt:NAME]` runs only when the option is on, `[opt-not:NAME]`
+  only when it is off; `{opt:NAME}` in a command is replaced by its `on` or `off`
+  text (which may use `{version}`). A download with `"option": NAME` is only
+  needed when it is on.
+- `docs` (extra documentation) and `tests` (extra test suites: very long ones,
+  or ones that fetch data or modules from the network) exist in every package
+  that uses them, without being listed. `[opt:tests]` steps also carry `[test]`,
+  so `--skip-tests` leaves them out.
+- Whether an option is on, first match wins: the command line (`--opt NAME`,
+  `--opt NAME=off`, `--optional` for all of them; only for the requested
+  package), system.toml (`options` in `[packages.PKG]`, then `[defaults]`), the
+  option's `default`, and for an option with `needs`: on when everything it needs
+  is installed and not left out (`without`). So `without = ["gnome-desktop"]`
+  for xdg-desktop-portal-gtk builds it with `-D wallpaper=disabled`.
+- In a plan, an option switched on (command line or system.toml) pulls in what it
+  needs ("recommended (option wallpaper) by xdg-desktop-portal-gtk"); one
+  switched off leaves that out.
+- `sol-pkg choices PKG` lists a package's options; `sol-pkg steps PKG` and every
+  install print each option's value and why.
+- Names shared across packages make one choice in `[defaults]` work everywhere:
+  `docs`, `tests`, and `service` (install and enable the package's systemd unit).
 
 ### Rebuilds
 
@@ -223,7 +270,7 @@ uses every feature.
 
 | key | required | meaning |
 |---|---|---|
-| `download` | yes | list of `{"urls": [...], "sums": {...}, "optional": bool}`; the first entry is the source tarball. May be `[]` for a package that only runs steps, e.g. one that installs config files |
+| `download` | yes | list of `{"urls": [...], "sums": {...}, "option": NAME}`; the first entry is the source tarball. May be `[]` for a package that only runs steps, e.g. one that installs config files |
 | `dl_size`, `inst_size` | yes | sizes in MB, from the book |
 | `sbu`, `sbu_tests` | no | the book's estimated build time in SBU, and the extra time for its tests when the book gives that separately ("add 4.1 SBU for tests"); the install plan shows them in minutes, at `SBU_MINUTES` (4) in deps.py, and leaves `sbu_tests` out with `--skip-tests` |
 | `meta.version` | yes | the package version; everywhere else, write `{version}` |
@@ -233,11 +280,12 @@ uses every feature.
 | `meta.rebuilds` | no | installed packages to rebuild once this one is installed, e.g. `["shadow", "systemd"]` for linux-pam (see [Dependencies](#dependencies)) |
 | `installation` | yes | the build steps, in order (below) |
 | `max_build_jobs` | no | number, or an expression like `"{mem_gb} / 2"`; default and upper limit is nproc + 1 |
+| `options` | no | the book's choices for the package; see [Options](#options) |
 | `notes` | no | printed after a successful install |
 | `installed_programs`, `installed_libraries`, `installed_directories` | no | from the book's "Contents" section |
 
 **Downloads.** Every download is needed for an install, except those with
-`"optional": true`, which are only needed with `--optional`. The local file name
+`"option": NAME`, which are only needed when that option is on. The local file name
 is the last part of the URL (without any `?query`); all mirrors of one download
 must have the same file name. Use `md5sum` (what BLFS lists) or `sha256sum`.
 
@@ -278,7 +326,8 @@ Each step is one string, `role[tags]: command`:
 
 | tag | effect |
 |---|---|
-| `optional` | runs only with `--optional` (e.g. building or installing extra docs) |
+| `opt:NAME` | runs only when option NAME is on (`opt:docs`, `opt:tests`, or one of the package's `options`) |
+| `opt-not:NAME` | runs only when option NAME is off |
 | `test` | skipped with `--skip-tests` |
 | `may-fail` | if it fails, the install continues and the failure is recorded |
 | `if:PKG` | runs only if PKG is in `installed.json` |
@@ -345,7 +394,7 @@ are in `/blfs_sources`, unpacks the source and runs the steps.
 
 - **If a step fails,** the runner stops and prints the log path. You can edit the
   step in the JSON, then `--resume` continues from that step with the original
-  choice of `--optional`/`--skip-tests`. Editing steps is fine; adding or
+  options and `--skip-tests` choice. Editing steps is fine; adding or
   removing steps means starting over.
 - **With `--step`,** the runner shows each step and asks before running it.
   Skipped steps are listed at the end and recorded with the install (`skipped`
@@ -407,7 +456,15 @@ It takes from the page:
   fills those in;
 - `export FOO=...` blocks from other sections, such as qt6's installation
   prefix, as the first steps;
-- the configuration section's commands too, since many are needed.
+- the configuration section's commands too, since many are needed;
+- the book's choices as options: steps it offers "if you want" become
+  `[opt:docs]`, `[opt:tests]` or a new option described by the book's sentence
+  (named `extra`, for you to rename); a `make install-<unit>` offered "to start
+  the daemon at boot" becomes `[opt:service]`; and each switch Command
+  Explanations shows as optional (`<code class="option">`) becomes an option
+  with that switch as its `on` text (or `off` text for `--disable-...` and the
+  like), with what its explanation links as `needs`. Where its `{opt:NAME}`
+  goes in the commands is left for you, in `_review`.
 
 It replaces the spelled-out version with `{version}` and a plain `make` with
 `make -j{build_jobs}`. The category is the book's chapter name; use
@@ -432,7 +489,7 @@ runs `python3`, `pip3` and `pytest` in between from `testenv/bin/` instead
 (`testenv/bin/pip3 install ...`, `testenv/bin/python3 /usr/bin/pytest`).
 
 Everything it had to guess is listed in the draft's `_review` key, e.g. why a
-step was tagged `[optional]`, notes and warnings from the page, or commands
+step got an option, notes and warnings from the page, or commands
 from the configuration section. `validate_db.py` rejects that key, so a draft
 has to be reviewed before it can be used. To finish one:
 1. Go through `_review`.

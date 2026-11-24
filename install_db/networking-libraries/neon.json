@@ -35,7 +35,7 @@
         "user: ./configure --prefix=/usr --with-ssl --enable-shared --disable-static",
         "user: make -j{build_jobs}",
         "user[test]: make check",
-        "user[optional]: make docs",
+        "user[opt:docs]: make docs",
         "root: make install"
     ],
     "installed_programs": [

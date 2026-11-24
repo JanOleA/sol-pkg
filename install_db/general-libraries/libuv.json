@@ -24,10 +24,10 @@
         "user: sh autogen.sh",
         "user: ./configure --prefix=/usr --disable-static",
         "user: make -j{build_jobs}",
-        "user[optional]: make man -C docs",
+        "user[opt:docs]: make man -C docs",
         "user[test]: make check",
         "root: make install",
-        "root[optional]: install -Dm644 docs/build/man/libuv.1 /usr/share/man/man1"
+        "root[opt:docs]: install -Dm644 docs/build/man/libuv.1 /usr/share/man/man1"
     ],
     "installed_libraries": [
         "libuv.so"

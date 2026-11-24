@@ -41,8 +41,13 @@
         "user: meson setup .. --prefix=/usr --buildtype=release -D gconv=disabled -D doxygen-doc=disabled",
         "user: ninja",
         "root: ninja install",
-        "root[optional]: for prog in v4l2gl v4l2grab\ndo\n   cp -v contrib/test/$prog /usr/bin\ndone"
+        "root[opt:contrib-tools]: for prog in v4l2gl v4l2grab\ndo\n   cp -v contrib/test/$prog /usr/bin\ndone"
     ],
+    "options": {
+        "contrib-tools": {
+            "description": "install the contrib programs v4l2gl and v4l2grab"
+        }
+    },
     "installed_programs": [
         "cec-compliance",
         "cec-ctl",

@@ -45,13 +45,13 @@
         "user: cd    build",
         "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D LIBICAL_STATIC=NO -D LIBICAL_BUILD_DOCS=false -D LIBICAL_GLIB_VAPI=true -D LIBICAL_JAVA_BINDINGS=OFF -D LIBICAL_GOBJECT_INTROSPECTION=true ..",
         "user: make -j1",
-        "user[optional]: make docs",
-        "user[test,optional,if:doxygen,if:graphviz,if:gtk-doc]: cmake .. -D LIBICAL_BUILD_TESTING=ON",
-        "user[test,optional,if:doxygen,if:graphviz,if:gtk-doc]: make -j{build_jobs}",
-        "user[test,optional]: make test",
+        "user[opt:docs]: make docs",
+        "user[opt:tests,test,if:doxygen,if:graphviz,if:gtk-doc]: cmake .. -D LIBICAL_BUILD_TESTING=ON",
+        "user[opt:tests,test,if:doxygen,if:graphviz,if:gtk-doc]: make -j{build_jobs}",
+        "user[opt:tests,test]: make test",
         "root: make install",
-        "root[optional,if:doxygen,if:graphviz,if:gtk-doc]: install -vdm755 /usr/share/doc/libical-{version}/html",
-        "root[optional,if:doxygen,if:graphviz,if:gtk-doc]: cp -vr apidocs/html/* /usr/share/doc/libical-{version}/html"
+        "root[opt:docs,if:doxygen,if:graphviz,if:gtk-doc]: install -vdm755 /usr/share/doc/libical-{version}/html",
+        "root[opt:docs,if:doxygen,if:graphviz,if:gtk-doc]: cp -vr apidocs/html/* /usr/share/doc/libical-{version}/html"
     ],
     "installed_libraries": [
         "libical.so",

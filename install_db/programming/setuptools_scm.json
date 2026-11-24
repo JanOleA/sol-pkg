@@ -36,9 +36,9 @@
     "installation": [
         "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
         "root: pip3 install --no-index --find-links dist --no-user setuptools_scm",
-        "user[test,optional,if:pytest]: python3 -m venv --system-site-packages testenv",
-        "user[test,optional,if:pytest]: testenv/bin/pip3 install --group test",
-        "user[test,optional,if:pytest]: TZ=UTC HOME= testenv/bin/python3 -m pytest"
+        "user[opt:tests,test,if:pytest]: python3 -m venv --system-site-packages testenv",
+        "user[opt:tests,test,if:pytest]: testenv/bin/pip3 install --group test",
+        "user[opt:tests,test,if:pytest]: TZ=UTC HOME= testenv/bin/python3 -m pytest"
     ],
     "installed_directories": [
         "/usr/lib/python3.14/site-packages/setuptools_scm",

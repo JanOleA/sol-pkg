@@ -33,9 +33,9 @@
         "user: ninja",
         "user[if:docutils]: meson configure -D man=true",
         "user[if:docutils]: ninja",
-        "user[optional,if:gi-docgen]: sed \"/json_docdir =/s|$| / 'json-glib-{version}'|\" -i ../doc/meson.build",
-        "user[optional,if:gi-docgen]: meson configure -D documentation=enabled",
-        "user[optional,if:gi-docgen]: ninja",
+        "user[opt:docs,if:gi-docgen]: sed \"/json_docdir =/s|$| / 'json-glib-{version}'|\" -i ../doc/meson.build",
+        "user[opt:docs,if:gi-docgen]: meson configure -D documentation=enabled",
+        "user[opt:docs,if:gi-docgen]: ninja",
         "user[test,may-fail]: ninja test",
         "root: ninja install"
     ],

@@ -31,14 +31,14 @@
         "user: makeinfo --html            -o doc/html      doc/cpio.texi",
         "user: makeinfo --html --no-split -o doc/cpio.html doc/cpio.texi",
         "user: makeinfo --plaintext       -o doc/cpio.txt  doc/cpio.texi",
-        "user[optional,if:texlive]: make -C doc pdf",
-        "user[optional,if:texlive]: make -C doc ps",
+        "user[opt:docs,if:texlive]: make -C doc pdf",
+        "user[opt:docs,if:texlive]: make -C doc ps",
         "user[test]: make check",
         "root: make install",
         "root: install -v -m755 -d /usr/share/doc/cpio-{version}/html",
         "root: install -v -m644    doc/html/* /usr/share/doc/cpio-{version}/html",
         "root: install -v -m644    doc/cpio.{html,txt} /usr/share/doc/cpio-{version}",
-        "root[optional,if:texlive]: install -v -m644 doc/cpio.{pdf,ps,dvi} /usr/share/doc/cpio-{version}"
+        "root[opt:docs,if:texlive]: install -v -m644 doc/cpio.{pdf,ps,dvi} /usr/share/doc/cpio-{version}"
     ],
     "installed_programs": [
         "cpio",

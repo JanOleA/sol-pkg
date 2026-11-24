@@ -91,6 +91,36 @@ class ValidateItem(unittest.TestCase):
         self.assertTrue(any("if:bar" in w for w in warnings), warnings)
         self.assertEqual(self.check(data, known={"bar", "baz"}), ([], []))
 
+    def test_old_optional_tag_is_an_error(self):
+        errors, _ = self.check(package(installation=["user[optional]: make docs"]))
+        self.assertTrue(any("replaced by named options" in e for e in errors), errors)
+
+    def test_options(self):
+        good = package(installation=["user[opt:docs]: make docs", "user: ./configure {opt:gl}",
+                                     "user[opt:tests,test]: make fate"],
+                       options={"gl": {"description": "OpenGL", "needs": ["mesa"], "on": "--with-gl"}})
+        good["meta"]["dependencies"]["optional"] = ["mesa"]
+        self.assertEqual(self.check(good, known={"mesa"}), ([], []))
+        bad = package(installation=["user[opt:nope]: x", "user[opt:tests]: make fate", "user: {opt:gl}",
+                                    "user[opt:docs,opt-not:docs]: y"],
+                      options={"gl": {"needs": ["mesa"]}, "unused": {"description": "u"}})
+        errors, warnings = self.check(bad)
+        text = "\n".join(errors + warnings)
+        for expect in ("option 'nope' is used but not defined", "must also be [test]",
+                       "options.gl: needs a description", "'mesa' is not one of foo's dependencies",
+                       "{opt:gl} needs \"on\" and/or \"off\"", "the step can never run",
+                       "options.unused is not used"):
+            self.assertIn(expect, text)
+
+    def test_download_option(self):
+        data = package(installation=["user[opt:docs]: tar -xf ../foo-docs.tar.xz"])
+        data["download"].append({"urls": ["https://example.org/foo-docs.tar.xz"], "sums": {"md5sum": "0" * 32},
+                                 "option": "docs"})
+        self.assertEqual(self.check(data), ([], []))
+        data["download"][1]["optional"] = True
+        errors, _ = self.check(data)
+        self.assertTrue(any('"optional" is replaced' in e for e in errors), errors)
+
     def test_spelled_out_version_warns(self):
         _, warnings = self.check(package(installed_directories=["/usr/share/doc/foo-1.2.3"]))
         self.assertTrue(any("spelled out" in w for w in warnings), warnings)

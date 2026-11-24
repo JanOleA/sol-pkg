@@ -28,6 +28,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from generate_index import build_index, how_to_run, load_index, package_files_dir  # noqa: F401 (re-exported)
+from options import NAME_RE as OPTION_NAME_RE, option_tag
 
 ROOT = Path(__file__).resolve().parent
 DB_ROOT = ROOT / "install_db"
@@ -54,6 +55,7 @@ OPTIONAL_TOP_KEYS = {
     "installed_programs": list,
     "installed_libraries": list,
     "installed_directories": list,
+    "options": dict,   # the book's choices for this package; see options.py
 }
 
 REQUIRED_META_KEYS = {
@@ -85,7 +87,7 @@ STEP_RE = re.compile(r"^(user|root)(?:\[([^\]]*)\])?:\s*(.*)$", re.IGNORECASE | 
 # optional: only with --optional; test: skipped with --skip-tests; may-fail: failure is
 # logged but the install continues; if:PKG / if-not:PKG (not listed here): only when
 # PKG is / is not installed
-KNOWN_TAGS = {"optional", "test", "may-fail"}
+KNOWN_TAGS = {"test", "may-fail"}
 TRAILING_AND_RE = re.compile(r"\s&&\s*$")
 # (?<!\$) so shell variables like ${foo} are not mistaken for placeholders
 PLACEHOLDER_NAME_RE = re.compile(r"(?<!\$)\{([a-z_][a-z0-9_]*)\}")
@@ -171,20 +173,23 @@ def _warn_literal_version(name: str, data: dict, warnings: list[str]) -> None:
 
 
 def _check_download_item(name: str, idx: int, item, errors: list[str]) -> int:
-    """{"urls": [...], "sums": {"md5sum"|"sha256sum": "..."}, "optional": bool}. Returns URL count.
+    """{"urls": [...], "sums": {"md5sum"|"sha256sum": "..."}, "option": NAME}. Returns URL count.
 
-    Every download is needed unless it has "optional": true (only needed with
-    --optional). The first download is the source tarball and is always needed."""
+    Every download is needed unless it names an option (only needed when that
+    option is on). The first download is the source tarball and is always needed."""
     where = f"[{name}] download[{idx}]"
     if not isinstance(item, dict):
         errors.append(f"{where} must be an object with 'urls' and 'sums'")
         return 0
-    for k in sorted(set(item) - {"urls", "sums", "optional"}):
+    if "optional" in item:
+        errors.append(f"{where}: \"optional\" is replaced by \"option\": NAME (the option that needs it, "
+                      "e.g. \"docs\")")
+    for k in sorted(set(item) - {"urls", "sums", "option", "optional"}):
         errors.append(f"{where}: unknown key '{k}'")
-    if "optional" in item and not isinstance(item["optional"], bool):
-        errors.append(f"{where}.optional must be true or false")
-    elif idx == 0 and item.get("optional"):
-        errors.append(f"{where} is the source tarball and cannot be optional")
+    if "option" in item and not isinstance(item["option"], str):
+        errors.append(f"{where}.option must be an option name")
+    elif idx == 0 and item.get("option"):
+        errors.append(f"{where} is the source tarball and is always needed")
     urls = item.get("urls")
     if not isinstance(urls, list) or not urls or not all(isinstance(u, str) and u for u in urls):
         errors.append(f"{where}.urls must be a non-empty list of strings")
@@ -221,15 +226,15 @@ def _check_optional_downloads(name: str, data: dict, warnings: list[str]) -> Non
     version = (data.get("meta") or {}).get("version")
     fill = lambda t: t.replace("{version}", version) if isinstance(version, str) else t
     for i, item in enumerate(downloads):
-        if not (isinstance(item, dict) and item.get("optional") is True and isinstance(item.get("urls"), list)
+        if not (isinstance(item, dict) and isinstance(item.get("option"), str) and isinstance(item.get("urls"), list)
                 and item["urls"] and isinstance(item["urls"][0], str)):
             continue
         fname = fill(download_filename(item["urls"][0]))
         for j, cmd in enumerate(steps):
             step = parse_step(cmd) if isinstance(cmd, str) else None
-            if step and "optional" not in step[1] and fname and fname in fill(step[2]):
-                warnings.append(f"[{name}] installation[{j}] uses {fname}, but download[{i}] is optional; "
-                                "tag the step [optional] or drop \"optional\" from the download")
+            if step and f"opt:{item['option']}" not in step[1] and fname and fname in fill(step[2]):
+                warnings.append(f"[{name}] installation[{j}] uses {fname}, but download[{i}] is only fetched "
+                                f"with option {item['option']}; tag the step [opt:{item['option']}]")
 
 
 def parse_step(cmd: str) -> tuple[str, list[str], str] | None:
@@ -257,6 +262,11 @@ def _check_tags(where: str, tags: list[str], is_config_file: bool, known_package
         if tag in seen:
             errors.append(f"{where}: tag '{tag}' is listed twice")
         seen.add(tag)
+        ot = option_tag(tag)
+        if ot:
+            if not OPTION_NAME_RE.match(ot[1]):
+                errors.append(f"{where}: '{tag}': option names are lowercase letters, digits and '-'")
+            continue
         cond = conditional_tag(tag)
         if cond:
             pkg = cond[1]
@@ -264,9 +274,15 @@ def _check_tags(where: str, tags: list[str], is_config_file: bool, known_package
                 errors.append(f"{where}: '{tag}' does not name a valid package")
             elif pkg not in known_packages:
                 warnings.append(f"{where}: '{tag}' refers to a package not in the database or installed packages")
+        elif tag == "optional":
+            errors.append(f"{where}: [optional] is replaced by named options: [opt:docs], [opt:tests] "
+                          "or [opt:NAME] with NAME in \"options\" (see options.py)")
         elif tag not in KNOWN_TAGS:
-            errors.append(f"{where}: unknown tag '{tag}' (allowed: {', '.join(sorted(KNOWN_TAGS))}, if:PACKAGE, if-not:PACKAGE)")
+            errors.append(f"{where}: unknown tag '{tag}' (allowed: {', '.join(sorted(KNOWN_TAGS))}, if:PACKAGE, "
+                          "if-not:PACKAGE, opt:NAME, opt-not:NAME)")
     for tag in seen:
+        if tag.startswith("opt:") and f"opt-not:{tag[4:]}" in seen:
+            errors.append(f"{where}: '{tag}' and 'opt-not:{tag[4:]}' together: the step can never run")
         if tag.startswith("if:") and f"if-not:{tag[3:]}" in seen:
             errors.append(f"{where}: '{tag}' and 'if-not:{tag[3:]}' together: the step can never run")
     if is_config_file and "may-fail" in seen:
@@ -415,6 +431,8 @@ def validate_item(name: str, path: Path, known_packages: set[str],
         for i, item in enumerate(data["download"]):
             total_urls += _check_download_item(name, i, item, errors)
     _check_optional_downloads(name, data, warnings)
+    import options  # the same module as option_tag above; check() reads steps with parse_step
+    options.check(name, data, errors, warnings)
 
     # installation, and the config files in the package's files directory
     files_dir = package_files_dir(path)
@@ -716,8 +734,7 @@ def main() -> int:
         errors.append(f"[system.toml] {e}")
     else:
         if cfg.path is not None:
-            cfg_errors, cfg_warnings = system_config.check(
-                cfg, {n: d["meta"] for n, d in packages.items() if isinstance(d.get("meta"), dict)})
+            cfg_errors, cfg_warnings = system_config.check(cfg, packages)
             errors.extend(f"[system.toml] {e}" for e in cfg_errors)
             warnings.extend(f"[system.toml] {w}" for w in cfg_warnings)
             # a recommended dependency system.toml leaves out is decided, not missing

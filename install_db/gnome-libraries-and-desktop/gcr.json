@@ -41,9 +41,9 @@
         "user: cd    build",
         "user: meson setup --prefix=/usr --buildtype=release -D gtk_doc=false -D ssh_agent=false ..",
         "user: ninja",
-        "user[optional,if:gi-docgen]: sed -e \"/install_dir/s@,\\$@ / 'gcr-{version}'&@\" -i ../docs/*/meson.build",
-        "user[optional,if:gi-docgen]: meson configure -D gtk_doc=true",
-        "user[optional,if:gi-docgen]: ninja",
+        "user[opt:docs,if:gi-docgen]: sed -e \"/install_dir/s@,\\$@ / 'gcr-{version}'&@\" -i ../docs/*/meson.build",
+        "user[opt:docs,if:gi-docgen]: meson configure -D gtk_doc=true",
+        "user[opt:docs,if:gi-docgen]: ninja",
         "user[test,may-fail]: ninja test",
         "root: ninja install"
     ],

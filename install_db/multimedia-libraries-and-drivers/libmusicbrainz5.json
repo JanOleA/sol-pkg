@@ -37,10 +37,10 @@
         "user: cd    build",
         "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_POLICY_VERSION_MINIMUM=3.5 ..",
         "user: make -j{build_jobs}",
-        "user[optional,if:doxygen]: doxygen ../Doxyfile",
+        "user[opt:docs,if:doxygen]: doxygen ../Doxyfile",
         "root: make install",
-        "root[optional,if:doxygen]: rm -rf /usr/share/doc/libmusicbrainz-{version}",
-        "root[optional,if:doxygen]: cp -vr docs/ /usr/share/doc/libmusicbrainz-{version}"
+        "root[opt:docs,if:doxygen]: rm -rf /usr/share/doc/libmusicbrainz-{version}",
+        "root[opt:docs,if:doxygen]: cp -vr docs/ /usr/share/doc/libmusicbrainz-{version}"
     ],
     "installed_libraries": [
         "libmusicbrainz5.so"

@@ -77,6 +77,16 @@ class Order(unittest.TestCase):
         db = {"a": pkg(required=["b"], runtime=["b"]), "b": pkg()}
         self.assertEqual(plan_for(db, ["a"]).order, ["a", "b"])
 
+    def test_runtime_dependency_after_its_dependents(self):
+        # xdg-desktop-portal needs its -gtk/-wlr backends at runtime; -gtk needs the
+        # portal to build, -wlr recommends -gtk: portal, gtk, wlr (not a cycle)
+        db = {"portal-gtk": pkg(required=["portal"]),
+              "portal": pkg(required=["portal-gtk", "portal-wlr"], runtime=["portal-gtk", "portal-wlr"]),
+              "portal-wlr": pkg(required=["portal"], recommended=["portal-gtk"])}
+        plan = plan_for(db, ["portal-gtk"])
+        self.assertTrue(plan.ok, plan.cycle)
+        self.assertEqual(plan.order, ["portal", "portal-gtk", "portal-wlr"])
+
     def test_runtime_cycle_resolves(self):
         # a needs b to run, b needs a to build
         db = {"a": pkg(required=["b"], runtime=["b"]), "b": pkg(required=["a"])}

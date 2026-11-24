@@ -53,9 +53,9 @@
         "user: cd    build",
         "user: meson setup .. --prefix=/usr --buildtype=release -D png=disabled -D gif=disabled -D jpeg=disabled -D tiff=disabled -D thumbnailer=disabled --wrap-mode=nofallback $(pkgconf glycin-2 || echo -D glycin=disabled)",
         "user: ninja",
-        "user[optional,if:gi-docgen]: sed \"/docs_dir =/s@\\$@ / 'gdk-pixbuf-{version}'@\" -i ../docs/meson.build",
-        "user[optional,if:gi-docgen]: meson configure -D gtk_doc=true",
-        "user[optional,if:gi-docgen]: ninja",
+        "user[opt:docs,if:gi-docgen]: sed \"/docs_dir =/s@\\$@ / 'gdk-pixbuf-{version}'@\" -i ../docs/meson.build",
+        "user[opt:docs,if:gi-docgen]: meson configure -D gtk_doc=true",
+        "user[opt:docs,if:gi-docgen]: ninja",
         "user[test]: ninja test",
         "root: ninja install"
     ],

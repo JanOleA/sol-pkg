@@ -49,11 +49,19 @@
         "user: ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --disable-libevent --disable-mono --disable-monodoc --disable-manpages --disable-python --disable-qt3 --disable-qt4 --disable-qt5 --enable-core-docs --with-distro=none --with-dbus-system-address='unix:path=/run/dbus/system_bus_socket'",
         "user: make -j{build_jobs}",
         "root: make install",
-        "root[optional]: mkdir -pv /etc/systemd/resolved.conf.d",
-        "root[optional]: {config-file:etc/systemd/resolved.conf.d/no-mdns.conf}",
-        "root[optional]: systemctl enable avahi-daemon",
-        "root[optional]: systemctl enable avahi-dnsconfd"
+        "root[opt:enable-daemon]: mkdir -pv /etc/systemd/resolved.conf.d",
+        "root[opt:enable-daemon]: {config-file:etc/systemd/resolved.conf.d/no-mdns.conf}",
+        "root[opt:enable-daemon]: systemctl enable avahi-daemon",
+        "root[opt:enable-dnsconfd]: systemctl enable avahi-dnsconfd"
     ],
+    "options": {
+        "enable-daemon": {
+            "description": "start avahi-daemon at boot; turns off systemd-resolved's own Multicast DNS so the two don't clash"
+        },
+        "enable-dnsconfd": {
+            "description": "start avahi-dnsconfd at boot (it also enables avahi-daemon)"
+        }
+    },
     "installed_programs": [
         "avahi-browse",
         "avahi-browse-domains",

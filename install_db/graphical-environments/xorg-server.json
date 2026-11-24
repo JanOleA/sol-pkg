@@ -11,7 +11,7 @@
                 "https://www.linuxfromscratch.org/patches/blfs/13.1/xorg-server-{version}-tearfree_backport-1.patch"
             ],
             "sums": {"md5sum": "62e7d5363dcb72a39b8fea883b8259fc"},
-            "optional": true
+            "option": "tearfree"
         }
     ],
     "dl_size": 4.9,
@@ -44,7 +44,7 @@
         }
     },
     "installation": [
-        "user[optional]: patch -Np1 -i ../xorg-server-{version}-tearfree_backport-1.patch",
+        "user[opt:tearfree]: patch -Np1 -i ../xorg-server-{version}-tearfree_backport-1.patch",
         "user: mkdir build",
         "user: cd    build",
         "user: meson setup .. --prefix=$XORG_PREFIX --localstatedir=/var -D glamor=true -D xkb_output_dir=/var/lib/xkb",
@@ -54,6 +54,11 @@
         "root: ninja install",
         "root: mkdir -pv /etc/X11/xorg.conf.d"
     ],
+    "options": {
+        "tearfree": {
+            "description": "backport the modesetting driver's TearFree option: for Xorg without a compositor (TWM, IceWM, Openbox, Fluxbox)"
+        }
+    },
     "installed_programs": [
         "gtf",
         "X",

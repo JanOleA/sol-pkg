@@ -26,15 +26,13 @@
     },
     "installation": [
         "user: sh autogen.sh",
-        "user: OPTS=\"\"",
-        "user[test,if:sdl2]: OPTS=\"$OPTS --with-tests\"",
-        "user: ./configure --prefix=/usr $OPTS",
+        "user: ./configure --prefix=/usr {opt:test-programs}",
         "user: make -j{build_jobs}",
-        "user[optional,if:doxygen]: doxygen",
+        "user[opt:docs,if:doxygen]: doxygen",
         "root: make install",
-        "root[optional,if:doxygen]: install -vdm 755 /usr/share/doc/libqrencode-{version}",
-        "root[optional,if:doxygen]: mv html/*        /usr/share/doc/libqrencode-{version}",
-        "user[test,if:sdl2]: make check"
+        "root[opt:docs,if:doxygen]: install -vdm 755 /usr/share/doc/libqrencode-{version}",
+        "root[opt:docs,if:doxygen]: mv html/*        /usr/share/doc/libqrencode-{version}",
+        "user[test,opt:test-programs]: make check"
     ],
     "installed_programs": [
         "qrencode"
@@ -44,5 +42,14 @@
     ],
     "installed_directories": [
         "/usr/share/doc/libqrencode-{version}"
-    ]
+    ],
+    "options": {
+        "test-programs": {
+            "description": "build the test programs (and run them with make check)",
+            "needs": [
+                "sdl2"
+            ],
+            "on": "--with-tests"
+        }
+    }
 }

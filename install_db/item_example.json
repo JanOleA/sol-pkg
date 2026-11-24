@@ -18,7 +18,7 @@
                 "https://example.org/pub/example-{version}-docs.tar.xz"
             ],
             "sums": {"sha256sum": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"},
-            "optional": true
+            "option": "docs"
         }
     ],
     "dl_size": 2.4,
@@ -40,9 +40,9 @@
         "user: ./configure --prefix=/usr --docdir=/usr/share/doc/example-{version}",
         "user: make -j{build_jobs}",
         "user[test]: make check",
-        "user[optional]: make pdf",
+        "user[opt:docs]: make pdf",
         "root: make install",
-        "root[optional]: tar -C /usr/share/doc/example-{version} -xf ../example-{version}-docs.tar.xz",
+        "root[opt:docs]: tar -C /usr/share/doc/example-{version} -xf ../example-{version}-docs.tar.xz",
         "root[if-not:bash]: echo 'no bash completion installed'",
         "root[if:bash]: install -vm644 contrib/example.bash /usr/share/bash-completion/completions/example",
         "root[may-fail]: example --selftest"

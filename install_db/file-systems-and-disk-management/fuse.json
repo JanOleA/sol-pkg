@@ -36,7 +36,7 @@
         "user: cd    build",
         "user: meson setup --prefix=/usr --buildtype=release ..",
         "user: ninja",
-        "user[optional,if:doxygen]: pushd ..\ndoxygen doc/Doxyfile\npopd",
+        "user[opt:docs,if:doxygen]: pushd ..\ndoxygen doc/Doxyfile\npopd",
         "root[test,if:pytest]: python3 -m venv --system-site-packages testenv",
         "root[test,if:pytest]: testenv/bin/pip3 install looseversion",
         "root[test,if:pytest]: testenv/bin/python3 -m pytest",

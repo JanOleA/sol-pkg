@@ -69,7 +69,7 @@
         "user: cd    build",
         "user: meson setup .. --prefix=/usr --buildtype=release -D libaudit=no -D nmtui=true -D ovs=false -D ppp=false -D nbft=false -D selinux=false -D qt=false -D session_tracking=systemd -D nm_cloud_setup=false -D clat=false -D modem_manager=false",
         "user: ninja",
-        "user[test,optional,may-fail]: ninja test",
+        "user[opt:tests,test,may-fail]: ninja test",
         "root: ninja install",
         "root: rm -rf /usr/share/doc/NetworkManager-{version}",
         "root: mv -v /usr/share/doc/NetworkManager{,-{version}}",
@@ -77,13 +77,21 @@
         "root: cp -Rv ../docs/{api,libnm} /usr/share/doc/NetworkManager-{version}",
         "root: if ! grep -qx 'plugins=keyfile' /etc/NetworkManager/NetworkManager.conf 2>/dev/null; then\ncat >> /etc/NetworkManager/NetworkManager.conf << \"EOF\"\n[main]\nplugins=keyfile\nEOF\nfi",
         "root: {config-file:etc/NetworkManager/conf.d/polkit.conf}",
-        "root[optional]: {config-file:etc/NetworkManager/conf.d/no-dns-update.conf}",
+        "root[opt:no-dns-update]: {config-file:etc/NetworkManager/conf.d/no-dns-update.conf}",
         "root: groupadd -fg 86 netdev",
         "root: /usr/sbin/usermod -a -G netdev \"$(getent passwd 1000 | cut -d: -f1)\"",
         "root: {config-file:usr/share/polkit-1/rules.d/org.freedesktop.NetworkManager.rules}",
         "root: systemctl enable NetworkManager",
-        "root[optional]: systemctl disable NetworkManager-wait-online"
+        "root[opt:no-wait-online]: systemctl disable NetworkManager-wait-online"
     ],
+    "options": {
+        "no-dns-update": {
+            "description": "keep NetworkManager from updating /etc/resolv.conf"
+        },
+        "no-wait-online": {
+            "description": "don't make services that need the network wait for a connection (disables NetworkManager-wait-online)"
+        }
+    },
     "installed_programs": [
         "NetworkManager",
         "nmcli",

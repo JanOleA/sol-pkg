@@ -13,7 +13,9 @@
     "meta": {
         "version": "10.6p2",
         "dependencies": {
-            "required": [],
+            "required": [
+                "blfs-systemd-units"
+            ],
             "recommended": [],
             "optional": [
                 "gdb",
@@ -42,7 +44,7 @@
         "root: install -v -g sys -m700 -d /var/lib/sshd",
         "root: groupadd -g 50 sshd",
         "root: useradd  -c 'sshd PrivSep' -d /var/lib/sshd -g sshd -s /bin/false -u 50 sshd",
-        "user: ./configure --prefix=/usr --sysconfdir=/etc/ssh --with-privsep-path=/var/lib/sshd --with-default-path=/usr/bin --with-superuser-path=/usr/sbin:/usr/bin --with-pid-dir=/run --with-pam",
+        "user: ./configure --prefix=/usr --sysconfdir=/etc/ssh --with-privsep-path=/var/lib/sshd --with-default-path=/usr/bin --with-superuser-path=/usr/sbin:/usr/bin --with-pid-dir=/run {opt:pam}",
         "user: make -j{build_jobs}",
         "user[test]: make -j1 tests",
         "root: make install",
@@ -50,9 +52,22 @@
         "root: install -v -m644    contrib/ssh-copy-id.1 /usr/share/man/man1",
         "root: install -v -m755 -d /usr/share/doc/openssh-{version}",
         "root: install -v -m644    INSTALL LICENCE OVERVIEW README* /usr/share/doc/openssh-{version}",
-        "root[if:linux-pam]: [ -e /etc/pam.d/sshd ] || { sed 's@d/login@d/sshd@g' /etc/pam.d/login > /etc/pam.d/sshd && chmod 644 /etc/pam.d/sshd; }",
-        "root[if:linux-pam]: grep -qx 'UsePAM yes' /etc/ssh/sshd_config || echo 'UsePAM yes' >> /etc/ssh/sshd_config"
+        "root[opt:pam]: [ -e /etc/pam.d/sshd ] || { sed 's@d/login@d/sshd@g' /etc/pam.d/login > /etc/pam.d/sshd && chmod 644 /etc/pam.d/sshd; }",
+        "root[opt:pam]: grep -qx 'UsePAM yes' /etc/ssh/sshd_config || echo 'UsePAM yes' >> /etc/ssh/sshd_config",
+        "root[opt:service]: make -C /usr/src/blfs-systemd-units install-sshd"
     ],
+    "options": {
+        "pam": {
+            "description": "Linux-PAM support: logins through PAM, which gives ssh sessions XDG_RUNTIME_DIR (systemd-logind)",
+            "needs": [
+                "linux-pam"
+            ],
+            "on": "--with-pam"
+        },
+        "service": {
+            "description": "install and enable sshd.service from blfs-systemd-units: To start the SSH server at system boot"
+        }
+    },
     "installed_programs": [
         "scp",
         "sftp",

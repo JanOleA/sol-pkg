@@ -13,7 +13,9 @@
     "meta": {
         "version": "1.8.13",
         "dependencies": {
-            "required": [],
+            "required": [
+                "blfs-systemd-units"
+            ],
             "recommended": [],
             "optional": [
                 "libpcap",
@@ -33,8 +35,14 @@
     "installation": [
         "user: ./configure --prefix=/usr --disable-nftables --enable-libipq",
         "user: make -j{build_jobs}",
-        "root: make install"
+        "root: make install",
+        "root[opt:service]: make -C /usr/src/blfs-systemd-units install-iptables"
     ],
+    "options": {
+        "service": {
+            "description": "install and enable iptables.service from blfs-systemd-units: To set up the iptables firewall at boot (it loads the rules in /etc/systemd/scripts/iptables)"
+        }
+    },
     "installed_programs": [
         "ip6tables",
         "ip6tables-apply",

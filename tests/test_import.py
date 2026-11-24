@@ -53,6 +53,11 @@ def import_page(page: str, book_name: str = "blfs") -> dict[str, tuple[dict, dic
     return out
 
 
+def parse_tags(step: str) -> list[str] | None:
+    parsed = b.parse_step(step)
+    return parsed[1] if parsed else None
+
+
 def steps_of(draft: dict) -> str:
     return "\n".join(draft["installation"])
 
@@ -68,6 +73,12 @@ class Helpers(unittest.TestCase):
     def test_parallel_make(self):
         self.assertEqual(b.parallel_make("make"), "make -j{build_jobs}")
         self.assertEqual(b.parallel_make("make install"), "make install")
+
+    def test_switch_option_name(self):
+        self.assertEqual(b.switch_option_name("-D gtk_doc=true"), ("gtk-doc", False))
+        self.assertEqual(b.switch_option_name("-D wallpaper=disabled"), ("wallpaper", True))
+        self.assertEqual(b.switch_option_name("--disable-static"), ("static", True))
+        self.assertEqual(b.switch_option_name("--with-gl"), ("gl", False))
 
     def test_sizes_and_sbu(self):
         self.assertEqual(b.size_mb("12 MB"), 12.0)
@@ -98,6 +109,52 @@ class BLFS(unittest.TestCase):
         # tesseract's page has class="requrired"; the heading decides the kind
         draft, _ = import_page("tesseract")["tesseract"]
         self.assertIn("leptonica", draft["meta"]["dependencies"]["required"])
+
+    def test_options_from_the_book(self):
+        # opencv: a <code class="option"> switch in Command Explanations becomes an option
+        draft, _ = import_page("opencv")["opencv"]
+        opt = draft["options"]["opencv-extra-modules-path"]
+        self.assertTrue(opt["on"].startswith("-D OPENCV_EXTRA_MODULES_PATH="))
+        # a switch that turns something off is the "off" text, on when its need is installed
+        draft, _ = import_page("xdg-desktop-portal-gtk")["xdg-desktop-portal-gtk"]
+        self.assertEqual(draft["options"]["wallpaper"],
+                         {"description": draft["options"]["wallpaper"]["description"],
+                          "off": "-D wallpaper=disabled", "needs": ["gnome-desktop"]})
+
+    def test_no_book_option_written_into_the_commands(self):
+        """A switch the book offers as a choice (<code class="option"> under Command
+        Explanations) belongs in an option ({opt:NAME}), not straight in a command:
+        appstream once had -D qt=true there, so its choice couldn't be seen or
+        switched. Steps already tied to tests or docs are fine."""
+        import json
+        root = book("blfs")
+        not_choices = {"--no-deps", "-C", "-fPIC"}  # pip/tar/CFLAGS markup, not build choices
+        found = []
+        for f in sorted((ROOT / "install_db").rglob("*.json")):
+            if f.name == "index.json":
+                continue
+            steps = [s for s in json.loads(f.read_text()).get("installation", [])
+                     if not any(t == "test" or t.startswith("opt:") for t in (parse_tags(s) or []))]
+            try:
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    path, _ = b.find_page(root, f.stem)
+            except BaseException:
+                continue
+            doc = b.parse_html(path.read_text(encoding="utf-8"))
+            for section in doc.find_all("div", "commands"):
+                for p in section.find_all("p"):
+                    code = p.find("code", "option")
+                    switch = code.text().strip() if code else ""
+                    if switch and switch not in not_choices and any(switch in s for s in steps):
+                        found.append(f"{f.stem}: {switch}")
+        self.assertEqual(sorted(set(found)), [])
+
+    def test_optional_steps_get_named_options(self):
+        draft, _ = import_page("nasm")["nasm"]
+        text = steps_of(draft)
+        self.assertNotIn("[optional", text)
+        self.assertIn("[opt:docs]", text)
+        self.assertEqual(draft["download"][1]["option"], "docs")
 
     def test_dependency_remarks_kept(self):
         # the remark that would have stopped glycin being left out of gdk-pixbuf

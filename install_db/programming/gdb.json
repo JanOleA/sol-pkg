@@ -42,12 +42,12 @@
         "user: cd    build",
         "user: ../configure --prefix=/usr --with-system-readline --with-system-zlib --with-python=/usr/bin/python3",
         "user: make -j{build_jobs}",
-        "user[optional]: make -C gdb/doc doxy",
+        "user[opt:docs]: make -C gdb/doc doxy",
         "root: make -C gdb install",
         "root: make -C gdbserver install",
-        "root[optional]: install -d /usr/share/doc/gdb-{version}",
-        "root[optional]: rm -rf gdb/doc/doxy/xml",
-        "root[optional]: cp -Rv gdb/doc/doxy /usr/share/doc/gdb-{version}"
+        "root[opt:docs]: install -d /usr/share/doc/gdb-{version}",
+        "root[opt:docs]: rm -rf gdb/doc/doxy/xml",
+        "root[opt:docs]: cp -Rv gdb/doc/doxy /usr/share/doc/gdb-{version}"
     ],
     "installed_programs": [
         "gcore",

@@ -80,9 +80,9 @@
         "root: ninja -C gi-build install",
         "user: meson configure -D introspection=enabled",
         "user: ninja",
-        "user[optional]: sed \"/docs_dir =/s|$| / 'glib-' + meson.project_version()|\" -i ../docs/reference/meson.build",
-        "user[optional]: meson configure -D documentation=true",
-        "user[optional]: ninja",
+        "user[opt:docs]: sed \"/docs_dir =/s|$| / 'glib-' + meson.project_version()|\" -i ../docs/reference/meson.build",
+        "user[opt:docs]: meson configure -D documentation=true",
+        "user[opt:docs]: ninja",
         "user[test,may-fail]: LC_ALL=C ninja test",
         "root: ninja install"
     ],

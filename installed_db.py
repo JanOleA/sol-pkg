@@ -6,7 +6,7 @@ plus, for packages installed through this tool, an "installed" record:
 
     "installed": {
         "date": "2026-11-13T14:02:11",
-        "optional": false, "skip_tests": false, "may_failed": [],
+        "options": {"docs": false}, "skip_tests": false, "may_failed": [],
         "files": "/var/lib/lfs-installer/files/zsh.list", "file_count": 1234
     }
 
@@ -393,9 +393,13 @@ def cmd_info(names: list[str]) -> int:
             print("  installed:    yes, no record (the base LFS system)")
             continue
         print(f"  installed:    {rec['date'].replace('T', ' ')}" + (f" ({rec['reason']})" if rec.get("reason") else ""))
-        if "optional" in rec:
-            flags = [f for f in ("optional", "skip_tests") if rec.get(f)]
-            print(f"  options:      {', '.join('--' + f.replace('_', '-') for f in flags) or 'none'}")
+        if "options" in rec or "optional" in rec:  # "optional": records from before named options
+            on = [o for o, v in rec.get("options", {}).items() if v] + (["(all: --optional)"] if rec.get("optional") else [])
+            off = [o for o, v in rec.get("options", {}).items() if not v]
+            print(f"  options:      {'on: ' + ', '.join(on) if on else 'none on'}"
+                  + (f"; off: {', '.join(off)}" if off else ""))
+            if rec.get("skip_tests"):
+                print("  tests:        skipped (--skip-tests)")
         if rec.get("config"):
             cfg = rec["config"]
             parts = [f"{k} {', '.join(v)}" if isinstance(v, list) else k for k, v in cfg.items()
@@ -410,7 +414,7 @@ def cmd_info(names: list[str]) -> int:
         if rec.get("files"):
             print(f"  files:        {rec.get('file_count', '?')}, in {rec['files']}")
         else:
-            print("  files:        no list (recorded with 'add')" if "optional" not in rec else "  files:        no list")
+            print("  files:        no list (recorded with 'add')" if "skip_tests" not in rec else "  files:        no list")
     return status
 
 

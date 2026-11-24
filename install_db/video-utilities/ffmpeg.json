@@ -102,27 +102,34 @@
     },
     "installation": [
         "user: patch -Np1 -i ../ffmpeg-{version}-chromium_method-1.patch",
-        "user: OPTS=\"\"",
-        "user[if:zimg]: OPTS=\"--enable-libzimg\"",
-        "user: ./configure --prefix=/usr --enable-gpl --enable-version3 --enable-nonfree --disable-static --enable-shared --disable-debug --enable-libaom --enable-libass --enable-libfdk-aac --enable-libfreetype --enable-libmp3lame --enable-libopus --enable-libvorbis --enable-libvpx --enable-libx264 --enable-libx265 --enable-openssl --enable-libdav1d --enable-libsvtav1 --ignore-tests=enhanced-flv-av1,enhanced-flv-multitrack $OPTS --docdir=/usr/share/doc/ffmpeg-{version}",
+        "user: ./configure --prefix=/usr --enable-gpl --enable-version3 --enable-nonfree --disable-static --enable-shared --disable-debug --enable-libaom --enable-libass --enable-libfdk-aac --enable-libfreetype --enable-libmp3lame --enable-libopus --enable-libvorbis --enable-libvpx --enable-libx264 --enable-libx265 --enable-openssl --enable-libdav1d --enable-libsvtav1 --ignore-tests=enhanced-flv-av1,enhanced-flv-multitrack {opt:zimg} --docdir=/usr/share/doc/ffmpeg-{version}",
         "user: make -j{build_jobs}",
         "user: gcc tools/qt-faststart.c -o tools/qt-faststart",
-        "user[optional,if:doxygen,if:texlive]: pushd doc &&\nfor DOCNAME in `basename -s .html *.html`\ndo\n    texi2pdf -b $DOCNAME.texi &&\n    texi2dvi -b $DOCNAME.texi &&\n\n    dvips    -o $DOCNAME.ps   \\\n                $DOCNAME.dvi\ndone &&\npopd &&\nunset DOCNAME",
-        "user[optional,if:doxygen,if:texlive]: doxygen doc/Doxyfile",
+        "user[opt:docs,if:doxygen,if:texlive]: pushd doc &&\nfor DOCNAME in `basename -s .html *.html`\ndo\n    texi2pdf -b $DOCNAME.texi &&\n    texi2dvi -b $DOCNAME.texi &&\n\n    dvips    -o $DOCNAME.ps   \\\n                $DOCNAME.dvi\ndone &&\npopd &&\nunset DOCNAME",
+        "user[opt:docs,if:doxygen,if:texlive]: doxygen doc/Doxyfile",
         "root: make install",
         "root: install -v -m755    tools/qt-faststart /usr/bin",
         "root: install -v -m755 -d           /usr/share/doc/ffmpeg-{version}",
         "root: install -v -m644    doc/*.txt /usr/share/doc/ffmpeg-{version}",
-        "root[optional,if:doxygen,if:texlive]: install -v -m644 doc/*.pdf /usr/share/doc/ffmpeg-{version}",
-        "root[optional,if:doxygen,if:texlive]: install -v -m644 doc/*.ps  /usr/share/doc/ffmpeg-{version}",
-        "root[optional,if:doxygen,if:texlive]: install -v -m755 -d /usr/share/doc/ffmpeg-{version}/api",
-        "root[optional,if:doxygen,if:texlive]: cp -vr doc/doxy/html/* /usr/share/doc/ffmpeg-{version}/api",
-        "root[optional,if:doxygen,if:texlive]: find /usr/share/doc/ffmpeg-{version}/api -type f -exec chmod -c 0644 \\{} \\;",
-        "root[optional,if:doxygen,if:texlive]: find /usr/share/doc/ffmpeg-{version}/api -type d -exec chmod -c 0755 \\{} \\;",
-        "user[test,optional,if:rsync]: make fate-rsync SAMPLES=fate-suite/",
-        "user[test,optional,if:rsync]: make fate THREADS={build_jobs} SAMPLES=fate-suite/ | tee fate.log",
-        "user[test,optional,if:rsync]: grep ^TEST fate.log | wc -l"
+        "root[opt:docs,if:doxygen,if:texlive]: install -v -m644 doc/*.pdf /usr/share/doc/ffmpeg-{version}",
+        "root[opt:docs,if:doxygen,if:texlive]: install -v -m644 doc/*.ps  /usr/share/doc/ffmpeg-{version}",
+        "root[opt:docs,if:doxygen,if:texlive]: install -v -m755 -d /usr/share/doc/ffmpeg-{version}/api",
+        "root[opt:docs,if:doxygen,if:texlive]: cp -vr doc/doxy/html/* /usr/share/doc/ffmpeg-{version}/api",
+        "root[opt:docs,if:doxygen,if:texlive]: find /usr/share/doc/ffmpeg-{version}/api -type f -exec chmod -c 0644 \\{} \\;",
+        "root[opt:docs,if:doxygen,if:texlive]: find /usr/share/doc/ffmpeg-{version}/api -type d -exec chmod -c 0755 \\{} \\;",
+        "user[opt:tests,test,if:rsync]: make fate-rsync SAMPLES=fate-suite/",
+        "user[opt:tests,test,if:rsync]: make fate THREADS={build_jobs} SAMPLES=fate-suite/ | tee fate.log",
+        "user[opt:tests,test,if:rsync]: grep ^TEST fate.log | wc -l"
     ],
+    "options": {
+        "zimg": {
+            "description": "the zscale filter (colour space and HDR conversion), with zimg",
+            "needs": [
+                "zimg"
+            ],
+            "on": "--enable-libzimg"
+        }
+    },
     "installed_programs": [
         "ffmpeg",
         "ffplay",

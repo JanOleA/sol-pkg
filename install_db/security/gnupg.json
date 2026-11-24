@@ -53,14 +53,14 @@
         "user: makeinfo --html --no-split -I doc -o doc/gnupg_nochunks.html ../doc/gnupg.texi",
         "user: makeinfo --plaintext       -I doc -o doc/gnupg.txt           ../doc/gnupg.texi",
         "user: make -C doc html",
-        "user[optional,if:texlive]: make -C doc pdf",
+        "user[opt:docs,if:texlive]: make -C doc pdf",
         "user[test]: make check",
         "root: make install",
         "root: install -v -m755 -d /usr/share/doc/gnupg-{version}/html",
         "root: install -v -m644    doc/gnupg_nochunks.html /usr/share/doc/gnupg-{version}/html/gnupg.html",
         "root: install -v -m644    ../doc/*.texi doc/gnupg.txt /usr/share/doc/gnupg-{version}",
         "root: install -v -m644    doc/gnupg.html/* /usr/share/doc/gnupg-{version}/html",
-        "root[optional,if:texlive]: install -v -m644 doc/gnupg.pdf /usr/share/doc/gnupg-{version}"
+        "root[opt:docs,if:texlive]: install -v -m644 doc/gnupg.pdf /usr/share/doc/gnupg-{version}"
     ],
     "installed_programs": [
         "addgnupghome",

@@ -26,12 +26,12 @@
     "installation": [
         "user: ./configure --prefix=/usr --disable-static",
         "user: make -j{build_jobs}",
-        "user[optional]: sed -i 's@\\./@src/@' Doxyfile",
-        "user[optional]: doxygen",
+        "user[opt:docs]: sed -i 's@\\./@src/@' Doxyfile",
+        "user[opt:docs]: doxygen",
         "user[test]: make check",
         "root: make install",
-        "root[optional]: install -v -m755 -d /usr/share/doc/popt-{version}",
-        "root[optional]: install -v -m644 doxygen/html/* /usr/share/doc/popt-{version}"
+        "root[opt:docs]: install -v -m755 -d /usr/share/doc/popt-{version}",
+        "root[opt:docs]: install -v -m644 doxygen/html/* /usr/share/doc/popt-{version}"
     ],
     "installed_libraries": [
         "libpopt.so"

@@ -6,20 +6,20 @@ system.toml next to this script (SOL_PKG_CONFIG=FILE reads another file, and
     [defaults]                  # for every package
     with = ["vala"]             # optional dependencies to pull in wherever they are listed
     without = ["sphinx"]        # recommended dependencies never to pull in
-    optional = false            # run [optional] steps (mostly extra documentation)
+    options = { docs = true }   # package options (options.py) on or off wherever they exist
     skip_tests = false          # leave out [test] steps
 
     [packages.ffmpeg]           # for one package; overrides [defaults]
     with = ["zimg"]             # its optional dependencies to pull in
     without = []                # its recommended dependencies to leave out
-    optional = true
+    options = { zimg = true, docs = false }
     skip_tests = true
     reason = "why: shown with the plan and kept in the install record"
 
 `with`/`without` add to what --with/--without/--no-recommended give on the
-command line, and --optional/--skip-tests add to `optional`/`skip_tests` (they
-can't switch the file's choices off; --no-config ignores the file). Install
-records keep what the file decided for a build ("config").
+command line; --opt NAME[=off] and --optional override `options` for the
+requested package, and --skip-tests adds to `skip_tests` (--no-config ignores
+the file). Install records keep what the file decided for a build ("config").
 
 Usage:
     system_config.py PKG... [--installed FILE]
@@ -35,6 +35,8 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import options as package_options
+from options import NAME_RE as OPTION_NAME_RE
 from validate_db import (DB_ROOT, INSTALLED_PATH, PACKAGE_NAME_RE, JSONLoadError, conditional_tag,
                          load_index, load_json, parse_step)
 
@@ -45,7 +47,7 @@ CONFIG_PATH = Path(os.environ.get("SOL_PKG_CONFIG", ROOT / "system.toml"))
 KEYS = {
     "with": (list, True, True),
     "without": (list, True, True),
-    "optional": (bool, True, True),
+    "options": (dict, True, True),
     "skip_tests": (bool, True, True),
     "reason": (str, False, True),
 }
@@ -72,8 +74,12 @@ class SystemConfig:
         """Recommended dependencies of name to leave out."""
         return set(self.defaults.get("without", [])) | set(self._pkg(name).get("without", []))
 
-    def optional_steps(self, name: str) -> bool:
-        return self._pkg(name).get("optional", self.defaults.get("optional", False))
+    def option(self, name: str, opt: str) -> bool | None:
+        """Whether the file switches package option opt of name on or off (None: it doesn't say)."""
+        for table in (self._pkg(name), self.defaults):
+            if opt in table.get("options", {}):
+                return table["options"][opt]
+        return None
 
     def skip_tests(self, name: str) -> bool:
         return self._pkg(name).get("skip_tests", self.defaults.get("skip_tests", False))
@@ -91,8 +97,9 @@ class SystemConfig:
     def record(self, name: str) -> dict:
         """What the file decides for name, for its install record ({} if nothing)."""
         rec = {}
+        options = {**self.defaults.get("options", {}), **self._pkg(name).get("options", {})}
         for key, val in (("with", sorted(self.with_for(name))), ("without", sorted(self.without_for(name))),
-                         ("optional", self.optional_steps(name)), ("skip_tests", self.skip_tests(name)),
+                         ("options", options), ("skip_tests", self.skip_tests(name)),
                          ("reason", self.reason(name))):
             if val:
                 rec[key] = val
@@ -121,6 +128,10 @@ def structure_errors(data: dict) -> list[str]:
                 for v in value:
                     if not isinstance(v, str) or not PACKAGE_NAME_RE.match(v):
                         errors.append(f"{where}: '{key}' has '{v}', which is not a package name")
+            elif key == "options":
+                for o, on in value.items():
+                    if not OPTION_NAME_RE.match(o) or not isinstance(on, bool):
+                        errors.append(f"{where}: options must be NAME = true/false, got '{o} = {on!r}'")
 
     check_table("[defaults]", data.get("defaults", {}), True)
     packages = data.get("packages", {})
@@ -152,10 +163,15 @@ def load(path: Path | None = None, enabled: bool = True) -> SystemConfig:
     return SystemConfig(data.get("defaults", {}), data.get("packages", {}), path)
 
 
-def check(cfg: SystemConfig, metas: dict[str, dict]) -> tuple[list[str], list[str]]:
+def check(cfg: SystemConfig, packages: dict[str, dict]) -> tuple[list[str], list[str]]:
     """Choices that can't work (errors) or do nothing (warnings), against the
-    packages' meta blocks (name -> meta)."""
+    packages (name -> package data)."""
     errors, warnings = [], []
+    metas = {n: d["meta"] for n, d in packages.items() if isinstance(d.get("meta"), dict)}
+    defs = {n: package_options.definitions(d) for n, d in packages.items()}
+    for o in cfg.defaults.get("options", {}):
+        if not any(o in x for x in defs.values()):
+            warnings.append(f"[defaults] options: no package has an option '{o}'; it has no effect")
     optional_anywhere = {d for m in metas.values() for d in m["dependencies"].get("optional", [])}
     recommended_anywhere = {d for m in metas.values() for d in m["dependencies"].get("recommended", [])}
     for d in cfg.defaults.get("with", []):
@@ -173,6 +189,10 @@ def check(cfg: SystemConfig, metas: dict[str, dict]) -> tuple[list[str], list[st
             warnings.append(f"{where}: '{name}' is not in install_db")
             continue
         deps = metas[name]["dependencies"]
+        for o in table.get("options", {}):
+            if o not in defs.get(name, {}):
+                known = ", ".join(sorted(defs.get(name, {}))) or "none"
+                warnings.append(f"{where} options: {name} has no option '{o}' (its options: {known})")
         for d in table.get("with", []):
             if d in deps.get("required", []) or d in deps.get("recommended", []):
                 kind = "required" if d in deps.get("required", []) else "recommended"
@@ -228,20 +248,37 @@ def show_choices(name: str, data: dict, cfg: SystemConfig, installed: dict) -> N
             label = kind if i == 0 else ""
             print(f"  {label:<12} {d:<{width}}  {status:<28} {remark}".rstrip())
     steps = [parse_step(s) for s in data["installation"]]
-    optional = [s for s in steps if s and "optional" in s[1]]
+    defs = package_options.definitions(data)
+    if defs:
+        values = package_options.decide(data, name, set(installed), cfg)
+        uses = {}
+        for s in steps:
+            if not s:
+                continue
+            for t in s[1]:
+                if (ot := package_options.option_tag(t)):
+                    uses.setdefault(ot[1], [0, 0])[0] += 1
+            for o in package_options.PLACEHOLDER_RE.findall(s[2]):
+                uses.setdefault(o, [0, 0])[1] += 1
+        ow = max(len(o) for o in defs)
+        sw = max(len(f"{'on' if v[0] else 'off'} ({v[1]})") for v in values.values())
+        for i, (o, d) in enumerate(sorted(defs.items())):
+            on, why = values[o]
+            n_steps, n_switch = uses.get(o, [0, 0])
+            what = ", ".join(x for x in (f"{n_steps} step{'s' if n_steps != 1 else ''}" if n_steps else "",
+                                          "build switch" if n_switch else "") if x)
+            state = f"{'on' if on else 'off'} ({why})"
+            print(f"  {'options' if i == 0 else '':<12} {o:<{ow}}  {state:<{sw}}  {d.get('description', '')}"
+                  + (f" [{what}]" if what else "") + (f"; needs {', '.join(d['needs'])}" if d.get("needs") else ""))
+        print(f"  {'':<12} switch with --opt NAME / --opt NAME=off, or options = {{ NAME = true }} in system.toml")
     tests = [s for s in steps if s and "test" in s[1]]
     conds = sorted({t for s in steps if s for t in s[1] if conditional_tag(t)})
-    if optional:
-        on = cfg.optional_steps(name)
-        print(f"  steps        {len(optional)} [optional]: {'on' if on else 'off'}"
-              + (f" ({cfg.where(name, 'optional')})" if on else " (on with --optional or optional = true)"))
     if tests:
         off = cfg.skip_tests(name)
-        print(f"  {'' if optional else 'steps':<12} {len(tests)} [test]: {'skipped' if off else 'run'}"
-              + (f" ({cfg.where(name, 'skip_tests')})" if off else ""))
+        print(f"  {'tests':<12} {len(tests)} [test] step{'s' if len(tests) != 1 else ''}: "
+              + (f"skipped ({cfg.where(name, 'skip_tests')})" if off else "run (--skip-tests leaves them out)"))
     if conds:
-        print(f"  {'' if optional or tests else 'steps':<12} depend on what is installed: {', '.join(conds)}")
-
+        print(f"  {'if:':<12} steps that depend on what is installed: {', '.join(conds)}")
 
 def main(argv: list[str]) -> int:
     installed_path = INSTALLED_PATH
@@ -269,19 +306,19 @@ def main(argv: list[str]) -> int:
         if cfg.path is None:
             print(f"No {CONFIG_PATH} (nothing is decided there; see 'system_config.py --help').")
             return 0
-        metas = {}
+        packages = {}
         for n, rel in index.items():
             try:
-                metas[n] = load_json(DB_ROOT / rel)["meta"]
-            except (JSONLoadError, KeyError):
+                packages[n] = load_json(DB_ROOT / rel)
+            except JSONLoadError:
                 pass
         print(f"{cfg.path}:")
-        for key in ("with", "without", "optional", "skip_tests"):
+        for key in ("with", "without", "options", "skip_tests"):
             if key in cfg.defaults:
                 print(f"  [defaults] {key} = {cfg.defaults[key]}")
         for n, table in sorted(cfg.packages.items()):
             print(f"  [packages.{n}] " + ", ".join(f"{k} = {v}" for k, v in table.items() if k != "reason"))
-        errors, warnings = check(cfg, metas)
+        errors, warnings = check(cfg, packages)
         for w in warnings:
             print(f"warning: {w}")
         for e in errors:

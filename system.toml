@@ -1,5 +1,6 @@
 # SolLinux build choices: which optional dependencies to pull in, which
-# recommended ones to leave out, and whether to run [optional] and [test] steps.
+# recommended ones to leave out, which package options to set, and whether to
+# run [test] steps.
 # The package files stay as the book has them; what this system wants differs
 # from the book here, with the reason, so it can be checked later.
 #
@@ -11,7 +12,7 @@
 [defaults]
 # with = []          # optional dependencies to pull in wherever a package lists them
 # without = []       # recommended dependencies never to pull in
-# optional = false   # run [optional] steps (mostly extra documentation) everywhere
+# options = { docs = false }  # package options everywhere (docs, tests, or any NAME)
 # skip_tests = false # leave out [test] steps everywhere
 
 [packages.ffmpeg]
@@ -29,6 +30,14 @@ reason = "kwallet-pam's pam_kwallet_init needs socat at runtime to unlock the wa
 [packages.xdg-desktop-portal-gtk]
 without = ["gnome-desktop"]
 reason = "not GNOME: gnome-desktop is only for the GNOME wallpaper portal (built with -D wallpaper=disabled)"
+
+[packages.openssh]
+options = { service = true }
+reason = "sshd at boot: builds and maintenance are done over ssh"
+
+[packages.appstream]
+options = { qt = true }
+reason = "Discover (plasma-all) uses libAppStreamQt; this also builds qt6 before appstream"
 
 [packages.libva]
 without = ["intel-vaapi-driver", "intel-media-driver"]

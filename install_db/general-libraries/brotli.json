@@ -32,12 +32,17 @@
         "user: ninja",
         "user[test]: ninja test",
         "root: ninja install",
-        "user[optional]: cd ..",
-        "user[optional]: sed -e '/libraries +=/s/=.*/= [required_system_library[3:]]/' -e '/package_configuration/d' -e '/pkgconfig/d' -i setup.py",
-        "user[optional]: USE_SYSTEM_BROTLI=1 pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
-        "root[optional]: pip3 install --no-index --find-links dist --no-user Brotli",
-        "user[test,optional,may-fail]: pytest"
+        "user[opt:python]: cd ..",
+        "user[opt:python]: sed -e '/libraries +=/s/=.*/= [required_system_library[3:]]/' -e '/package_configuration/d' -e '/pkgconfig/d' -i setup.py",
+        "user[opt:python]: USE_SYSTEM_BROTLI=1 pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root[opt:python]: pip3 install --no-index --find-links dist --no-user Brotli",
+        "user[opt:python,test,may-fail]: pytest"
     ],
+    "options": {
+        "python": {
+            "description": "the Python 3 bindings (the brotli module)"
+        }
+    },
     "installed_programs": [
         "brotli"
     ],

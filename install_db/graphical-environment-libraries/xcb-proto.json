@@ -30,7 +30,7 @@
         "user: PYTHON=python3 ./configure $XORG_CONFIG",
         "user[test,if:libxml2]: make check",
         "root: make install",
-        "root[optional]: rm -f $XORG_PREFIX/lib/pkgconfig/xcb-proto.pc"
+        "root: rm -f $XORG_PREFIX/lib/pkgconfig/xcb-proto.pc"
     ],
     "installed_directories": [
         "$XORG_PREFIX/share/xcb",

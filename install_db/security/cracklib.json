@@ -33,8 +33,8 @@
         "root: echo $(hostname) >>      /usr/share/dict/cracklib-extra-words",
         "root: install -v -m755 -d      /usr/lib/cracklib",
         "root: create-cracklib-dict     /usr/share/dict/cracklib-words /usr/share/dict/cracklib-extra-words",
-        "user[optional]: make test",
-        "user[optional]: python3 -c 'import cracklib; cracklib.test()'"
+        "user[opt:tests,test]: make test",
+        "user[opt:tests,test]: python3 -c 'import cracklib; cracklib.test()'"
     ],
     "installed_programs": [
         "cracklib-check",

@@ -54,6 +54,7 @@ from validate_db import (
     PACKAGE_NAME_RE,
     ROOT,
     download_filename,
+    parse_step,
     load_index,
     load_json,
 )
@@ -67,6 +68,8 @@ DRAFTS_DIR = ROOT / "drafts"
 VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
 # The text before a command block that suggests the block is optional
 OPTIONAL_HINT_RE = re.compile(r"\b(if you|if desired|optional(ly)?|you (can|may)|documentation)\b", re.I)
+DOC_HINT_RE = re.compile(r"\b(doc|docs|documentation|doxygen|gtk-?doc|gi-docgen|sphinx|api|manual|man[ -]?pages?|"
+                         r"html|pdf|postscript|texi\w*|dvi)\b|/share/doc/|\bdoc/", re.I)
 TEST_HINT_RE = re.compile(r"\b(to test|test suite|run the tests?|tests?,? (issue|run))\b", re.I)
 SIZE_RE = re.compile(r"([\d.]+)\s*([KMG])B", re.I)
 
@@ -328,6 +331,23 @@ def flatten_blocks(node: Node) -> list[tuple[str, Node]]:
     return out
 
 
+NEGATIVE_SWITCH_RE = re.compile(r"^--(disable|without)-|=(false|disabled|off|no|0)$", re.I)
+
+
+def switch_option_name(switch: str) -> tuple[str, bool] | None:
+    """An option name for a build switch, and whether the switch turns something
+    off: '-D gtk_doc=true' -> ('gtk-doc', False), '--disable-static' -> ('static',
+    True), '-D wallpaper=disabled' -> ('wallpaper', True),
+    '-D OPENCV_EXTRA_MODULES_PATH=...' -> ('opencv-extra-modules-path', False)."""
+    s = switch.strip()
+    m = (re.match(r"^-D\s*([A-Za-z0-9_.-]+)", s) or re.match(r"^--(?:enable|with|disable|without)-([A-Za-z0-9_-]+)", s)
+         or re.match(r"^--?([A-Za-z0-9][A-Za-z0-9_-]*)", s))
+    if not m:
+        return None
+    name = re.sub(r"[^a-z0-9-]+", "-", m.group(1).lower().replace("_", "-")).strip("-")
+    return (name, NEGATIVE_SWITCH_RE.search(s) is not None) if name else None
+
+
 def paragraph_remarks(text: str, link_texts: list[str]) -> list[str | None]:
     """The parenthesised remark right after each link in a dependency paragraph,
     e.g. "libavif-1.4.2 (runtime, deprecated)" -> "runtime, deprecated"; None where
@@ -432,6 +452,8 @@ DIR_STACK_RE = re.compile(r"^(pushd|popd)\b")
 SYSTEMD_UNITS_PKG = "blfs-systemd-units"
 SYSTEMD_UNITS_DIR = "/usr/src/blfs-systemd-units"
 UNIT_INSTALL_RE = re.compile(r"^make (install-[\w-]+)$")
+# the book's words for "install this unit if you want the daemon started at boot"
+BOOT_HINT_RE = re.compile(r"\b(at (system )?boot|bootup|startup|only need|if you (need|want))\b", re.I)
 
 # Python venvs for tests: each step runs in a new shell and only variables carry
 # over, so `deactivate` (a function from activate) would not exist in a later
@@ -549,6 +571,7 @@ class Converter:
         self.uses_units = False  # a step installs a unit from blfs-systemd-units
         self.venv: str | None = None  # venv activated by an earlier command, until deactivate
         self.dep_notes: dict[str, str] = {}  # dependency -> the book's remark on it
+        self.options: dict[str, dict] = {}   # options created from the book's text (besides docs/tests)
 
     def note(self, msg: str) -> None:
         self.review.append(msg)
@@ -656,7 +679,7 @@ class Converter:
         def new_item(urls: list[str], optional: bool) -> dict:
             item = {"urls": urls, "sums": {}}
             if optional:
-                item["optional"] = True
+                item["option"] = "?"  # settled in convert(), from the steps that use it
             items.append(item)
             return item
 
@@ -711,15 +734,19 @@ class Converter:
         # ...), so those are what is read, wherever they are: libgudev's page has
         # no "Dependencies" heading. Headings inside note boxes are not section
         # headings (graphviz has a note right after its "Dependencies" heading).
+        list_kind = None  # an empty <p class="recommended"> followed by a list (mesa): the items' kind
         for n in package.iter():
             if self._in_admon(n, package):
                 continue
             if n.tag == self.h_sec:
-                heading = ""
+                heading, list_kind = "", None
             elif n.tag == self.h_sub:
-                heading = n.text()
+                heading, list_kind = n.text(), None
+            elif n.tag == "p" and list_kind and not n.classes and n.parent is not None and n.parent.tag == "li":
+                self._deps_paragraph(n, list_kind, heading, deps, runtime)
             elif n.tag == "p":
                 kind = next((c for c in n.classes if c in deps), None)
+                list_kind = kind if kind and not n.find("a") and not n.text() else None
                 if kind is None and n.classes:
                     # a misspelt class (tesseract has <p class="requrired">): go by the
                     # heading above it if that names a kind
@@ -870,7 +897,7 @@ class Converter:
             if "test" in cls or TEST_HINT_RE.search(last_text):
                 tags.append("test")
             if OPTIONAL_HINT_RE.search(last_text):
-                tags.append("optional")
+                tags.insert(0, f"opt:{self._option_for(last_text, node.raw_text(), tags)}")
             text = node.raw_text()
             first = len(steps)
             for part, content in extract_config_files(text):
@@ -919,7 +946,14 @@ class Converter:
                                   "dependency); it also enables the unit"
                                   + ("; the book shows it as a user command, but it has to run as root"
                                      if role != "root" else ""))
-                        steps.append(self._step("root", tags, f"make -C {SYSTEMD_UNITS_DIR} {m.group(1)}"))
+                        unit_tags = [x for x in tags if not x.startswith("opt:")]
+                        if BOOT_HINT_RE.search(last_text):
+                            # starting a daemon at boot is a choice: the shared option "service"
+                            unit_tags.insert(0, "opt:service")
+                            self.options.setdefault("service", {
+                                "description": "install and enable the systemd unit: "
+                                               + " ".join(last_text.split())[:250]})
+                        steps.append(self._step("root", unit_tags, f"make -C {SYSTEMD_UNITS_DIR} {m.group(1)}"))
                         continue
                     m = VENV_ACTIVATE_RE.match(c.strip())
                     if m:
@@ -941,10 +975,79 @@ class Converter:
                 self.note(f"from the {where} section, not the installation: {step_range(first, len(steps) - 1)}; "
                           "keep, tag or delete")
 
+    def _option_for(self, text: str, cmd: str, tags: list[str]) -> str:
+        """The option for steps the book offers as a choice: docs, tests (then also
+        [test]), or a new option described by the book's sentence, to be named."""
+        if "test" in tags:
+            return "tests"
+        if DOC_HINT_RE.search(text) or DOC_HINT_RE.search(cmd):
+            return "docs"
+        desc = " ".join(text.split())[:300]
+        for name, d in self.options.items():
+            if d["description"] == desc:
+                return name
+        name = "extra" if "extra" not in self.options else f"extra{len(self.options) + 1}"
+        self.options[name] = {"description": desc}
+        self.note(f"steps after '{desc[:120]}' got option '{name}': give it a better name (in the "
+                  "steps' [opt:...] tags and in \"options\") and a shorter description")
+        return name
+
     @staticmethod
     def _step(role: str, tags: list[str], cmd: str) -> str:
         cmd = parallel_make(cmd)
         return f"{role}[{','.join(tags)}]: {cmd}" if tags else f"{role}: {cmd}"
+
+    def _settle_download_options(self, draft: dict) -> None:
+        """An optional download belongs to the option of the steps that use it."""
+        version = draft["meta"]["version"]
+        for item in draft["download"]:
+            if item.get("option") != "?":
+                continue
+            fname = download_filename(item["urls"][0])
+            users = {t for s in draft["installation"] if fname in s or fname.replace(version, "{version}") in s
+                     for t in (parse_step(s) or ("", [], ""))[1] if t.startswith("opt:")}
+            if len(users) == 1:
+                item["option"] = next(iter(users))[4:]
+            else:
+                item["option"] = "docs" if DOC_HINT_RE.search(fname) else "extra"
+                if item["option"] == "extra" and "extra" not in self.options:
+                    self.options["extra"] = {"description": f"the optional download {fname}"}
+                self.note(f"download {fname} is optional in the book; it was given option "
+                          f"'{item['option']}' (no step names one): check")
+
+    def _switch_options(self, draft: dict, deps: dict) -> None:
+        """Command Explanations write the switches a package can be built with but the
+        book's commands don't use as <code class="option">: each becomes a draft
+        option with the explanation as its description (and, if the explanation links
+        one of the package's dependencies, that as what it needs). Where its
+        {opt:NAME} goes in the commands is left to the review."""
+        listed = {d for k in ("required", "recommended", "optional") for d in deps.get(k, [])}
+        for section in self.scope.find_all("div", "commands"):
+            for p in section.find_all("p"):
+                code = p.find("code", "option")
+                if code is None:
+                    continue
+                switch = code.text()
+                if any(switch in s for s in draft["installation"]):
+                    continue
+                named = switch_option_name(switch)
+                if not named or named[0] in self.options:
+                    continue
+                name, negative = named
+                desc = p.text().partition(":")[2].strip() or p.text()
+                # a switch that turns something off is the option's "off" text: the book's
+                # own build (without the switch) is the option on
+                opt = {"description": desc[:300], "off" if negative else "on": switch}
+                needs = [Path(a.attrs.get("href", "")).stem for a in p.find_all("a")
+                         if Path(a.attrs.get("href", "")).stem in listed]
+                if needs:
+                    opt["needs"] = sorted(set(needs))
+                elif negative:
+                    opt["default"] = True
+                self.options[name] = opt
+                self.note(f"option '{name}' drafted from the Command Explanations ('{switch}'): put "
+                          f"{{opt:{name}}} in the command it belongs to, check its description and needs, "
+                          "or delete it")
 
     # -- contents
 
@@ -1066,6 +1169,14 @@ class Converter:
             deps["required"].append(SYSTEMD_UNITS_PKG)
         if dl_size is None or inst_size is None:
             self.note("download or installed size not found; set dl_size / inst_size")
+        self._settle_download_options(draft)
+        # an option created for a text whose steps ended up elsewhere (the unit step above)
+        used = {t[4:] for s in draft["installation"] for t in (parse_step(s) or ("", [], ""))[1]
+                if t.startswith("opt:")} | {i.get("option") for i in draft["download"]}
+        self.options = {k: v for k, v in self.options.items() if k in used}
+        self._switch_options(draft, deps)
+        if self.options:
+            draft["options"] = self.options
         draft.update(self.contents())
 
         # {version} instead of the spelled-out version

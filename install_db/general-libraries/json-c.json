@@ -31,11 +31,11 @@
         "user: cd    build",
         "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D BUILD_STATIC_LIBS=OFF ..",
         "user: make -j{build_jobs}",
-        "user[optional,if:doxygen,if:graphviz]: doxygen doc/Doxyfile",
+        "user[opt:docs,if:doxygen,if:graphviz]: doxygen doc/Doxyfile",
         "user[test,may-fail]: make USE_VALGRIND=0 test",
         "root: make install",
-        "root[optional,if:doxygen,if:graphviz]: install -d -vm755 /usr/share/doc/json-c-{version}",
-        "root[optional,if:doxygen,if:graphviz]: install -v -m644 doc/html/* /usr/share/doc/json-c-{version}"
+        "root[opt:docs,if:doxygen,if:graphviz]: install -d -vm755 /usr/share/doc/json-c-{version}",
+        "root[opt:docs,if:doxygen,if:graphviz]: install -v -m644 doc/html/* /usr/share/doc/json-c-{version}"
     ],
     "installed_libraries": [
         "libjson-c.so"

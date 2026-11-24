@@ -38,9 +38,9 @@
         "user: cd    build",
         "user: meson setup .. --prefix=/usr --buildtype=release -D docs=false",
         "user: ninja",
-        "user[optional,if:gi-docgen]: sed -E \"/output|install_dir/s/('libgusb)'/\\1-{version}'/\" -i ../docs/meson.build",
-        "user[optional,if:gi-docgen]: meson configure -D docs=true",
-        "user[optional,if:gi-docgen]: ninja",
+        "user[opt:docs,if:gi-docgen]: sed -E \"/output|install_dir/s/('libgusb)'/\\1-{version}'/\" -i ../docs/meson.build",
+        "user[opt:docs,if:gi-docgen]: meson configure -D docs=true",
+        "user[opt:docs,if:gi-docgen]: ninja",
         "user[test]: sed -e 's/pkg_resources/packaging.version/' -e 's/parse_version/parse/g' -i ../contrib/generate-version-script.py",
         "user[test]: ninja test",
         "root: ninja install"

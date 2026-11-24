@@ -28,9 +28,9 @@
     "installation": [
         "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
         "root: pip3 install --no-index --find-links dist --no-user pyparsing",
-        "user[optional,if:pytest,may-fail]: python3 -m venv --system-site-packages testenv",
-        "user[optional,if:pytest,may-fail]: testenv/bin/pip3 install railroad-diagrams matplotlib",
-        "user[optional,if:pytest,may-fail]: testenv/bin/python3 /usr/bin/pytest"
+        "user[opt:tests,test,if:pytest,may-fail]: python3 -m venv --system-site-packages testenv",
+        "user[opt:tests,test,if:pytest,may-fail]: testenv/bin/pip3 install railroad-diagrams matplotlib",
+        "user[opt:tests,test,if:pytest,may-fail]: testenv/bin/python3 /usr/bin/pytest"
     ],
     "installed_directories": [
         "/usr/lib/python3.14/site-packages/pyparsing",

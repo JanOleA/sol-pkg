@@ -2,12 +2,17 @@
 """Run the installation steps of one package from install_db/.
 
 Usage:
-    runner.py PACKAGE [--optional] [--skip-tests] [--resume] [--step] [--keep] [--dry-run]
+    runner.py PACKAGE [--opt NAME[=off],...] [--optional] [--skip-tests] [--resume] [--step] [--keep] [--dry-run]
                       [--user NAME] [--download-only | --no-download] [--insecure-tls]
                       [--with-deps [--yes] [--no-recommended] [--with PKG,...] [--without PKG,...]
                                    [--rebuilds]] [--no-config]
 
-    --optional   also run steps tagged [optional]
+    --opt NAME[=off],...
+                 switch the package's options on (or off): steps tagged
+                 [opt:NAME] run, {opt:NAME} switches get their "on" text, and
+                 what an option needs is pulled in by --with-deps (see
+                 options.py; `sol-pkg choices PACKAGE` lists them)
+    --optional   switch every option of the package on
     --skip-tests skip steps tagged [test]
     --resume     continue from the step that failed last time (uses the step
                  selection of the original run)
@@ -19,8 +24,8 @@ Usage:
                  --no-recommended or left out with --without) and the optional
                  ones named with --with; plus system.toml's choices.
                  Shows the plan and asks first (--yes: don't ask). All sources
-                 are fetched before anything is built. --optional applies only
-                 to PACKAGE; the other options to every package. If a package
+                 are fetched before anything is built. --opt and --optional apply
+                 only to PACKAGE; the other options to every package. If a package
                  fails, fix it and rerun with --with-deps --resume.
                  Packages that an installed package lists in meta.rebuilds
                  are rebuilt right after it if they are part of this plan or
@@ -93,6 +98,8 @@ from typing import NamedTuple
 import deps
 import installed_db
 import system_config
+import options as package_options
+from deps import parse_opt_arg
 from validate_db import (
     CONFIG_FILE_RE,
     DB_ROOT,
@@ -309,17 +316,22 @@ def download(item: dict, insecure_tls: bool) -> Path:
     raise RunnerError(f"could not download {path.name} from any mirror{hint}")
 
 
-def needed_downloads(data: dict, need_optional: bool) -> list[dict]:
-    return [item for item in data["download"] if need_optional or not item.get("optional", False)]
+def option_on(values: dict, name: str) -> bool:
+    return values.get(name, (False, ""))[0]
 
 
-def check_sources(data: dict, need_optional: bool, fetch: bool, insecure_tls: bool) -> Path | None:
+def needed_downloads(data: dict, values: dict) -> list[dict]:
+    """The downloads this build needs: all but those for options that are off."""
+    return [item for item in data["download"] if not item.get("option") or option_on(values, item["option"])]
+
+
+def check_sources(data: dict, values: dict, fetch: bool, insecure_tls: bool) -> Path | None:
     """Make sure the needed downloads are in SOURCES_DIR with the right checksums,
     downloading missing ones if fetch is set. Returns the source tarball, or None
     for a package without downloads (e.g. one that only installs config files)."""
     for item in data["download"]:
         path = source_path(item)
-        needed = item in needed_downloads(data, need_optional)
+        needed = item in needed_downloads(data, values)
         if path.exists():
             print(f"Checking {path.name} ...")
             try:
@@ -327,7 +339,7 @@ def check_sources(data: dict, need_optional: bool, fetch: bool, insecure_tls: bo
             except ChecksumError as e:
                 raise RunnerError(f"{e}\n  {path} is not the expected file; delete it to download it again")
         elif not needed:
-            print(f"note: {path.name} not present (only needed for --optional)")
+            print(f"note: {path.name} not present (only needed with option {item['option']})")
         elif fetch:
             download(item, insecure_tls)
         else:
@@ -393,13 +405,14 @@ def parse_steps(data: dict) -> list[Step]:
     return [Step(i, *parse_step(cmd)) for i, cmd in enumerate(data["installation"])]
 
 
-def skip_reason(step: Step, optional: bool, skip_tests: bool, installed: set[str]) -> str | None:
-    """Why this step is skipped, or None if it runs."""
-    if "optional" in step.tags and not optional:
-        return "optional"
+def skip_reason(step: Step, values: dict, skip_tests: bool, installed: set[str]) -> str | None:
+    """Why this step is skipped, or None if it runs. values: the package's options."""
     if "test" in step.tags and skip_tests:
         return "test"
     for tag in step.tags:
+        ot = package_options.option_tag(tag)
+        if ot and option_on(values, ot[1]) != ot[0]:
+            return "option " + ot[1] + (" off" if ot[0] else " on")
         cond = conditional_tag(tag)
         if cond and cond[0] and cond[1] not in installed:
             return f"{cond[1]} not installed"
@@ -408,8 +421,8 @@ def skip_reason(step: Step, optional: bool, skip_tests: bool, installed: set[str
     return None
 
 
-def select_steps(steps: list[Step], optional: bool, skip_tests: bool, installed: set[str]) -> list[Step]:
-    return [s for s in steps if skip_reason(s, optional, skip_tests, installed) is None]
+def select_steps(steps: list[Step], values: dict, skip_tests: bool, installed: set[str]) -> list[Step]:
+    return [s for s in steps if skip_reason(s, values, skip_tests, installed) is None]
 
 
 def install_config_file(body: str, files_dir: Path, role: str, user: pwd.struct_passwd) -> None:
@@ -527,7 +540,7 @@ def write_baseline(state_dir: Path, user: pwd.struct_passwd) -> None:
 # ---------------------------------------------------------------- main
 
 def parse_args(argv: list[str]) -> dict:
-    opts = {"optional": False, "skip_tests": False, "resume": False, "step": False, "keep": False,
+    opts = {"optional": False, "opt": {}, "skip_tests": False, "resume": False, "step": False, "keep": False,
             "dry_run": False,
             "download_only": False, "no_download": False, "insecure_tls": False,
             "user": DEFAULT_BUILD_USER, "package": None,
@@ -541,6 +554,11 @@ def parse_args(argv: list[str]) -> dict:
             sys.exit(0)
         elif a == "--optional":
             opts["optional"] = True
+        elif a == "--opt":
+            try:
+                opts["opt"].update(parse_opt_arg(next(it, None) or ""))
+            except ValueError as e:
+                sys.exit(str(e))
         elif a == "--skip-tests":
             opts["skip_tests"] = True
         elif a == "--resume":
@@ -587,9 +605,8 @@ def parse_args(argv: list[str]) -> dict:
         sys.exit(__doc__)
     if opts["download_only"] and opts["no_download"]:
         sys.exit("--download-only and --no-download contradict each other")
-    if not opts["with_deps"] and (opts["yes"] or opts["no_recommended"] or opts["with"] or opts["without"]
-                                  or opts["rebuilds"]):
-        sys.exit("--yes, --no-recommended, --with, --without and --rebuilds only work with --with-deps")
+    if not opts["with_deps"] and (opts["yes"] or opts["no_recommended"] or opts["with"] or opts["rebuilds"]):
+        sys.exit("--yes, --no-recommended, --with and --rebuilds only work with --with-deps")
     return opts
 
 
@@ -600,19 +617,26 @@ def load_config(opts: dict) -> system_config.SystemConfig:
         raise RunnerError(str(e)) from None
 
 
-def apply_config(opts: dict, cfg: system_config.SystemConfig, name: str) -> list[str]:
-    """Switch on --optional / --skip-tests for name where system.toml asks for it
-    (the command line can only add to that), and keep what the file decides for
-    the install record. Returns what changed, to show."""
-    changed = []
-    if not opts["optional"] and cfg.optional_steps(name):
-        opts["optional"] = True
-        changed.append(f"[optional] steps on ({cfg.where(name, 'optional')} in system.toml)")
+def apply_config(opts: dict, cfg: system_config.SystemConfig, name: str, data: dict,
+                 installed: set[str]) -> tuple[dict, list[str]]:
+    """The package's options (name -> (on, why)) from the command line, system.toml,
+    their defaults and what is installed; --skip-tests where system.toml asks for
+    it (the command line can only add to that); and what the file decides, for
+    the install record. Returns (option values, lines to show)."""
+    shown = []
     if not opts["skip_tests"] and cfg.skip_tests(name):
         opts["skip_tests"] = True
-        changed.append(f"[test] steps skipped ({cfg.where(name, 'skip_tests')} in system.toml)")
+        shown.append(f"[test] steps skipped ({cfg.where(name, 'skip_tests')} in system.toml)")
     opts["config"] = cfg.record(name)
-    return changed
+    values = package_options.decide(data, name, installed, cfg, opts["opt"], opts["optional"],
+                                    frozenset(opts["without"]))
+    unknown = sorted(set(opts["opt"]) - set(values))
+    if unknown:
+        raise RunnerError(f"{name} has no option {', '.join(unknown)} (its options: "
+                          f"{', '.join(sorted(values)) or 'none'}; see 'sol-pkg choices {name}')")
+    for o, (on, why) in sorted(values.items()):
+        shown.append(f"option {o}: {'on' if on else 'off'} ({why})")
+    return values, shown
 
 
 def load_package(name: str) -> tuple[dict, Path]:
@@ -633,7 +657,8 @@ def finish_install(name: str, data: dict, start_ns: int | None, opts: dict, may_
     """Write the package's file list and record it in the installed-packages database."""
     installed = {
         "date": datetime.now().isoformat(timespec="seconds"),
-        "optional": opts["optional"], "skip_tests": opts["skip_tests"], "may_failed": may_failed,
+        "options": {o: v[0] for o, v in sorted(opts.get("values", {}).items())},
+        "skip_tests": opts["skip_tests"], "may_failed": may_failed,
         "skipped": skipped,
         "reason": opts["reason"],
         **({"config": opts["config"]} if opts.get("config") else {}),
@@ -670,14 +695,14 @@ def finish_install(name: str, data: dict, start_ns: int | None, opts: dict, may_
               f"'{how_to_run('sol-pkg list --needs-rebuild', 'installed_db.py list --needs-rebuild')}' lists them")
 
 
-def fetch_sources(full: str, data: dict, optional: bool, insecure_tls: bool) -> None:
+def fetch_sources(full: str, data: dict, values: dict, insecure_tls: bool) -> None:
     """--download-only: fetch what is missing, then check every needed file."""
     if not SOURCES_DIR.is_dir():
         raise RunnerError(f"{SOURCES_DIR} does not exist; create it first")
-    for item in needed_downloads(data, optional):
+    for item in needed_downloads(data, values):
         if not source_path(item).exists():
             download(item, insecure_tls)
-    check_sources(data, optional, fetch=False, insecure_tls=False)
+    check_sources(data, values, fetch=False, insecure_tls=False)
     print(f"All sources for {full} are in {SOURCES_DIR}")
 
 
@@ -694,12 +719,15 @@ def check_can_install(opts: dict, name: str) -> None:
                           f"  echo '{{\"installed_groups\": [], \"installed_packages\": {{}}}}' > {installed_db.INSTALLED_PATH}")
 
 
-def filled_steps(data: dict) -> tuple[dict[str, int | str], list[Step]]:
-    """The placeholder values for this machine, and the steps with them filled in."""
+def filled_steps(data: dict, options: dict | None = None) -> tuple[dict[str, int | str], list[Step]]:
+    """The placeholder values for this machine, and the steps with them filled in:
+    {opt:NAME} switches first (their text may hold {version}), then the rest."""
     nproc, mem_gb = system_nproc(), system_mem_gb()
     values = {"nproc": nproc, "mem_gb": mem_gb, "version": data["meta"]["version"],
               "build_jobs": build_jobs(data.get("max_build_jobs"), nproc, mem_gb)}
-    return values, [s._replace(body=fill_placeholders(s.body, values)) for s in parse_steps(data)]
+    defs = package_options.definitions(data)
+    return values, [s._replace(body=fill_placeholders(package_options.fill(s.body, options or {}, defs), values))
+                    for s in parse_steps(data)]
 
 
 def print_summary(runs: list[dict], not_started: list[str], seconds: float, skip_tests: bool) -> None:
@@ -765,7 +793,8 @@ def install_with_deps(opts: dict) -> int:
     cfg = load_config(opts)
     plan = deps.resolve([name], installed, recommended=not opts["no_recommended"],
                         with_optional=frozenset(opts["with"]), rebuild_installed=opts["rebuilds"],
-                        without=frozenset(opts["without"]), config=cfg)
+                        without=frozenset(opts["without"]), config=cfg, options=opts["opt"],
+                        all_options=opts["optional"])
     deps.print_plan([name], plan, skip_tests=opts["skip_tests"])
     if not plan.ok:
         print("\nNothing was installed.")
@@ -775,8 +804,14 @@ def install_with_deps(opts: dict) -> int:
 
     packages = {n: load_package(n)[0] for n in plan.order}
     full = {n: f"{n}-{d['meta']['version']}" for n, d in packages.items()}
-    # --optional is for the requested package; system.toml can ask for any of them
-    wants_optional = {n: (opts["optional"] and n == name) or cfg.optional_steps(n) for n in plan.order}
+    # the options each package will be built with, as far as can be told before the
+    # earlier ones are built (what is installed now plus what the plan installs), for
+    # the downloads they need; each run decides them again itself
+    will_have = set(installed) | set(plan.order)
+    wants_optional = {n: package_options.decide(packages[n], n, will_have, cfg,
+                                                opts["opt"] if n == name else None,
+                                                opts["optional"] and n == name, frozenset(opts["without"]))
+                      for n in plan.order}
 
     if opts["download_only"]:
         for n in plan.order:
@@ -831,8 +866,13 @@ def install_with_deps(opts: dict) -> int:
         print(f"\n{'=' * 70}\n[{label}] {n}  ({why})\n{'=' * 70}", flush=True)
         args = [sys.executable, str(Path(__file__).resolve()), n, *common, "--reason",
                 installed.get(n, {}).get("installed", {}).get("reason", why) if is_rebuild else why]
-        if opts["optional"] and n == name:
-            args.append("--optional")  # system.toml's choices are applied by the run itself
+        if n == name:  # system.toml's choices are applied by each run itself
+            if opts["optional"]:
+                args.append("--optional")
+            if opts["opt"]:
+                args += ["--opt", ",".join(f"{o}={'on' if v else 'off'}" for o, v in opts["opt"].items())]
+        if opts["without"]:
+            args += ["--without", ",".join(sorted(opts["without"]))]
         if opts["resume"] and n in resumable and not is_rebuild:
             args.append("--resume")
             resumable.remove(n)
@@ -880,22 +920,23 @@ def main() -> int:
     data, files_dir = load_package(name)
     version = data["meta"]["version"]
     full = f"{name}-{version}"
-    for change in apply_config(opts, load_config(opts), name):
-        print(f"{name}: {change}")
-
-    values, steps = filled_steps(data)
-
     installed = load_installed_names([])
+    option_values, shown = apply_config(opts, load_config(opts), name, data, installed)
+    opts["values"] = option_values
+    for line in shown:
+        print(f"{name}: {line}")
+
+    values, steps = filled_steps(data, option_values)
 
     if opts["dry_run"]:
-        selected = select_steps(steps, opts["optional"], opts["skip_tests"], installed)
+        selected = select_steps(steps, option_values, opts["skip_tests"], installed)
         print(f"{full}: {len(selected)} of {len(steps)} steps selected, build_jobs={values['build_jobs']}")
         for step in steps:
-            reason = skip_reason(step, opts["optional"], opts["skip_tests"], installed)
+            reason = skip_reason(step, option_values, opts["skip_tests"], installed)
             mark = f"skip ({reason})" if reason else "run"
             tags = f"[{','.join(step.tags)}]" if step.tags else ""
             print(f"  [{step.idx:2d}] {mark:22s} {step.role}{tags}: {step.body}")
-        needed = needed_downloads(data, opts["optional"])
+        needed = needed_downloads(data, option_values)
         print("Sources:" if data["download"] else "Sources: none (the steps run in an empty directory)")
         for item in data["download"]:
             path = source_path(item)
@@ -904,7 +945,7 @@ def main() -> int:
         return 0
 
     if opts["download_only"]:
-        fetch_sources(full, data, opts["optional"], opts["insecure_tls"])
+        fetch_sources(full, data, option_values, opts["insecure_tls"])
         return 0
 
     check_can_install(opts, name)
@@ -927,9 +968,13 @@ def main() -> int:
             raise RunnerError(
                 f"{name} now has {len(steps)} steps but had {progress['total_steps']} when this build started;"
                 "Resume works with edited steps, but not with a changed number of total steps. Try again without --resume.")
-        if (opts["optional"], opts["skip_tests"]) != (progress["optional"], progress["skip_tests"]):
-            print("note: resuming with the --optional/--skip-tests choice of the original run")
-        opts["optional"], opts["skip_tests"] = progress["optional"], progress["skip_tests"]
+        saved = {o: (on, "as when this build started") for o, on in progress.get("options", {}).items()}
+        if ({o: v[0] for o, v in option_values.items()}, opts["skip_tests"]) != (
+                progress.get("options", {}), progress["skip_tests"]):
+            print("note: resuming with the options and --skip-tests choice of the original run")
+        opts["skip_tests"] = progress["skip_tests"]
+        option_values = opts["values"] = saved
+        values, steps = filled_steps(data, option_values)
         src_dir = Path(progress["src_dir"])
         selected = progress["selected"]
         pos = progress["pos"]
@@ -942,11 +987,11 @@ def main() -> int:
         else:
             print(f"Resuming {full} after its last step")
     else:
-        selected = [s.idx for s in select_steps(steps, opts["optional"], opts["skip_tests"], installed)]
+        selected = [s.idx for s in select_steps(steps, option_values, opts["skip_tests"], installed)]
         pos = 0
         may_failed = []
         skipped = []
-        tarball = check_sources(data, opts["optional"], fetch=not opts["no_download"],
+        tarball = check_sources(data, option_values, fetch=not opts["no_download"],
                                 insecure_tls=opts["insecure_tls"])
         # no downloads: the steps run in an empty directory, removed like a source tree
         src_dir, unpack_into = source_layout(tarball, full) if tarball else (SOURCES_DIR / full, None)
@@ -978,7 +1023,8 @@ def main() -> int:
     def save_progress(pos: int) -> None:
         progress_path.write_text(json.dumps({
             "src_dir": str(src_dir), "total_steps": len(steps), "selected": selected, "pos": pos,
-            "optional": opts["optional"], "skip_tests": opts["skip_tests"], "may_failed": may_failed,
+            "options": {o: v[0] for o, v in option_values.items()},
+            "skip_tests": opts["skip_tests"], "may_failed": may_failed,
             "skipped": skipped, "start_ns": start_ns, "build_seconds": build_seconds,
         }))
 

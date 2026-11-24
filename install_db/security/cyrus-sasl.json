@@ -19,7 +19,9 @@
     "meta": {
         "version": "2.1.28",
         "dependencies": {
-            "required": [],
+            "required": [
+                "blfs-systemd-units"
+            ],
             "recommended": [
                 "lmdb"
             ],
@@ -54,8 +56,14 @@
         "root: install -v -dm755                          /usr/share/doc/cyrus-sasl-{version}/html",
         "root: install -v -m644  saslauthd/LDAP_SASLAUTHD /usr/share/doc/cyrus-sasl-{version}",
         "root: install -v -m644  doc/legacy/*.html        /usr/share/doc/cyrus-sasl-{version}/html",
-        "root: install -v -dm700 /var/lib/sasl"
+        "root: install -v -dm700 /var/lib/sasl",
+        "root[opt:service]: make -C /usr/src/blfs-systemd-units install-saslauthd"
     ],
+    "options": {
+        "service": {
+            "description": "install and enable saslauthd.service from blfs-systemd-units: If you need to run the saslauthd daemon at system startup (modify /etc/default/saslauthd first)"
+        }
+    },
     "installed_programs": [
         "pluginviewer",
         "saslauthd",

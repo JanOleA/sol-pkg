@@ -29,14 +29,24 @@
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release -D wallpaper=disabled ..",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:wallpaper} ..",
         "user: ninja",
         "root: ninja install"
     ],
+    "options": {
+        "wallpaper": {
+            "description": "the wallpaper portal, which is only for GNOME",
+            "needs": [
+                "gnome-desktop"
+            ],
+            "on": "-D wallpaper=enabled",
+            "off": "-D wallpaper=disabled"
+        }
+    },
     "installed_directories": [
         "/usr/share/xdg-desktop-portal"
     ],
     "notes": [
-        "Built with -D wallpaper=disabled, without gnome-desktop: the wallpaper portal is only for GNOME. Under swayfx, swayfx's sway-portals.conf uses this backend for everything except screenshots and screen casting (xdg-desktop-portal-wlr)."
+        "The wallpaper portal is only for GNOME: it is built when gnome-desktop is (option wallpaper). Under swayfx, swayfx's sway-portals.conf uses this backend for everything except screenshots and screen casting (xdg-desktop-portal-wlr)."
     ]
 }

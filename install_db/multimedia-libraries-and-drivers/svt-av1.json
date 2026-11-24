@@ -30,10 +30,10 @@
         "user: cd    build",
         "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_SKIP_INSTALL_RPATH=ON -D BUILD_SHARED_LIBS=ON -W no-author -G Ninja ..",
         "user: ninja",
-        "user[test,optional]: cmake .. -D BUILD_TESTING=ON",
-        "user[test,optional]: ninja",
-        "user[test,optional]: ninja TestVectors",
-        "user[test,optional]: SVT_AV1_TEST_VECTOR_PATH=$PWD/../test/vectors ctest -V -O testlog.txt --timeout 10800",
+        "user[opt:tests,test]: cmake .. -D BUILD_TESTING=ON",
+        "user[opt:tests,test]: ninja",
+        "user[opt:tests,test]: ninja TestVectors",
+        "user[opt:tests,test]: SVT_AV1_TEST_VECTOR_PATH=$PWD/../test/vectors ctest -V -O testlog.txt --timeout 10800",
         "root: ninja install"
     ],
     "installed_programs": [

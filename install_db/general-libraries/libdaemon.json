@@ -24,11 +24,11 @@
     "installation": [
         "user: ./configure --prefix=/usr --disable-static",
         "user: make -j{build_jobs}",
-        "user[optional,if:doxygen]: make -C doc doxygen",
+        "user[opt:docs,if:doxygen]: make -C doc doxygen",
         "root: make docdir=/usr/share/doc/libdaemon-{version} install",
-        "root[optional,if:doxygen]: install -v -m755 -d /usr/share/doc/libdaemon-{version}/reference/html",
-        "root[optional,if:doxygen]: install -v -m644 doc/reference/html/* /usr/share/doc/libdaemon-{version}/reference/html",
-        "root[optional,if:doxygen]: install -v -m644 doc/reference/man/man3/* /usr/share/man/man3"
+        "root[opt:docs,if:doxygen]: install -v -m755 -d /usr/share/doc/libdaemon-{version}/reference/html",
+        "root[opt:docs,if:doxygen]: install -v -m644 doc/reference/html/* /usr/share/doc/libdaemon-{version}/reference/html",
+        "root[opt:docs,if:doxygen]: install -v -m644 doc/reference/man/man3/* /usr/share/man/man3"
     ],
     "installed_libraries": [
         "libdaemon.so"

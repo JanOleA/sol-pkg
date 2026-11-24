@@ -57,8 +57,8 @@
         "user: cd    build",
         "user: meson setup --prefix=/usr --buildtype=release -D tests=disabled ..",
         "user: ninja",
-        "user[optional]: meson configure -D tests=enabled",
-        "user[optional]: ninja test",
+        "user[opt:tests,test]: meson configure -D tests=enabled",
+        "user[opt:tests,test]: ninja test",
         "root: ninja install"
     ]
 }

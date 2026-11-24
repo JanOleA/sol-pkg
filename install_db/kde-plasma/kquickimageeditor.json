@@ -23,14 +23,21 @@
         }
     },
     "installation": [
-        "user: OPTS=\"\"",
-        "user[if-not:opencv]: OPTS=\"-D WITH_OPENCV=OFF\"",
         "user: mkdir build",
         "user: cd    build",
-        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author $OPTS ..",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author {opt:opencv} ..",
         "user: make -j{build_jobs}",
         "root: make install"
     ],
+    "options": {
+        "opencv": {
+            "description": "a faster stack blur with OpenCV (the book lists it as optional)",
+            "needs": [
+                "opencv"
+            ],
+            "off": "-D WITH_OPENCV=OFF"
+        }
+    },
     "installed_libraries": [
         "libKQuickImageEditor.so"
     ],

@@ -19,7 +19,9 @@
     "meta": {
         "version": "2.7.0",
         "dependencies": {
-            "required": [],
+            "required": [
+                "blfs-systemd-units"
+            ],
             "recommended": [
                 "cyrus-sasl"
             ],
@@ -42,7 +44,7 @@
         "user: ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --libexecdir=/usr/lib --disable-static --disable-debug --with-tls=openssl --with-cyrus-sasl --without-systemd --enable-dynamic --enable-crypt --enable-spasswd --enable-slapd --enable-modules --enable-rlookups --enable-backends=mod --disable-sql --disable-wt --enable-overlays=mod",
         "user: make depend",
         "user: make -j{build_jobs}",
-        "user[test,optional,may-fail]: make test",
+        "user[opt:tests,test,may-fail]: make test",
         "root: make install",
         "root: sed -e \"s/\\.la/.so/\" -i /etc/openldap/slapd.{conf,ldif}{,.default}",
         "root: install -v -dm700 -o ldap -g ldap /var/lib/openldap",
@@ -50,8 +52,14 @@
         "root: chmod   -v    640     /etc/openldap/slapd.{conf,ldif}",
         "root: chown   -v  root:ldap /etc/openldap/slapd.{conf,ldif}",
         "root: install -v -dm755 /usr/share/doc/openldap-{version}",
-        "root: cp      -vfr      doc/{drafts,rfc,guide} /usr/share/doc/openldap-{version}"
+        "root: cp      -vfr      doc/{drafts,rfc,guide} /usr/share/doc/openldap-{version}",
+        "root[opt:service]: make -C /usr/src/blfs-systemd-units install-slapd"
     ],
+    "options": {
+        "service": {
+            "description": "install and enable slapd.service from blfs-systemd-units: To start the LDAP server at boot (modify /etc/default/slapd first)"
+        }
+    },
     "installed_programs": [
         "ldapadd",
         "ldapcompare",

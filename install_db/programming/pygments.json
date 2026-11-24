@@ -13,7 +13,9 @@
     "meta": {
         "version": "2.20.0",
         "dependencies": {
-            "required": [],
+            "required": [
+                "hatchling"
+            ],
             "recommended": [],
             "optional": []
         }

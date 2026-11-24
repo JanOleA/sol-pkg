@@ -3,7 +3,8 @@
 
 Usage:
     deps.py PKG... [--no-recommended] [--with PKG[,PKG...]]... [--without PKG[,PKG...]]...
-            [--rebuilds] [--installed FILE] [--skip-tests] [--no-config]
+            [--opt NAME[=off],...] [--optional] [--rebuilds] [--installed FILE] [--skip-tests]
+            [--no-config]
 
     --no-recommended   leave out recommended dependencies (pulled in by default,
                        as BLFS asks for them "for a clean and trouble-free build")
@@ -11,6 +12,9 @@ Usage:
                        package lists them; may be given several times
     --without PKG,...  leave out these recommended dependencies wherever a
                        package lists them; may be given several times
+    --opt NAME[=off],...  switch options of the requested packages on (or off);
+                       an option switched on pulls in what it needs (see options.py)
+    --optional         switch every option of the requested packages on
     --no-config        ignore system.toml (see system_config.py)
     --rebuilds         also rebuild installed packages outside the plan that a
                        planned package lists in meta.rebuilds (otherwise they
@@ -47,6 +51,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import options as package_options
 from validate_db import DB_ROOT, load_index, load_json
 
 KINDS = ("required", "recommended", "optional")
@@ -84,17 +89,21 @@ class _Cycle(Exception):
 
 def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = True,
             with_optional: frozenset[str] = frozenset(), rebuild_installed: bool = False,
-            without: frozenset[str] = frozenset(), config=None) -> Plan:
+            without: frozenset[str] = frozenset(), config=None,
+            options: dict[str, bool] | None = None, all_options: bool = False) -> Plan:
     """installed: the installed_packages object of installed.json. with_optional and
     without apply to every package; config (system_config.SystemConfig) adds its
-    [defaults] and per-package with/without."""
+    [defaults] and per-package with/without and options. options / all_options
+    (--opt, --optional) are for the targets: an option switched on pulls in what
+    it needs, one switched off leaves that out."""
     index = load_index()
     metas: dict[str, dict] = {}
+    odefs: dict[str, dict] = {}
     sbus: dict[str, tuple] = {}
     deferred: set[tuple[str, str]] = set()  # (A, B): A is built without B first, B after it
     while True:
         plan = _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred, sbus,
-                             without, config)
+                             without, config, odefs, options or {}, all_options)
         if plan.cycle is None:
             break
         # break the cycle at an edge A -> B where B's meta.rebuilds lists A
@@ -124,8 +133,10 @@ def _predict_rebuilds(plan: Plan, installed: dict[str, dict], metas: dict[str, d
 
 
 def _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred,
-                  sbus=None, without=frozenset(), config=None) -> Plan:
+                  sbus=None, without=frozenset(), config=None, odefs=None, cli_options=None,
+                  all_options=False) -> Plan:
     sbus = {} if sbus is None else sbus
+    odefs = {} if odefs is None else odefs
     plan = Plan()
     state: dict[str, str] = {}   # "visiting" while its build deps are being placed, then "done"
     stack: list[str] = []
@@ -134,6 +145,7 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
         if name not in metas:
             data = load_json(DB_ROOT / index[name])
             metas[name] = data["meta"]
+            odefs[name] = package_options.definitions(data)
             sbus[name] = (data.get("sbu"), data.get("sbu_tests"))
         plan.versions[name] = metas[name]["version"]
         plan.sbu[name] = sbus[name]
@@ -145,11 +157,23 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
         runtime = set(deps.get("runtime", []))
         cfg_with = config.with_for(name) if config else set()
         leave_out = set(without) | (config.without_for(name) if config else set())
+        # options switched on or off (command line for the targets, system.toml)
+        defs = odefs.get(name, {})
+        decided = package_options.explicit(defs, name, config, cli_options if name in targets else None,
+                                           all_options and name in targets)
+        opt_on = {n: o for o, (on, _) in decided.items() if on for n in defs[o].get("needs", [])}
+        opt_off = {n: o for o, (on, _) in decided.items() if not on
+                   for n in defs[o].get("needs", []) if n not in opt_on}
         out = []
         for kind in KINDS:
             for d in deps.get(kind, []):
                 if kind == "required":
                     out.append((d, kind, d in runtime))
+                elif d in opt_on:
+                    out.append((d, f"{kind} (option {opt_on[d]})", d in runtime))
+                elif d in opt_off:
+                    if kind == "recommended" and recommended and d not in plan.left_out.setdefault(name, []):
+                        plan.left_out[name].append(d)
                 elif kind == "recommended" and recommended:
                     if d in leave_out:
                         if d not in plan.left_out.setdefault(name, []):
@@ -174,7 +198,7 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
             # one may be missing, e.g. when an earlier run stopped after it
             for dep, kind, runtime_only in wanted(name):
                 if runtime_only:
-                    visit(dep, f"{kind} at runtime by {name} (installed)", runtime_only=True)
+                    pending.append((dep, f"{kind} at runtime by {name} (installed)"))
             return
         if name not in index:
             plan.missing.setdefault(name, []).append(why)
@@ -191,7 +215,11 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
         after = []
         for dep, kind, runtime_only in wanted(name):
             if runtime_only:
-                after.append((dep, f"{kind} at runtime by {name}"))
+                # only needed once name is used: placed after everything the requested
+                # package needs to build, so a runtime dependency that itself needs one
+                # of name's dependents (xdg-desktop-portal -> its -wlr backend, which
+                # recommends the -gtk one being built) doesn't look like a build cycle
+                pending.append((dep, f"{kind} at runtime by {name}"))
             elif (name, dep) in deferred:
                 plan.built_without.setdefault(name, []).append(dep)
                 after.append((dep, f"{kind} by {name}"))
@@ -204,9 +232,13 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
         for dep, dep_why in after:
             visit(dep, dep_why, runtime_only=True)
 
+    pending: list[tuple[str, str]] = []
     try:
         for t in targets:
             visit(t, "requested")
+            while pending:
+                dep, why = pending.pop(0)
+                visit(dep, why, runtime_only=True)
     except _Cycle:
         plan.order = []
     return plan
@@ -281,9 +313,27 @@ def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False) -> None
             print(f"  {n:<20} {'; '.join(why)}")
 
 
+def parse_opt_arg(value: str) -> dict[str, bool]:
+    """--opt docs,zimg=off -> {"docs": True, "zimg": False}."""
+    out = {}
+    for part in (p.strip() for p in value.split(",")):
+        if not part:
+            continue
+        name, _, state = part.partition("=")
+        if state not in ("", "on", "off", "yes", "no", "true", "false"):
+            raise ValueError(f"--opt {part}: use NAME, NAME=on or NAME=off")
+        if not package_options.NAME_RE.match(name):
+            raise ValueError(f"--opt {part}: '{name}' is not an option name")
+        out[name] = state in ("", "on", "yes", "true")
+    if not out:
+        raise ValueError("--opt needs option names, e.g. --opt docs or --opt wallpaper=off")
+    return out
+
+
 def main(argv: list[str]) -> int:
     targets, recommended, with_optional, rebuild_installed = [], True, set(), False
     without, use_config = set(), True
+    cli_options, all_options = {}, False
     installed_path = None
     skip_tests = False
     it = iter(argv)
@@ -309,6 +359,15 @@ def main(argv: list[str]) -> int:
             without |= {v.strip() for v in value.split(",") if v.strip()}
         elif a == "--no-config":
             use_config = False
+        elif a == "--opt":
+            value = next(it, None)
+            try:
+                cli_options.update(parse_opt_arg(value or ""))
+            except ValueError as e:
+                print(f"error: {e}", file=sys.stderr)
+                return 2
+        elif a == "--optional":
+            all_options = True
         elif a == "--skip-tests":
             skip_tests = True
         elif a == "--installed":
@@ -345,7 +404,7 @@ def main(argv: list[str]) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 1
     plan = resolve(targets, installed, recommended, frozenset(with_optional), rebuild_installed,
-                   frozenset(without), config)
+                   frozenset(without), config, cli_options, all_options)
     print_plan(targets, plan, skip_tests)
     return 0 if plan.ok else 1
 

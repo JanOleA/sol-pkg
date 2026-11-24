@@ -17,7 +17,7 @@
                 "https://www.lua.org/tests/lua-{version}-tests.tar.gz"
             ],
             "sums": {"md5sum": "eafc6cebee86ce2e931b2c2f335de18e"},
-            "optional": true
+            "option": "tests"
         }
     ],
     "dl_size": 0.4,

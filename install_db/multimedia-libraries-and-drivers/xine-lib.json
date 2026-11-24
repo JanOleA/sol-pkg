@@ -84,10 +84,10 @@
         "user: patch -Np1 -i ../xine-lib-{version}-ffmpeg8.patch",
         "user: ./configure --prefix=/usr --disable-vcd --disable-w32dll --with-external-dvdnav --docdir=/usr/share/doc/xine-lib-{version}",
         "user: make -j{build_jobs}",
-        "user[optional,if:doxygen]: doxygen doc/Doxyfile",
+        "user[opt:docs,if:doxygen]: doxygen doc/Doxyfile",
         "root: make install",
-        "root[optional,if:doxygen]: install -v -m755 -d /usr/share/doc/xine-lib-{version}/api",
-        "root[optional,if:doxygen]: install -v -m644    doc/api/* /usr/share/doc/xine-lib-{version}/api"
+        "root[opt:docs,if:doxygen]: install -v -m755 -d /usr/share/doc/xine-lib-{version}/api",
+        "root[opt:docs,if:doxygen]: install -v -m644    doc/api/* /usr/share/doc/xine-lib-{version}/api"
     ],
     "installed_programs": [
         "xine-config",

@@ -11,7 +11,7 @@
                 "https://anduin.linuxfromscratch.org/BLFS/Linux-PAM/Linux-PAM-{version}-docs.tar.xz"
             ],
             "sums": {"md5sum": "8b0c69931e4805ee5c297192c46d0e28"},
-            "optional": true
+            "option": "docs"
         }
     ],
     "dl_size": 1,
@@ -57,7 +57,7 @@
         "root: {config-file:etc/pam.d/system-session}",
         "root: {config-file:etc/pam.d/system-password}",
 
-        "root[optional]: tar -C / -xvf ../../Linux-PAM-{version}-docs.tar.xz"
+        "root[opt:docs]: tar -C / -xvf ../../Linux-PAM-{version}-docs.tar.xz"
     ],
     "notes": [
         "shadow and systemd must be reinstalled and reconfigured after configuring Linux-PAM"

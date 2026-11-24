@@ -11,7 +11,7 @@
                 "https://www.linuxfromscratch.org/patches/blfs/13.1/konsole-adjust_scrollbar-1.patch"
             ],
             "sums": {"md5sum": "55a1d034ed4437adea09e2095c60fa9e"},
-            "optional": true
+            "option": "scrollbar-patch"
         }
     ],
     "dl_size": 1.8,
@@ -28,13 +28,18 @@
         }
     },
     "installation": [
-        "user[optional]: patch -Np1 -i ../konsole-adjust_scrollbar-1.patch",
+        "user[opt:scrollbar-patch]: patch -Np1 -i ../konsole-adjust_scrollbar-1.patch",
         "user: mkdir build",
         "user: cd    build",
         "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author ..",
         "user: make -j{build_jobs}",
         "root: make install"
     ],
+    "options": {
+        "scrollbar-patch": {
+            "description": "patch the scrollbar and its handle to display well outside Plasma"
+        }
+    },
     "installed_programs": [
         "konsole",
         "konsoleprofile"

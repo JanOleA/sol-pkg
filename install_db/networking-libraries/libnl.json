@@ -11,7 +11,7 @@
                 "https://github.com/thom311/libnl/releases/download/libnl3_12_0/libnl-doc-{version}.tar.gz"
             ],
             "sums": {"md5sum": "befe7b001c82640f8e937c603afc7edc"},
-            "optional": true
+            "option": "docs"
         }
     ],
     "dl_size": 1.1,
@@ -30,8 +30,8 @@
         "user: make -j1",
         "user[test]: make check",
         "root: make install",
-        "root[optional]: mkdir -vp /usr/share/doc/libnl-{version}",
-        "root[optional]: tar -xf ../libnl-doc-{version}.tar.gz --strip-components=1 --no-same-owner -C  /usr/share/doc/libnl-{version}"
+        "root[opt:docs]: mkdir -vp /usr/share/doc/libnl-{version}",
+        "root[opt:docs]: tar -xf ../libnl-doc-{version}.tar.gz --strip-components=1 --no-same-owner -C  /usr/share/doc/libnl-{version}"
     ],
     "installed_programs": [
         "genl-ctrl-list",

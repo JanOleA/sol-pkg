@@ -29,11 +29,11 @@
         "user[if-not:umockdev]: ./configure --prefix=/usr --disable-static",
         "user[if:umockdev]: ./configure --prefix=/usr --disable-static --enable-tests-build",
         "user: make -j{build_jobs}",
-        "user[optional,if:doxygen]: pushd doc\ndoxygen -u doxygen.cfg\nmake docs\npopd",
+        "user[opt:docs,if:doxygen]: pushd doc\ndoxygen -u doxygen.cfg\nmake docs\npopd",
         "user[test,if:umockdev]: make check",
         "root: make install",
-        "root[optional,if:doxygen]: install -v -d -m755 /usr/share/doc/libusb-{version}/apidocs",
-        "root[optional,if:doxygen]: install -v -m644    doc/api-1.0/* /usr/share/doc/libusb-{version}/apidocs"
+        "root[opt:docs,if:doxygen]: install -v -d -m755 /usr/share/doc/libusb-{version}/apidocs",
+        "root[opt:docs,if:doxygen]: install -v -m644    doc/api-1.0/* /usr/share/doc/libusb-{version}/apidocs"
     ],
     "installed_libraries": [
         "libusb-1.0.so"

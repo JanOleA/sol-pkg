@@ -37,9 +37,9 @@
     "installation": [
         "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
         "root: pip3 install --no-index --find-links dist --no-user urllib3",
-        "user[optional,if:pytest]: python3 -m venv --system-site-packages testenv",
-        "user[optional,if:pytest]: testenv/bin/pip3 install --group dev",
-        "user[optional,if:pytest]: testenv/bin/python3 /usr/bin/pytest --timeout 10",
+        "user[opt:tests,test,if:pytest]: python3 -m venv --system-site-packages testenv",
+        "user[opt:tests,test,if:pytest]: testenv/bin/pip3 install --group dev",
+        "user[opt:tests,test,if:pytest]: testenv/bin/python3 /usr/bin/pytest --timeout 10",
         "user[test,may-fail,if:pytest]: pytest"
     ],
     "installed_directories": [

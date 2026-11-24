@@ -11,14 +11,14 @@
                 "https://downloads.sourceforge.net/gs-fonts/ghostscript-fonts-std-8.11.tar.gz"
             ],
             "sums": {"md5sum": "6865682b095f8c4500c54b285ff05ef6"},
-            "optional": true
+            "option": "fonts"
         },
         {
             "urls": [
                 "https://downloads.sourceforge.net/gs-fonts/gnu-gs-fonts-other-6.0.tar.gz"
             ],
             "sums": {"md5sum": "33457d3f37de7ef03d2eea05a9e6aa4f"},
-            "optional": true
+            "option": "fonts"
         }
     ],
     "dl_size": 66.0,
@@ -69,11 +69,16 @@
         "root: mv -v /usr/share/doc/ghostscript/{version} /usr/share/doc/ghostscript-{version}",
         "root: rmdir /usr/share/doc/ghostscript",
         "root: cp -r examples/ -T /usr/share/ghostscript/{version}/examples",
-        "root[optional]: tar -xvf ../ghostscript-fonts-std-8.11.tar.gz -C /usr/share/ghostscript --no-same-owner",
-        "root[optional]: tar -xvf ../gnu-gs-fonts-other-6.0.tar.gz     -C /usr/share/ghostscript --no-same-owner",
-        "root[optional]: fc-cache -v /usr/share/ghostscript/fonts/",
-        "user[optional]: gs -q -dBATCH /usr/share/ghostscript/{version}/examples/tiger.eps"
+        "root[opt:fonts]: tar -xvf ../ghostscript-fonts-std-8.11.tar.gz -C /usr/share/ghostscript --no-same-owner",
+        "root[opt:fonts]: tar -xvf ../gnu-gs-fonts-other-6.0.tar.gz     -C /usr/share/ghostscript --no-same-owner",
+        "root[opt:fonts]: fc-cache -v /usr/share/ghostscript/fonts/",
+        "user[opt:fonts]: gs -q -dBATCH /usr/share/ghostscript/{version}/examples/tiger.eps"
     ],
+    "options": {
+        "fonts": {
+            "description": "the standard and GNU extra fonts for Ghostscript"
+        }
+    },
     "installed_programs": [
         "dvipdf",
         "eps2eps",

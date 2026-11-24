@@ -11,7 +11,7 @@
                 "https://www.nasm.us/pub/nasm/releasebuilds/{version}/nasm-{version}-xdoc.tar.xz"
             ],
             "sums": {"md5sum": "f08d5cc56b4ad8a1fab02d2c204ba579"},
-            "optional": true
+            "option": "docs"
         }
     ],
     "dl_size": 1.5,
@@ -29,13 +29,13 @@
         }
     },
     "installation": [
-        "user[optional]: tar -xf ../nasm-{version}-xdoc.tar.xz --strip-components=1",
+        "user[opt:docs]: tar -xf ../nasm-{version}-xdoc.tar.xz --strip-components=1",
         "user: ./configure --prefix=/usr",
         "user: make -j{build_jobs}",
         "root: make install",
-        "root[optional]: install -m755 -d         /usr/share/doc/nasm-{version}/html",
-        "root[optional]: cp -v doc/html/*.html    /usr/share/doc/nasm-{version}/html",
-        "root[optional]: cp -v doc/*.{txt,ps,pdf} /usr/share/doc/nasm-{version}"
+        "root[opt:docs]: install -m755 -d         /usr/share/doc/nasm-{version}/html",
+        "root[opt:docs]: cp -v doc/html/*.html    /usr/share/doc/nasm-{version}/html",
+        "root[opt:docs]: cp -v doc/*.{txt,ps,pdf} /usr/share/doc/nasm-{version}"
     ],
     "installed_programs": [
         "nasm",

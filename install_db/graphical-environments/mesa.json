@@ -39,6 +39,15 @@
             ],
             "optional": []
         },
+        "dependency_notes": {
+            "glslang": "required for Vulkan support",
+            "libva": "to provide VA-API support for some gallium drivers. Note that there is a circular dependency. You must build libva first without mesa's EGL and GLX support, install this package, and rebuild libva",
+            "llvm": "required for the llvmpipe, r300, r600, and radeonsi drivers",
+            "wayland-protocols": "required for Plasma-6.7.4, GNOME, and recommended for GTK-3.24.52",
+            "spirv-llvm-translator": "required for the Intel iris gallium driver",
+            "vulkan-loader": "required for the zink gallium driver",
+            "rust-bindgen": "required for the Nouveau Vulkan driver"
+        },
         "rebuilds": [
             "libva"
         ]
@@ -52,7 +61,7 @@
         "user[test]: meson configure -D build-tests=true",
         "user[test]: ninja test",
         "root: ninja install",
-        "root[optional]: cp -rv ../docs -T /usr/share/doc/mesa-{version}"
+        "root[opt:docs]: cp -rv ../docs -T /usr/share/doc/mesa-{version}"
     ],
     "installed_programs": [
         "glxgears",

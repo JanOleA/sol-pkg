@@ -10,13 +10,15 @@
             "urls": [
                 "https://www.kernel.org/pub/software/scm/git/git-manpages-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "7d793625488b02557498818efb9157a9"}
+            "sums": {"md5sum": "7d793625488b02557498818efb9157a9"},
+            "option": "docs"
         },
         {
             "urls": [
                 "https://www.kernel.org/pub/software/scm/git/git-htmldocs-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "768ad3437a2f27d740e93444cd80e89c"}
+            "sums": {"md5sum": "768ad3437a2f27d740e93444cd80e89c"},
+            "option": "docs"
         }
     ],
     "dl_size": 7.8,
@@ -67,22 +69,22 @@
         "user: make -j{build_jobs}",
         "user[test,may-fail]: GIT_UNZIP=nonexist make test -k",
         "root: make perllibdir=/usr/lib/perl5/5.44/site_perl install",
-        "root[optional]: tar -xf ../git-manpages-{version}.tar.xz -C /usr/share/man --no-same-owner --no-overwrite-dir",
-        "root[optional]: mkdir -vp   /usr/share/doc/git-{version}",
-        "root[optional]: tar   -xf   ../git-htmldocs-{version}.tar.xz -C    /usr/share/doc/git-{version} --no-same-owner --no-overwrite-dir",
-        "root[optional]: find        /usr/share/doc/git-{version} -type d -exec chmod 755 {} \\;",
-        "root[optional]: find        /usr/share/doc/git-{version} -type f -exec chmod 644 {} \\;",
-        "root[optional]: mkdir -vp /usr/share/doc/git-{version}/man-pages/{html,text}",
-        "root[optional]: mv        /usr/share/doc/git-{version}/{git*.adoc,man-pages/text}",
-        "root[optional]: mv        /usr/share/doc/git-{version}/{git*.,index.,man-pages/}html",
-        "root[optional]: mkdir -vp /usr/share/doc/git-{version}/technical/{html,text}",
-        "root[optional]: mv        /usr/share/doc/git-{version}/technical/{*.adoc,text}",
-        "root[optional]: mv        /usr/share/doc/git-{version}/technical/{*.,}html",
-        "root[optional]: mkdir -vp /usr/share/doc/git-{version}/howto/{html,text}",
-        "root[optional]: mv        /usr/share/doc/git-{version}/howto/{*.adoc,text}",
-        "root[optional]: mv        /usr/share/doc/git-{version}/howto/{*.,}html",
-        "root[optional]: sed -i '/^<a href=/s|howto/|&html/|' /usr/share/doc/git-{version}/howto-index.html",
-        "root[optional]: sed -i '/^\\* link:/s|howto/|&html/|' /usr/share/doc/git-{version}/howto-index.adoc"
+        "root[opt:docs]: tar -xf ../git-manpages-{version}.tar.xz -C /usr/share/man --no-same-owner --no-overwrite-dir",
+        "root[opt:docs]: mkdir -vp   /usr/share/doc/git-{version}",
+        "root[opt:docs]: tar   -xf   ../git-htmldocs-{version}.tar.xz -C    /usr/share/doc/git-{version} --no-same-owner --no-overwrite-dir",
+        "root[opt:docs]: find        /usr/share/doc/git-{version} -type d -exec chmod 755 {} \\;",
+        "root[opt:docs]: find        /usr/share/doc/git-{version} -type f -exec chmod 644 {} \\;",
+        "root[opt:docs]: mkdir -vp /usr/share/doc/git-{version}/man-pages/{html,text}",
+        "root[opt:docs]: mv        /usr/share/doc/git-{version}/{git*.adoc,man-pages/text}",
+        "root[opt:docs]: mv        /usr/share/doc/git-{version}/{git*.,index.,man-pages/}html",
+        "root[opt:docs]: mkdir -vp /usr/share/doc/git-{version}/technical/{html,text}",
+        "root[opt:docs]: mv        /usr/share/doc/git-{version}/technical/{*.adoc,text}",
+        "root[opt:docs]: mv        /usr/share/doc/git-{version}/technical/{*.,}html",
+        "root[opt:docs]: mkdir -vp /usr/share/doc/git-{version}/howto/{html,text}",
+        "root[opt:docs]: mv        /usr/share/doc/git-{version}/howto/{*.adoc,text}",
+        "root[opt:docs]: mv        /usr/share/doc/git-{version}/howto/{*.,}html",
+        "root[opt:docs]: sed -i '/^<a href=/s|howto/|&html/|' /usr/share/doc/git-{version}/howto-index.html",
+        "root[opt:docs]: sed -i '/^\\* link:/s|howto/|&html/|' /usr/share/doc/git-{version}/howto-index.adoc"
     ],
     "installed_programs": [
         "git",

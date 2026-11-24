@@ -4,7 +4,8 @@
 Usage: sol-pkg COMMAND [ARGS...]
 
 Installing (runner.py; run as root):
-  install PKG [OPTIONS]       build and install PKG; OPTIONS: --optional, --skip-tests,
+  install PKG [OPTIONS]       build and install PKG; OPTIONS: --opt NAME[=off],..., --optional
+                              (all options on), --skip-tests,
                               --resume, --step, --keep, --with-deps (--yes,
                               --no-recommended, --with PKG,..., --without PKG,...,
                               --rebuilds), --no-download, --insecure-tls, --user NAME,
@@ -33,7 +34,7 @@ Installed packages (installed_db.py):
 Choices (system.toml; system_config.py):
   choices PKG...              what there is to choose for PKG: its dependencies with the
                               book's remarks, which are installed, what system.toml
-                              decides, and its [optional]/[test] steps
+                              decides, its options (on/off and why) and [test] steps
   choices                     what system.toml sets, checked against install_db
                               (install and deps also take --without PKG,... and --no-config)
 

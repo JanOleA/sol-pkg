@@ -37,7 +37,7 @@
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release -D apidocs=false -D bash-completion=false -D stemming=false -D qt=true  ..",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:apidocs} -D bash-completion=false {opt:stemming} {opt:qt} {opt:man} ..",
         "user: ninja",
         "user[test]: ninja test",
         "root: ninja install",
@@ -58,5 +58,36 @@
         "/usr/lib/cmake/AppStreamQt",
         "/usr/share/doc/appstream-{version}",
         "/usr/share/installed-tests/appstream"
-    ]
+    ],
+    "options": {
+        "qt": {
+            "description": "build libAppStreamQt, support for Qt 6 applications (Discover uses it)",
+            "needs": [
+                "qt6"
+            ],
+            "on": "-D qt=true"
+        },
+        "stemming": {
+            "description": "stemming support, for faster searches",
+            "needs": [
+                "libstemmer"
+            ],
+            "off": "-D stemming=false"
+        },
+        "apidocs": {
+            "description": "regenerate the API documentation (a pre-built copy is installed anyway)",
+            "needs": [
+                "gi-docgen"
+            ],
+            "off": "-D apidocs=false",
+            "default": false
+        },
+        "man": {
+            "description": "build the manual pages",
+            "needs": [
+                "docbook-xsl-ns"
+            ],
+            "off": "-D man=false"
+        }
+    }
 }

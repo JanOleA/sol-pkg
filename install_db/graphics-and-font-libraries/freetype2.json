@@ -15,7 +15,7 @@
             "sums": {
                 "md5sum": "a9a92aa403d7c1b4eed6ee452dc23305"
             },
-            "optional": true
+            "option": "docs"
         }
     ],
     "dl_size": 2.6,
@@ -43,14 +43,14 @@
         }
     },
     "installation": [
-        "user[optional]: tar -xf ../freetype-doc-{version}.tar.xz --strip-components=2 -C docs",
+        "user[opt:docs]: tar -xf ../freetype-doc-{version}.tar.xz --strip-components=2 -C docs",
         "user: sed -ri \"s:.*(AUX_MODULES.*valid):\\1:\" modules.cfg",
         "user: sed -r \"s:.*(#.*SUBPIXEL_RENDERING) .*:\\1:\" -i include/freetype/config/ftoption.h",
         "user: ./configure --prefix=/usr --disable-static --enable-freetype-config --with-harfbuzz=dynamic",
         "user: make -j{build_jobs}",
         "root: make install",
-        "root[optional]: cp -v -R docs -T /usr/share/doc/freetype-{version}",
-        "root[optional]: rm -v /usr/share/doc/freetype-{version}/freetype-config.1"
+        "root[opt:docs]: cp -v -R docs -T /usr/share/doc/freetype-{version}",
+        "root[opt:docs]: rm -v /usr/share/doc/freetype-{version}/freetype-config.1"
     ],
     "installed_programs": [
         "freetype-config"

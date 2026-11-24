@@ -17,7 +17,7 @@
                 "https://github.com/opencv/opencv_contrib/archive/{version}/opencv_contrib-{version}.tar.gz"
             ],
             "sums": {"md5sum": "8ed522edaefc2d55df685438acae9beb"},
-            "optional": true
+            "option": "contrib"
         }
     ],
     "dl_size": 91.0,
@@ -66,13 +66,19 @@
     },
     "installation": [
         "user: patch -Np1 -i ../opencv-{version}-ffmpeg-9.0.patch",
-        "user[optional]: tar -xf ../opencv_contrib-{version}.tar.gz",
+        "user[opt:contrib]: tar -xf ../opencv_contrib-{version}.tar.gz",
         "user: mkdir build",
         "user: cd    build",
-        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D ENABLE_CXX11=ON -D BUILD_PERF_TESTS=OFF -D WITH_XINE=ON -D BUILD_TESTS=OFF -D ENABLE_PRECOMPILED_HEADERS=OFF -D CMAKE_SKIP_INSTALL_RPATH=ON -D BUILD_WITH_DEBUG_INFO=OFF -D OPENCV_GENERATE_PKGCONFIG=ON -W no-author  ..",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D ENABLE_CXX11=ON -D BUILD_PERF_TESTS=OFF -D WITH_XINE=ON -D BUILD_TESTS=OFF -D ENABLE_PRECOMPILED_HEADERS=OFF -D CMAKE_SKIP_INSTALL_RPATH=ON -D BUILD_WITH_DEBUG_INFO=OFF -D OPENCV_GENERATE_PKGCONFIG=ON -W no-author {opt:contrib} ..",
         "user: make -j{build_jobs}",
         "root: make install"
     ],
+    "options": {
+        "contrib": {
+            "description": "build the extra modules from opencv_contrib; some packages (gst-plugins-bad) need them for their OpenCV components",
+            "on": "-D OPENCV_EXTRA_MODULES_PATH=../opencv_contrib-{version}/modules"
+        }
+    },
     "installed_programs": [
         "opencv_annotation",
         "opencv_interactive-calibration",

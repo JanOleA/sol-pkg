@@ -56,8 +56,13 @@
         "user: meson setup .. --prefix=$XORG_PREFIX --buildtype=release -D xkb_output_dir=/var/lib/xkb",
         "user: ninja",
         "root: ninja install",
-        "user[optional]: install -vm755 hw/vfb/Xvfb /usr/bin"
+        "user[opt:xvfb]: install -vm755 hw/vfb/Xvfb /usr/bin"
     ],
+    "options": {
+        "xvfb": {
+            "description": "install Xvfb, a virtual-framebuffer X server (some test suites need one)"
+        }
+    },
     "installed_programs": [
         "Xwayland"
     ]

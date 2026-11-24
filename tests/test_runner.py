@@ -21,24 +21,27 @@ def steps(*cmds: str) -> list[runner.Step]:
 
 class StepSelection(unittest.TestCase):
     STEPS = steps("user: ./configure",
-                  "user[optional]: make docs",
+                  "user[opt:docs]: make docs",
                   "user[test]: make check",
                   "user[if:glycin]: echo with-glycin",
                   "user[if-not:glycin]: echo without-glycin",
                   "user[test,if:pytest]: pytest",
+                  "user[opt-not:wallpaper]: echo no-wallpaper",
                   "root: make install")
 
-    def bodies(self, **kw) -> list[str]:
-        args = {"optional": False, "skip_tests": False, "installed": set(), **kw}
-        return [s.body for s in runner.select_steps(self.STEPS, **args)]
+    def bodies(self, options=None, **kw) -> list[str]:
+        values = {o: (on, "test") for o, on in (options or {}).items()}
+        args = {"skip_tests": False, "installed": set(), **kw}
+        return [s.body for s in runner.select_steps(self.STEPS, values, **args)]
 
     def test_defaults(self):
         self.assertEqual(self.bodies(), ["./configure", "make check", "echo without-glycin",
-                                         "make install"])
+                                         "echo no-wallpaper", "make install"])
 
-    def test_optional_and_skip_tests(self):
-        got = self.bodies(optional=True, skip_tests=True)
+    def test_options_and_skip_tests(self):
+        got = self.bodies({"docs": True, "wallpaper": True}, skip_tests=True)
         self.assertIn("make docs", got)
+        self.assertNotIn("echo no-wallpaper", got)
         self.assertNotIn("make check", got)
 
     def test_if_tags_follow_installed(self):
@@ -48,13 +51,38 @@ class StepSelection(unittest.TestCase):
         self.assertIn("pytest", got)  # both tags allow it
 
     def test_skip_reason_text(self):
-        s = steps("user[if:glycin]: x")[0]
-        self.assertEqual(runner.skip_reason(s, False, False, set()), "glycin not installed")
+        s = steps("user[if:glycin]: x", "user[opt:docs]: y")
+        self.assertEqual(runner.skip_reason(s[0], {}, False, set()), "glycin not installed")
+        self.assertEqual(runner.skip_reason(s[1], {}, False, set()), "option docs off")
 
     def test_step_index_kept(self):
         # --resume and the logs refer to the position in "installation"
-        selected = runner.select_steps(self.STEPS, False, False, set())
-        self.assertEqual([s.idx for s in selected], [0, 2, 4, 6])
+        selected = runner.select_steps(self.STEPS, {}, False, set())
+        self.assertEqual([s.idx for s in selected], [0, 2, 4, 6, 7])
+
+
+class OptionsInSteps(unittest.TestCase):
+    DATA = {"meta": {"version": "4.13.0", "dependencies": {"required": [], "recommended": [], "optional": ["x"]}},
+            "download": [{"urls": ["https://e.org/a-{version}.tar.gz"], "sums": {"md5sum": "0"}},
+                         {"urls": ["https://e.org/contrib-{version}.tar.gz"], "sums": {"md5sum": "0"},
+                          "option": "contrib"}],
+            "installation": ["user[opt:contrib]: tar -xf ../contrib-{version}.tar.gz",
+                             "user: cmake {opt:contrib} {opt:x} -j{build_jobs} .."],
+            "options": {"contrib": {"description": "extra modules",
+                                    "on": "-D EXTRA=../contrib-{version}/modules"},
+                        "x": {"description": "x", "needs": ["x"], "off": "-D X=OFF"}}}
+
+    def test_switches_filled(self):
+        on = {"contrib": (True, ""), "x": (False, "")}
+        _, s = runner.filled_steps(self.DATA, on)
+        self.assertIn("-D EXTRA=../contrib-4.13.0/modules -D X=OFF", s[1].body)
+        _, s = runner.filled_steps(self.DATA, {"contrib": (False, ""), "x": (True, "")})
+        self.assertNotIn("EXTRA", s[1].body)
+        self.assertNotIn("X=OFF", s[1].body)
+
+    def test_downloads_follow_options(self):
+        self.assertEqual(len(runner.needed_downloads(self.DATA, {})), 1)
+        self.assertEqual(len(runner.needed_downloads(self.DATA, {"contrib": (True, "")})), 2)
 
 
 class BuildJobs(unittest.TestCase):
