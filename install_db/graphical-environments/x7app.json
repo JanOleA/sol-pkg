@@ -1,0 +1,244 @@
+{
+    "download": [],
+    "dl_size": 4.9,
+    "inst_size": 48.0,
+    "sbu": 1.5,
+    "meta": {
+        "version": "13.1",
+        "dependencies": {
+            "required": [
+                "libpng",
+                "mesa",
+                "xbitmaps",
+                "xcb-util"
+            ],
+            "recommended": [],
+            "optional": [
+                "linux-pam",
+                "cairo",
+                "nickle"
+            ]
+        },
+        "dependency_notes": {
+            "nickle": "only if you wish to try to run the undocumented xkeystone script"
+        }
+    },
+    "components": {
+        "url": "https://www.x.org/pub/individual/app/{file}",
+        "steps": [
+            "user: ./configure $XORG_CONFIG",
+            "user: make -j{build_jobs}",
+            "root: make install"
+        ],
+        "list": [
+            {
+                "name": "iceauth",
+                "version": "1.0.11",
+                "md5sum": "36936e5bcf04b982ea87b4556d082061"
+            },
+            {
+                "name": "mkfontscale",
+                "version": "1.2.4",
+                "md5sum": "83d943bbb0e3ab868cb0a7438e135544"
+            },
+            {
+                "name": "sessreg",
+                "version": "1.1.4",
+                "md5sum": "b9efe1d21615c474b22439d41981beef"
+            },
+            {
+                "name": "setxkbmap",
+                "version": "1.3.5",
+                "md5sum": "5a10223c3305f48bfb3b09e0a7a139d1"
+            },
+            {
+                "name": "smproxy",
+                "version": "1.0.8",
+                "md5sum": "6484cd8ee30354aaaf8f490988f5f6ef"
+            },
+            {
+                "name": "xauth",
+                "version": "1.1.5",
+                "md5sum": "9cfdec89ad7bd86bcdfda150ae995955"
+            },
+            {
+                "name": "xcmsdb",
+                "version": "1.0.7",
+                "md5sum": "37063ccf902fe3d55a90f387ed62fe1f"
+            },
+            {
+                "name": "xcursorgen",
+                "version": "1.0.9",
+                "md5sum": "f97e81b2c063f6ae9b18d4b4be7543f6"
+            },
+            {
+                "name": "xdpyinfo",
+                "version": "1.4.0",
+                "md5sum": "700556957773d378fa16a65a4406be0a"
+            },
+            {
+                "name": "xdriinfo",
+                "version": "1.0.8",
+                "md5sum": "830a54ef3ba338013e06a1b5b012b4bd"
+            },
+            {
+                "name": "xev",
+                "version": "1.2.7",
+                "md5sum": "6d2309b05267e31923b11ed2b83f33ae"
+            },
+            {
+                "name": "xgamma",
+                "version": "1.0.8",
+                "md5sum": "687e42aa5afaec37f14da3072651c635"
+            },
+            {
+                "name": "xhost",
+                "version": "1.0.10",
+                "md5sum": "45c7e956941194e5f06a9c7307f5f971"
+            },
+            {
+                "name": "xinput",
+                "version": "1.6.4",
+                "md5sum": "8e4d14823b7cbefe1581c398c6ab0035"
+            },
+            {
+                "name": "xkbcomp",
+                "version": "1.5.0",
+                "md5sum": "b8128ff6816897bd385ca437cd2886ee"
+            },
+            {
+                "name": "xkbevd",
+                "version": "1.1.6",
+                "md5sum": "543c0535367ca30e0b0dbcfa90fefdf9"
+            },
+            {
+                "name": "xkbutils",
+                "version": "1.0.7",
+                "md5sum": "c572508053297094995f1fc4bc681624"
+            },
+            {
+                "name": "xkill",
+                "version": "1.0.7",
+                "md5sum": "294db9393a9d8e6613e1e3dd4fe0273f"
+            },
+            {
+                "name": "xlsatoms",
+                "version": "1.1.5",
+                "md5sum": "a98d83568d19cc606b114b133d6ed8be"
+            },
+            {
+                "name": "xlsclients",
+                "version": "1.1.6",
+                "md5sum": "cf2fc9e9d298c149253cfc77faaa475e"
+            },
+            {
+                "name": "xmessage",
+                "version": "1.0.7",
+                "md5sum": "ba2dd3db3361e374fefe2b1c797c46eb"
+            },
+            {
+                "name": "xmodmap",
+                "version": "1.0.12",
+                "md5sum": "4e6b8655260cca88252e86f5431041c0"
+            },
+            {
+                "name": "xpr",
+                "version": "1.2.0",
+                "md5sum": "ab6c9d17eb1940afcfb80a72319270ae"
+            },
+            {
+                "name": "xprop",
+                "version": "1.2.8",
+                "md5sum": "5ef4784b406d11bed0fdf07cc6fba16c"
+            },
+            {
+                "name": "xrandr",
+                "version": "1.5.4",
+                "md5sum": "211abd989eef11708cc0a4978d101014"
+            },
+            {
+                "name": "xrdb",
+                "version": "1.2.3",
+                "md5sum": "44894ebd60a40c54ccc44c67ad3b7de8"
+            },
+            {
+                "name": "xrefresh",
+                "version": "1.1.1",
+                "md5sum": "af26f2a7f128f27e0df30ef246687726"
+            },
+            {
+                "name": "xset",
+                "version": "1.2.6",
+                "md5sum": "95fcb2ae70ee7e7ef7fe70b096b3d254"
+            },
+            {
+                "name": "xsetroot",
+                "version": "1.1.4",
+                "md5sum": "33c80b7744f9a452bf9e39ea7303650e"
+            },
+            {
+                "name": "xvinfo",
+                "version": "1.1.6",
+                "md5sum": "5076c46fe4f6da29377e462ad25c893d"
+            },
+            {
+                "name": "xwd",
+                "version": "1.0.10",
+                "md5sum": "ee94a7722c8b9e37a28f1ac0fc371454"
+            },
+            {
+                "name": "xwininfo",
+                "version": "1.1.7",
+                "md5sum": "e24406c671ab09a7ab0e13a7d1ef2752"
+            },
+            {
+                "name": "xwud",
+                "version": "1.0.8",
+                "md5sum": "53d99fe7077b162b0cb87189f7ed71ce"
+            }
+        ]
+    },
+    "installation": [
+        "root: {components}",
+        "root[if-not:nickle]: rm -f $XORG_PREFIX/bin/xkeystone"
+    ],
+    "installed_programs": [
+        "iceauth",
+        "mkfontdir",
+        "mkfontscale",
+        "sessreg",
+        "setxkbmap",
+        "smproxy",
+        "xauth",
+        "xcmsdb",
+        "xcursorgen",
+        "xdpr",
+        "xdpyinfo",
+        "xdriinfo",
+        "xev",
+        "xgamma",
+        "xhost",
+        "xinput",
+        "xkbbell",
+        "xkbcomp",
+        "xkbevd",
+        "xkbvleds",
+        "xkbwatch",
+        "xkill",
+        "xlsatoms",
+        "xlsclients",
+        "xmessage",
+        "xmodmap",
+        "xpr",
+        "xprop",
+        "xrandr",
+        "xrdb",
+        "xrefresh",
+        "xset",
+        "xsetroot",
+        "xvinfo",
+        "xwd",
+        "xwininfo",
+        "xwud"
+    ]
+}

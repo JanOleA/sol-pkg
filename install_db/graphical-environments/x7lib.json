@@ -1,0 +1,289 @@
+{
+    "download": [],
+    "dl_size": 12.0,
+    "inst_size": 274.0,
+    "sbu": 1.8,
+    "meta": {
+        "version": "13.1",
+        "dependencies": {
+            "required": [
+                "fontconfig",
+                "libxcb"
+            ],
+            "recommended": [
+                "dbus"
+            ],
+            "optional": [
+                "asciidoc",
+                "xmlto",
+                "fop",
+                "links",
+                "lynx",
+                "ncompress",
+                "w3m"
+            ],
+            "runtime": [
+                "dbus"
+            ]
+        },
+        "dependency_notes": {
+            "ncompress": "for some tests",
+            "w3m": "to generate additional PDF or text documentation for the libXfont package"
+        }
+    },
+    "components": {
+        "url": "https://www.x.org/pub/individual/lib/{file}",
+        "steps": [
+            "user: docdir=\"--docdir=$XORG_PREFIX/share/doc/{name}-{version}\"",
+            "user: ./configure $XORG_CONFIG $docdir {args}",
+            "user: make -j{build_jobs}",
+            "root: make install",
+            "root: /sbin/ldconfig"
+        ],
+        "list": [
+            {
+                "name": "xtrans",
+                "version": "1.6.0",
+                "md5sum": "6ad67d4858814ac24e618b8072900664"
+            },
+            {
+                "name": "libX11",
+                "version": "1.8.13",
+                "md5sum": "b617a053d2003cc81309f4e13d01379c"
+            },
+            {
+                "name": "libXext",
+                "version": "1.3.7",
+                "md5sum": "ea8149187a26e9df6dbd94a60b3d8da0"
+            },
+            {
+                "name": "libFS",
+                "version": "1.0.10",
+                "md5sum": "c5cc0942ed39c49b8fcd47a427bd4305"
+            },
+            {
+                "name": "libICE",
+                "version": "1.1.2",
+                "md5sum": "d1ffde0a07709654b20bada3f9abdd16"
+            },
+            {
+                "name": "libSM",
+                "version": "1.2.6",
+                "md5sum": "3aeeea05091db1c69e6f768e0950a431"
+            },
+            {
+                "name": "libXScrnSaver",
+                "version": "1.2.5",
+                "md5sum": "ec09c90a1cfd2c0630321d366a5e7203"
+            },
+            {
+                "name": "libXt",
+                "version": "1.3.1",
+                "md5sum": "9acd189c68750b5028cf120e53c68009",
+                "args": "--with-appdefaultdir=/etc/X11/app-defaults"
+            },
+            {
+                "name": "libXmu",
+                "version": "1.3.1",
+                "md5sum": "1ef8065f0284e76c2238770365012ab2"
+            },
+            {
+                "name": "libXpm",
+                "version": "3.5.19",
+                "md5sum": "cdc7a83243dba674b1ea3c365a1deab1",
+                "args": "--disable-open-zfile"
+            },
+            {
+                "name": "libXaw",
+                "version": "1.0.16",
+                "md5sum": "2a9793533224f92ddad256492265dd82"
+            },
+            {
+                "name": "libXfixes",
+                "version": "6.0.2",
+                "md5sum": "baa39ada682dd524491a165bb0dfc708"
+            },
+            {
+                "name": "libXcomposite",
+                "version": "0.4.7",
+                "md5sum": "132816d5efccb883bbc2bf45eb905770"
+            },
+            {
+                "name": "libXrender",
+                "version": "0.9.12",
+                "md5sum": "4c54dce455d96e3bdee90823b0869f89"
+            },
+            {
+                "name": "libXcursor",
+                "version": "1.2.3",
+                "md5sum": "5ce55e952ec2d84d9817169d5fdb7865"
+            },
+            {
+                "name": "libXdamage",
+                "version": "1.1.7",
+                "md5sum": "72bb73f2a07f81784ad69a39d7df1da2"
+            },
+            {
+                "name": "libfontenc",
+                "version": "1.1.9",
+                "md5sum": "3cba344d6b351cf308114865afa0d91e"
+            },
+            {
+                "name": "libXfont2",
+                "version": "2.0.9",
+                "md5sum": "134b3f673f6ecd3e67c0e892dd1a89e8",
+                "args": "--disable-devel-docs"
+            },
+            {
+                "name": "libXft",
+                "version": "2.3.9",
+                "md5sum": "d378be0fcbd1f689f9a132e0d642bc4b"
+            },
+            {
+                "name": "libXi",
+                "version": "1.8.3",
+                "md5sum": "2b1cde310bc361464df43276fb969adf"
+            },
+            {
+                "name": "libXinerama",
+                "version": "1.1.6",
+                "md5sum": "5f3f5754a40730d1518233a60ba5c48e"
+            },
+            {
+                "name": "libXrandr",
+                "version": "1.5.5",
+                "md5sum": "b550dfa388292a821aecdd52acecc94c"
+            },
+            {
+                "name": "libXres",
+                "version": "1.2.3",
+                "md5sum": "5014282a08b54ec0edfa73c5cf9ae2c1"
+            },
+            {
+                "name": "libXtst",
+                "version": "1.2.5",
+                "md5sum": "b62dc44d8e63a67bb10230d54c44dcb7"
+            },
+            {
+                "name": "libXv",
+                "version": "1.0.13",
+                "md5sum": "8a26503185afcb1bbd2c65e43f775a67"
+            },
+            {
+                "name": "libXvMC",
+                "version": "1.0.15",
+                "md5sum": "de4227c5722a8f5ca5748f3ef524aeee"
+            },
+            {
+                "name": "libXxf86dga",
+                "version": "1.1.7",
+                "md5sum": "543164f1239fbe92cc0a9128d8da88e9"
+            },
+            {
+                "name": "libXxf86vm",
+                "version": "1.1.7",
+                "md5sum": "bea9e3707fae6c3275769e771006fa0f"
+            },
+            {
+                "name": "libpciaccess",
+                "version": "0.19",
+                "md5sum": "0c11ea502b531e59563a9aa7979146fc",
+                "steps": [
+                    "user: meson setup --prefix=$XORG_PREFIX --buildtype=release build",
+                    "user: ninja -C build",
+                    "root: ninja -C build install",
+                    "root: /sbin/ldconfig"
+                ]
+            },
+            {
+                "name": "libxkbfile",
+                "version": "1.2.0",
+                "md5sum": "fa0faa5b6a8e726186c535d73712ccea",
+                "steps": [
+                    "user: meson setup --prefix=$XORG_PREFIX --buildtype=release build",
+                    "user: ninja -C build",
+                    "root: ninja -C build install",
+                    "root: /sbin/ldconfig"
+                ]
+            },
+            {
+                "name": "libxshmfence",
+                "version": "1.3.3",
+                "md5sum": "9805be7e18f858bed9938542ed2905dc"
+            },
+            {
+                "name": "libXpresent",
+                "version": "1.0.2",
+                "md5sum": "53b72ce969745f8d3e41175d6549ce0b"
+            }
+        ]
+    },
+    "installation": [
+        "root: {components}",
+        "root: if [ \"$XORG_PREFIX\" != /usr ] && [ ! -e /usr/lib/X11 ]; then ln -sv $XORG_PREFIX/lib/X11 /usr/lib/X11; fi",
+        "root: if [ \"$XORG_PREFIX\" != /usr ] && [ ! -e /usr/include/X11 ]; then ln -sv $XORG_PREFIX/include/X11 /usr/include/X11; fi"
+    ],
+    "installed_programs": [
+        "cxpm",
+        "sxpm"
+    ],
+    "installed_libraries": [
+        "libfontenc.so",
+        "libFS.so",
+        "libICE.so",
+        "libpciaccess.so",
+        "libSM.so",
+        "libX11.so",
+        "libX11-xcb",
+        "libXaw6.so",
+        "libXaw7.so",
+        "libXaw.so",
+        "libXcomposite.so",
+        "libXcursor.so",
+        "libXdamage.so",
+        "libXext.so",
+        "libXfixes.so",
+        "libXfont2.so",
+        "libXft.so",
+        "libXinerama.so",
+        "libXi.so",
+        "libxkbfile.so",
+        "libXmu.so",
+        "libXmuu.so",
+        "libXpm.so",
+        "libXpresent.so",
+        "libXrandr.so",
+        "libXrender.so",
+        "libXRes.so",
+        "libxshmfence.so",
+        "libXss.so",
+        "libXt.so",
+        "libXtst.so",
+        "libXvMC.so",
+        "libXvMCW.so",
+        "libXv.so",
+        "libXxf86dga.so",
+        "libXxf86vm.so"
+    ],
+    "installed_directories": [
+        "$XORG_PREFIX/include/X11/fonts",
+        "$XORG_PREFIX/include/X11/ICE",
+        "$XORG_PREFIX/include/X11/SM",
+        "$XORG_PREFIX/include/X11/Xmu",
+        "$XORG_PREFIX/include/X11/Xtrans",
+        "$XORG_PREFIX/share/doc/libFS",
+        "$XORG_PREFIX/share/doc/libICE-1.1.2",
+        "$XORG_PREFIX/share/doc/libSM-1.2.6",
+        "$XORG_PREFIX/share/doc/libX11-1.8.13",
+        "$XORG_PREFIX/share/doc/libXaw",
+        "$XORG_PREFIX/share/doc/libXext",
+        "$XORG_PREFIX/share/doc/libXi",
+        "$XORG_PREFIX/share/doc/libXmu-1.3.1",
+        "$XORG_PREFIX/share/doc/libXrender",
+        "$XORG_PREFIX/share/doc/libXt",
+        "$XORG_PREFIX/share/doc/libXtst",
+        "$XORG_PREFIX/share/doc/libXvMC",
+        "$XORG_PREFIX/share/doc/xtrans",
+        "$XORG_PREFIX/share/X11/locale"
+    ]
+}

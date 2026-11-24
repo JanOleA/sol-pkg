@@ -39,6 +39,10 @@ Which dependencies are pulled in:
     already in the plan, else the first the book lists that isn't left out
     (--without, `without`). The others aren't. Optional groups are like any
     optional dependency.
+  * An option switched on that needs a package built with one of its options
+    ("appstream:qt" for plasma-all's discover) switches that option on for the
+    package too: what it needs is planned before it, and an installed copy whose
+    record says it was built without the option is rebuilt.
   * A dependency that is also listed under "runtime" is only needed to run
     the package, so it is installed after the package instead of before.
     That also resolves the usual runtime cycles (A needs B to run, B needs
@@ -81,6 +85,10 @@ class Plan:
     left_out: dict[str, list[str]] = field(default_factory=dict)  # pkg -> recommended deps left out (--without, system.toml)
     # pkg -> (one_of group, the alternatives pulled in, why those)
     alternatives: dict[str, list[tuple[list[str], list[str], str]]] = field(default_factory=dict)
+    # pkg -> {option: who needs it}: options switched on because an option of another
+    # package needs PKG:OPTION (appstream: {qt: "plasma-all's discover"})
+    required_options: dict[str, dict[str, str]] = field(default_factory=dict)
+    restart: bool = False  # internal: a required option turned up for a package already placed
 
     @property
     def walk(self) -> set[str]:
@@ -93,6 +101,10 @@ class Plan:
 
 
 class _Cycle(Exception):
+    pass
+
+
+class _Restart(Exception):
     pass
 
 
@@ -110,9 +122,12 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
     odefs: dict[str, dict] = {}
     sbus: dict[str, tuple] = {}
     deferred: set[tuple[str, str]] = set()  # (A, B): A is built without B first, B after it
+    required: dict[str, dict[str, str]] = {}  # options other packages' options need (grows)
     while True:
         plan = _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred, sbus,
-                             without, config, odefs, options or {}, all_options)
+                             without, config, odefs, options or {}, all_options, required)
+        if plan.restart:
+            continue  # again, now knowing the option before the package is placed
         if plan.cycle is None:
             break
         # break the cycle at an edge A -> B where B's meta.rebuilds lists A
@@ -143,10 +158,11 @@ def _predict_rebuilds(plan: Plan, installed: dict[str, dict], metas: dict[str, d
 
 def _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred,
                   sbus=None, without=frozenset(), config=None, odefs=None, cli_options=None,
-                  all_options=False) -> Plan:
+                  all_options=False, required=None) -> Plan:
     sbus = {} if sbus is None else sbus
     odefs = {} if odefs is None else odefs
-    plan = Plan()
+    required = {} if required is None else required
+    plan = Plan(required_options=required)
     state: dict[str, str] = {}   # "visiting" while its build deps are being placed, then "done"
     stack: list[str] = []
 
@@ -169,7 +185,15 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
         # options switched on or off (command line for the targets, system.toml)
         defs = odefs.get(name, {})
         decided = package_options.explicit(defs, name, config, cli_options if name in targets else None,
-                                           all_options and name in targets)
+                                           all_options and name in targets, required.get(name))
+        # PKG:OPTION needs of the options switched on: that option on for PKG too
+        for o, (on, _) in decided.items():
+            for n in defs[o].get("needs", []) if on else []:
+                pkg, _, opt = n.partition(":")
+                if opt and opt not in required.get(pkg, {}):
+                    required.setdefault(pkg, {})[opt] = f"{name}'s {o}"
+                    if state.get(pkg):  # placed (or looked at) before this was known
+                        raise _Restart
         need = package_options.need_package
         opt_on = {need(n): o for o, (on, _) in decided.items() if on for n in defs[o].get("needs", [])}
         opt_off = {need(n): o for o, (on, _) in decided.items() if not on
@@ -234,8 +258,17 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
             plan.alternatives[name] = records
         return picked, passed_over
 
+    def built_without(name: str) -> list[str]:
+        """Options other packages need on that name's install record says were off."""
+        built = (installed[name].get("installed") or {}).get("options")
+        return [] if built is None else [o for o in required.get(name, {}) if not built.get(o)]
+
     def visit(name: str, why: str, runtime_only: bool = False) -> None:
-        if name in installed:
+        if name in installed and name in index and built_without(name):
+            missing = built_without(name)
+            why = (f"{why}; rebuilt with {', '.join(missing)} on, for "
+                   f"{', '.join(sorted({required[name][o] for o in missing}))}")
+        elif name in installed:
             plan.installed.setdefault(name, why)
             if name not in index or state.get(name):
                 return
@@ -289,6 +322,8 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
                 visit(dep, why, runtime_only=True)
     except _Cycle:
         plan.order = []
+    except _Restart:
+        plan.restart = True
     return plan
 
 
@@ -352,6 +387,10 @@ def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False) -> None
                 if chosen:
                     print(f"note: {n} needs one of {', '.join(group)}: {', '.join(chosen)} ({why}; "
                           "--with NAME or system.toml `with` picks another)")
+        for n, opts_ in sorted(plan.required_options.items()):
+            if n in plan.order:
+                for o, who in opts_.items():
+                    print(f"note: {n} is built with its option {o} on: {who} needs it")
         for n, rs in plan.marks.items():
             print(f"note: {n} lists {', '.join(rs)} in meta.rebuilds; {'it is' if len(rs) == 1 else 'they are'} "
                   "installed and will be marked as needing a rebuild (--rebuilds: rebuild in this run)")

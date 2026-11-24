@@ -1,0 +1,69 @@
+{
+    "download": [],
+    "dl_size": 1.3,
+    "inst_size": 13.4,
+    "sbu": 0.1,
+    "meta": {
+        "version": "13.1",
+        "dependencies": {
+            "required": [
+                "libxcb",
+                "xcb-util"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "components": {
+        "url": "https://xorg.freedesktop.org/archive/individual/lib/{file}",
+        "steps": [
+            "user: ./configure $XORG_CONFIG",
+            "user: make -j{build_jobs}",
+            "root: make install"
+        ],
+        "list": [
+            {
+                "name": "xcb-util-image",
+                "version": "0.4.1",
+                "md5sum": "a67bfac2eff696170259ef1f5ce1b611"
+            },
+            {
+                "name": "xcb-util-keysyms",
+                "version": "0.4.1",
+                "md5sum": "fbdc05f86f72f287ed71b162f1a9725a"
+            },
+            {
+                "name": "xcb-util-renderutil",
+                "version": "0.3.10",
+                "md5sum": "193b890e2a89a53c31e2ece3afcbd55f"
+            },
+            {
+                "name": "xcb-util-wm",
+                "version": "0.4.2",
+                "md5sum": "581b3a092e3c0c1b4de6416d90b969c3"
+            },
+            {
+                "name": "xcb-util-cursor",
+                "version": "0.1.6",
+                "md5sum": "e85bccd1993992be07232f8b80a814c8"
+            },
+            {
+                "name": "xcb-util-errors",
+                "version": "1.0.1",
+                "md5sum": "322cf9df283625223933ffcecb4a1cca"
+            }
+        ]
+    },
+    "installation": [
+        "root: {components}"
+    ],
+    "installed_libraries": [
+        "libxcb-image.so",
+        "libxcb-keysyms.so",
+        "libxcb-render-util.so",
+        "libxcb-ewmh.so",
+        "libxcb-icccm.so",
+        "libxcb-cursor.so",
+        "libxcb-errors.so"
+    ]
+}

@@ -1,0 +1,445 @@
+{
+    "download": [],
+    "dl_size": 343.0,
+    "inst_size": 3584.0,
+    "sbu": 19,
+    "meta": {
+        "version": "6.7.4",
+        "dependencies": {
+            "required": [
+                "frameworks6",
+                "boost",
+                "corrosion",
+                "ffmpeg",
+                "gtk3",
+                "kirigami-addons",
+                "kquickimageeditor",
+                "libdisplay-info",
+                "libpwquality",
+                "libqalculate",
+                "libnl",
+                "libxcvt",
+                "libxkbcommon",
+                "mesa",
+                "wayland",
+                "opencv",
+                "phonon",
+                "pipewire",
+                "pulseaudio-qt",
+                "qca",
+                "qcoro",
+                "qtkeychain",
+                "sassc",
+                "taglib",
+                "tesseract",
+                "xdotool",
+                "xorg-evdev-driver"
+            ],
+            "recommended": [
+                "bolt",
+                "gsettings-desktop-schemas",
+                "libcanberra",
+                "libinput",
+                "libpcap",
+                "libwacom",
+                "xorg-wacom-driver",
+                "linux-pam",
+                "lm-sensors",
+                "oxygen-icons",
+                "pciutils",
+                "power-profiles-daemon",
+                "psutil",
+                "pygdbmi",
+                "sentry-sdk",
+                "urllib3",
+                "accountsservice",
+                "breeze-icons",
+                "kio-extras",
+                "smartmontools",
+                "xdg-desktop-portal",
+                "xwayland"
+            ],
+            "optional": [
+                "appstream",
+                "glu",
+                "ibus",
+                "qtwebengine",
+                "socat"
+            ],
+            "runtime": [
+                "accountsservice",
+                "breeze-icons",
+                "kio-extras",
+                "smartmontools",
+                "xdg-desktop-portal",
+                "xwayland",
+                "socat"
+            ]
+        },
+        "dependency_notes": {
+            "xorg-wacom-driver": "for wacomtablet",
+            "urllib3": "if they are not installed, they will be downloaded and installed by the drkonqi build procedure",
+            "appstream": "build with -qt=true",
+            "socat": "for pam_kwallet"
+        }
+    },
+    "options": {
+        "discover": {
+            "description": "Discover, the software center (the book comments it out: it needs AppStream built with -D qt=true)",
+            "needs": [
+                "appstream:qt"
+            ]
+        },
+        "flatpak-kcm": {
+            "description": "the settings module for Flatpak applications' permissions"
+        },
+        "plasma-sdk": {
+            "description": "tools for developing Plasma (plasmoidviewer, cuttlefish, ...)"
+        },
+        "browser-integration": {
+            "description": "plasma-browser-integration: downloads and media control from Firefox/Chrome in Plasma (also needs a browser extension)"
+        },
+        "pam": {
+            "description": "the PAM configuration for logging in to Plasma and unlocking its screen locker (/etc/pam.d/kde, kde-np, kscreensaver)",
+            "needs": [
+                "linux-pam"
+            ]
+        }
+    },
+    "components": {
+        "url": "https://download.kde.org/stable/plasma/{version}/{file}",
+        "steps": [
+            "user: mkdir build",
+            "user: cd    build",
+            "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..",
+            "user: make -j{build_jobs}",
+            "root: make install",
+            "root: /sbin/ldconfig"
+        ],
+        "list": [
+            {
+                "name": "kdecoration",
+                "md5sum": "2a668e675bdf8dd5ae06b1e8b68a1f7e"
+            },
+            {
+                "name": "libkscreen",
+                "md5sum": "227422d0896d13924d99a74707b3e05c"
+            },
+            {
+                "name": "libksysguard",
+                "md5sum": "190204011ed963eed51d1bde7a2fdf8f"
+            },
+            {
+                "name": "breeze",
+                "md5sum": "b5684af3d9c5f65056ce4b64e0c59a3c"
+            },
+            {
+                "name": "breeze-gtk",
+                "md5sum": "a6501aa2fbd1b520e3cdb3122e7f3a60"
+            },
+            {
+                "name": "layer-shell-qt",
+                "md5sum": "34f89e74bc586c7e280ac512f8474691"
+            },
+            {
+                "name": "plasma-activities",
+                "md5sum": "6a331108a351cee3c3c4649bdf880501"
+            },
+            {
+                "name": "libplasma",
+                "md5sum": "d968787e8579337c7749bcabb860e5e9"
+            },
+            {
+                "name": "kscreenlocker",
+                "md5sum": "70129667dcb43f4ee8c9a12240a7850d"
+            },
+            {
+                "name": "kglobalacceld",
+                "md5sum": "60664e1402c27654632456362613fa12"
+            },
+            {
+                "name": "kwayland",
+                "md5sum": "020f2d5ae392678298050babb4e60337"
+            },
+            {
+                "name": "aurorae",
+                "md5sum": "e3117b48474022601917b1643f629656"
+            },
+            {
+                "name": "knighttime",
+                "md5sum": "b035d3a464916c60a21b8a57d0698612"
+            },
+            {
+                "name": "plasma-keyboard",
+                "md5sum": "c3d800536ee56ecda08019fe1226b301"
+            },
+            {
+                "name": "kwin",
+                "md5sum": "b5b51b6b7568329a8cf1190bdeba6e4a"
+            },
+            {
+                "name": "kwin-x11",
+                "md5sum": "e53ce629f3c963b3b17a236a0bd867b2"
+            },
+            {
+                "name": "plasma5support",
+                "md5sum": "649967c3120b2eacf73969528d7f6191"
+            },
+            {
+                "name": "plasma-activities-stats",
+                "md5sum": "bc863afab26218d4105eff8d39ecadca"
+            },
+            {
+                "name": "kpipewire",
+                "md5sum": "4d1b0c26f8b55e117388ccf8c48a6f14"
+            },
+            {
+                "name": "plasma-workspace",
+                "md5sum": "05560389f2f05f669e009c2fd0ebe59f"
+            },
+            {
+                "name": "plasma-disks",
+                "md5sum": "a8cc96ebd2c5151d36d442ccc11a8733"
+            },
+            {
+                "name": "bluedevil",
+                "md5sum": "572ef1ebb4acd46b0f6b8dcecff97993"
+            },
+            {
+                "name": "kde-gtk-config",
+                "md5sum": "1938ec7c3ddd15229974f319bede1400"
+            },
+            {
+                "name": "kmenuedit",
+                "md5sum": "f0b635c72c777d56f4d0e129f350304f"
+            },
+            {
+                "name": "kscreen",
+                "md5sum": "4ac0f5f96942c954bb1e2c5d9022775e"
+            },
+            {
+                "name": "kwallet-pam",
+                "md5sum": "e6073ba97e05a06c0ee3d6141e2cf387"
+            },
+            {
+                "name": "kwrited",
+                "md5sum": "3f7e64d7ad382a5c4fc9a4cc83d6c0a4"
+            },
+            {
+                "name": "milou",
+                "md5sum": "3060fbba5172818f9020cb58d4954ec4"
+            },
+            {
+                "name": "plasma-nm",
+                "md5sum": "2dd1ab12f435d709e055b635629f5c14"
+            },
+            {
+                "name": "plasma-pa",
+                "md5sum": "7060baf2c23ac660cfd410dd1966199f"
+            },
+            {
+                "name": "plasma-workspace-wallpapers",
+                "md5sum": "c5d1d25a57d6c15a489b01874faa6328"
+            },
+            {
+                "name": "polkit-kde-agent-1",
+                "md5sum": "318152d6ed611fc6ad5d4b865736f91f"
+            },
+            {
+                "name": "powerdevil",
+                "md5sum": "b22d49f39d68c06fa0dccd1f0b020d0b"
+            },
+            {
+                "name": "plasma-desktop",
+                "md5sum": "ac1a9aac994ae3cb85eaa99188669ecf"
+            },
+            {
+                "name": "kgamma",
+                "md5sum": "6a491e214b16835c855776bc2ddad64e"
+            },
+            {
+                "name": "ksshaskpass",
+                "md5sum": "b1788bd5285df58b80f74f8430b1e43a"
+            },
+            {
+                "name": "plasma-sdk",
+                "md5sum": "93fa4cc83b05e191730df4525c724774",
+                "option": "plasma-sdk"
+            },
+            {
+                "name": "sddm-kcm",
+                "md5sum": "317ca68615ef017390275a222b15ce9d"
+            },
+            {
+                "name": "discover",
+                "md5sum": "35282b0e26bbe89b7da2f136ebd43fe1",
+                "option": "discover"
+            },
+            {
+                "name": "breeze-grub",
+                "md5sum": "7de6ed35df494409cc27142696c3dd84",
+                "skip": "for Plymouth in an initial ram disk"
+            },
+            {
+                "name": "breeze-plymouth",
+                "md5sum": "cf245907c918bc9530e4ab9349f55c23",
+                "skip": "for Plymouth in an initial ram disk"
+            },
+            {
+                "name": "kactivitymanagerd",
+                "md5sum": "4fac322a8f29f9368c2dc4df8ac1550a"
+            },
+            {
+                "name": "plasma-integration",
+                "md5sum": "270a34cd1483afba2295c18ee09c5da7"
+            },
+            {
+                "name": "plymouth-kcm",
+                "md5sum": "e5a59138ebef078776c9c8a5957f5cc4",
+                "skip": "for Plymouth in an initial ram disk"
+            },
+            {
+                "name": "xdg-desktop-portal-kde",
+                "md5sum": "3973cb7ade619898813fbb17a6dd39a1"
+            },
+            {
+                "name": "drkonqi",
+                "md5sum": "cc4b7b53165f9b458743a3e732c7eebf"
+            },
+            {
+                "name": "plasma-vault",
+                "md5sum": "bed38426773005100e6059874e8f1d54"
+            },
+            {
+                "name": "plasma-browser-integration",
+                "md5sum": "3c985ed775c64cb4eaf7047098a515fc",
+                "option": "browser-integration"
+            },
+            {
+                "name": "kde-cli-tools",
+                "md5sum": "2c6f6683c45669f1a7a3bb297f6a16b6"
+            },
+            {
+                "name": "systemsettings",
+                "md5sum": "23e88b2df1b3ddf58022ce658a831d1c"
+            },
+            {
+                "name": "plasma-mobile",
+                "md5sum": "f51e98d278d37b99cb260fd11141f12b",
+                "skip": "phone functionality"
+            },
+            {
+                "name": "plasma-nano",
+                "md5sum": "a7e2f1cd72faf3dd3c988337d1f730db",
+                "skip": "for embedded systems"
+            },
+            {
+                "name": "plasma-firewall",
+                "md5sum": "b2d5232b994b197a0524f1982069715c"
+            },
+            {
+                "name": "plasma-systemmonitor",
+                "md5sum": "71e9c21163c2304bea2cbf1c013811d1"
+            },
+            {
+                "name": "qqc2-breeze-style",
+                "md5sum": "97bd995296967e15827b872e7d8d2466"
+            },
+            {
+                "name": "ksystemstats",
+                "md5sum": "cc47c85067e1db3b084c94e07e650398"
+            },
+            {
+                "name": "oxygen-sounds",
+                "md5sum": "a3673682283357c8f04e89606af11d93"
+            },
+            {
+                "name": "kdeplasma-addons",
+                "md5sum": "fface9f4ea1a88a2e37b01edd8757db5"
+            },
+            {
+                "name": "flatpak-kcm",
+                "md5sum": "368e89588052aad475f25468996d432d",
+                "option": "flatpak-kcm"
+            },
+            {
+                "name": "plasma-welcome",
+                "md5sum": "3085f2d5441d8be0e1f68ec2408afcd5"
+            },
+            {
+                "name": "ocean-sound-theme",
+                "md5sum": "6096363f350019ccb5a269779d3837d5"
+            },
+            {
+                "name": "print-manager",
+                "md5sum": "7e54089100df8684ce3e421f0f85b26e"
+            },
+            {
+                "name": "wacomtablet",
+                "md5sum": "6b25901d6278559630a849b1e10a1fcc"
+            },
+            {
+                "name": "kwayland-integration",
+                "md5sum": "98b9ab5cce0e6f15b94c5473437c776b",
+                "skip": "needs Plasma 5 support"
+            },
+            {
+                "name": "krdp",
+                "md5sum": "2e4786a19dcba04d94c3bff46a167eef",
+                "skip": "an RDP server; needs FreeRDP 2.x, which is not in BLFS"
+            },
+            {
+                "name": "oxygen",
+                "md5sum": "360d670ed2bb8aa1286d466539011106"
+            },
+            {
+                "name": "plasma-dialer",
+                "md5sum": "895f1aff8fb4d347e935237d9c83c1ee",
+                "skip": "phone functionality"
+            },
+            {
+                "name": "spacebar",
+                "md5sum": "974b77c0b9a1af2864ade856c0b42b51",
+                "skip": "phone functionality"
+            },
+            {
+                "name": "spectacle",
+                "md5sum": "49398c5c4d5cef31ffb07b4cc36a4a8e"
+            },
+            {
+                "name": "plasma-login-manager",
+                "md5sum": "fcf0d9b0b50d85000135646e97a1296d",
+                "skip": "its own package"
+            },
+            {
+                "name": "plasma-setup",
+                "md5sum": "001cae1a7e6326074643dde0f097498e"
+            },
+            {
+                "name": "kinfocenter",
+                "md5sum": "780166b539d9c9800ad096d9f3ca48ad"
+            },
+            {
+                "name": "plasma-thunderbolt",
+                "md5sum": "b9129e3342abb80f4b43d160d26dcb15"
+            },
+            {
+                "name": "plasma-bigscreen",
+                "md5sum": "936d3d9689ea25070f356aa0c4b64c40",
+                "skip": "commented out in the book (for TVs)"
+            },
+            {
+                "name": "union",
+                "md5sum": "60fecb60b6d7c0117a637a5d7eabf714",
+                "skip": "commented out in the book"
+            }
+        ]
+    },
+    "installation": [
+        "root: {components}",
+        "root: if [ \"$KF6_PREFIX\" != /usr ]; then\n  # display managers find Plasma's sessions, xdg-desktop-portal finds the KDE portal\n  install -dvm 755 /usr/share/xsessions /usr/share/wayland-sessions /usr/share/xdg-desktop-portal/portals\n  [ -e /usr/share/xsessions/plasma.desktop ] || ln -sfv $KF6_PREFIX/share/xsessions/plasmax11.desktop /usr/share/xsessions/\n  [ -e /usr/share/wayland-sessions/plasmawayland.desktop ] || ln -sfv $KF6_PREFIX/share/wayland-sessions/plasma.desktop /usr/share/wayland-sessions/\n  [ -e /usr/share/xdg-desktop-portal/kde-portals.conf ] || ln -sfv $KF6_PREFIX/share/xdg-desktop-portal/kde-portals.conf /usr/share/xdg-desktop-portal/\n  [ -e /usr/share/xdg-desktop-portal/portals/kde.portal ] || ln -sfv $KF6_PREFIX/share/xdg-desktop-portal/portals/kde.portal /usr/share/xdg-desktop-portal/portals/\nfi",
+        "root[opt:pam]: {config-file:etc/pam.d/kde}",
+        "root[opt:pam]: {config-file:etc/pam.d/kde-np}",
+        "root[opt:pam]: {config-file:etc/pam.d/kscreensaver}"
+    ]
+}

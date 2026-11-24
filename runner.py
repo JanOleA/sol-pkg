@@ -861,8 +861,10 @@ def install_with_deps(opts: dict) -> int:
     # earlier ones are built (what is installed now plus what the plan installs), for
     # the downloads they need; each run decides them again itself
     will_have = set(installed) | set(plan.order)
+    # options the plan switches on because another package's option needs them (appstream's qt)
+    required = {n: {o: True for o in plan.required_options.get(n, {})} for n in plan.order}
     wants_optional = {n: package_options.decide(packages[n], n, will_have, cfg,
-                                                opts["opt"] if n == name else None,
+                                                {**required[n], **(opts["opt"] if n == name else {})},
                                                 opts["optional"] and n == name, frozenset(opts["without"]))
                       for n in plan.order}
 
@@ -919,11 +921,13 @@ def install_with_deps(opts: dict) -> int:
         print(f"\n{'=' * 70}\n[{label}] {n}  ({why})\n{'=' * 70}", flush=True)
         args = [sys.executable, str(Path(__file__).resolve()), n, *common, "--reason",
                 installed.get(n, {}).get("installed", {}).get("reason", why) if is_rebuild else why]
-        if n == name:  # system.toml's choices are applied by each run itself
-            if opts["optional"]:
-                args.append("--optional")
-            if opts["opt"]:
-                args += ["--opt", ",".join(f"{o}={'on' if v else 'off'}" for o, v in opts["opt"].items())]
+        # system.toml's choices are applied by each run itself; the command line's are for
+        # the requested package, plus options another package's option needs (appstream's qt)
+        cli = {**{o: True for o in plan.required_options.get(n, {})}, **(opts["opt"] if n == name else {})}
+        if n == name and opts["optional"]:
+            args.append("--optional")
+        if cli:
+            args += ["--opt", ",".join(f"{o}={'on' if v else 'off'}" for o, v in cli.items())]
         if opts["without"]:
             args += ["--without", ",".join(sorted(opts["without"]))]
         if opts["resume"] and n in resumable and not is_rebuild:

@@ -1,0 +1,84 @@
+{
+    "download": [],
+    "dl_size": 3.0,
+    "inst_size": 8.8,
+    "sbu": 0.1,
+    "meta": {
+        "version": "13.1",
+        "dependencies": {
+            "required": [
+                "xcursor-themes"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "components": {
+        "url": "https://www.x.org/pub/individual/font/{file}",
+        "steps": [
+            "user: ./configure $XORG_CONFIG",
+            "user: make -j{build_jobs}",
+            "root: make install"
+        ],
+        "list": [
+            {
+                "name": "font-util",
+                "version": "1.4.2",
+                "md5sum": "42ea8cc91549e43e9251ccbd664e7864"
+            },
+            {
+                "name": "encodings",
+                "version": "1.1.0",
+                "md5sum": "a56b1a7f2c14173f71f010225fa131f1"
+            },
+            {
+                "name": "font-alias",
+                "version": "1.0.6",
+                "md5sum": "dd1a744b97eb6d388d4e78b17011193e"
+            },
+            {
+                "name": "font-adobe-utopia-type1",
+                "version": "1.0.5",
+                "md5sum": "546d17feab30d4e3abcf332b454f58ed"
+            },
+            {
+                "name": "font-bh-ttf",
+                "version": "1.0.4",
+                "md5sum": "063bfa1456c8a68208bf96a33f472bb1"
+            },
+            {
+                "name": "font-bh-type1",
+                "version": "1.0.4",
+                "md5sum": "51a17c981275439b85e15430a3d711ee"
+            },
+            {
+                "name": "font-ibm-type1",
+                "version": "1.0.4",
+                "md5sum": "00f64a84b6c9886040241e081347a853"
+            },
+            {
+                "name": "font-misc-ethiopic",
+                "version": "1.0.5",
+                "md5sum": "fe972eaf13176fa9aa7e74a12ecc801a"
+            },
+            {
+                "name": "font-xfree86-type1",
+                "version": "1.0.5",
+                "md5sum": "3b47fed2c032af3a32aad9acc1d25150"
+            }
+        ]
+    },
+    "installation": [
+        "root: {components}",
+        "root: install -v -d -m755 /usr/share/fonts",
+        "root: ln -svfn $XORG_PREFIX/share/fonts/X11/OTF /usr/share/fonts/X11-OTF",
+        "root: ln -svfn $XORG_PREFIX/share/fonts/X11/TTF /usr/share/fonts/X11-TTF"
+    ],
+    "installed_programs": [
+        "bdftruncate",
+        "ucs2any"
+    ],
+    "installed_directories": [
+        "$XORG_PREFIX/share/fonts"
+    ]
+}

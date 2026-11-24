@@ -236,6 +236,11 @@ book's reason as the description:
   options, or `sol-pkg add`) counts as built with it. An option switched on
   anyway (command line, system.toml) says what is missing: "on (system.toml
   [packages.plasma-all]; but appstream built without qt)".
+- In a plan, such an option switched on also switches the needed option on for
+  that package ("note: appstream is built with its option qt on: plasma-all's
+  discover needs it"): what that option needs (qt6) is built before it, its
+  build gets `--opt qt`, and an installed copy whose record says it was built
+  without the option is rebuilt first.
 - In a plan, an option switched on (command line or system.toml) pulls in what it
   needs ("recommended (option wallpaper) by xdg-desktop-portal-gtk"); one
   switched off leaves that out.

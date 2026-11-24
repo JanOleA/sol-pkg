@@ -109,12 +109,16 @@ def used_names(data: dict) -> set[str]:
 
 
 def explicit(defs: dict, pkg: str, cfg=None, cli: dict[str, bool] | None = None,
-             cli_all: bool = False) -> dict[str, tuple[bool, str]]:
-    """Options decided by the command line or system.toml: name -> (on, why)."""
+             cli_all: bool = False, required: dict[str, str] | None = None) -> dict[str, tuple[bool, str]]:
+    """Options decided by the command line or system.toml: name -> (on, why).
+    required: options another package's option needs on (deps.py: plasma-all's
+    discover needs appstream:qt), option -> who needs it."""
     out = {}
     for name in defs:
         if cli and name in cli:
             out[name] = (cli[name], "command line")
+        elif required and name in required:
+            out[name] = (True, f"needed by {required[name]}")
         elif cli_all:
             out[name] = (True, "--optional")
         elif cfg is not None and (v := cfg.option(pkg, name)) is not None:

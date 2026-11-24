@@ -1,0 +1,538 @@
+{
+    "download": [],
+    "dl_size": 364.0,
+    "inst_size": 3072.0,
+    "sbu": 11,
+    "meta": {
+        "version": "6.29.0",
+        "dependencies": {
+            "required": [
+                "kf6-intro",
+                "extra-cmake-modules",
+                "breeze-icons",
+                "docbook",
+                "docbook-xsl",
+                "libcanberra",
+                "libdmtx",
+                "libgcrypt",
+                "libical",
+                "libsecret",
+                "libxslt",
+                "lmdb",
+                "oxygen-icons",
+                "qca",
+                "libqrencode",
+                "plasma-wayland-protocols",
+                "PyYAML",
+                "shared-mime-info",
+                "perl-uri",
+                "wget"
+            ],
+            "recommended": [
+                "aspell",
+                "avahi",
+                "ModemManager",
+                "networkmanager",
+                "polkit-qt",
+                "vulkan-loader",
+                "zxing-cpp",
+                "doxygen",
+                "doxypypy",
+                "doxyqml",
+                "requests"
+            ],
+            "optional": [
+                "bluez",
+                "noto-fonts",
+                "imath",
+                "libavif",
+                "libheif",
+                "libjxl",
+                "libraw",
+                "openexr",
+                "udisks2",
+                "upower",
+                "media-player-info",
+                "gpgmepp",
+                "shiboken6",
+                "pyside6",
+                "hspell",
+                "hunspell"
+            ],
+            "runtime": [
+                "noto-fonts",
+                "doxygen",
+                "media-player-info"
+            ]
+        },
+        "dependency_notes": {
+            "wget": "required to download the packages",
+            "aspell": "Dictionary backend for Sonnet",
+            "avahi": "DNS-SD backend for KDNSSD",
+            "ModemManager": "needed to build ModemManager-Qt",
+            "networkmanager": "needed to build NetworkManager-Qt",
+            "polkit-qt": "Authentication backend for KAuth",
+            "vulkan-loader": "Add support for Vulkan graphics drivers",
+            "zxing-cpp": "Add support needed to build spectacle",
+            "bluez": "needed to build Bluez-Qt",
+            "doxygen": "Run time",
+            "media-player-info": "runtime"
+        },
+        "book_differences": {
+            "dep:kf6-intro": "the book's build assumes the environment from Introduction to KF6 (a sentence in the Recommended paragraph, which the importer reads as a dependency)"
+        }
+    },
+    "components": {
+        "url": "https://download.kde.org/stable/frameworks/6.29/{file}",
+        "steps": [
+            "user: mkdir build",
+            "user: cd    build",
+            "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_PREFIX_PATH=$QT6DIR -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D BUILD_PYTHON_BINDINGS=OFF -W no-author ..",
+            "user: make -j{build_jobs}",
+            "root: make install",
+            "root: /sbin/ldconfig"
+        ],
+        "list": [
+            {
+                "name": "attica",
+                "md5sum": "04136d69a5f340514fad6352629adb28"
+            },
+            {
+                "name": "extra-cmake-modules",
+                "md5sum": "b3795f9b843a58746ca5461713c088d8",
+                "skip": "built before, as its own package (Introduction to KDE)"
+            },
+            {
+                "name": "kapidox",
+                "md5sum": "c1888280d30447724d491e688e03cf45",
+                "steps": [
+                    "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+                    "root: pip3 install --no-index --find-links dist --no-user kapidox",
+                    "root: /sbin/ldconfig"
+                ]
+            },
+            {
+                "name": "karchive",
+                "md5sum": "e897f5323b32c6bdd477369a61972b2e"
+            },
+            {
+                "name": "kcodecs",
+                "md5sum": "03a439a6c3d78eebd5484cf69c5c41a3"
+            },
+            {
+                "name": "kconfig",
+                "md5sum": "194b8c40c5c7e143b44ee2f8dadae775"
+            },
+            {
+                "name": "kcoreaddons",
+                "md5sum": "9513021c1335227ec38b7cc7b92152f2"
+            },
+            {
+                "name": "kdbusaddons",
+                "md5sum": "a566661bbfde2500f39c3bfe6fd700e2"
+            },
+            {
+                "name": "kdnssd",
+                "md5sum": "47784b5619d1864be4d19621b9da67a2"
+            },
+            {
+                "name": "kguiaddons",
+                "md5sum": "9f1d2a5324752fc1e376f1a44d82e59f"
+            },
+            {
+                "name": "ki18n",
+                "md5sum": "e15d397fe3e5d6a17f16c04d0a013e04"
+            },
+            {
+                "name": "kidletime",
+                "md5sum": "212c502ef7cf38f31ec3aea352a7e401"
+            },
+            {
+                "name": "kimageformats",
+                "md5sum": "791f33fe494e4295e411b3ecd5920015"
+            },
+            {
+                "name": "kitemmodels",
+                "md5sum": "eda9e59655995a0e037a3bc42eb1a9e8"
+            },
+            {
+                "name": "kitemviews",
+                "md5sum": "82038eec5c422b3b138507ab8964ad9e"
+            },
+            {
+                "name": "kplotting",
+                "md5sum": "356da5eb2050defa1aed5c206eb834c0"
+            },
+            {
+                "name": "kwidgetsaddons",
+                "md5sum": "ced1d43c0ca814defbca2a91ed700fcc"
+            },
+            {
+                "name": "kwindowsystem",
+                "md5sum": "d996373ba3aeda5299c92d9b9f05244a"
+            },
+            {
+                "name": "networkmanager-qt",
+                "md5sum": "0348f0661a6c347f02a7416acdfa5aec"
+            },
+            {
+                "name": "solid",
+                "md5sum": "7098fdaa4c55a369813a70a2c952a7cc"
+            },
+            {
+                "name": "sonnet",
+                "md5sum": "1d4ad3f264af279d92a0d7228726bda3"
+            },
+            {
+                "name": "threadweaver",
+                "md5sum": "3e14a2b5cb689cc9583f4d9838e2c1e2"
+            },
+            {
+                "name": "kauth",
+                "md5sum": "ff94c0e5bbdaf953d4615106557e6074"
+            },
+            {
+                "name": "kcompletion",
+                "md5sum": "5ea24f2fb7026f0d63cdba7afb8acac4"
+            },
+            {
+                "name": "kcrash",
+                "md5sum": "eb5be13f4db87848f962f45beadb8911"
+            },
+            {
+                "name": "kdoctools",
+                "md5sum": "af09e18cebf69e98630e4d06440b5707"
+            },
+            {
+                "name": "kpty",
+                "md5sum": "64f0223b5b3d8d0c87d5951787a844cf"
+            },
+            {
+                "name": "kunitconversion",
+                "md5sum": "1dbc1a568c3991bfd9c8780659c61558"
+            },
+            {
+                "name": "kcolorscheme",
+                "md5sum": "f316ed426e1df0616143a9f4bc43554a"
+            },
+            {
+                "name": "kconfigwidgets",
+                "md5sum": "21d71db72c242423c2758c84e8d2ebfd"
+            },
+            {
+                "name": "kservice",
+                "md5sum": "52d2f3b7108240e1a745a6dd2058eb72"
+            },
+            {
+                "name": "kglobalaccel",
+                "md5sum": "4d90ee680058f485acf896fa222f0f6b"
+            },
+            {
+                "name": "kpackage",
+                "md5sum": "ba00e16aba965de53ed0493d45aba61c"
+            },
+            {
+                "name": "kdesu",
+                "md5sum": "b90309874fe6bc26298c4114401bb9ca"
+            },
+            {
+                "name": "kiconthemes",
+                "md5sum": "38c9b27fadd91131092df1ac17484a4b"
+            },
+            {
+                "name": "knotifications",
+                "md5sum": "95a52444c959d82e83d8506756b1498d"
+            },
+            {
+                "name": "kjobwidgets",
+                "md5sum": "d6434be49817654e9d878fa3f8862539"
+            },
+            {
+                "name": "ktextwidgets",
+                "md5sum": "32155a4d6ca2ffbb79980b51d034d480"
+            },
+            {
+                "name": "kxmlgui",
+                "md5sum": "43aec19a04194118ade54d584691fe3c"
+            },
+            {
+                "name": "kbookmarks",
+                "md5sum": "ab9726b47279b62fba2b02d1be1e7f8e"
+            },
+            {
+                "name": "kwallet",
+                "md5sum": "87babe498d81765fe042f334e5af63fe"
+            },
+            {
+                "name": "kded",
+                "md5sum": "2a8f180ed2a5ce15f0652c71a0250bbd"
+            },
+            {
+                "name": "kio",
+                "md5sum": "f8c4b4fa54a4e4ab590b7eb2303bf383"
+            },
+            {
+                "name": "kdeclarative",
+                "md5sum": "eb444e38b4fd327c22d34486f21b42b6"
+            },
+            {
+                "name": "kirigami",
+                "md5sum": "e3ea9add856c983ae55a5e88675f5cd9"
+            },
+            {
+                "name": "kcmutils",
+                "md5sum": "47eb021fa35e71e4f73bff439748f0cc"
+            },
+            {
+                "name": "syndication",
+                "md5sum": "b3d793178f7c51b5b5cec6ef5c47c186"
+            },
+            {
+                "name": "knewstuff",
+                "md5sum": "807986b129cdab88939191fc8c3f11d9"
+            },
+            {
+                "name": "frameworkintegration",
+                "md5sum": "233ebeb1da81ad27819f61aa6adb3b3b"
+            },
+            {
+                "name": "kparts",
+                "md5sum": "10caf984c5962c1f28a733a5e6e88bc5"
+            },
+            {
+                "name": "syntax-highlighting",
+                "md5sum": "1b572fc268b2a120734889176449b654"
+            },
+            {
+                "name": "ktexteditor",
+                "md5sum": "3fdffb930818a22986a83089face1c48"
+            },
+            {
+                "name": "modemmanager-qt",
+                "md5sum": "3bbc95743bf4670bdd23d3c092483bf9"
+            },
+            {
+                "name": "kcontacts",
+                "md5sum": "0adc3ad17ebdf1aae35c4c8af2c94fc1"
+            },
+            {
+                "name": "kpeople",
+                "md5sum": "065da273e8f478c3745f52faed468034"
+            },
+            {
+                "name": "bluez-qt",
+                "md5sum": "c0ee97a3f6b78782eb378ca05a89a653"
+            },
+            {
+                "name": "kfilemetadata",
+                "md5sum": "77f3350bffaa76b4a73b10912c5ac183"
+            },
+            {
+                "name": "baloo",
+                "md5sum": "5b6c49bc217f4450dfee982188621f90"
+            },
+            {
+                "name": "breeze-icons",
+                "md5sum": "04a8c3e8651fdf4dead94221a3451f93",
+                "skip": "its own package (also needed without the rest of KF6)"
+            },
+            {
+                "name": "oxygen-icons",
+                "md5sum": "cd2fc88992a0da5b7b9bd16288e2f36f",
+                "skip": "its own package (also needed without the rest of KF6)"
+            },
+            {
+                "name": "krunner",
+                "md5sum": "1ac31cccd071ea20a3a01fbc5c328ffc"
+            },
+            {
+                "name": "prison",
+                "md5sum": "24db2c46e60ef7354a915f36c4b10d9e"
+            },
+            {
+                "name": "qqc2-desktop-style",
+                "md5sum": "4ab0da283adbfdb5e1ae48bf03d63871"
+            },
+            {
+                "name": "kholidays",
+                "md5sum": "74e7b660e4f6993cd95e9fd961e34d0b"
+            },
+            {
+                "name": "purpose",
+                "md5sum": "c69b4b08b3ef3bffe0feceece70ed5e3"
+            },
+            {
+                "name": "kcalendarcore",
+                "md5sum": "de97d121b2f24c03e9bce05edb7a6294"
+            },
+            {
+                "name": "kquickcharts",
+                "md5sum": "b7c39a611d24d8083014dfbb69c41d99"
+            },
+            {
+                "name": "knotifyconfig",
+                "md5sum": "e59ca085f17cde7cc6c3ff0cbc180073"
+            },
+            {
+                "name": "kdav",
+                "md5sum": "73c667bd31a69d3f5b24dac9f5b9f9cc"
+            },
+            {
+                "name": "kstatusnotifieritem",
+                "md5sum": "5fcdedf1670d11de1ef3ed3ee0195802"
+            },
+            {
+                "name": "ksvg",
+                "md5sum": "8ae0ac197fffbc36dc1fba0634d3b0c9"
+            },
+            {
+                "name": "ktexttemplate",
+                "md5sum": "f382cd12656952d85178985ae92be71b"
+            },
+            {
+                "name": "kuserfeedback",
+                "md5sum": "182e7df4d6a35c2e0dd0cf9f50d99b85"
+            },
+            {
+                "name": "kmime",
+                "md5sum": "8163ee41e712b70f72a52f6547975e35"
+            }
+        ]
+    },
+    "installation": [
+        "root[opt:versioned-prefix]: if [ -e /opt/kf6 ]; then mv -v /opt/kf6 /opt/kf6.old; fi\ninstall -v -dm755           $KF6_PREFIX/{etc,share}\nln -sfv /etc/dbus-1         $KF6_PREFIX/etc\nln -sfv /usr/share/dbus-1   $KF6_PREFIX/share\nln -sfv /usr/share/polkit-1 $KF6_PREFIX/share\ninstall -v -dm755           $KF6_PREFIX/lib\nln -sfv /usr/lib/systemd    $KF6_PREFIX/lib",
+        "root: {components}",
+        "root[opt:versioned-prefix]: mv -v /opt/kf6 /opt/kf6-{version}",
+        "root[opt:versioned-prefix]: ln -sfvn kf6-{version} /opt/kf6"
+    ],
+    "installed_programs": [
+        "balooctl6",
+        "baloosearch6",
+        "balooshow6",
+        "checkXML6",
+        "kbuildsycoca6",
+        "kcmshell6",
+        "kded6",
+        "kde-geo-uri-handler",
+        "kiconfinder6",
+        "knewstuff-dialog6",
+        "kpackagetool6",
+        "kquitapp6",
+        "kreadconfig6",
+        "ksecretd",
+        "ksyntaxhighlighter6",
+        "ktelnetservice6",
+        "ktexteditor-script-tester6",
+        "ktrash6",
+        "kwalletd6",
+        "kwallet-query",
+        "kwriteconfig6",
+        "meinproc6",
+        "parsetrigrams6",
+        "solid-hardware6"
+    ],
+    "installed_libraries": [
+        "libkdeinit6_klauncher.so",
+        "libKF6Archive.so",
+        "libKF6Attica.so",
+        "libKF6AuthCore.so",
+        "libKF6Baloo.so",
+        "libKF6BluezQt.so",
+        "libKF6Bookmarks.so",
+        "libKF6BookmarksWidgets.so",
+        "libKF6CalendarCore.so",
+        "libKF6CalendarEvents.so",
+        "libKF6Codecs.so",
+        "libKF6ColorScheme.so",
+        "libKF6Completion.so",
+        "libKF6ConfigCore.so",
+        "libKF6ConfigGui.so",
+        "libKF6ConfigQml.so",
+        "libKF6ConfigWidgets.so",
+        "libKF6Contacts.so",
+        "libKF6CoreAddons.so",
+        "libKF6Crash.so",
+        "libKF6DAV.so",
+        "libKF6DBusAddons.so",
+        "libKF6DNSSD.so",
+        "libKF6DocTools.so",
+        "libKF6FileMetaData.so",
+        "libKF6GlobalAccel.so",
+        "libKF6GuiAddons.so",
+        "libKF6Holidays.so",
+        "libKF6I18n.so",
+        "libKF6I18nLocaleData.so",
+        "libKF6I18nQml.so",
+        "libKF6IconThemes.so",
+        "libKF6IconWidgets.so",
+        "libKF6IdleTime.so",
+        "libKF6ItemModels.so",
+        "libKF6ItemViews.so",
+        "libKF6JobWidgets.so",
+        "libKF6KCMUtils.so",
+        "libKF6KCMUtilsCore.so",
+        "libKF6KCMUtilsQuick.so",
+        "libKF6KIOCore.so",
+        "libKF6KIOFileWidgets.so",
+        "libKF6KIOGui.so",
+        "libKF6KIOWidgets.so",
+        "libKF6ModemManagerQt.so",
+        "libKF6NetworkManagerQt.so",
+        "libKF6NewStuffCore.so",
+        "libKF6NewStuffWidgets.so",
+        "libKF6Notifications.so",
+        "libKF6NotifyConfig.so",
+        "libKF6Package.so",
+        "libKF6Parts.so",
+        "libKF6PeopleBackend.so",
+        "libKF6People.so",
+        "libKF6PeopleWidgets.so",
+        "libKF6Plotting.so",
+        "libKF6PrisonScanner.so",
+        "libKF6Prison.so",
+        "libKF6Pty.so",
+        "libKF6Purpose.so",
+        "libKF6PurposeWidgets.so",
+        "libKF6Runner.so",
+        "libKF6Service.so",
+        "libKF6Solid.so",
+        "libKF6SonnetCore.so",
+        "libKF6SonnetUi.so",
+        "libKF6StatusNotifierItem.so",
+        "libKF6Style.so",
+        "libKF6Su.so",
+        "libKF6Svg.so",
+        "libKF6Syndication.so",
+        "libKF6SyntaxHighlighting.so",
+        "libKF6TextEditor.so",
+        "libKF6TextTemplate.so",
+        "libKF6TextWidgets.so",
+        "libKF6ThreadWeaver.so",
+        "libKF6UnitConversion.so",
+        "libKF6UserFeedbackCore.so",
+        "libKF6UserFeedbackWidgets.so",
+        "libKF6Wallet.so",
+        "libKF6WidgetsAddons.so",
+        "libKF6WindowSystem.so",
+        "libKF6XmlGui.so",
+        "libKirigamiDelegates.so",
+        "libKirigamiDialogs.so",
+        "libKirigamiLayoutsPrivate.so",
+        "libKirigamiLayouts.so",
+        "libKirigamiPlatform.so",
+        "libKirigamiPolyfill.so",
+        "libKirigamiPrimitives.so",
+        "libKirigamiPrivate.so",
+        "libKirigami.so",
+        "libKirigamiLayouts.so",
+        "libkuriikwsfiltereng_private.so",
+        "libQuickCharts.so",
+        "libQuickChartsControls.so"
+    ],
+    "options": {
+        "versioned-prefix": {
+            "description": "the book's /opt layout: move an existing /opt/kf6 aside to /opt/kf6.old first, and afterwards rename the new tree to /opt/kf6-{version} with /opt/kf6 a symlink to it. Off: build into the existing /opt/kf6 (an update in place, which keeps Plasma and the KDE applications installed there)",
+            "default": false
+        }
+    }
+}

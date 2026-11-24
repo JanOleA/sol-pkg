@@ -251,6 +251,40 @@ class OptionPlans(unittest.TestCase):
         self.assertEqual(plan.order, ["app"])
         self.assertEqual(plan.left_out, {"app": ["gd"]})
 
+    def test_needed_option_switched_on_for_the_dependency(self):
+        # plasma-all's discover needs appstream:qt -> appstream built with qt, so qt6 first
+        db = {"plasma": dict(pkg(optional=["appstream"]),
+                             options={"discover": {"description": "d", "needs": ["appstream:qt"]}},
+                             installation=["user[opt:discover]: make discover"]),
+              "appstream": dict(pkg(optional=["qt6"]), options={"qt": {"description": "q", "needs": ["qt6"],
+                                                                        "on": "-D qt=true"}},
+                                installation=["user: meson {opt:qt}"]),
+              "qt6": pkg()}
+        plan = plan_for(db, ["plasma"], options={"discover": True})
+        self.assertEqual(plan.order, ["qt6", "appstream", "plasma"])
+        self.assertEqual(plan.required_options, {"appstream": {"qt": "plasma's discover"}})
+        # installed without qt: rebuilt; installed with no options recorded: left alone
+        rec = lambda opts: {"appstream": {"version": "1.0", "dependencies": {},  # noqa: E731
+                                          "installed": {"options": opts} if opts is not None else {}},
+                            "qt6": {"version": "1.0", "dependencies": {}}}
+        plan = plan_for(db, ["plasma"], rec({"qt": False}), options={"discover": True})
+        self.assertEqual(plan.order, ["appstream", "plasma"])
+        self.assertIn("rebuilt with qt on, for plasma's discover", plan.reason["appstream"])
+        self.assertEqual(plan_for(db, ["plasma"], rec(None), options={"discover": True}).order, ["plasma"])
+        self.assertEqual(plan_for(db, ["plasma"], rec({"qt": True}), options={"discover": True}).order, ["plasma"])
+
+    def test_needed_option_found_after_the_package_was_placed(self):
+        # t needs a then b; a needs p (placed first); b's option o (system.toml) needs p:x,
+        # whose x needs q: planned again, so q comes before p
+        db = {"t": pkg(required=["a", "b"]), "a": pkg(required=["p"]),
+              "b": dict(pkg(required=["p"]), options={"o": {"description": "o", "needs": ["p:x"]}},
+                        installation=["user[opt:o]: true"]),
+              "p": dict(pkg(optional=["q"]), options={"x": {"description": "x", "needs": ["q"]}},
+                        installation=["user[opt:x]: true"]),
+              "q": pkg()}
+        plan = plan_for(db, ["t"], config=config("[packages.b]\noptions = { o = true }\n"))
+        self.assertEqual(plan.order, ["q", "p", "a", "b", "t"])
+
     def test_command_line_beats_config(self):
         cfg = config('[packages.app]\nwithout = ["gd"]\n')
         self.assertNotIn("gd", plan_for(self.DB, ["app"], config=cfg).order)

@@ -31,7 +31,7 @@ reason = "kwallet-pam's pam_kwallet_init needs socat at runtime to unlock the wa
 [packages.plasma-all]
 with = ["socat"]
 options = { discover = true, flatpak-kcm = true }
-reason = "Discover, the software center (pulls in AppStream); socat: kwallet-pam's pam_kwallet_init needs it at runtime to unlock the wallet at login"
+reason = "Discover, the software center (pulls in AppStream); socat: kwallet-pam's pam_kwallet_init needs it at runtime to unlock the wallet at login; flatpak-kcm: flatpak backend for Discover"
 
 [packages.xdg-desktop-portal-gtk]
 without = ["gnome-desktop"]
