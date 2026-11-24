@@ -4,7 +4,7 @@
             "urls": [
                 "https://curl.se/download/curl-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "230131079987135cbe1eadb77a04af57"}
+            "sums": {"md5sum": "f28835fef6d894c0559d5dbc0c071760"}
         }
     ],
     "dl_size": 2.8,
@@ -12,7 +12,7 @@
     "sbu": 0.3,
     "sbu_tests": 4.1,
     "meta": {
-        "version": "8.21.0",
+        "version": "8.23.0",
         "dependencies": {
             "required": [],
             "recommended": [

@@ -4,14 +4,14 @@
             "urls": [
                 "https://files.pythonhosted.org/packages/source/c/certifi/certifi-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "1af47cd1635599db1f2e598ae6c4d751"}
+            "sums": {"md5sum": "f8584dca42f53348e4e763529394f818"}
         }
     ],
     "dl_size": 0.1,
     "inst_size": 0.7,
     "sbu": 0.1,
     "meta": {
-        "version": "2026.6.17",
+        "version": "2026.11.20",
         "dependencies": {
             "required": [],
             "recommended": [],

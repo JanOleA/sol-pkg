@@ -70,6 +70,8 @@ ln -s /root/package_installer/sol-pkg /usr/local/bin/sol-pkg
 
 ```
 sol-pkg install zsh [--skip-tests ...]   build and install         (runner.py)
+sol-pkg install curl nss brotli          several: just these (installed ones again, e.g. updates), in
+                                         the order they need each other, with one plan and summary
 sol-pkg steps zsh                        what would run            (runner.py --dry-run)
 sol-pkg download zsh                     only fetch the sources    (runner.py --download-only)
 

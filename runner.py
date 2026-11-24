@@ -2,11 +2,15 @@
 """Run the installation steps of one package from install_db/.
 
 Usage:
-    runner.py PACKAGE [--opt NAME[=off],...] [--optional] [--skip-tests] [--resume] [--step] [--keep] [--dry-run]
+    runner.py PACKAGE... [--opt NAME[=off],...] [--optional] [--skip-tests] [--resume] [--step] [--keep] [--dry-run]
                       [--user NAME] [--download-only | --no-download] [--insecure-tls]
                       [--with-deps [--yes] [--no-recommended] [--with PKG,...] [--without PKG,...]
                                    [--rebuilds]] [--no-config]
 
+    PACKAGE...   one package, or several: those are built one after another (an
+                 installed one again), in the order their dependencies on each
+                 other need, with one plan to confirm (--yes: don't ask) and one
+                 summary; with --with-deps, what they need too
     --opt NAME[=off],...
                  switch the package's options on (or off): steps tagged
                  [opt:NAME] run, {opt:NAME} switches get their "on" text, and
@@ -598,7 +602,7 @@ def parse_args(argv: list[str]) -> dict:
     opts = {"optional": False, "opt": {}, "skip_tests": False, "resume": False, "step": False, "keep": False,
             "dry_run": False,
             "download_only": False, "no_download": False, "insecure_tls": False,
-            "user": DEFAULT_BUILD_USER, "package": None,
+            "user": DEFAULT_BUILD_USER, "package": None, "packages": [],
             "with_deps": False, "yes": False, "no_recommended": False, "with": set(), "rebuilds": False,
             "without": set(), "no_config": False, "config": {},
             "reason": "requested"}
@@ -652,16 +656,17 @@ def parse_args(argv: list[str]) -> dict:
             opts["reason"] = next(it, None) or sys.exit("--reason needs a text")
         elif a.startswith("-"):
             sys.exit(f"unknown option {a}")
-        elif opts["package"] is None:
-            opts["package"] = a
-        else:
-            sys.exit("only one package can be given")
-    if opts["package"] is None:
+        elif a not in opts["packages"]:
+            opts["packages"].append(a)
+    if not opts["packages"]:
         sys.exit(__doc__)
+    opts["package"] = opts["packages"][0]
     if opts["download_only"] and opts["no_download"]:
         sys.exit("--download-only and --no-download contradict each other")
-    if not opts["with_deps"] and (opts["yes"] or opts["no_recommended"] or opts["with"] or opts["rebuilds"]):
-        sys.exit("--yes, --no-recommended, --with and --rebuilds only work with --with-deps")
+    if not opts["with_deps"] and (opts["no_recommended"] or opts["with"] or opts["rebuilds"]):
+        sys.exit("--no-recommended, --with and --rebuilds only work with --with-deps")
+    if opts["yes"] and not (opts["with_deps"] or len(opts["packages"]) > 1):
+        sys.exit("--yes only works with --with-deps or several packages")
     return opts
 
 
@@ -871,21 +876,65 @@ def print_summary(runs: list[dict], not_started: list[str], seconds: float, skip
           f"{f'; {warnings} warning' + ('' if warnings == 1 else 's') if warnings else ''}")
 
 
+def order_targets(targets: list[str]) -> list[str]:
+    """The named packages in an order that builds each after those of them it
+    depends on (to build: required, recommended or optional; runtime ones don't
+    count). Otherwise as named; a cycle keeps the order given."""
+    index = load_index()
+    needs = {}
+    for t in targets:
+        d = load_json(DB_ROOT / index[t])["meta"]["dependencies"]
+        runtime = set(d.get("runtime", []))
+        needs[t] = [x for k in ("required", "recommended", "optional") for x in d.get(k, [])
+                    if x in targets and x not in runtime and x != t]
+    out, state = [], {}
+
+    def visit(t: str) -> None:
+        if state.get(t):
+            return
+        state[t] = "visiting"
+        for x in needs[t]:
+            if not state.get(x):
+                visit(x)
+        state[t] = "done"
+        out.append(t)
+    for t in targets:
+        visit(t)
+    return out
+
+
 def install_with_deps(opts: dict) -> int:
-    """--with-deps: resolve, confirm, fetch every source, then run this script once
-    per package (so each sees what the previous ones installed, e.g. for if: tags)."""
-    name = opts["package"]
+    """--with-deps, or several packages: plan, confirm, fetch every source, then run
+    this script once per package (so each sees what the previous ones installed,
+    e.g. for if: tags). Without --with-deps only the named packages are built (an
+    installed one again), in the order their dependencies on each other need."""
+    targets = opts["packages"]
+    name = " ".join(targets)  # for messages
     if not installed_db.INSTALLED_PATH.exists():
-        check_can_install(opts, name)  # explains how to create it
+        check_can_install(opts, targets[0])  # explains how to create it
     installed = installed_db.load_db()["installed_packages"]
-    if name not in load_index():
-        raise RunnerError(f"package '{name}' is not in install_db")
+    unknown = [t for t in targets if t not in load_index()]
+    if unknown:
+        raise RunnerError(f"not in {DB_ROOT.name}: {', '.join(unknown)}")
+    defined = {t: package_options.definitions(load_package(t)[0]) for t in targets}
+    nowhere = sorted(o for o in opts["opt"] if not any(o in d for d in defined.values()))
+    if nowhere:
+        raise RunnerError(f"none of {', '.join(targets)} has the option {', '.join(nowhere)}")
     cfg = load_config(opts)
-    plan = deps.resolve([name], installed, recommended=not opts["no_recommended"],
-                        with_optional=frozenset(opts["with"]), rebuild_installed=opts["rebuilds"],
-                        without=frozenset(opts["without"]), config=cfg, options=opts["opt"],
-                        all_options=opts["optional"])
-    deps.print_plan([name], plan, skip_tests=opts["skip_tests"])
+    if opts["with_deps"]:
+        plan = deps.resolve(targets, installed, recommended=not opts["no_recommended"],
+                            with_optional=frozenset(opts["with"]), rebuild_installed=opts["rebuilds"],
+                            without=frozenset(opts["without"]), config=cfg, options=opts["opt"],
+                            all_options=opts["optional"])
+    else:
+        # just these, installed or not (an update rebuilds what is installed)
+        plan = deps.Plan()
+        plan.order = order_targets(targets)
+        for t in plan.order:
+            plan.versions[t] = load_package(t)[0]["meta"]["version"]
+            have = installed.get(t, {}).get("version")
+            plan.reason[t] = "requested" + (f", replacing {have}" if have else "")
+    deps.print_plan(targets, plan, skip_tests=opts["skip_tests"])
     if not plan.ok:
         print("\nNothing was installed.")
         return 1
@@ -900,9 +949,12 @@ def install_with_deps(opts: dict) -> int:
     will_have = set(installed) | set(plan.order)
     # options the plan switches on because another package's option needs them (appstream's qt)
     required = {n: {o: True for o in plan.required_options.get(n, {})} for n in plan.order}
-    wants_optional = {n: package_options.decide(packages[n], n, will_have, cfg,
-                                                {**required[n], **(opts["opt"] if n == name else {})},
-                                                opts["optional"] and n == name, frozenset(opts["without"]))
+    def cli_options(n: str) -> dict[str, bool]:
+        """--opt for a named package (those of its options), plus options another package's option needs."""
+        mine = {o: v for o, v in opts["opt"].items() if o in defined.get(n, {})} if n in targets else {}
+        return {**required.get(n, {}), **mine}
+    wants_optional = {n: package_options.decide(packages[n], n, will_have, cfg, cli_options(n),
+                                                opts["optional"] and n in targets, frozenset(opts["without"]))
                       for n in plan.order}
 
     if opts["download_only"]:
@@ -910,7 +962,7 @@ def install_with_deps(opts: dict) -> int:
             fetch_sources(full[n], packages[n], wants_optional[n], opts["insecure_tls"])
         return 0
 
-    check_can_install(opts, name)
+    check_can_install(opts, targets[0])
     resumable = [n for n in plan.order if (STATE_ROOT / full[n] / "progress.json").exists()]
     if opts["resume"]:
         if resumable:
@@ -923,9 +975,10 @@ def install_with_deps(opts: dict) -> int:
 
     if not opts["yes"]:
         if not sys.stdin.isatty():
-            raise RunnerError("--with-deps asks before it starts; without a terminal, add --yes")
+            raise RunnerError("this asks before it starts; without a terminal, add --yes")
         try:
-            answer = input(f"\nInstall these {len(plan.order)} packages? [y/N] ").strip().lower()
+            answer = input(f"\nInstall {'these ' + str(len(plan.order)) + ' packages' if len(plan.order) > 1 else 'it'}? "
+                           "[y/N] ").strip().lower()
         except (EOFError, KeyboardInterrupt):
             answer = ""
         if answer not in ("y", "yes"):
@@ -960,8 +1013,8 @@ def install_with_deps(opts: dict) -> int:
                 installed.get(n, {}).get("installed", {}).get("reason", why) if is_rebuild else why]
         # system.toml's choices are applied by each run itself; the command line's are for
         # the requested package, plus options another package's option needs (appstream's qt)
-        cli = {**{o: True for o in plan.required_options.get(n, {})}, **(opts["opt"] if n == name else {})}
-        if n == name and opts["optional"]:
+        cli = cli_options(n)
+        if n in targets and opts["optional"]:
             args.append("--optional")
         if cli:
             args += ["--opt", ",".join(f"{o}={'on' if v else 'off'}" for o, v in cli.items())]
@@ -978,8 +1031,8 @@ def install_with_deps(opts: dict) -> int:
                           time.monotonic() - start, opts["skip_tests"])
             print(f"\n!! {n} did not {'rebuild' if is_rebuild else 'install'} "
                   f"({len(done)} done{': ' + ', '.join(done) if done else ''}).", file=sys.stderr)
-            print(f"   fix the problem, then: "
-                  f"{how_to_run(f'sol-pkg install {name} --with-deps --resume', f'runner.py {name} --with-deps --resume')}",
+            again = f"{name}{' --with-deps' if opts['with_deps'] else ''} --resume"
+            print(f"   fix the problem, then: {how_to_run(f'sol-pkg install {again}', f'runner.py {again}')}",
                   file=sys.stderr)
             if is_rebuild:
                 print(f"   ({n} stays marked as needing a rebuild until it is reinstalled)", file=sys.stderr)
@@ -1003,13 +1056,22 @@ def install_with_deps(opts: dict) -> int:
         installed = now
     print_summary(runs, [], time.monotonic() - start, opts["skip_tests"])
     count = f"{len(done)} package{'' if len(done) == 1 else 's'}"
-    print(f"\nInstalled {count} for {name} in {format_duration(time.monotonic() - start)}: {', '.join(done)}")
+    what = f" for {name}" if opts["with_deps"] else ""
+    print(f"\nInstalled {count}{what} in {format_duration(time.monotonic() - start)}: {', '.join(done)}")
     return 0
 
 
 def main() -> int:
     opts = parse_args(sys.argv[1:])
-    if opts["with_deps"]:
+    if len(opts["packages"]) > 1 and opts["dry_run"] and not opts["with_deps"]:
+        # `sol-pkg steps a b`: each one's steps
+        status = 0
+        for n in opts["packages"]:
+            args = [a for a in sys.argv[1:] if a not in opts["packages"]] + [n]
+            print(f"{'=' * 70}\n{n}\n{'=' * 70}", flush=True)
+            status |= subprocess.run([sys.executable, str(Path(__file__).resolve()), *args]).returncode
+        return status
+    if opts["with_deps"] or len(opts["packages"]) > 1:
         return install_with_deps(opts)
     name = opts["package"]
     data, files_dir = load_package(name)

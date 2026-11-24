@@ -4,18 +4,18 @@
             "urls": [
                 "https://www.python.org/ftp/python/{version}/Python-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "a4c4c2991b4126e227073c2d9445f432"}
+            "sums": {"md5sum": "9016607a3bf13104f3777aafc1215d41"}
         },
         {
             "urls": [
                 "https://www.python.org/ftp/python/doc/{version}/python-{version}-docs-html.tar.bz2"
             ],
-            "sums": {"md5sum": "bdf55dddc02a76961d61730f06d18849"},
+            "sums": {"md5sum": "7ed0d66527155305e97e7b22559dd39d"},
             "option": "docs"
         },
         {
             "urls": [
-                "https://www.linuxfromscratch.org/patches/lfs/13.1/Python-{version}-openssl_4-1.patch"
+                "https://www.linuxfromscratch.org/patches/lfs/13.1/Python-3.14.7-openssl_4-1.patch"
             ],
             "sums": {"md5sum": "597d7737df1b4ea4e184c193da523050"}
         }
@@ -24,7 +24,7 @@
     "inst_size": 509.0,
     "sbu": 2.7,
     "meta": {
-        "version": "3.14.7",
+        "version": "3.14.10",
         "dependencies": {
             "required": [
                 "mpdecimal"
@@ -34,7 +34,7 @@
         }
     },
     "installation": [
-        "root: patch -Np1 -i ../Python-{version}-openssl_4-1.patch",
+        "root: patch -Np1 -i ../Python-3.14.7-openssl_4-1.patch",
         "root: ./configure --prefix=/usr --enable-shared --with-system-expat --enable-optimizations --without-static-libpython",
         "root: make -j{build_jobs}",
         "root[test,may-fail]: make test TESTOPTS=\"--timeout 120\"",

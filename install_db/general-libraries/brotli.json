@@ -4,14 +4,14 @@
             "urls": [
                 "https://github.com/google/brotli/archive/v{version}/brotli-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "8fbfae9a5ecbc278ae7f761ecb6d1285"}
+            "sums": {"md5sum": "960bffba8ce7a63451cd700b8f0aaa10"}
         }
     ],
     "dl_size": 0.6,
     "inst_size": 33.0,
     "sbu": 0.3,
     "meta": {
-        "version": "1.2.0",
+        "version": "1.2.1",
         "dependencies": {
             "required": [
                 "cmake"

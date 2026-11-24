@@ -14,9 +14,9 @@
         },
         {
             "urls": [
-                "https://www.linuxfromscratch.org/patches/lfs/13.1/glibc-{version}-upstream_fixes-1.patch"
+                "https://www.linuxfromscratch.org/patches/lfs/development/glibc-{version}-upstream_fixes-5.patch"
             ],
-            "sums": {"md5sum": "990574184b25aa3029a2444e81865098"}
+            "sums": {"md5sum": "52a3369f796e8b47d085cd14338352a5"}
         },
         {
             "urls": [
@@ -40,7 +40,7 @@
     },
     "installation": [
         "root: patch -Np1 -i ../glibc-fhs-1.patch",
-        "root: patch -Np1 -i ../glibc-{version}-upstream_fixes-1.patch",
+        "root: patch -Np1 -i ../glibc-{version}-upstream_fixes-5.patch",
         "root: mkdir -v build",
         "root: cd       build",
         "root: ../configure --prefix=/usr --disable-werror --disable-nscd libc_cv_slibdir=/usr/lib --enable-stack-protector=strong --enable-kernel=5.10",
@@ -49,6 +49,8 @@
         "root[test,may-fail]: grep \"Timed out\" $(find -name \\*.out)",
         "root: touch /etc/ld.so.conf",
         "root: sed '/test-installation/s@$(PERL)@echo not running@' -i ../Makefile",
+        "root[opt:running-system]: make DESTDIR=$PWD/dest install",
+        "root[opt:running-system]: install -vm755 dest/usr/lib/*.so.* /usr/lib",
         "root: make install",
         "root: sed '/RTLDLIST=/s@/usr@@g' -i /usr/bin/ldd",
         "root: localedef -i C -f UTF-8 C.UTF-8",
@@ -87,11 +89,11 @@
         "root: localedef -i zh_TW -f UTF-8 zh_TW.UTF-8",
         "root[opt:all-locales]: make localedata/install-locales",
         "root: for l in {setting:extra_locales}; do localedef -i ${l%%.*} -f ${l#*.} $l; done",
-        "root: {config-file:etc/nsswitch.conf}",
-        "root: tar -xf ../../tzdata2026c.tar.gz\n\nZONEINFO=/usr/share/zoneinfo\nmkdir -pv $ZONEINFO/{posix,right}\n\nfor tz in etcetera southamerica northamerica europe africa antarctica  \\\n          asia australasia backward; do\n    zic -L /dev/null   -d $ZONEINFO       ${tz}\n    zic -L /dev/null   -d $ZONEINFO/posix ${tz}\n    zic -L leapseconds -d $ZONEINFO/right ${tz}\ndone\n\ncp -v zone.tab zone1970.tab iso3166.tab $ZONEINFO\nzic -d $ZONEINFO -p America/New_York\nunset ZONEINFO tz",
-        "root: ln -sfv /usr/share/zoneinfo/{setting:timezone} /etc/localtime",
-        "root: {config-file:etc/ld.so.conf}",
-        "root[opt:ld-so-conf-d]: cat >> /etc/ld.so.conf << \"EOF\"\n# Add an include directory\ninclude /etc/ld.so.conf.d/*.conf\n\nEOF\nmkdir -pv /etc/ld.so.conf.d"
+        "root[opt-not:running-system]: {config-file:etc/nsswitch.conf}",
+        "root[opt-not:running-system]: tar -xf ../../tzdata2026c.tar.gz\n\nZONEINFO=/usr/share/zoneinfo\nmkdir -pv $ZONEINFO/{posix,right}\n\nfor tz in etcetera southamerica northamerica europe africa antarctica  \\\n          asia australasia backward; do\n    zic -L /dev/null   -d $ZONEINFO       ${tz}\n    zic -L /dev/null   -d $ZONEINFO/posix ${tz}\n    zic -L leapseconds -d $ZONEINFO/right ${tz}\ndone\n\ncp -v zone.tab zone1970.tab iso3166.tab $ZONEINFO\nzic -d $ZONEINFO -p America/New_York\nunset ZONEINFO tz",
+        "root[opt-not:running-system]: ln -sfv /usr/share/zoneinfo/{setting:timezone} /etc/localtime",
+        "root[opt-not:running-system]: {config-file:etc/ld.so.conf}",
+        "root[opt:ld-so-conf-d,opt-not:running-system]: cat >> /etc/ld.so.conf << \"EOF\"\n# Add an include directory\ninclude /etc/ld.so.conf.d/*.conf\n\nEOF\nmkdir -pv /etc/ld.so.conf.d"
     ],
     "options": {
         "ld-so-conf-d": {
@@ -99,6 +101,9 @@
         },
         "all-locales": {
             "description": "install every locale glibc knows (instead of the book's minimal set and extra_locales)"
+        },
+        "running-system": {
+            "description": "install on a running system (an update), as the book's box says: the new libraries first with one install command (make DESTDIR=... install; install dest/usr/lib/*.so.* /usr/lib), and /etc/nsswitch.conf, /etc/ld.so.conf, the timezone data and /etc/localtime left as they are. Reboot right after"
         }
     },
     "installed_programs": [
@@ -180,6 +185,7 @@
     ],
     "notes": [
         "run 'tzselect' yourself: it asks questions",
-        "The book calls this package's test suite critical: it always runs (--skip-tests doesn't skip it); look at its results if it failed."
+        "The book calls this package's test suite critical: it always runs (--skip-tests doesn't skip it); look at its results if it failed.",
+        "With the running-system option (an update of the installed glibc): reboot right away, as the book says."
     ]
 }

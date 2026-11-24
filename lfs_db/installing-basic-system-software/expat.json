@@ -2,16 +2,16 @@
     "download": [
         {
             "urls": [
-                "https://github.com/libexpat/libexpat/releases/download/R_2_8_3/expat-{version}.tar.xz"
+                "https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "1747f5a57b191f0373baeb5adc8078ca"}
+            "sums": {"md5sum": "90d463c3335cb0450fd31a8ecad50d1c"}
         }
     ],
     "dl_size": 0.5,
     "inst_size": 12.0,
     "sbu": 0.1,
     "meta": {
-        "version": "2.8.3",
+        "version": "2.11.0",
         "dependencies": {
             "required": [
                 "gperf"

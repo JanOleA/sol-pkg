@@ -4,14 +4,14 @@
             "urls": [
                 "https://github.com/openssl/openssl/releases/download/openssl-{version}/openssl-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "07e316afe26b61e72206b81706b497bb"}
+            "sums": {"md5sum": "dc334d00c9bfa2d165768a6f598e42a3"}
         }
     ],
     "dl_size": 52.5,
     "inst_size": 1024.0,
     "sbu": 1.9,
     "meta": {
-        "version": "4.0.1",
+        "version": "4.0.3",
         "dependencies": {
             "required": [
                 "automake"

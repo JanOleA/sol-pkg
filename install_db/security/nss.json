@@ -2,9 +2,9 @@
     "download": [
         {
             "urls": [
-                "https://archive.mozilla.org/pub/security/nss/releases/NSS_3_126_RTM/src/nss-{version}.tar.gz"
+                "https://archive.mozilla.org/pub/security/nss/releases/NSS_3_134_RTM/src/nss-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "0ca322cec564a53ac5a59ce130d96f46"}
+            "sums": {"md5sum": "89e62c5dc8dddab87433b39b61de4c90"}
         },
         {
             "urls": [
@@ -18,7 +18,7 @@
     "sbu": 0.8,
     "sbu_tests": 8.4,
     "meta": {
-        "version": "3.126",
+        "version": "3.134",
         "dependencies": {
             "required": [
                 "nspr"

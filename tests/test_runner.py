@@ -166,5 +166,23 @@ class SourceLayout(unittest.TestCase):
                          runner.SOURCES_DIR / "swayr-0.28.3")
 
 
+class SeveralPackages(unittest.TestCase):
+    def test_arguments(self):
+        opts = runner.parse_args(["curl", "brotli", "curl", "--yes"])
+        self.assertEqual(opts["packages"], ["curl", "brotli"])  # each once
+        with self.assertRaises(SystemExit):
+            runner.parse_args(["curl", "--yes"])  # nothing to confirm without a plan
+
+    def test_order_follows_their_dependencies(self):
+        from tests.test_deps import FakeDB, pkg
+        db = {"curl": pkg(optional=["brotli"]), "brotli": pkg(), "app": pkg(required=["curl"], runtime=["curl"]),
+              "lib": pkg()}
+        with FakeDB(db) as fake, mock.patch.object(runner, "load_index", lambda: __import__("deps").load_index()), \
+                mock.patch.object(runner, "DB_ROOT", __import__("deps").DB_ROOT):
+            self.assertEqual(runner.order_targets(["curl", "lib", "brotli"]), ["brotli", "curl", "lib"])
+            # a runtime dependency doesn't need to be built first
+            self.assertEqual(runner.order_targets(["app", "curl"]), ["app", "curl"])
+
+
 if __name__ == "__main__":
     unittest.main()

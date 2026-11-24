@@ -4,13 +4,14 @@
 Usage: sol-pkg COMMAND [ARGS...]
 
 Installing (runner.py; run as root):
-  install PKG [OPTIONS]       build and install PKG; OPTIONS: --opt NAME[=off],..., --optional
+  install PKG... [OPTIONS]    build and install PKG (several: in dependency order, one
+                              plan and summary); OPTIONS: --opt NAME[=off],..., --optional
                               (all options on), --skip-tests,
                               --resume, --step, --keep, --with-deps (--yes,
                               --no-recommended, --with PKG,..., --without PKG,...,
                               --rebuilds), --no-download, --insecure-tls, --user NAME,
                               --no-config
-  steps PKG [OPTIONS]         show which steps would run and which sources are present
+  steps PKG... [OPTIONS]      show which steps would run and which sources are present
   download PKG [--optional]   only download PKG's sources (no root needed)
 
 Installed packages (installed_db.py):

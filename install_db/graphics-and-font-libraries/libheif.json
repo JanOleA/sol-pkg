@@ -4,14 +4,14 @@
             "urls": [
                 "https://github.com/strukturag/libheif/releases/download/v{version}/libheif-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "26fd31d0591ab927ef1a638de64cb2da"}
+            "sums": {"md5sum": "01665401e4c9495d90b703ee85732cac"}
         }
     ],
     "dl_size": 2.0,
     "inst_size": 49.0,
     "sbu": 0.6,
     "meta": {
-        "version": "1.23.1",
+        "version": "1.23.7",
         "dependencies": {
             "required": [],
             "recommended": [

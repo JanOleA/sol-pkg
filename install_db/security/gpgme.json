@@ -4,14 +4,14 @@
             "urls": [
                 "https://www.gnupg.org/ftp/gcrypt/gpgme/gpgme-{version}.tar.bz2"
             ],
-            "sums": {"md5sum": "58448073da13a22e878adfb22a988d4d"}
+            "sums": {"md5sum": "86da914b261ad00766c62b36d0c585c5"}
         }
     ],
     "dl_size": 1.4,
     "inst_size": 29.0,
     "sbu": 0.2,
     "meta": {
-        "version": "2.1.2",
+        "version": "2.3.1",
         "dependencies": {
             "required": [
                 "libassuan"

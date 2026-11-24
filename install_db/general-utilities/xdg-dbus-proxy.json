@@ -4,14 +4,14 @@
             "urls": [
                 "https://github.com/flatpak/xdg-dbus-proxy/releases/download/{version}/xdg-dbus-proxy-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "1a7b7a5f82653163495e82f7c9da7a36"}
+            "sums": {"md5sum": "ce99fa3fe140e817d70be0fd45b3a2a3"}
         }
     ],
     "dl_size": 0.05,
     "inst_size": 1.2,
     "sbu": 0.1,
     "meta": {
-        "version": "0.1.8",
+        "version": "0.1.9",
         "dependencies": {
             "required": [
                 "glib2"
