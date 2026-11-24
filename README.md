@@ -118,9 +118,11 @@ The dependencies:
   `--no-recommended`, optional ones only when named with `--with a,b`;
 - alternatives (`one_of`, "GTK-3 or GTK-4"): of a required or recommended
   group, one is pulled in. That is the one named with `--with` or `with` in
-  system.toml, else one that is installed or already in the plan, else the
-  first the book lists that is packaged and not left out (`--without`,
-  `without`). The plan has a note for each such choice. `sol-pkg available`
+  system.toml, else one that is installed or already in the plan, or that
+  another package in the plan needs anyway (nasm for libjpeg's "NASM or yasm",
+  since dav1d needs nasm: the plan is worked out again if the first pass picked
+  otherwise), else the first the book lists that is packaged and not left out
+  (`--without`, `without`). The plan has a note for each such choice. `sol-pkg available`
   counts a required group as met when any one of it is installed;
 - installed packages are skipped and their build dependencies are not looked
   into, but their runtime dependencies are: a missing one is installed (e.g.

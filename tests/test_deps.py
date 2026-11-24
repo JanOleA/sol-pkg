@@ -132,6 +132,17 @@ class Alternatives(unittest.TestCase):
         self.assertEqual(plan.order, ["jpeg"])
         self.assertEqual(plan.left_out, {"jpeg": ["nasm", "yasm"]})
 
+    def test_one_needed_anyway_preferred(self):
+        # libjpeg takes nasm or yasm, libaom yasm or nasm, and dav1d needs nasm: only nasm,
+        # whichever order they are planned in
+        db = {"app": pkg(recommended=["libjpeg", "libaom", "dav1d"]),
+              "libjpeg": pkg(recommended=["nasm", "yasm"], one_of=[["nasm", "yasm"]]),
+              "libaom": pkg(recommended=["yasm", "nasm"], one_of=[["yasm", "nasm"]]),
+              "dav1d": pkg(recommended=["nasm"]), "nasm": pkg(), "yasm": pkg()}
+        plan = plan_for(db, ["app"])
+        self.assertNotIn("yasm", plan.order)
+        self.assertLess(plan.order.index("nasm"), plan.order.index("libjpeg"))
+
     def test_packaged_one_preferred(self):
         db = {"xdg": pkg(required=["w3m", "lynx"], one_of=[["w3m", "lynx"]]), "lynx": pkg()}
         plan = plan_for(db, ["xdg"])

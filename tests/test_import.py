@@ -167,6 +167,15 @@ class BLFS(unittest.TestCase):
         # the Python module pages explain --upgrade and --force-reinstall for pip, once for all
         self.assertNotIn("options", import_page("Mako")["Mako"][0])
 
+    def test_alternative_in_a_remark(self):
+        # "yasm-1.3.0 (or NASM-3.02)"; "libgcrypt (or GnuTLS, for cryptography)"
+        deps = import_page("libaom")["libaom"][0]["meta"]["dependencies"]
+        self.assertEqual(deps["one_of"], [["yasm", "nasm"]])
+        self.assertEqual(deps["recommended"], ["yasm", "nasm"])
+        meta = import_page("libsecret")["libsecret"][0]["meta"]
+        self.assertIn(["libgcrypt", "gnutls"], meta["dependencies"]["one_of"])
+        self.assertEqual(meta["dependency_notes"]["libgcrypt"], "for cryptography")
+
     def test_alternatives(self):
         def groups(page):
             return import_page(page)[page][0]["meta"]["dependencies"].get("one_of")

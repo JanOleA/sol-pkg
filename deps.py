@@ -36,7 +36,8 @@ Which dependencies are pulled in:
   * Alternatives (meta.dependencies.one_of, "GTK-3 or GTK-4"): of a required
     or recommended group, one is pulled in: the ones named with --with or
     system.toml's `with` (or an option's needs), else one that is installed or
-    already in the plan, else the first the book lists that isn't left out
+    already in the plan (or needed anyway by another package in it: nasm, which
+    dav1d needs, for libjpeg's "NASM or yasm"), else the first the book lists that isn't left out
     (--without, `without`). The others aren't. Optional groups are like any
     optional dependency.
   * An option switched on that needs a package built with one of its options
@@ -124,12 +125,21 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
     sbus: dict[str, tuple] = {}
     deferred: set[tuple[str, str]] = set()  # (A, B): A is built without B first, B after it
     required: dict[str, dict[str, str]] = {}  # options other packages' options need (grows)
+    prefer: set[str] = set()  # alternatives the plan needs anyway (grows)
     while True:
         plan = _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred, sbus,
-                             without, config, odefs, options or {}, all_options, required)
+                             without, config, odefs, options or {}, all_options, required, prefer)
         if plan.restart:
             continue  # again, now knowing the option before the package is placed
         if plan.cycle is None:
+            # an alternative picked where another one of its group is in the plan anyway
+            # (libjpeg: nasm or yasm, and dav1d needs nasm): plan again, preferring that one
+            outright = {n for n in plan.order if "(one of " not in plan.reason.get(n, "")}
+            better = {d for groups in plan.alternatives.values() for group, chosen, _ in groups
+                      if not set(chosen) & outright for d in group if d in outright} - prefer
+            if better:
+                prefer |= better
+                continue
             break
         # break the cycle at an edge A -> B where B's meta.rebuilds lists A
         cyc = plan.cycle
@@ -159,7 +169,7 @@ def _predict_rebuilds(plan: Plan, installed: dict[str, dict], metas: dict[str, d
 
 def _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred,
                   sbus=None, without=frozenset(), config=None, odefs=None, cli_options=None,
-                  all_options=False, required=None) -> Plan:
+                  all_options=False, required=None, prefer=frozenset()) -> Plan:
     sbus = {} if sbus is None else sbus
     odefs = {} if odefs is None else odefs
     required = {} if required is None else required
@@ -240,6 +250,8 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
             chosen, why = [d for d in group if d in opt_on or d in named], "named"
             if not chosen:
                 chosen, why = [d for d in usable if d in installed][:1], "installed"
+            if not chosen:
+                chosen, why = [d for d in usable if d in prefer][:1], "needed by another package in this plan"
             if not chosen:
                 chosen, why = [d for d in usable if state.get(d) or d in targets][:1], "in this plan"
             if not chosen:

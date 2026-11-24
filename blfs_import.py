@@ -821,7 +821,14 @@ class Converter:
                     recorded[id(a)] = deps[kind][-1]
 
         depth = 0
-        for a in tracked(links):
+        previous = [None]  # the link before the one being looked at
+
+        def links_with_previous(links):
+            for a in tracked(links):
+                yield a
+                previous[0] = a
+
+        for a in links_with_previous(links):
             ctx = after[id(a)]
             if depth > 0:
                 nested_links.add(id(a))
@@ -876,6 +883,23 @@ class Converter:
                 # anchor is the package's name, as when that page is imported
                 name = anchor
             if nested:
+                # "yasm-1.3.0 (or NASM-3.02)": an alternative to the one before it, not a remark
+                before = previous[0]
+                if (before is not None and id(before) in recorded and re.search(r"\(\s*or\s*$", after[id(before)])
+                        and PACKAGE_NAME_RE.match(name) and not any(name in v for v in deps.values())):
+                    first = recorded[id(before)]
+                    deps[kind].append(name)
+                    self.one_of.append([first, name])
+                    if first in runtime:
+                        runtime.append(name)
+                    # the remark said "or NASM-3.02" (", for cryptography"): keep only the rest
+                    rest = re.sub(r"^or\s+\S+(,\s*|\s*$)", "", self.dep_notes.get(first, ""))
+                    if first in self.dep_notes:
+                        if rest:
+                            self.dep_notes[first] = rest
+                        else:
+                            del self.dep_notes[first]
+                    continue
                 self.note(f"'{name}' is mentioned in a remark about a {kind} dependency, not added: "
                           f"'{p.text()}'")
                 continue
