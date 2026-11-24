@@ -57,6 +57,13 @@ class Settings(unittest.TestCase):
             Path(d, "settings.json").write_text('{"book": "lfs", "sources_dir": "/sources"}')
             self.assertEqual(generate_index.db_settings(Path(d))["sources_dir"], "/sources")
 
+    def test_parallel_make(self):
+        import pwd
+        user = pwd.getpwuid(0)
+        env = runner.make_env("root", user, Path("/tmp"), 6)
+        self.assertEqual((env["MAKEFLAGS"], env["TESTSUITEFLAGS"]), ("-j6", "-j6"))
+        self.assertNotIn("MAKEFLAGS", runner.make_env("root", user, Path("/tmp")))
+
 
 class WithoutCompressionModules(unittest.TestCase):
     def test_source_layout_asks_tar(self):

@@ -28,7 +28,8 @@ DB_NAME = os.environ.get("SOL_PKG_DB") or "install_db"
 DB_ROOT = Path(DB_NAME) if os.path.isabs(DB_NAME) else ROOT / DB_NAME
 # <database>/settings.json: what differs for that database, e.g. for lfs_db
 # {"book": "lfs", "sources_dir": "/sources", "build_user": "root", "config": "lfs.toml"}
-SETTINGS_KEYS = {"description": str, "book": str, "sources_dir": str, "build_user": str, "config": str}
+SETTINGS_KEYS = {"description": str, "book": str, "sources_dir": str, "build_user": str, "config": str,
+                 "parallel_make": bool}
 
 
 def db_settings(db_root: Path = DB_ROOT) -> dict:

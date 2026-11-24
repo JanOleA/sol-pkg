@@ -35,8 +35,10 @@ source tarballs:
 /blfs_sources/<pkg>-<ver>/          unpacked source tree (removed after install unless --keep)
 /blfs_sources/.state/<pkg>-<ver>/   progress for --resume
 /blfs_sources/.logs/<pkg>-<ver>/    one log per step: NN-user.log / NN-root.log
-/blfs_sources/.runner.lock          only one install runs at a time
 ```
+
+Only one install runs at a time, whichever database it is from: the lock is
+`/var/lib/lfs-installer/runner.lock`, beside the installed.json they share.
 
 What is installed is recorded on the system itself, not in the repo:
 
@@ -638,7 +640,10 @@ Seven pages build a list of tarballs in one loop. Each is one package whose
 in the chroot after chapter 7. `sol-pkg --db lfs_db ...` (or `SOL_PKG_DB=lfs_db`)
 makes every command use it instead of install_db. Its `settings.json` says what
 differs: the LFS book (import, bookdiff), the sources in `/sources`, root as the
-build user, and `lfs.toml` as the config file instead of system.toml.
+build user, `lfs.toml` as the config file instead of system.toml, and
+`"parallel_make": true`: every step gets `MAKEFLAGS` and `TESTSUITEFLAGS` set to
+`-j{build_jobs}`, as the book's chroot command sets them, so test suites
+(`make check`) run in parallel like the builds (`make -j1 check` still wins).
 
 The packages come from the book (`books/lfs-<version>/`, the HTML tarball):
 

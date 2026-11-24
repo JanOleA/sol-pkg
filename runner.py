@@ -50,7 +50,7 @@ Must run as root (except --dry-run and --download-only). Missing sources are
 downloaded to SOURCES_DIR, trying each mirror in turn, and kept only if the
 checksum matches. Downloads with "option": NAME are only fetched and needed
 when that option is on. Only one install can run at a time
-(SOURCES_DIR/.runner.lock). See README.md for the package format.
+(/var/lib/lfs-installer/runner.lock, shared by every database). See README.md for the package format.
 
 Loop pages (x7lib, frameworks6, plasma-all; see components.py): the
 {components} step is replaced by each component's steps, after the runner
@@ -130,7 +130,8 @@ from validate_db import (
 
 # where sources are kept and built; lfs_db's settings.json says /sources (LFS's chroot)
 SOURCES_DIR = Path(DB_SETTINGS.get("sources_dir", "/blfs_sources"))
-LOCK_PATH = SOURCES_DIR / ".runner.lock"
+# one lock for every database: they share installed.json and the files they track
+LOCK_PATH = installed_db.STATE_DIR / "runner.lock"
 STATE_ROOT = SOURCES_DIR / ".state"
 LOGS_ROOT = SOURCES_DIR / ".logs"
 DEFAULT_BUILD_USER = DB_SETTINGS.get("build_user", "builder")  # LFS chapter 8: root
@@ -141,6 +142,11 @@ BASE_PATH = "/usr/bin:/usr/sbin"  # until /etc/profile sets its own
 # login shell: BLFS's /etc/profile and /etc/profile.d/*.sh (e.g. /opt/rustc/bin
 # in PATH from rustc.sh, XORG_PREFIX, JAVA_HOME).
 PROFILE_PATH = "/etc/profile"
+# settings.json "parallel_make": true (lfs_db) gives every step these, set to
+# -j{build_jobs}, as LFS's chroot command does: its make check and autotest
+# suites then run in parallel too. A -j1 on a command line still wins.
+JOB_VARS = ("MAKEFLAGS", "TESTSUITEFLAGS")
+PARALLEL_MAKE = bool(DB_SETTINGS.get("parallel_make"))
 
 # Run before every step's command.
 #  - /etc/profile may fail harmlessly (a last `[ ... ] && ...`), so it's sourced
@@ -495,7 +501,7 @@ def install_config_file(body: str, files_dir: Path, role: str, user: pwd.struct_
     print(f"Installed {files_dir.name}/{src} -> {dest} (mode {mode:o})")
 
 
-def make_env(role: str, user: pwd.struct_passwd, state_dir: Path) -> dict[str, str]:
+def make_env(role: str, user: pwd.struct_passwd, state_dir: Path, jobs: int | None = None) -> dict[str, str]:
     env = {
         "PATH": BASE_PATH,
         "HOME": "/root" if role == "root" else user.pw_dir,
@@ -508,11 +514,13 @@ def make_env(role: str, user: pwd.struct_passwd, state_dir: Path) -> dict[str, s
     for k in ("TERM", "LANG", "LC_ALL"):
         if k in os.environ:
             env[k] = os.environ[k]
+    if jobs is not None:
+        env.update({k: f"-j{jobs}" for k in JOB_VARS})
     return env
 
 
 def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
-                   state_dir: Path, log_path: Path) -> int:
+                   state_dir: Path, log_path: Path, jobs: int | None = None) -> int:
     script = state_dir / "step.sh"
     script.write_text(f"{STEP_PROLOGUE}\n{body}\n{STEP_EPILOGUE}")
     script.chmod(0o644)
@@ -525,7 +533,7 @@ def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
         proc = subprocess.Popen(
             ["/bin/bash", str(script)],
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            env=make_env(role, user, state_dir), cwd="/", **kwargs,
+            env=make_env(role, user, state_dir, jobs), cwd="/", **kwargs,
         )
         for line in iter(proc.stdout.readline, b""):
             sys.stdout.buffer.write(line)
@@ -561,6 +569,7 @@ def take_lock():
     during a build to that build. The lock is released when the process exits."""
     if not SOURCES_DIR.is_dir():
         raise RunnerError(f"{SOURCES_DIR} does not exist; create it and put the source tarballs there")
+    LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
     f = LOCK_PATH.open("a+")
     try:
         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -592,7 +601,8 @@ def write_baseline(state_dir: Path, user: pwd.struct_passwd) -> None:
         ["/bin/bash", "-c", "compgen -v"], env=make_env("root", user, state_dir),
         capture_output=True, text=True, check=True,
     ).stdout.split()
-    names = sorted(set(out) - {"PATH"})  # PATH is carried, so steps may extend it
+    # PATH is carried, so steps may extend it; JOB_VARS come with every step
+    names = sorted((set(out) | set(JOB_VARS)) - {"PATH"})
     (state_dir / "baseline").write_text("\n".join(names) + "\n")
 
 
@@ -1088,7 +1098,8 @@ def main() -> int:
 
     if opts["dry_run"]:
         selected = select_steps(steps, option_values, opts["skip_tests"], installed)
-        print(f"{full}: {len(selected)} of {len(steps)} steps selected, build_jobs={values['build_jobs']}")
+        print(f"{full}: {len(selected)} of {len(steps)} steps selected, build_jobs={values['build_jobs']}"
+              + (f" (also MAKEFLAGS, TESTSUITEFLAGS=-j{values['build_jobs']})" if PARALLEL_MAKE else ""))
         reasons = [skip_reason(s, option_values, opts["skip_tests"], installed) for s in steps]
         shown = set()
         for step, reason in zip(steps, reasons):
@@ -1231,7 +1242,8 @@ def main() -> int:
             continue
         log_path = log_dir / f"{step.idx:02d}-{step.role}.log"
         t0 = time.monotonic()
-        status = run_shell_step(step.idx, step.role, step.body, user, state_dir, log_path)
+        status = run_shell_step(step.idx, step.role, step.body, user, state_dir, log_path,
+                                values["build_jobs"] if PARALLEL_MAKE else None)
         # time spent in steps only, so a pause before --resume isn't counted
         build_seconds += time.monotonic() - t0
         save_progress(pos)

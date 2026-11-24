@@ -3,5 +3,6 @@
     "book": "lfs",
     "sources_dir": "/sources",
     "build_user": "root",
-    "config": "lfs.toml"
+    "config": "lfs.toml",
+    "parallel_make": true
 }
