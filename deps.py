@@ -68,7 +68,7 @@ import options as package_options
 from validate_db import DB_ROOT, load_index, load_json, one_of_groups
 
 KINDS = ("required", "recommended", "optional")
-SBU_MINUTES = 4  # what one SBU (the book's build time unit) takes on this machine
+SBU_MINUTES = 3  # what one SBU (the book's build time unit) takes on this machine: 2.96 on the Ryzen 3 3200G (93 recorded builds)
 
 
 @dataclass
