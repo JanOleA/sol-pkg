@@ -17,6 +17,8 @@ compared with the package file:
                   and the package has it fixed in a command instead of an option
   choice:NAME     a switch the book offers as a choice that the package has no
                   option for
+  one_of:A/B      a group of alternatives ("GTK-3 or GTK-4": one of them will
+                  do) that only the book or only the package has
   tied:NAME       a switch both use, which the book's explanation ties to a
                   dependency that isn't required ("use this if you have not
                   installed X"): a candidate for an option with "needs"
@@ -45,6 +47,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import blfs_import as b
+from validate_db import one_of_groups
 from generate_index import DB_ROOT, load_index
 
 KINDS = ("required", "recommended", "optional")
@@ -67,6 +70,7 @@ class Difference:
 
 
 MINOR_LABELS = {"dep": ("optional dependency", "optional dependencies"),
+                "one_of": ("group of optional alternatives", "groups of optional alternatives"),
                 "choice": ("choice without an option", "choices without an option"),
                 "tied": ("switch tied to an unpackaged dependency", "switches tied to unpackaged dependencies")}
 
@@ -168,6 +172,16 @@ def compare(data: dict, draft: dict, conv: "b.Converter | None" = None,
         if parts:
             minor = {h and h[1], bk and bk[1]} <= {"optional", None}
             out.append(Difference(f"dep:{name}", "; ".join(parts), minor))
+
+    # alternatives (one_of), as sets of lower-case names
+    groups_have = {frozenset(d.lower() for d in g): g for g in one_of_groups(have)}
+    groups_book = {frozenset(d.lower() for d in g): g for g in one_of_groups(book)}
+    for key in sorted(set(groups_have) ^ set(groups_book), key=sorted):
+        g = groups_have.get(key) or groups_book[key]
+        where = "in the book, not here" if key in groups_book else "here, not in the book"
+        minor = all(kind_have.get(d.lower(), kind_book.get(d.lower(), ("", "optional")))[1] == "optional"
+                    for d in g)
+        out.append(Difference(f"one_of:{'/'.join(g)}", f"alternatives (one of them will do) {where}", minor))
 
     # build switches
     sw_have, sw_book = step_switches(data["installation"]), step_switches(draft["installation"])

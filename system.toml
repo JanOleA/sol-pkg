@@ -10,7 +10,8 @@
 # deps/install --no-config ignore this file; see `sol-pkg help choices`.
 
 [defaults]
-# with = []          # optional dependencies to pull in wherever a package lists them
+# with = []          # optional dependencies to pull in wherever a package lists them,
+#                    # and which to pick among alternatives ("gtk3 or gtk4": one_of)
 # without = []       # recommended dependencies never to pull in
 # options = { docs = false }  # package options everywhere (docs, tests, or any NAME)
 # skip_tests = false # leave out [test] steps everywhere
@@ -49,6 +50,26 @@ reason = "no Intel GPU: VA-API comes from Mesa (nouveau, radeonsi)"
 # with = ["librsvg"]
 # reason = "..."
 #
+# [packages.adwaita-icon-theme]
+# with = ["gtk4"]   # it needs GTK-3 or GTK-4: use GTK-4
+#
 # [packages.qt6]
 # skip_tests = true
 # reason = "the test suite takes hours"
+#
+# Several options: an inline table, comma-separated, all on one line (TOML
+# doesn't allow an inline table to span lines), and true/false unquoted:
+#
+# [packages.poppler]
+# options = { qt = false, boost = false, docs = true }
+# reason = "..."
+#
+# or, for many options, a sub-table with one per line (the same thing):
+#
+# [packages.poppler.options]
+# qt = false
+# boost = false
+# docs = true
+#
+# (a [packages.X.options] table must come after the other keys of
+# [packages.X], since a new [table] header ends the one before it)

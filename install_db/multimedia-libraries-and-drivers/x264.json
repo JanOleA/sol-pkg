@@ -21,6 +21,12 @@
                 "ffms2",
                 "gpac",
                 "liblsmash"
+            ],
+            "one_of": [
+                [
+                    "gpac",
+                    "liblsmash"
+                ]
             ]
         }
     },

@@ -9,7 +9,8 @@ Usage:
     --no-recommended   leave out recommended dependencies (pulled in by default,
                        as BLFS asks for them "for a clean and trouble-free build")
     --with PKG,...     also pull in these optional dependencies wherever a
-                       package lists them; may be given several times
+                       package lists them, and pick these among alternatives
+                       (one_of); may be given several times
     --without PKG,...  leave out these recommended dependencies wherever a
                        package lists them; may be given several times
     --opt NAME[=off],...  switch options of the requested packages on (or off);
@@ -32,6 +33,12 @@ Which dependencies are pulled in:
     is missing (e.g. because an earlier run stopped right after the package)
     is installed. If install_db has another version of an installed package,
     that is reported.
+  * Alternatives (meta.dependencies.one_of, "GTK-3 or GTK-4"): of a required
+    or recommended group, one is pulled in: the ones named with --with or
+    system.toml's `with` (or an option's needs), else one that is installed or
+    already in the plan, else the first the book lists that isn't left out
+    (--without, `without`). The others aren't. Optional groups are like any
+    optional dependency.
   * A dependency that is also listed under "runtime" is only needed to run
     the package, so it is installed after the package instead of before.
     That also resolves the usual runtime cycles (A needs B to run, B needs
@@ -52,7 +59,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import options as package_options
-from validate_db import DB_ROOT, load_index, load_json
+from validate_db import DB_ROOT, load_index, load_json, one_of_groups
 
 KINDS = ("required", "recommended", "optional")
 SBU_MINUTES = 4  # what one SBU (the book's build time unit) takes on this machine
@@ -72,6 +79,8 @@ class Plan:
     marks: dict[str, list[str]] = field(default_factory=dict)   # pkg -> installed packages only marked
     sbu: dict[str, tuple[float | None, float | None]] = field(default_factory=dict)  # pkg -> (build, tests)
     left_out: dict[str, list[str]] = field(default_factory=dict)  # pkg -> recommended deps left out (--without, system.toml)
+    # pkg -> (one_of group, the alternatives pulled in, why those)
+    alternatives: dict[str, list[tuple[list[str], list[str], str]]] = field(default_factory=dict)
 
     @property
     def walk(self) -> set[str]:
@@ -164,10 +173,16 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
         opt_on = {n: o for o, (on, _) in decided.items() if on for n in defs[o].get("needs", [])}
         opt_off = {n: o for o, (on, _) in decided.items() if not on
                    for n in defs[o].get("needs", []) if n not in opt_on}
+        picked, passed_over = pick_alternatives(name, deps, recommended, opt_on, opt_off,
+                                                with_optional | cfg_with, leave_out)
         out = []
         for kind in KINDS:
             for d in deps.get(kind, []):
-                if kind == "required":
+                if d in passed_over:
+                    continue
+                if d in picked:
+                    out.append((d, picked[d], d in runtime))
+                elif kind == "required":
                     out.append((d, kind, d in runtime))
                 elif d in opt_on:
                     out.append((d, f"{kind} (option {opt_on[d]})", d in runtime))
@@ -185,6 +200,38 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
                 elif kind == "optional" and d in cfg_with:
                     out.append((d, "optional (system.toml)", d in runtime))
         return out
+
+    def pick_alternatives(name, deps, recommended, opt_on, opt_off, named, leave_out):
+        """(dependency -> why it is pulled in, the alternatives that aren't) for name's
+        required and recommended one_of groups."""
+        picked, passed_over = {}, set()
+        records = []
+        for group in one_of_groups(deps):
+            kind = next((k for k in KINDS if group[0] in deps.get(k, [])), "optional")
+            if kind == "optional" or (kind == "recommended" and not recommended):
+                continue  # pulled in (or not) like any other dependency of that kind
+            usable = [d for d in group if d not in leave_out and d not in opt_off]
+            chosen, why = [d for d in group if d in opt_on or d in named], "named"
+            if not chosen:
+                chosen, why = [d for d in usable if d in installed][:1], "installed"
+            if not chosen:
+                chosen, why = [d for d in usable if state.get(d) or d in targets][:1], "in this plan"
+            if not chosen:
+                chosen, why = [d for d in usable if d in index][:1], "the first the book lists that is packaged"
+            if not chosen:
+                chosen, why = usable[:1], "the first the book lists"
+            if not chosen and kind == "required":
+                chosen, why = group[:1], "all were left out, but one is required"
+            if not chosen:
+                plan.left_out.setdefault(name, []).extend(d for d in group if d not in plan.left_out[name])
+                why = "all left out"
+            label = f"{kind} (one of {' / '.join(group)})"
+            picked.update({d: label for d in chosen})
+            passed_over.update(d for d in group if d not in chosen)
+            records.append((group, chosen, why))
+        if records:
+            plan.alternatives[name] = records
+        return picked, passed_over
 
     def visit(name: str, why: str, runtime_only: bool = False) -> None:
         if name in installed:
@@ -297,6 +344,13 @@ def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False) -> None
             if n in plan.order:
                 print(f"note: {n} is built without its recommended {', '.join(deps_)} "
                       "(--without or system.toml)")
+        for n, groups in sorted(plan.alternatives.items()):
+            if n not in plan.order:
+                continue
+            for group, chosen, why in groups:
+                if chosen:
+                    print(f"note: {n} needs one of {', '.join(group)}: {', '.join(chosen)} ({why}; "
+                          "--with NAME or system.toml `with` picks another)")
         for n, rs in plan.marks.items():
             print(f"note: {n} lists {', '.join(rs)} in meta.rebuilds; {'it is' if len(rs) == 1 else 'they are'} "
                   "installed and will be marked as needing a rebuild (--rebuilds: rebuild in this run)")

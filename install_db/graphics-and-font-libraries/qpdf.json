@@ -26,6 +26,12 @@
                 "sphinx_rtd_theme",
                 "texlive",
                 "tl-installer"
+            ],
+            "one_of": [
+                [
+                    "texlive",
+                    "tl-installer"
+                ]
             ]
         }
     },

@@ -41,6 +41,12 @@
                 "openh264",
                 "re2c",
                 "snappy"
+            ],
+            "one_of": [
+                [
+                    "alsa-lib",
+                    "pulseaudio"
+                ]
             ]
         },
         "dependency_notes": {

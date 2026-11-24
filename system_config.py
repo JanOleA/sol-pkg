@@ -38,7 +38,7 @@ from pathlib import Path
 import options as package_options
 from options import NAME_RE as OPTION_NAME_RE
 from validate_db import (DB_ROOT, INSTALLED_PATH, PACKAGE_NAME_RE, JSONLoadError, conditional_tag,
-                         load_index, load_json, parse_step)
+                         group_of, load_index, load_json, one_of_groups, parse_step)
 
 ROOT = Path(__file__).resolve().parent
 CONFIG_PATH = Path(os.environ.get("SOL_PKG_CONFIG", ROOT / "system.toml"))
@@ -189,12 +189,15 @@ def check(cfg: SystemConfig, packages: dict[str, dict]) -> tuple[list[str], list
             warnings.append(f"{where}: '{name}' is not in install_db")
             continue
         deps = metas[name]["dependencies"]
+        groups = group_of(deps)
         for o in table.get("options", {}):
             if o not in defs.get(name, {}):
                 known = ", ".join(sorted(defs.get(name, {}))) or "none"
                 warnings.append(f"{where} options: {name} has no option '{o}' (its options: {known})")
         for d in table.get("with", []):
-            if d in deps.get("required", []) or d in deps.get("recommended", []):
+            if d in groups and d not in deps.get("optional", []):
+                pass  # picks d among its alternatives
+            elif d in deps.get("required", []) or d in deps.get("recommended", []):
                 kind = "required" if d in deps.get("required", []) else "recommended"
                 warnings.append(f"{where} with: '{d}' is already {kind}; it has no effect")
             elif d not in deps.get("optional", []):
@@ -204,7 +207,9 @@ def check(cfg: SystemConfig, packages: dict[str, dict]) -> tuple[list[str], list
                 warnings.append(f"{where} with: '{d}' is not in install_db; plans for {name} will "
                                 "report it missing")
         for d in table.get("without", []):
-            if d in deps.get("required", []):
+            if d in groups and any(a not in table.get("without", []) for a in groups[d]):
+                pass  # another alternative will do
+            elif d in deps.get("required", []):
                 errors.append(f"{where} without: '{d}' is required by {name} and can't be left out")
             elif d not in deps.get("recommended", []):
                 warnings.append(f"{where} without: '{d}' is not one of {name}'s recommended dependencies; "
@@ -229,10 +234,22 @@ def show_choices(name: str, data: dict, cfg: SystemConfig, installed: dict) -> N
     if cfg.reason(name):
         print(f"  system.toml: {cfg.reason(name)}")
     with_, without = cfg.with_for(name), cfg.without_for(name)
+    # the alternative each required/recommended one_of group gets, as deps.py picks it
+    picks = {}
+    for group in one_of_groups(deps):
+        if any(group[0] in deps.get(k, []) for k in ("required", "recommended")):
+            usable = [d for d in group if d not in without]
+            chosen = ([d for d in group if d in with_] or [d for d in usable if d in installed][:1]
+                      or usable[:1] or group[:1])
+            for d in group:
+                picks[d] = (d in chosen, "/".join(group))
     width = max((len(d) for k in ("required", "recommended", "optional") for d in deps.get(k, [])), default=0)
     for kind in ("required", "recommended", "optional"):
         for i, d in enumerate(deps.get(kind, [])):
-            if d in installed:
+            if d in picks:
+                chosen, alts = picks[d]
+                status = (("installed" if d in installed else "pulled in") if chosen else "-") + f" (one of {alts})"
+            elif d in installed:
                 status = "installed"
             elif kind == "recommended" and d in without:
                 status = f"left out: {cfg.where(name, 'without', d)}"

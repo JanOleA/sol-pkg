@@ -121,6 +121,18 @@ class ValidateItem(unittest.TestCase):
         errors, _ = self.check(data)
         self.assertTrue(any('"optional" is replaced' in e for e in errors), errors)
 
+    def test_one_of(self):
+        data = package()
+        deps = data["meta"]["dependencies"]
+        deps.update(required=["gtk3", "gtk4"], optional=["x"], one_of=[["gtk3", "gtk4"]])
+        self.assertEqual(self.check(data, known={"gtk3", "gtk4", "x"}), ([], []))
+        deps["one_of"] = [["gtk3", "x"], ["gtk4"], ["gtk3", "nope"]]
+        errors, _ = self.check(data, known={"gtk3", "gtk4", "x"})
+        text = "\n".join(errors)
+        for expect in ("must all be the same kind", "a group is two or more", "'nope' is not listed",
+                       "'gtk3' is already in group 0"):
+            self.assertIn(expect, text)
+
     def test_book_differences(self):
         data = package()
         data["meta"]["book_differences"] = {"version": "newer on purpose", "dep:linux-pam": "later"}

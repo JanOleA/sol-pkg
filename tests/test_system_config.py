@@ -124,6 +124,14 @@ class Check(unittest.TestCase):
         self.assertIn("no package has an option 'zzz'", text)
         self.assertNotIn("'zimg'", text.split("nope")[0])
 
+    def test_alternatives_with_and_without(self):
+        metas = dict(self.METAS, icons={**meta(required=["gtk3", "gtk4"])})
+        metas["icons"]["meta"]["dependencies"]["one_of"] = [["gtk3", "gtk4"]]
+        errors, w = sc.check(config('[packages.icons]\nwith = ["gtk4"]\nwithout = ["gtk3"]\n'), metas)
+        self.assertEqual((errors, w), ([], []))  # picking one of the alternatives
+        errors, _ = sc.check(config('[packages.icons]\nwithout = ["gtk3", "gtk4"]\n'), metas)
+        self.assertEqual(len(errors), 2)  # not both
+
     def test_with_unpackaged_warns(self):
         _, w = self.check('[packages.ffmpeg]\nwith = ["frei0r"]\n')
         self.assertTrue(any("frei0r" in x and "missing" in x for x in w), w)

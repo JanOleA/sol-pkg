@@ -29,6 +29,12 @@
                 "lxml",
                 "parameterized",
                 "yelp-tools"
+            ],
+            "one_of": [
+                [
+                    "dblatex",
+                    "fop"
+                ]
             ]
         },
         "dependency_notes": {

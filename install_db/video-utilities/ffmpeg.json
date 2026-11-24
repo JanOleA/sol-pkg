@@ -85,6 +85,12 @@
                 "vo-amrwbenc",
                 "zvbi",
                 "zimg"
+            ],
+            "one_of": [
+                [
+                    "intel-mediasdk",
+                    "intel-onevpl"
+                ]
             ]
         },
         "dependency_notes": {

@@ -116,6 +116,12 @@ The dependencies:
 
 - required dependencies are always pulled in, recommended ones unless
   `--no-recommended`, optional ones only when named with `--with a,b`;
+- alternatives (`one_of`, "GTK-3 or GTK-4"): of a required or recommended
+  group, one is pulled in. That is the one named with `--with` or `with` in
+  system.toml, else one that is installed or already in the plan, else the
+  first the book lists that is packaged and not left out (`--without`,
+  `without`). The plan has a note for each such choice. `sol-pkg available`
+  counts a required group as met when any one of it is installed;
 - installed packages are skipped and their build dependencies are not looked
   into, but their runtime dependencies are: a missing one is installed (e.g.
   cups-filters, when an earlier run stopped right after cups); a version that
@@ -275,7 +281,7 @@ uses every feature.
 | `dl_size`, `inst_size` | yes | sizes in MB, from the book |
 | `sbu`, `sbu_tests` | no | the book's estimated build time in SBU, and the extra time for its tests when the book gives that separately ("add 4.1 SBU for tests"); the install plan shows them in minutes, at `SBU_MINUTES` (4) in deps.py, and leaves `sbu_tests` out with `--skip-tests` |
 | `meta.version` | yes | the package version; everywhere else, write `{version}` |
-| `meta.dependencies` | yes | `required`, `recommended`, `optional`: lists of package names; optionally `runtime`: which of those are only needed to run the package, not to build it, or that the book says to install after it (cups's "Required (Postinstall)" cups-filters); these are installed after the package |
+| `meta.dependencies` | yes | `required`, `recommended`, `optional`: lists of package names; optionally `runtime`: which of those are only needed to run the package, not to build it, or that the book says to install after it (cups's "Required (Postinstall)" cups-filters); these are installed after the package; optionally `one_of`: groups of alternatives, any one of which will do, e.g. `[["gtk3", "gtk4"]]` (the names are also in one of the kind lists, all in the same one; see [Dependencies](#dependencies)) |
 | `meta.license` | no | |
 | `meta.dependency_notes` | no | the book's remark on a dependency, by name: `{"libavif": "runtime, deprecated"}`; the importer fills it in, `sol-pkg choices` shows it |
 | `meta.book_differences` | no | differences from the book that are on purpose, with the reason, by the key `sol-pkg bookdiff` prints: `{"version": "10.6p2 fixes CVE-...", "dep:linux-pam": "..."}` (see [Comparing with the books](#comparing-with-the-books)) |
@@ -448,7 +454,9 @@ python3 blfs_import.py socat --fetch-sums        # from SLFS (not in BLFS)
 
 It takes from the page:
 - the downloads, sizes, version, dependencies (including which are runtime-only,
-  and the book's remark on each, such as "(for PDF support)") and Contents;
+  the book's remark on each, such as "(for PDF support)", and alternatives:
+  "GTK-3 or GTK-4", "one of Lynx, Links, or W3m" become `one_of` groups) and
+  Contents;
 - one step per command, splitting `a &&` chains, but keeping each
   `pushd … popd` together in one step (the directory stack isn't kept between
   steps);
@@ -523,6 +531,7 @@ difference, keyed so a difference can be accepted:
 |---|---|
 | `version` | the book has another version |
 | `dep:NAME` | a dependency's kind differs, only one side lists it, or only one side has it as runtime |
+| `one_of:A/B` | a group of alternatives that only the book or only the package has |
 | `switch:NAME` | a build switch (`-D NAME=…`, `--enable-NAME`, `--with-NAME`, …): the book's commands use it and the package doesn't (and has no option for it), the package uses one the book doesn't, the values differ, or the book offers it as a choice and the package has it written into a command instead of an option |
 | `tied:NAME` | both use a switch that the book's explanation makes depend on a dependency that isn't required ("Remove this if you have X installed"): a candidate for an option with `needs` |
 | `choice:NAME` | the book offers a switch the package has no option for |

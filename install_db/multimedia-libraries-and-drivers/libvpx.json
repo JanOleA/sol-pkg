@@ -29,6 +29,12 @@
             "optional": [
                 "curl",
                 "doxygen"
+            ],
+            "one_of": [
+                [
+                    "yasm",
+                    "nasm"
+                ]
             ]
         },
         "dependency_notes": {

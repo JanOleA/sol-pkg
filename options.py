@@ -127,7 +127,7 @@ def fill(body: str, values: dict[str, tuple[bool, str]], defs: dict) -> str:
 
 def check(pkg: str, data: dict, errors: list[str], warnings: list[str]) -> None:
     """The validator's checks of a package's options and of the steps using them."""
-    from validate_db import parse_step
+    from validate_db import group_of, parse_step
     raw = data.get("options")
     if raw is not None and not isinstance(raw, dict):
         errors.append(f"[{pkg}] options must be an object")
@@ -152,7 +152,7 @@ def check(pkg: str, data: dict, errors: list[str], warnings: list[str]) -> None:
         for n in d.get("needs", []) if isinstance(d.get("needs"), list) else []:
             if n not in listed:
                 errors.append(f"{where}.needs: '{n}' is not one of {pkg}'s dependencies")
-            elif n in (deps.get("required") or []):
+            elif n in (deps.get("required") or []) and n not in group_of(deps):
                 warnings.append(f"{where}.needs: '{n}' is required anyway; the option is always on")
     defs = definitions(data)
     used = used_names(data)

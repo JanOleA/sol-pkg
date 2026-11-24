@@ -38,6 +38,16 @@
                 "cmocka",
                 "leancrypto",
                 "trousers"
+            ],
+            "one_of": [
+                [
+                    "libidn",
+                    "libidn2"
+                ],
+                [
+                    "texlive",
+                    "tl-installer"
+                ]
             ]
         },
         "dependency_notes": {

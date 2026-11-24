@@ -1,5 +1,3 @@
-== adwaita-icon-theme (icons/adwaita-icon-theme.json; BLFS x/adwaita-icon-theme.html)
-   dep:gtk4  required in the book, optional here
 == breeze-icons (icons/breeze-icons.json; BLFS x/breeze-icons.html)
    tied:WITH_ICON_GENERATION  -D WITH_ICON_GENERATION=OFF is fixed here; the book ties it to lxml: "-D WITH_ICON_GENERATION=OFF: This parameter disables generation of 24x24 dark icons, which requires the lxml-6.1.1 python module. This parameter can be removed "
    (+ 1 switch tied to an unpackaged dependency; -v lists them)
@@ -35,9 +33,10 @@
    switch:PACKAGES_REMOVE_DISABLED   the book uses -D PACKAGES_REMOVE_DISABLED=ON, not here
    (+ 21 optional dependencies; -v lists them)
 == flatpak (general-utilities/flatpak.json; SLFS general/flatpak.html)
-   dep:nvidia       recommended in the book, not listed here
-   dep:nvidia-r580  recommended in the book, not listed here
-   tied:tests       -D tests=false is fixed here; the book ties it to socat: "-D tests=false: This parameter disables tests. Remove this parameter if you have socat installed."
+   dep:nvidia                 recommended in the book, not listed here
+   dep:nvidia-r580            recommended in the book, not listed here
+   one_of:nvidia/nvidia-r580  alternatives (one of them will do) in the book, not here
+   tied:tests                 -D tests=false is fixed here; the book ties it to socat: "-D tests=false: This parameter disables tests. Remove this parameter if you have socat installed."
 == gcr (gnome-libraries-and-desktop/gcr.json; BLFS gnome/gcr.html)
    tied:gtk_doc  -D gtk_doc=true is fixed here; the book ties it to gi-docgen: "-D gtk_doc=true: Allow building this package without Gi-DocGen-2026.1 installed. If you have Gi-DocGen-2026.1 installed and you wish to rebuild and install the "
    (+ 1 choice without an option; -v lists them)
@@ -84,9 +83,6 @@
    tied:debug-gui  -D debug-gui=false is fixed here; the book ties it to gtk3: "-D debug-gui=false: This switch disables creation of a visual debug helper for libinput. Remove if you want it, and you have GTK-3.24.52 installed."
    tied:libwacom   -D libwacom=false is fixed here; the book ties it to libwacom: "-D libwacom=false: Remove this option if you have libwacom-2.19.1 installed, or if you are installing GNOME."
    tied:tests      -D tests=true is fixed here; the book ties it to pyparsing, pytest: "-D tests=false: This switch disables compilation of the standard test suite. Even with the tests defined as false, you can still run the first six minor tests a"
-   (+ 1 choice without an option; -v lists them)
-== libjpeg (graphics-and-font-libraries/libjpeg.json; BLFS general/libjpeg.html)
-   dep:nasm  recommended in the book, not listed here
    (+ 1 choice without an option; -v lists them)
 == libjxl (graphics-and-font-libraries/libjxl.json; BLFS general/libjxl.html)
    tied:JPEGXL_ENABLE_PLUGINS  -D JPEGXL_ENABLE_PLUGINS=OFF is fixed here; the book ties it to gdk-pixbuf: "-D JPEGXL_ENABLE_PLUGINS=OFF: This parameter disables building the JPEG XL loader plugins for GIMP and gdk-pixbuf. The GIMP plugin isn't compatible with the GIM"
@@ -168,15 +164,8 @@
    dep:xdg-desktop-portal-gtk    a runtime dependency here only
    dep:xdg-desktop-portal-lxqt   required in the book, not listed here
    dep:xdg-desktop-portal-wlr    a runtime dependency here only
-== xdg-utils (other-x-based-programs/xdg-utils.json; BLFS xsoft/xdg-utils.html)
-   dep:links  required in the book, not listed here
-   dep:w3m    required in the book, not listed here
-== xine-lib (multimedia-libraries-and-drivers/xine-lib.json; BLFS multimedia/xine-lib.html)
-   dep:jack        required in the book, optional here
-   dep:pulseaudio  required in the book, optional here
-   (+ 1 choice without an option, 1 switch tied to an unpackaged dependency; -v lists them)
 == xterm (graphical-environments/xterm.json; BLFS x/xterm.html)
    dep:dejavu-fonts  required in the book, not listed here
    dep:noto-sans     required here, not in the book
 
-bookdiff: 58 of 387 packages differ from the books (0 accepted differences); 24 not in the books (-v lists them)
+bookdiff: 54 of 387 packages differ from the books (0 accepted differences); 24 not in the books (-v lists them)

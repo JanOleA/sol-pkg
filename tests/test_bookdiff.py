@@ -77,6 +77,15 @@ class Compare(unittest.TestCase):
         self.assertEqual([d.key for d in diffs if d.minor], ["choice:x"])
 
 
+class Alternatives(unittest.TestCase):
+    def test_groups_compared(self):
+        book = pkg(required=["gtk3", "gtk4"])
+        book["meta"]["dependencies"]["one_of"] = [["gtk3", "gtk4"]]
+        got = keys(bd.compare(pkg(required=["gtk3", "gtk4"]), book))
+        self.assertEqual(got, {"one_of:gtk3/gtk4": "alternatives (one of them will do) in the book, not here"})
+        self.assertEqual(bd.compare(book, book), [])
+
+
 class Accepted(unittest.TestCase):
     def test_sort_out(self):
         diffs = [bd.Difference("dep:a", "x"), bd.Difference("version", "y"),

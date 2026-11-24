@@ -73,17 +73,31 @@ OPTIONAL_META_KEYS = {
     # (shown by `sol-pkg choices`)
     "dependency_notes": dict,
     # differences from the book that are on purpose, with the reason; keys as
-    # `sol-pkg bookdiff` prints them: "version", "dep:NAME", "switch:NAME", "choice:NAME", "tied:NAME"
+    # `sol-pkg bookdiff` prints them: "version", "dep:NAME", "switch:NAME", "choice:NAME", "tied:NAME", "one_of:A/B"
     "book_differences": dict,
 }
 
-BOOK_DIFFERENCE_KEY_RE = re.compile(r"^(version|(dep|switch|choice|tied):\S+)$")
+BOOK_DIFFERENCE_KEY_RE = re.compile(r"^(version|(dep|switch|choice|tied|one_of):\S+)$")
 
 REQUIRED_DEPS_KEYS = {
     "required": list,
     "recommended": list,
     "optional": list,
 }
+
+
+def one_of_groups(deps) -> list[list[str]]:
+    """meta.dependencies.one_of: groups of alternatives, any one of which will do
+    ("GTK-3 or GTK-4"). Each group's names are also in one of the kind lists."""
+    groups = deps.get("one_of") if isinstance(deps, dict) else None
+    if not isinstance(groups, list):
+        return []
+    return [[d for d in g if isinstance(d, str)] for g in groups if isinstance(g, list)]
+
+
+def group_of(deps) -> dict[str, list[str]]:
+    """dependency -> the one_of group it is in."""
+    return {d: g for g in one_of_groups(deps) for d in g}
 
 CHECKSUM_KEYS = ("md5sum", "sha256sum")
 
@@ -497,11 +511,11 @@ def validate_item(name: str, path: Path, known_packages: set[str],
             for key, why in meta["book_differences"].items():
                 if not BOOK_DIFFERENCE_KEY_RE.match(key):
                     errors.append(f"[{name}] meta.book_differences: '{key}' is not a bookdiff key "
-                                  "(version, dep:NAME, switch:NAME, choice:NAME or tied:NAME)")
+                                  "(version, dep:NAME, switch:NAME, choice:NAME, tied:NAME or one_of:A/B)")
                 elif not isinstance(why, str) or not why.strip():
                     errors.append(f"[{name}] meta.book_differences: '{key}' needs the reason as a string")
         if isinstance(deps, dict):
-            for k in sorted(set(deps) - set(REQUIRED_DEPS_KEYS) - {"runtime"}):
+            for k in sorted(set(deps) - set(REQUIRED_DEPS_KEYS) - {"runtime", "one_of"}):
                 errors.append(f"[{name}] meta.dependencies: unknown key '{k}'")
             seen: dict[str, str] = {}
             for k, t in REQUIRED_DEPS_KEYS.items():
@@ -534,6 +548,29 @@ def validate_item(name: str, path: Path, known_packages: set[str],
                         if dep not in seen:
                             errors.append(f"[{name}] meta.dependencies.runtime: '{dep}' is not listed as "
                                           "required, recommended or optional")
+            # one_of: alternatives, any one of which will do ("GTK-3 or GTK-4")
+            groups = deps.get("one_of")
+            if groups is not None:
+                where = f"[{name}] meta.dependencies.one_of"
+                if not isinstance(groups, list) or not all(isinstance(g, list) for g in groups):
+                    errors.append(f"{where} must be a list of lists of package names")
+                else:
+                    in_group: dict[str, int] = {}
+                    for i, g in enumerate(groups):
+                        if len(g) < 2 or not all(isinstance(d, str) for d in g):
+                            errors.append(f"{where}[{i}]: a group is two or more package names")
+                            continue
+                        kinds = {seen.get(d) for d in g}
+                        for d in g:
+                            if d not in seen:
+                                errors.append(f"{where}[{i}]: '{d}' is not listed as required, recommended "
+                                              "or optional")
+                            elif d in in_group:
+                                errors.append(f"{where}[{i}]: '{d}' is already in group {in_group[d]}")
+                            in_group.setdefault(d, i)
+                        if len(kinds - {None}) > 1:
+                            errors.append(f"{where}[{i}]: the alternatives must all be the same kind "
+                                          f"(here {', '.join(sorted(k for k in kinds if k))})")
 
     if verbose:
         version = meta.get("version") if isinstance(meta, dict) else None
@@ -568,8 +605,9 @@ def find_required_cycles(packages: dict[str, dict]) -> list[list[str]]:
         deps = deps if isinstance(deps, dict) else {}
         reqs = deps.get("required") if isinstance(deps.get("required"), list) else []
         runtime = deps.get("runtime") if isinstance(deps.get("runtime"), list) else []
+        alternatives = group_of(deps)  # one of several will do: not a fixed edge
         graph[name] = [d for d in reqs if isinstance(d, str) and d in packages and d not in runtime
-                       and name not in (meta(d).get("rebuilds") or [])]
+                       and d not in alternatives and name not in (meta(d).get("rebuilds") or [])]
 
     cycles, state, stack = [], {}, []
 

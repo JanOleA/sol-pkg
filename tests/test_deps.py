@@ -15,10 +15,12 @@ import deps  # noqa: E402
 from generate_index import build_index  # noqa: E402
 
 
-def pkg(required=(), recommended=(), optional=(), runtime=(), rebuilds=(), version="1.0") -> dict:
+def pkg(required=(), recommended=(), optional=(), runtime=(), rebuilds=(), version="1.0", one_of=()) -> dict:
     meta = {"version": version,
             "dependencies": {"required": list(required), "recommended": list(recommended),
                              "optional": list(optional)}}
+    if one_of:
+        meta["dependencies"]["one_of"] = [list(g) for g in one_of]
     if runtime:
         meta["dependencies"]["runtime"] = list(runtime)
     if rebuilds:
@@ -93,6 +95,48 @@ class Order(unittest.TestCase):
         plan = plan_for(db, ["a"])
         self.assertTrue(plan.ok)
         self.assertEqual(plan.order, ["a", "b"])
+
+
+class Alternatives(unittest.TestCase):
+    """one_of: "GTK-3 or GTK-4" -- one of the group is pulled in, not all."""
+    DB = {"icons": pkg(required=["gtk3", "gtk4", "rsvg"], one_of=[["gtk3", "gtk4"]]),
+          "gtk3": pkg(), "gtk4": pkg(), "rsvg": pkg()}
+
+    def test_first_listed(self):
+        plan = plan_for(self.DB, ["icons"])
+        self.assertEqual(plan.order, ["gtk3", "rsvg", "icons"])
+        self.assertEqual(plan.reason["gtk3"], "required (one of gtk3 / gtk4) by icons")
+        self.assertEqual(plan.alternatives["icons"], [(["gtk3", "gtk4"], ["gtk3"], "the first the book lists that is packaged")])
+
+    def test_installed_one_is_enough(self):
+        installed = {"gtk4": {"version": "1.0", "dependencies": self.DB["gtk4"]["meta"]["dependencies"]}}
+        plan = plan_for(self.DB, ["icons"], installed)
+        self.assertEqual(plan.order, ["rsvg", "icons"])
+        self.assertIn("gtk4", plan.installed)
+
+    def test_already_in_the_plan(self):
+        db = dict(self.DB, app=pkg(required=["gtk4", "icons"]))
+        self.assertEqual(plan_for(db, ["app"]).order, ["gtk4", "rsvg", "icons", "app"])
+
+    def test_with_and_without_pick(self):
+        self.assertEqual(plan_for(self.DB, ["icons"], with_optional=frozenset({"gtk4"})).order, ["gtk4", "rsvg", "icons"])
+        self.assertEqual(plan_for(self.DB, ["icons"], without=frozenset({"gtk3"})).order, ["gtk4", "rsvg", "icons"])
+
+    def test_required_group_never_empty(self):
+        plan = plan_for(self.DB, ["icons"], without=frozenset({"gtk3", "gtk4"}))
+        self.assertIn("gtk3", plan.order)
+
+    def test_recommended_group_all_left_out(self):
+        db = {"jpeg": pkg(recommended=["nasm", "yasm"], one_of=[["nasm", "yasm"]]), "nasm": pkg(), "yasm": pkg()}
+        plan = plan_for(db, ["jpeg"], without=frozenset({"nasm", "yasm"}))
+        self.assertEqual(plan.order, ["jpeg"])
+        self.assertEqual(plan.left_out, {"jpeg": ["nasm", "yasm"]})
+
+    def test_packaged_one_preferred(self):
+        db = {"xdg": pkg(required=["w3m", "lynx"], one_of=[["w3m", "lynx"]]), "lynx": pkg()}
+        plan = plan_for(db, ["xdg"])
+        self.assertTrue(plan.ok, plan.missing)
+        self.assertEqual(plan.order, ["lynx", "xdg"])
 
 
 class InstalledAndMissing(unittest.TestCase):

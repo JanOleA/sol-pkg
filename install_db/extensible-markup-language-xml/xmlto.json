@@ -29,6 +29,14 @@
                 "lynx",
                 "w3m",
                 "elinks"
+            ],
+            "one_of": [
+                [
+                    "links",
+                    "lynx",
+                    "w3m",
+                    "elinks"
+                ]
             ]
         }
     },

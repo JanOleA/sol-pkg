@@ -33,6 +33,13 @@
                 "mysql",
                 "openslp",
                 "wiredtiger"
+            ],
+            "one_of": [
+                [
+                    "mariadb",
+                    "postgresql",
+                    "mysql"
+                ]
             ]
         }
     },

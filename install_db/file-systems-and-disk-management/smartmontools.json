@@ -26,6 +26,13 @@
                 "lynx",
                 "wget",
                 "gnupg"
+            ],
+            "one_of": [
+                [
+                    "curl",
+                    "lynx",
+                    "wget"
+                ]
             ]
         },
         "dependency_notes": {

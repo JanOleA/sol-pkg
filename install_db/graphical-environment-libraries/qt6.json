@@ -64,6 +64,12 @@
                 "speech-dispatcher",
                 "tslib"
             ],
+            "one_of": [
+                [
+                    "mariadb",
+                    "mysql"
+                ]
+            ],
             "runtime": [
                 "bluez"
             ]

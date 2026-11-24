@@ -571,6 +571,7 @@ class Converter:
         self.uses_units = False  # a step installs a unit from blfs-systemd-units
         self.venv: str | None = None  # venv activated by an earlier command, until deactivate
         self.dep_notes: dict[str, str] = {}  # dependency -> the book's remark on it
+        self.one_of: list[list[str]] = []    # alternatives: "GTK-3 or GTK-4", "one of Lynx, Links, or W3m"
         self.options: dict[str, dict] = {}   # options created from the book's text (besides docs/tests)
 
     def note(self, msg: str) -> None:
@@ -789,7 +790,7 @@ class Converter:
     def _deps_paragraph(self, p: Node, kind: str, heading: str, deps: dict, runtime: list) -> None:
         heading_runtime = RUNTIME_RE.search(heading) is not None
         # text after each link, up to the next link, e.g. "(runtime, built after ...)"
-        links, after, cur = [], {}, None
+        links, after, cur, lead = [], {}, None, ""
         for c in p.children:
             if isinstance(c, Node) and c.tag == "a":
                 cur = c
@@ -797,10 +798,24 @@ class Converter:
                 after[id(c)] = ""
             elif cur is not None:
                 after[id(cur)] += c if isinstance(c, str) else c.raw_text()
+            else:
+                lead += c if isinstance(c, str) else c.raw_text()
         remarks = dict(zip(map(id, links), paragraph_remarks(p.text(), [a.text() for a in links])))
+        recorded: dict[int, str] = {}  # link -> the dependency it was recorded as
+        nested_links: set[int] = set()
+
+        def tracked(links):
+            for a in links:
+                n0 = len(deps[kind])
+                yield a
+                if len(deps[kind]) > n0:
+                    recorded[id(a)] = deps[kind][-1]
+
         depth = 0
-        for a in links:
+        for a in tracked(links):
             ctx = after[id(a)]
+            if depth > 0:
+                nested_links.add(id(a))
             # a link inside the parenthesised remark of the previous one ("built after X")
             nested = depth > 0
             depth += ctx.count("(") - ctx.count(")")
@@ -860,6 +875,48 @@ class Converter:
             self._remark(name, remarks[id(a)])
             if heading_runtime or RUNTIME_RE.search(ctx.split(")")[0]):
                 runtime.append(name)
+        self._alternatives(lead, [a for a in links if id(a) not in nested_links], links, after, recorded)
+
+    def _alternatives(self, lead: str, top: list[Node], links: list[Node], after: dict[int, str],
+                      recorded: dict[int, str]) -> None:
+        """Groups of alternatives among a paragraph's dependencies: links joined by
+        "or" ("GTK-3 or GTK-4", "cURL or Lynx or Wget"), or a list after "one of" /
+        "either" ("one of Lynx, Links, or W3m", "at least one of: a, b, or c").
+        Links inside another one's remark ("Xvfb (from Xorg-Server or Xwayland)")
+        don't count; a group needs two recorded dependencies."""
+        def clean(text: str) -> str:
+            prev = None
+            while prev != text:  # drop remarks, innermost first: "(or both)", "(for X (see below))"
+                prev, text = text, re.sub(r"\([^()]*\)", "", text)
+            return " ".join(text.split()).lower()
+
+        # the text between each top-level link and the next one, with nested links' text
+        seps = []
+        for i, a in enumerate(top):
+            j, text = links.index(a), after[id(a)]
+            nxt = top[i + 1] if i + 1 < len(top) else None
+            for b in links[j + 1:]:
+                if b is nxt:
+                    break
+                text += b.text() + after[id(b)]
+            seps.append(clean(text))
+        group, listed, saw_or = [], False, False
+        for i, a in enumerate(top):
+            before = clean(lead) if i == 0 else seps[i - 1]
+            if not group:
+                listed = re.search(r"\b(one of|either)\s*:?$", before) is not None
+                saw_or = False
+            group.append(a)
+            sep = seps[i]
+            if re.fullmatch(r",? ?or", sep):
+                saw_or = True
+                continue
+            if listed and not saw_or and sep == ",":
+                continue
+            names = [recorded[id(x)] for x in group if id(x) in recorded]
+            if len(names) >= 2:
+                self.one_of.append(names)
+            group = []
 
     def _remark(self, name: str, remark: str | None) -> None:
         if remark:
@@ -1165,7 +1222,7 @@ class Converter:
             "inst_size": inst_size if inst_size is not None else 0,
             **({"sbu": self.sbu} if self.sbu is not None else {}),
             **({"sbu_tests": self.sbu_tests} if self.sbu_tests is not None else {}),
-            "meta": {"version": version, "dependencies": deps,
+            "meta": {"version": version, "dependencies": {**deps, **({"one_of": self.one_of} if self.one_of else {})},
                      **({"dependency_notes": self.dep_notes} if self.dep_notes else {})},
             "installation": steps,
         }

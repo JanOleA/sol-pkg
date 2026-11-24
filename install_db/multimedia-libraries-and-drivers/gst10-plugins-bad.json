@@ -107,6 +107,12 @@
                 "wpebackend-fdo",
                 "zbar",
                 "zvbi"
+            ],
+            "one_of": [
+                [
+                    "nettle",
+                    "libgcrypt"
+                ]
             ]
         },
         "dependency_notes": {

@@ -55,7 +55,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from validate_db import DB_ROOT, INSTALLED_PATH, STATE_DIR, load_index, load_json
+from validate_db import DB_ROOT, INSTALLED_PATH, STATE_DIR, load_index, load_json, one_of_groups
 
 FILES_DIR = STATE_DIR / "files"
 
@@ -443,6 +443,14 @@ def cmd_available(args: list[str]) -> int:
         deps = meta["dependencies"]
         # runtime ones are installed after the package (cups-filters after cups)
         missing = [d for d in deps.get("required", []) if d not in installed and d not in deps.get("runtime", [])]
+        # of alternatives ("GTK-3 or GTK-4"), one installed is enough
+        for group in one_of_groups(deps):
+            gone = [d for d in group if d in missing]
+            if gone and len(gone) < len(group):
+                missing = [d for d in missing if d not in gone]
+            elif gone:
+                missing = [d for d in missing if d not in gone[1:]]
+                missing[missing.index(gone[0])] = " or ".join(gone)
         if ready_only and missing:
             continue
         rows.append((name, meta["version"], rel.split("/")[0], ", ".join(missing) or "-"))

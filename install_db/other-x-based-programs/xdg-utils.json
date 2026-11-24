@@ -16,6 +16,8 @@
             "required": [
                 "xmlto",
                 "lynx",
+                "links",
+                "w3m",
                 "x7app"
             ],
             "recommended": [],
@@ -25,6 +27,13 @@
             "runtime": [
                 "x7app",
                 "dbus"
+            ],
+            "one_of": [
+                [
+                    "lynx",
+                    "links",
+                    "w3m"
+                ]
             ]
         }
     },

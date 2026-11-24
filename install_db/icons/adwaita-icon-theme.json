@@ -15,10 +15,14 @@
         "dependencies": {
             "required": [
                 "gtk3",
+                "gtk4",
                 "librsvg"
             ],
             "recommended": [],
-            "optional": ["gtk4"]
+            "optional": [],
+            "one_of": [
+                ["gtk3", "gtk4"]
+            ]
         }
     },
     "installation": [

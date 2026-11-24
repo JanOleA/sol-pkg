@@ -33,14 +33,14 @@
         "dependencies": {
             "required": [
                 "ffmpeg",
-                "alsa-lib"
+                "alsa-lib",
+                "pulseaudio",
+                "jack"
             ],
             "recommended": [
                 "libdvdnav"
             ],
             "optional": [
-                "pulseaudio",
-                "jack",
                 "aalib",
                 "faad2",
                 "flac",
@@ -71,6 +71,13 @@
                 "sdl1",
                 "vcdimager",
                 "wavpack"
+            ],
+            "one_of": [
+                [
+                    "alsa-lib",
+                    "pulseaudio",
+                    "jack"
+                ]
             ]
         },
         "dependency_notes": {

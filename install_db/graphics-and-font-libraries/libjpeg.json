@@ -17,12 +17,20 @@
                 "cmake"
             ],
             "recommended": [
+                "nasm",
                 "yasm"
             ],
-            "optional": []
+            "optional": [],
+            "one_of": [
+                [
+                    "nasm",
+                    "yasm"
+                ]
+            ]
         },
         "dependency_notes": {
-            "yasm": "for building the package with optimized assembly routine"
+            "yasm": "for building the package with optimized assembly routine",
+            "nasm": "for building the package with optimized assembly routine"
         }
     },
     "installation": [

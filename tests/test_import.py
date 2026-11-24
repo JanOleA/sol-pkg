@@ -163,6 +163,15 @@ class BLFS(unittest.TestCase):
         deps = [d for k in ("required", "recommended", "optional") for d in draft["meta"]["dependencies"][k]]
         self.assertFalse([d for d in deps if d.startswith(("http", "ftp"))], deps)
 
+    def test_alternatives(self):
+        def groups(page):
+            return import_page(page)[page][0]["meta"]["dependencies"].get("one_of")
+        self.assertEqual(groups("adwaita-icon-theme"), [["gtk3", "gtk4"]])             # "GTK-3 or GTK-4"
+        self.assertEqual(groups("xdg-utils"), [["lynx", "links", "w3m"]])              # "xmlto with one of ..."
+        self.assertEqual(groups("xine-lib"), [["alsa-lib", "pulseaudio", "jack"]])     # "at least one of: ..."
+        self.assertEqual(groups("qtwebengine"), [["alsa-lib", "pulseaudio"]])          # "(or both), FFmpeg"
+        self.assertIsNone(groups("libxkbcommon"))  # "Xvfb (from Xorg-Server or Xwayland)": inside a remark
+
     def test_dependency_remarks_kept(self):
         # the remark that would have stopped glycin being left out of gdk-pixbuf
         draft, _ = import_page("gdk-pixbuf")["gdk-pixbuf"]
