@@ -1,0 +1,37 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/P/PyYAML/pyyaml-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "dbc6f815cd75160ccf12e470be1c8d6e"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 8.6,
+    "sbu": 0.1,
+    "meta": {
+        "version": "6.0.3",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "cython",
+                "libyaml"
+            ],
+            "optional": [
+                "pytest"
+            ]
+        },
+        "dependency_notes": {
+            "pytest": "for testing"
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user PyYAML",
+        "user[test,if:pytest]: pytest"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/PyYAML-0.2.5.dist-info"
+    ]
+}

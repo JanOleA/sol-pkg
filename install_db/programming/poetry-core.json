@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/p/poetry_core/poetry_core-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "6c4fb726467b1e270892f51c54c392ba"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 10.0,
+    "sbu": 0.1,
+    "sbu_tests": 0.3,
+    "meta": {
+        "version": "2.4.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "pytest",
+                "pypa-build",
+                "pytest-cov",
+                "pytest-mock",
+                "virtualenv"
+            ]
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user poetry-core",
+        "user[test,if:pytest]: python3 -m venv --system-site-packages testenv",
+        "user[test,if:pytest]: testenv/bin/pip3 install pytest-{cov,mock} tomli-w virtualenv",
+        "user[test,if:pytest]: testenv/bin/python -m pytest"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/poetry",
+        "/usr/lib/python3.14/site-packages/poetry_core-{version}.dist-info"
+    ]
+}

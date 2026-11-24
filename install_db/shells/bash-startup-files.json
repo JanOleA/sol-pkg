@@ -1,0 +1,27 @@
+{
+    "download": [],
+    "dl_size": 0,
+    "inst_size": 0,
+    "sbu": 0,
+    "meta": {
+        "version": "13.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: {config-file:etc/profile}",
+        "root: install --directory --mode=0755 --owner=root --group=root /etc/profile.d",
+        "root: {config-file:etc/profile.d/extrapaths.sh}",
+        "root: {config-file:etc/profile.d/readline.sh}",
+        "root: {config-file:etc/profile.d/umask.sh}",
+        "root: {config-file:etc/profile.d/i18n.sh}",
+        "root: {config-file:etc/bashrc}",
+        "root: dircolors -p > /etc/dircolors"
+    ],
+    "notes": [
+        "/etc/profile now defines pathappend/pathremove and sources /etc/profile.d/*.sh (xorg.sh, qt6.sh, kf6.sh, rustc.sh, ...), which builds started from now on get; log in again for your own shell. The per-user files (~/.bash_profile, ~/.bashrc, ...) are not installed: see the book's page if you use bash."
+    ]
+}

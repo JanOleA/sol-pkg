@@ -266,8 +266,10 @@ harfbuzz.json:    "rebuilds": ["cairo"]
 - `--with-deps` rebuilds a marked package right after the package that
   marked it, if it is part of the plan or one of the installed packages the
   plan depends on, so the rebuilt version is there for what comes next.
-  Others are only marked, unless `--rebuilds`. `sol-pkg deps` shows the
-  rebuilds and marks it expects.
+  Others are only marked, unless `--rebuilds`, or the triggering package's
+  `meta.rebuilds_always` lists them: linux-pam's shadow and systemd, which
+  only use PAM once rebuilt, are rebuilt whenever they are installed.
+  `sol-pkg deps` shows the rebuilds and marks it expects.
 - The resolver uses the same entries to break cycles: cairo recommends
   harfbuzz and harfbuzz recommends cairo, but since harfbuzz rebuilds cairo,
   the plan is cairo (built without harfbuzz), harfbuzz, cairo again. Steps

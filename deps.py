@@ -53,7 +53,8 @@ Which dependencies are pulled in:
   * Rebuilds: when a planned package lists in meta.rebuilds a package that is
     installed by then and part of this plan (or one of its installed
     dependencies), that package is rebuilt right after it. Other installed
-    packages it lists are only marked, unless --rebuilds.
+    packages it lists are only marked, unless --rebuilds or the package's
+    meta.rebuilds_always lists them (linux-pam: shadow and systemd).
 
 Exit status: 0 if everything can be planned, 1 if a package is missing from
 install_db, or a cycle was found.
@@ -150,7 +151,7 @@ def _predict_rebuilds(plan: Plan, installed: dict[str, dict], metas: dict[str, d
         for r in metas[n].get("rebuilds", []):
             if r not in present or r == n:
                 continue
-            if r in plan.walk or rebuild_installed:
+            if r in plan.walk or rebuild_installed or r in metas[n].get("rebuilds_always", []):
                 plan.rebuilds.setdefault(n, []).append(r)
             else:
                 plan.marks.setdefault(n, []).append(r)

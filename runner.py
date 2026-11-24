@@ -952,9 +952,10 @@ def install_with_deps(opts: dict) -> int:
         # that might need the rebuilt version
         now = installed_db.load_db()["installed_packages"]
         run["record"] = now.get(n, {}).get("installed", {})
+        always = (packages[n] if n in packages else load_package(n)[0])["meta"].get("rebuilds_always", [])
         triggered = [p for p, e in now.items()
                      if n in e.get("needs_rebuild", []) and (p, n) not in rebuilt and p in index
-                     and (p in walk or opts["rebuilds"])]
+                     and (p in walk or opts["rebuilds"] or p in always)]
         for p in reversed(triggered):
             rebuilt.add((p, n))
             queue.insert(0, (p, f"rebuild after {n}", True))

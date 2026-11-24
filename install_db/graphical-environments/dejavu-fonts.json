@@ -1,0 +1,35 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://downloads.sourceforge.net/dejavu/dejavu-fonts-ttf-{version}.tar.bz2",
+                "https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "d0efec10b9f110a32e9b8f796e21782c"}
+        }
+    ],
+    "dl_size": 5.2,
+    "inst_size": 11.0,
+    "sbu": 0,
+    "meta": {
+        "version": "2.37",
+        "dependencies": {
+            "required": [
+                "fontconfig"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: install -v -d -m755 /usr/share/fonts/dejavu",
+        "root: install -v -m644 ttf/*.ttf /usr/share/fonts/dejavu",
+        "root: fc-cache -v /usr/share/fonts/dejavu"
+    ],
+    "installed_directories": [
+        "/usr/share/fonts/dejavu"
+    ],
+    "notes": [
+        "The book has no checksum for DejaVu: the md5sum is of the SourceForge tarball (the GitHub release is the same file)."
+    ]
+}

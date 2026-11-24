@@ -70,6 +70,9 @@ OPTIONAL_META_KEYS = {
     # e.g. linux-pam: shadow, systemd; harfbuzz: cairo (which also breaks the
     # cairo <-> harfbuzz cycle: cairo is built first without it)
     "rebuilds": list,
+    # of those, the ones --with-deps rebuilds even when they're outside the plan
+    # (linux-pam: shadow and systemd, which only use PAM once rebuilt)
+    "rebuilds_always": list,
     # the book's remark on a dependency, by name: {"libavif": "runtime, deprecated"}
     # (shown by `sol-pkg choices`)
     "dependency_notes": dict,
@@ -516,6 +519,11 @@ def validate_item(name: str, path: Path, known_packages: set[str],
                     errors.append(f"[{name}] meta.dependency_notes: '{d}' must be a non-empty string")
                 elif d not in listed:
                     warnings.append(f"[{name}] meta.dependency_notes: '{d}' is not one of its dependencies")
+        always = meta.get("rebuilds_always")
+        if isinstance(always, list):
+            for r in always:
+                if r not in (meta.get("rebuilds") or []):
+                    errors.append(f"[{name}] meta.rebuilds_always: '{r}' is not in meta.rebuilds")
         if isinstance(meta.get("book_differences"), dict):
             for key, why in meta["book_differences"].items():
                 if not BOOK_DIFFERENCE_KEY_RE.match(key):

@@ -34,6 +34,10 @@
         "rebuilds": [
             "shadow",
             "systemd"
+        ],
+        "rebuilds_always": [
+            "shadow",
+            "systemd"
         ]
     },
     "installation": [

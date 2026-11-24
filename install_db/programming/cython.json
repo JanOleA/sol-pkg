@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/cython/cython/releases/download/{version}/cython-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "775ad752cdb021193f3ef323228388d5"}
+        }
+    ],
+    "dl_size": 3.2,
+    "inst_size": 186.0,
+    "sbu": 1.1,
+    "meta": {
+        "version": "3.2.9",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "gdb",
+                "pytest"
+            ]
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user Cython",
+        "user[opt:tests,test,may-fail,if:pytest]: python3 runtests.py"
+    ],
+    "installed_programs": [
+        "cygdb",
+        "cython",
+        "cythonize"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/Cython",
+        "/usr/lib/python3.14/site-packages/Cython-{version}.dist-info",
+        "/usr/lib/python3.14/site-packages/pyximport"
+    ]
+}

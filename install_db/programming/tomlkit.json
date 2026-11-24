@@ -1,0 +1,37 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/t/tomlkit/tomlkit-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "8e5245fd4099c9a6f99774b24a4591ae"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 5.7,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.15.1",
+        "dependencies": {
+            "required": [
+                "poetry-core"
+            ],
+            "recommended": [],
+            "optional": [
+                "pytest",
+                "pytest-cov"
+            ]
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user tomlkit",
+        "user[test,if:pytest]: python3 -m venv --system-site-packages testenv",
+        "user[test,if:pytest]: testenv/bin/pip3 install pytest-cov",
+        "user[test,if:pytest]: testenv/bin/python -m pytest"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/tomlkit",
+        "/usr/lib/python3.14/site-packages/tomlkit-{version}.dist-info"
+    ]
+}

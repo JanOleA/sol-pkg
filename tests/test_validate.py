@@ -133,6 +133,13 @@ class ValidateItem(unittest.TestCase):
                        "'gtk3' is already in group 0"):
             self.assertIn(expect, text)
 
+    def test_rebuilds_always_must_be_in_rebuilds(self):
+        data = package()
+        data["meta"]["rebuilds"] = ["shadow"]
+        data["meta"]["rebuilds_always"] = ["shadow", "systemd"]
+        errors, _ = self.check(data, known={"shadow", "systemd"})
+        self.assertEqual(errors, ["[foo] meta.rebuilds_always: 'systemd' is not in meta.rebuilds"])
+
     def test_book_differences(self):
         data = package()
         data["meta"]["book_differences"] = {"version": "newer on purpose", "dep:linux-pam": "later"}

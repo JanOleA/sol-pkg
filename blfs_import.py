@@ -337,6 +337,12 @@ def flatten_blocks(node: Node) -> list[tuple[str, Node]]:
 NEGATIVE_SWITCH_RE = re.compile(r"^--(disable|without)-|=(false|disabled|off|no|0)$", re.I)
 
 
+# pip's own flags, which the Python module pages explain once for all modules: not
+# build choices of a package
+PIP_FLAGS = {"--upgrade", "--force-reinstall", "--no-deps", "--no-build-isolation", "--no-index",
+             "--no-user", "--no-cache-dir", "--user"}
+
+
 def switch_option_name(switch: str) -> tuple[str, bool] | None:
     """An option name for a build switch, and whether the switch turns something
     off: '-D gtk_doc=true' -> ('gtk-doc', False), '--disable-static' -> ('static',
@@ -1098,7 +1104,7 @@ class Converter:
                 if code is None:
                     continue
                 switch = code.text()
-                if any(switch in s for s in draft["installation"]):
+                if any(switch in s for s in draft["installation"]) or switch.strip() in PIP_FLAGS:
                     continue
                 named = switch_option_name(switch)
                 if not named or named[0] in self.options:

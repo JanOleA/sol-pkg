@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/p/pathspec/pathspec-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "c762d0a00d6cfc9de003e02d5072b26a"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 1.7,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.1.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "pytest"
+            ]
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user pathspec",
+        "user[test,if:pytest]: pytest"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/pathspec",
+        "/usr/lib/python3.14/site-packages/pathspec-{version}.dist-info"
+    ]
+}

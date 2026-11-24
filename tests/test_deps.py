@@ -176,6 +176,15 @@ class Cycles(unittest.TestCase):
         self.assertFalse(plan.ok)
         self.assertIsNotNone(plan.cycle)
 
+    def test_rebuilds_always(self):
+        # linux-pam: shadow and systemd only use PAM once rebuilt, plan or not
+        db = {"linux-pam": pkg(rebuilds=["shadow"]), "shadow": pkg()}
+        db["linux-pam"]["meta"]["rebuilds_always"] = ["shadow"]
+        installed = {"shadow": {"version": "1.0", "dependencies": db["shadow"]["meta"]["dependencies"]}}
+        plan = plan_for(db, ["linux-pam"], installed)
+        self.assertEqual(plan.rebuilds, {"linux-pam": ["shadow"]})
+        self.assertEqual(plan.marks, {})
+
     def test_installed_package_only_marked_unless_asked(self):
         db = {"linux-pam": pkg(rebuilds=["shadow"]), "shadow": pkg()}
         installed = {"shadow": {"version": "1.0", "dependencies": db["shadow"]["meta"]["dependencies"]}}

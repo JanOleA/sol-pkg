@@ -6,11 +6,16 @@
     "meta": {
         "version": "13.1",
         "dependencies": {
-            "required": [],
+            "required": [
+                "bash-startup-files"
+            ],
             "recommended": [],
             "optional": [
                 "sudo"
             ]
+        },
+        "book_differences": {
+            "dep:bash-startup-files": "the book assumes /etc/profile from The Bash Shell Startup Files, which sources /etc/profile.d (and defines pathappend); on a fresh LFS nothing else reads the file this package installs there"
         }
     },
     "installation": [
