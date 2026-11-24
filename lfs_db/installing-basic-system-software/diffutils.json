@@ -1,0 +1,35 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/diffutils/diffutils-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d1b18b20868fb561f77861cd90b05de4"}
+        }
+    ],
+    "dl_size": 1.8,
+    "inst_size": 51.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "3.12",
+        "dependencies": {
+            "required": [
+                "coreutils"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "cmp",
+        "diff",
+        "diff3",
+        "sdiff"
+    ]
+}

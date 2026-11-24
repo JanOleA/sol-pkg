@@ -87,7 +87,6 @@ import os
 import pwd
 import re
 import shutil
-import ssl
 import subprocess
 import sys
 import stat
@@ -109,6 +108,7 @@ from deps import parse_opt_arg
 from validate_db import (
     CONFIG_FILE_RE,
     DB_ROOT,
+    DB_SETTINGS,
     conditional_tag,
     download_filename,
     how_to_run,
@@ -124,11 +124,12 @@ from validate_db import (
     validate_item,
 )
 
-SOURCES_DIR = Path("/blfs_sources")
+# where sources are kept and built; lfs_db's settings.json says /sources (LFS's chroot)
+SOURCES_DIR = Path(DB_SETTINGS.get("sources_dir", "/blfs_sources"))
 LOCK_PATH = SOURCES_DIR / ".runner.lock"
 STATE_ROOT = SOURCES_DIR / ".state"
 LOGS_ROOT = SOURCES_DIR / ".logs"
-DEFAULT_BUILD_USER = "builder"
+DEFAULT_BUILD_USER = DB_SETTINGS.get("build_user", "builder")  # LFS chapter 8: root
 DOWNLOAD_TIMEOUT = 60  # seconds without data before a mirror is given up on
 USER_AGENT = "blfs-package-runner/1"
 BASE_PATH = "/usr/bin:/usr/sbin"  # until /etc/profile sets its own
@@ -255,7 +256,7 @@ def source_path(item: dict) -> Path:
     return SOURCES_DIR / download_filename(item["urls"][0])
 
 
-def _fetch(url: str, dest: Path, ctx: ssl.SSLContext) -> None:
+def _fetch(url: str, dest: Path, ctx) -> None:
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=DOWNLOAD_TIMEOUT, context=ctx) as resp, dest.open("wb") as out:
         total = int(resp.headers.get("Content-Length") or 0)
@@ -288,6 +289,7 @@ def _html_hint(path: Path) -> str:
 
 def download(item: dict, insecure_tls: bool) -> Path:
     """Fetch item into SOURCES_DIR, trying each mirror until one gives a file with the right checksum."""
+    import ssl  # here: chapter 7's Python, which runs LFS chapter 8, has no ssl module yet
     path = source_path(item)
     tmp = path.with_name(f".{path.name}.part{os.getpid()}")
     ctx = ssl.create_default_context()
@@ -369,8 +371,13 @@ def source_layout(archive: Path, full: str) -> tuple[Path, Path]:
         with zipfile.ZipFile(archive) as zf:
             names = zf.namelist()
     else:
-        with tarfile.open(archive) as tf:
-            names = [m.name + "/" if m.isdir() else m.name for m in tf]
+        try:
+            with tarfile.open(archive) as tf:
+                names = [m.name + "/" if m.isdir() else m.name for m in tf]
+        except tarfile.CompressionError:
+            # a Python without that compression module (chapter 7's, in the LFS chroot): ask tar
+            out = subprocess.run(["tar", "-tf", str(archive)], capture_output=True, text=True, check=True)
+            names = out.stdout.splitlines()
     names = [n.removeprefix("./") for n in names]
     names = [n for n in names if n not in ("", ".", "./")]
     if not names:
@@ -772,15 +779,45 @@ def check_can_install(opts: dict, name: str) -> None:
                           f"  echo '{{\"installed_groups\": [], \"installed_packages\": {{}}}}' > {installed_db.INSTALLED_PATH}")
 
 
-def filled_steps(data: dict, options: dict | None = None) -> tuple[dict[str, int | str], list[Step]]:
+SETTING_RE = re.compile(r"(?<!\$)\{setting:([a-z][a-z0-9_-]*)\}")
+
+
+def fill_settings(body: str, settings: dict, needed_by: str) -> str:
+    """{setting:NAME} -> the config's [settings] NAME (a list: space-separated)."""
+    def value(m: re.Match) -> str:
+        if m.group(1) not in settings:
+            raise RunnerError(f"{needed_by} needs a value for '{m.group(1)}': set it in [settings] of "
+                              f"{system_config.CONFIG_PATH.name}")
+        v = settings[m.group(1)]
+        return " ".join(v) if isinstance(v, list) else v
+    return SETTING_RE.sub(value, body)
+
+
+def filled_steps(data: dict, options: dict | None = None,
+                 settings: dict | None = None) -> tuple[dict[str, int | str], list[Step]]:
     """The placeholder values for this machine, and the steps with them filled in:
-    {opt:NAME} switches first (their text may hold {version}), then the rest."""
+    {opt:NAME} switches first (their text may hold {version}), {setting:NAME} from
+    the config's [settings], then the rest."""
     nproc, mem_gb = system_nproc(), system_mem_gb()
     values = {"nproc": nproc, "mem_gb": mem_gb, "version": data["meta"]["version"],
               "build_jobs": build_jobs(data.get("max_build_jobs"), nproc, mem_gb)}
     defs = package_options.definitions(data)
-    return values, [s._replace(body=fill_placeholders(package_options.fill(s.body, options or {}, defs), values))
-                    for s in parse_steps(data)]
+    out = []
+    for s in parse_steps(data):
+        body = package_options.fill(s.body, options or {}, defs)
+        if settings is not None and SETTING_RE.search(body) and skip_reason_for_settings(s, options) is None:
+            body = fill_settings(body, settings or {}, f"step {s.idx}")
+        out.append(s._replace(body=fill_placeholders(body, values)))
+    return values, out
+
+
+def skip_reason_for_settings(step: "Step", options: dict | None) -> str | None:
+    """A step that won't run for its option needs no setting (its option is off)."""
+    for tag in step.tags:
+        ot = package_options.option_tag(tag)
+        if ot and option_on(options or {}, ot[1]) != ot[0]:
+            return "option"
+    return None
 
 
 def print_summary(runs: list[dict], not_started: list[str], seconds: float, skip_tests: bool) -> None:
@@ -979,12 +1016,13 @@ def main() -> int:
     version = data["meta"]["version"]
     full = f"{name}-{version}"
     installed = load_installed_names([])
-    option_values, shown = apply_config(opts, load_config(opts), name, data, installed)
+    cfg = load_config(opts)
+    option_values, shown = apply_config(opts, cfg, name, data, installed)
     opts["values"] = option_values
     for line in shown:
         print(f"{name}: {line}")
 
-    values, steps = filled_steps(data, option_values)
+    values, steps = filled_steps(data, option_values, cfg.settings)
 
     if opts["dry_run"]:
         selected = select_steps(steps, option_values, opts["skip_tests"], installed)
@@ -1045,7 +1083,7 @@ def main() -> int:
             print("note: resuming with the options and --skip-tests choice of the original run")
         opts["skip_tests"] = progress["skip_tests"]
         option_values = opts["values"] = saved
-        values, steps = filled_steps(data, option_values)
+        values, steps = filled_steps(data, option_values, cfg.settings)
         src_dir = Path(progress["src_dir"])
         selected = progress["selected"]
         pos = progress["pos"]

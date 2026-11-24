@@ -1,0 +1,40 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/bash/bash-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "977c8c0c5ae6309191e7768e28ebc951"}
+        }
+    ],
+    "dl_size": 10.8,
+    "inst_size": 56.0,
+    "sbu": 1.4,
+    "meta": {
+        "version": "5.3",
+        "dependencies": {
+            "required": [
+                "grep"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --without-bash-malloc --with-installed-readline --docdir=/usr/share/doc/bash-{version}",
+        "root: make -j{build_jobs}",
+        "root: chown -R tester .",
+        "root[test,may-fail]: LC_ALL=C.UTF-8 su -s /usr/bin/expect tester << \"EOF\"\nset timeout -1\nspawn make tests\nexpect eof\nlassign [wait] _ _ _ value\nexit $value\nEOF",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "bash",
+        "bashbug",
+        "sh"
+    ],
+    "installed_directories": [
+        "/usr/include/bash",
+        "/usr/lib/bash",
+        "/usr/share/doc/bash-{version}"
+    ]
+}

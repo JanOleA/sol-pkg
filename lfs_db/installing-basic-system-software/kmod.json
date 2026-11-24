@@ -1,0 +1,42 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.kernel.org/pub/linux/utils/kernel/kmod/kmod-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "36f2cc483745e81ede3406fa55e1065a"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 6.8,
+    "sbu": 0.1,
+    "meta": {
+        "version": "34.2",
+        "dependencies": {
+            "required": [
+                "meson"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: mkdir -p build",
+        "root: cd       build",
+        "root: meson setup --prefix=/usr .. --buildtype=release -D manpages=false",
+        "root: ninja",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "depmod",
+        "insmod",
+        "kmod",
+        "lsmod",
+        "modinfo",
+        "modprobe",
+        "rmmod"
+    ],
+    "installed_libraries": [
+        "libkmod.so"
+    ]
+}

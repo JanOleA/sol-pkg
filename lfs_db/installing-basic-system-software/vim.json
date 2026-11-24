@@ -1,0 +1,49 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/vim/vim/archive/v{version}/vim-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "060c9c0d7e2bdb5e5d80daad596cae02"}
+        }
+    ],
+    "dl_size": 19.2,
+    "inst_size": 234.0,
+    "sbu": 3.3,
+    "meta": {
+        "version": "9.2.1025",
+        "dependencies": {
+            "required": [
+                "texinfo"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: echo '#define SYS_VIMRC_FILE \"/etc/vimrc\"' >> src/feature.h",
+        "root: ./configure --prefix=/usr",
+        "root: make -j{build_jobs}",
+        "root: chown -R tester .",
+        "root: sed '/test_plugin_glvs/d' -i src/testdir/Make_all.mak",
+        "root[test,may-fail]: su tester -c \"TERM=xterm-256color LANG=en_US.UTF-8 make -j1 test\" &> vim-test.log",
+        "root: make install",
+        "root: ln -sv vim /usr/bin/vi\nfor L in  /usr/share/man/{,*/}man1/vim.1; do\n    ln -sv vim.1 $(dirname $L)/vi.1\ndone",
+        "root[opt:docs]: ln -sv ../vim/vim92/doc /usr/share/doc/vim-{version}",
+        "root: {config-file:etc/vimrc}"
+    ],
+    "installed_programs": [
+        "ex",
+        "rview",
+        "rvim",
+        "vi",
+        "view",
+        "vim",
+        "vimdiff",
+        "vimtutor",
+        "xxd"
+    ],
+    "installed_directories": [
+        "/usr/share/vim"
+    ]
+}

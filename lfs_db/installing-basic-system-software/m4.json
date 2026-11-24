@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/m4/m4-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "8051eef7239b2f187791f2ab0034d6b7"}
+        }
+    ],
+    "dl_size": 2.0,
+    "inst_size": 62.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "1.4.21",
+        "dependencies": {
+            "required": [
+                "pcre2"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "m4"
+    ]
+}

@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/automake/automake-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "cea31dbf1120f890cbf2a3032cfb9a68"}
+        }
+    ],
+    "dl_size": 1.6,
+    "inst_size": 124.0,
+    "sbu": 0.1,
+    "sbu_tests": 1.1,
+    "meta": {
+        "version": "1.18.1",
+        "dependencies": {
+            "required": [
+                "autoconf"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --docdir=/usr/share/doc/automake-{version}",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make -j$(($(nproc)>4?$(nproc):4)) check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "aclocal",
+        "aclocal-1.18",
+        "automake",
+        "automake-1.18"
+    ],
+    "installed_directories": [
+        "/usr/share/aclocal-1.18",
+        "/usr/share/automake-1.18",
+        "/usr/share/doc/automake-{version}"
+    ]
+}

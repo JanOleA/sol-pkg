@@ -1,0 +1,51 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.kernel.org/pub/linux/utils/net/iproute2/iproute2-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "4f322144fb9a0877c5f9ef71b2f11180"}
+        }
+    ],
+    "dl_size": 0.9,
+    "inst_size": 18.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "7.1.0",
+        "dependencies": {
+            "required": [
+                "gzip"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: sed -i /ARPD/d Makefile",
+        "root: rm -fv man/man8/arpd.8",
+        "root: make NETNS_RUN_DIR=/run/netns",
+        "root: make SBINDIR=/usr/sbin install",
+        "root[opt:docs]: install -vDm644 COPYING README* -t /usr/share/doc/iproute2-{version}"
+    ],
+    "installed_programs": [
+        "bridge",
+        "ctstat",
+        "genl",
+        "ifstat",
+        "ip",
+        "lnstat",
+        "nstat",
+        "routel",
+        "rtacct",
+        "rtmon",
+        "rtpr",
+        "rtstat",
+        "ss",
+        "tc"
+    ],
+    "installed_directories": [
+        "/etc/iproute2",
+        "/usr/lib/tc",
+        "/usr/share/doc/iproute2-{version}"
+    ]
+}

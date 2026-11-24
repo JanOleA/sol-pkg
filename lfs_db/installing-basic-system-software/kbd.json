@@ -1,0 +1,73 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.kernel.org/pub/linux/utils/kbd/kbd-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "77ff950dfa4c34fdf41125547bfa831a"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/lfs/13.1/kbd-{version}-backspace-1.patch"
+            ],
+            "sums": {"md5sum": "f75cca16a38da6caa7d52151f7136895"}
+        }
+    ],
+    "dl_size": 1.7,
+    "inst_size": 45.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.10.0",
+        "dependencies": {
+            "required": [
+                "iproute2"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: patch -Np1 -i ../kbd-{version}-backspace-1.patch",
+        "root: sed -i '/RESIZECONS_PROGS=/s/yes/no/' configure",
+        "root: sed -i 's/resizecons.8 //' docs/man/man8/Makefile.in",
+        "root: ./configure --prefix=/usr --disable-vlock",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install",
+        "root[opt:docs]: cp -R -v docs/doc -T /usr/share/doc/kbd-{version}"
+    ],
+    "installed_programs": [
+        "chvt",
+        "deallocvt",
+        "dumpkeys",
+        "fgconsole",
+        "getkeycodes",
+        "kbdinfo",
+        "kbd_mode",
+        "kbdrate",
+        "loadkeys",
+        "loadunimap",
+        "mapscrn",
+        "openvt",
+        "psfaddtable",
+        "psfgettable",
+        "psfstriptable",
+        "psfxtable",
+        "setfont",
+        "setkeycodes",
+        "setleds",
+        "setmetamode",
+        "setvtrgb",
+        "showconsolefont",
+        "showkey",
+        "unicode_start",
+        "unicode_stop"
+    ],
+    "installed_directories": [
+        "/usr/share/consolefonts",
+        "/usr/share/consoletrans",
+        "/usr/share/keymaps",
+        "/usr/share/doc/kbd-{version}",
+        "/usr/share/unimaps"
+    ]
+}

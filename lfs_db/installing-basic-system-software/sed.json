@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/sed/sed-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "c70dc5372db95c816442ffedf77a0d0f"}
+        }
+    ],
+    "dl_size": 1.7,
+    "inst_size": 42.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "4.10",
+        "dependencies": {
+            "required": [
+                "ncurses"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr",
+        "root: make -j{build_jobs}",
+        "root[opt:docs]: make html",
+        "root[test,may-fail]: chown -R tester .",
+        "root[test,may-fail]: su tester -c \"PATH=$PATH make check\"",
+        "root: make install",
+        "root[opt:docs]: install -vDm644 doc/sed.html -t /usr/share/doc/sed-{version}"
+    ],
+    "installed_programs": [
+        "sed"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/sed-{version}"
+    ]
+}

@@ -1,0 +1,185 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/glibc/glibc-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "7677da43ef759c68e005f5d4c37986a6"}
+        },
+        {
+            "urls": [
+                "https://www.iana.org/time-zones/repository/releases/tzdata2026c.tar.gz"
+            ],
+            "sums": {"md5sum": "bff7174205cefab793e3b24271ef2f45"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/lfs/13.1/glibc-{version}-upstream_fixes-1.patch"
+            ],
+            "sums": {"md5sum": "990574184b25aa3029a2444e81865098"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/lfs/13.1/glibc-fhs-1.patch"
+            ],
+            "sums": {"md5sum": "9a5997c3452909b1769918c759eff8a2"}
+        }
+    ],
+    "dl_size": 20.4,
+    "inst_size": 3788.8,
+    "sbu": 11,
+    "meta": {
+        "version": "2.44",
+        "dependencies": {
+            "required": [
+                "iana-etc"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: patch -Np1 -i ../glibc-fhs-1.patch",
+        "root: patch -Np1 -i ../glibc-{version}-upstream_fixes-1.patch",
+        "root: mkdir -v build",
+        "root: cd       build",
+        "root: ../configure --prefix=/usr --disable-werror --disable-nscd libc_cv_slibdir=/usr/lib --enable-stack-protector=strong --enable-kernel=5.10",
+        "root: make -j{build_jobs}",
+        "root[may-fail]: make check",
+        "root[test,may-fail]: grep \"Timed out\" $(find -name \\*.out)",
+        "root: touch /etc/ld.so.conf",
+        "root: sed '/test-installation/s@$(PERL)@echo not running@' -i ../Makefile",
+        "root: make install",
+        "root: sed '/RTLDLIST=/s@/usr@@g' -i /usr/bin/ldd",
+        "root: localedef -i C -f UTF-8 C.UTF-8",
+        "root: localedef -i cs_CZ -f UTF-8 cs_CZ.UTF-8",
+        "root: localedef -i de_DE -f ISO-8859-1 de_DE",
+        "root: localedef -i de_DE@euro -f ISO-8859-15 de_DE@euro",
+        "root: localedef -i de_DE -f UTF-8 de_DE.UTF-8",
+        "root: localedef -i el_GR -f ISO-8859-7 el_GR",
+        "root: localedef -i en_GB -f ISO-8859-1 en_GB",
+        "root: localedef -i en_GB -f UTF-8 en_GB.UTF-8",
+        "root: localedef -i en_HK -f ISO-8859-1 en_HK",
+        "root: localedef -i en_PH -f ISO-8859-1 en_PH",
+        "root: localedef -i en_US -f ISO-8859-1 en_US",
+        "root: localedef -i en_US -f UTF-8 en_US.UTF-8",
+        "root: localedef -i es_ES -f ISO-8859-15 es_ES@euro",
+        "root: localedef -i es_MX -f ISO-8859-1 es_MX",
+        "root: localedef -i fa_IR -f UTF-8 fa_IR",
+        "root: localedef -i fr_FR -f ISO-8859-1 fr_FR",
+        "root: localedef -i fr_FR@euro -f ISO-8859-15 fr_FR@euro",
+        "root: localedef -i fr_FR -f UTF-8 fr_FR.UTF-8",
+        "root: localedef -i is_IS -f ISO-8859-1 is_IS",
+        "root: localedef -i is_IS -f UTF-8 is_IS.UTF-8",
+        "root: localedef -i it_IT -f ISO-8859-1 it_IT",
+        "root: localedef -i it_IT -f ISO-8859-15 it_IT@euro",
+        "root: localedef -i it_IT -f UTF-8 it_IT.UTF-8",
+        "root: localedef -i ja_JP -f EUC-JP ja_JP",
+        "root: localedef -i ja_JP -f UTF-8 ja_JP.UTF-8",
+        "root: localedef -i nl_NL@euro -f ISO-8859-15 nl_NL@euro",
+        "root: localedef -i ru_RU -f KOI8-R ru_RU.KOI8-R",
+        "root: localedef -i ru_RU -f UTF-8 ru_RU.UTF-8",
+        "root: localedef -i se_NO -f UTF-8 se_NO.UTF-8",
+        "root: localedef -i ta_IN -f UTF-8 ta_IN.UTF-8",
+        "root: localedef -i tr_TR -f UTF-8 tr_TR.UTF-8",
+        "root: localedef -i zh_CN -f GB18030 zh_CN.GB18030",
+        "root: localedef -i zh_HK -f BIG5-HKSCS zh_HK.BIG5-HKSCS",
+        "root: localedef -i zh_TW -f UTF-8 zh_TW.UTF-8",
+        "root[opt:all-locales]: make localedata/install-locales",
+        "root: for l in {setting:extra_locales}; do localedef -i ${l%%.*} -f ${l#*.} $l; done",
+        "root: {config-file:etc/nsswitch.conf}",
+        "root: tar -xf ../../tzdata2026c.tar.gz\n\nZONEINFO=/usr/share/zoneinfo\nmkdir -pv $ZONEINFO/{posix,right}\n\nfor tz in etcetera southamerica northamerica europe africa antarctica  \\\n          asia australasia backward; do\n    zic -L /dev/null   -d $ZONEINFO       ${tz}\n    zic -L /dev/null   -d $ZONEINFO/posix ${tz}\n    zic -L leapseconds -d $ZONEINFO/right ${tz}\ndone\n\ncp -v zone.tab zone1970.tab iso3166.tab $ZONEINFO\nzic -d $ZONEINFO -p America/New_York\nunset ZONEINFO tz",
+        "root: ln -sfv /usr/share/zoneinfo/{setting:timezone} /etc/localtime",
+        "root: {config-file:etc/ld.so.conf}",
+        "root[opt:ld-so-conf-d]: cat >> /etc/ld.so.conf << \"EOF\"\n# Add an include directory\ninclude /etc/ld.so.conf.d/*.conf\n\nEOF\nmkdir -pv /etc/ld.so.conf.d"
+    ],
+    "options": {
+        "ld-so-conf-d": {
+            "description": "let the dynamic loader also read the files in /etc/ld.so.conf.d"
+        },
+        "all-locales": {
+            "description": "install every locale glibc knows (instead of the book's minimal set and extra_locales)"
+        }
+    },
+    "installed_programs": [
+        "gencat",
+        "getconf",
+        "getent",
+        "iconv",
+        "iconvconfig",
+        "ldconfig",
+        "ldd",
+        "lddlibc4",
+        "ld.so",
+        "locale",
+        "localedef",
+        "makedb",
+        "mtrace",
+        "pcprofiledump",
+        "pldd",
+        "sln",
+        "sotruss",
+        "sprof",
+        "tzselect",
+        "xtrace",
+        "zdump",
+        "zic"
+    ],
+    "installed_libraries": [
+        "ld-linux-x86-64.so.2",
+        "ld-linux.so.2",
+        "libBrokenLocale.{a,so}",
+        "libanl.{a,so}",
+        "libc.{a,so}",
+        "libc_nonshared.a",
+        "libc_malloc_debug.so",
+        "libdl.{a,so.2}",
+        "libg.a",
+        "libm.{a,so}",
+        "libmcheck.a",
+        "libmemusage.so",
+        "libmvec.{a,so}",
+        "libnsl.so.1",
+        "libnss_compat.so",
+        "libnss_dns.so",
+        "libnss_files.so",
+        "libnss_hesiod.so",
+        "libpcprofile.so",
+        "libpthread.{a,so.0}",
+        "libresolv.{a,so}",
+        "librt.{a,so.1}",
+        "libthread_db.so",
+        "libutil.{a,so.1}"
+    ],
+    "installed_directories": [
+        "/usr/include/arpa",
+        "/usr/include/bits",
+        "/usr/include/gnu",
+        "/usr/include/net",
+        "/usr/include/netash",
+        "/usr/include/netatalk",
+        "/usr/include/netax25",
+        "/usr/include/neteconet",
+        "/usr/include/netinet",
+        "/usr/include/netipx",
+        "/usr/include/netiucv",
+        "/usr/include/netpacket",
+        "/usr/include/netrom",
+        "/usr/include/netrose",
+        "/usr/include/nfs",
+        "/usr/include/protocols",
+        "/usr/include/rpc",
+        "/usr/include/sys",
+        "/usr/lib/audit",
+        "/usr/lib/gconv",
+        "/usr/lib/locale",
+        "/usr/libexec/getconf",
+        "/usr/share/i18n",
+        "/usr/share/zoneinfo",
+        "/var/lib/nss_db"
+    ],
+    "notes": [
+        "run 'tzselect' yourself: it asks questions",
+        "The book calls this package's test suite critical: it always runs (--skip-tests doesn't skip it); look at its results if it failed."
+    ]
+}

@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/gmp/gmp-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "956dc04e864001a9c22429f761f2c283"}
+        }
+    ],
+    "dl_size": 2.0,
+    "inst_size": 54.0,
+    "sbu": 0.3,
+    "meta": {
+        "version": "6.3.0",
+        "dependencies": {
+            "required": [
+                "binutils"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: sed -i '/long long t1;/,+1s/()/(...)/' configure",
+        "root: ./configure --prefix=/usr --enable-cxx --disable-static --docdir=/usr/share/doc/gmp-{version}",
+        "root: make -j{build_jobs}",
+        "root[opt:docs]: make html",
+        "root[may-fail]: make check",
+        "root[test,may-fail]: cat $(find -name '*.log') | grep -c ^PASS",
+        "root: make install",
+        "root[opt:docs]: make install-html"
+    ],
+    "installed_libraries": [
+        "libgmp.so",
+        "libgmpxx.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/gmp-{version}"
+    ],
+    "notes": [
+        "The book calls this package's test suite critical: it always runs (--skip-tests doesn't skip it); look at its results if it failed."
+    ]
+}

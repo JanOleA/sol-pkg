@@ -1,0 +1,30 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://pypi.org/packages/source/J/Jinja2/jinja2-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "66d4c25ff43d1deaf9637ccda523dec8"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 2.7,
+    "sbu": 0.1,
+    "meta": {
+        "version": "3.1.6",
+        "dependencies": {
+            "required": [
+                "markupsafe"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: pip3 wheel -w dist --no-cache-dir --no-build-isolation --no-deps $PWD",
+        "root: pip3 install --no-index --find-links dist Jinja2"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/Jinja2-{version}.dist-info"
+    ]
+}

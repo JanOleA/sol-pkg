@@ -1,0 +1,68 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/gettext/gettext-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "dc8b2911535929cec1e263706b0a13a1"}
+        }
+    ],
+    "dl_size": 10.2,
+    "inst_size": 448.0,
+    "sbu": 2.1,
+    "meta": {
+        "version": "1.0",
+        "dependencies": {
+            "required": [
+                "psmisc"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/gettext-{version}",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install",
+        "root: chmod -v 0755 /usr/lib/preloadable_libintl.so"
+    ],
+    "installed_programs": [
+        "autopoint",
+        "envsubst",
+        "gettext",
+        "gettext.sh",
+        "gettextize",
+        "msgattrib",
+        "msgcat",
+        "msgcmp",
+        "msgcomm",
+        "msgconv",
+        "msgen",
+        "msgexec",
+        "msgfilter",
+        "msgfmt",
+        "msggrep",
+        "msginit",
+        "msgmerge",
+        "msgunfmt",
+        "msguniq",
+        "ngettext",
+        "recode-sr-latin",
+        "xgettext"
+    ],
+    "installed_libraries": [
+        "libasprintf.so",
+        "libgettextlib.so",
+        "libgettextpo.so",
+        "libgettextsrc.so",
+        "libtextstyle.so",
+        "preloadable_libintl.so"
+    ],
+    "installed_directories": [
+        "/usr/lib/gettext",
+        "/usr/share/doc/gettext-{version}",
+        "/usr/share/gettext",
+        "/usr/share/gettext-{version}"
+    ]
+}

@@ -1,0 +1,49 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.savannah.gnu.org/releases/man-db/man-db-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "b6335533cbeac3b24cd7be31fdee8c83"}
+        }
+    ],
+    "dl_size": 2.0,
+    "inst_size": 44.0,
+    "sbu": 0.3,
+    "meta": {
+        "version": "2.13.1",
+        "dependencies": {
+            "required": [
+                "dbus"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --docdir=/usr/share/doc/man-db-{version} --sysconfdir=/etc --disable-setuid --enable-cache-owner=bin --with-browser=/usr/bin/lynx --with-vgrind=/usr/bin/vgrind --with-grap=/usr/bin/grap",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "accessdb",
+        "apropos",
+        "catman",
+        "lexgrog",
+        "man",
+        "man-recode",
+        "mandb",
+        "manpath",
+        "whatis"
+    ],
+    "installed_libraries": [
+        "libman.so",
+        "libmandb.so"
+    ],
+    "installed_directories": [
+        "/usr/lib/man-db",
+        "/usr/libexec/man-db",
+        "/usr/share/doc/man-db-{version}"
+    ]
+}

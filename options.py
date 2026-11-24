@@ -122,7 +122,7 @@ def explicit(defs: dict, pkg: str, cfg=None, cli: dict[str, bool] | None = None,
         elif cli_all:
             out[name] = (True, "--optional")
         elif cfg is not None and (v := cfg.option(pkg, name)) is not None:
-            out[name] = (v, f"system.toml {cfg.where(pkg, 'options', name)}")
+            out[name] = (v, f"{cfg.path.name if cfg.path else 'system.toml'} {cfg.where(pkg, 'options', name)}")
     return out
 
 

@@ -1,0 +1,84 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/grub/grub-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "383f9effad01c235d2535357ff717543"}
+        }
+    ],
+    "dl_size": 7.4,
+    "inst_size": 245.0,
+    "sbu": 1,
+    "meta": {
+        "version": "2.14",
+        "dependencies": {
+            "required": [
+                "groff"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: unset {C,CPP,CXX,LD}FLAGS",
+        "root[opt:bios]: sed 's/--image-base/--nonexist-linker-option/' -i configure",
+        "root[opt:bios]: ./configure --prefix=/usr --sysconfdir=/etc --disable-efiemu --disable-werror",
+        "root[opt:bios]: make -j{build_jobs}",
+        "root[opt:bios,test,may-fail]: make check",
+        "root[opt:bios]: make install",
+        "root[opt:efi64]: if [ -f Makefile ]; then make clean; fi",
+        "root[opt:efi64]: ./configure --prefix=/usr --sysconfdir=/etc --target=x86_64 --with-platform=efi --disable-efiemu --disable-werror",
+        "root[opt:efi64]: make -j{build_jobs}",
+        "root[opt:efi64]: make install",
+        "root[opt:efi32]: if [ -f Makefile ]; then make clean; fi",
+        "root[opt:efi32]: ./configure --prefix=/usr --sysconfdir=/etc --target=i386 --with-platform=efi --disable-efiemu --disable-werror",
+        "root[opt:efi32]: make -j{build_jobs}",
+        "root[opt:efi32]: make install"
+    ],
+    "options": {
+        "bios": {
+            "description": "GRUB for booting with BIOS",
+            "default": true
+        },
+        "efi64": {
+            "description": "GRUB for booting with 64-bit UEFI"
+        },
+        "efi32": {
+            "description": "GRUB for booting with 32-bit UEFI (very rare)"
+        }
+    },
+    "installed_programs": [
+        "grub-bios-setup",
+        "grub-editenv",
+        "grub-file",
+        "grub-fstest",
+        "grub-glue-efi",
+        "grub-install",
+        "grub-kbdcomp",
+        "grub-macbless",
+        "grub-menulst2cfg",
+        "grub-mkconfig",
+        "grub-mkimage",
+        "grub-mklayout",
+        "grub-mknetdir",
+        "grub-mkpasswd-pbkdf2",
+        "grub-mkrelpath",
+        "grub-mkrescue",
+        "grub-mkstandalone",
+        "grub-ofpathname",
+        "grub-probe",
+        "grub-reboot",
+        "grub-render-label",
+        "grub-script-check",
+        "grub-set-default",
+        "grub-sparc64-setup",
+        "grub-syslinux2cfg"
+    ],
+    "installed_directories": [
+        "/usr/lib/grub",
+        "/etc/grub.d",
+        "/usr/share/grub",
+        "/boot/grub"
+    ]
+}

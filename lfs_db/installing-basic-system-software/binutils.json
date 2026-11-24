@@ -1,0 +1,67 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://sourceware.org/pub/binutils/releases/binutils-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d772acfbd55a81644e9fe7b8189cd2a5"}
+        }
+    ],
+    "dl_size": 27.7,
+    "inst_size": 817.0,
+    "sbu": 1.7,
+    "meta": {
+        "version": "2.47",
+        "dependencies": {
+            "required": [
+                "pkgconf"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: mkdir -v build",
+        "root: cd       build",
+        "root: ../configure --prefix=/usr --sysconfdir=/etc --enable-ld=default --enable-plugins --enable-shared --disable-werror --enable-64-bit-bfd --enable-new-dtags --with-system-zlib --with-lib-path=/usr/lib --enable-default-hash-style=gnu",
+        "root: make tooldir=/usr",
+        "root[may-fail]: make -k check",
+        "root[test,may-fail]: grep '^FAIL:' $(find -name '*.log')",
+        "root: make tooldir=/usr install",
+        "root: rm -rfv /usr/lib/lib{bfd,ctf,ctf-nobfd,gprofng,opcodes,sframe}.a /usr/share/doc/gprofng/"
+    ],
+    "installed_programs": [
+        "addr2line",
+        "ar",
+        "as",
+        "c++filt",
+        "dwp",
+        "elfedit",
+        "gprof",
+        "gprofng",
+        "ld",
+        "ld.bfd",
+        "nm",
+        "objcopy",
+        "objdump",
+        "ranlib",
+        "readelf",
+        "size",
+        "strings",
+        "strip"
+    ],
+    "installed_libraries": [
+        "libbfd.so",
+        "libctf.so",
+        "libctf-nobfd.so",
+        "libgprofng.so",
+        "libopcodes.so",
+        "libsframe.so"
+    ],
+    "installed_directories": [
+        "/usr/lib/ldscripts"
+    ],
+    "notes": [
+        "The book calls this package's test suite critical: it always runs (--skip-tests doesn't skip it); look at its results if it failed."
+    ]
+}

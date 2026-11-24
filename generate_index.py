@@ -21,7 +21,22 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-DB_ROOT = ROOT / "install_db"
+# Which package database: install_db (BLFS and the rest, on top of a finished LFS),
+# or another directory next to it, e.g. lfs_db (LFS chapter 8, built in the
+# chroot). SOL_PKG_DB=lfs_db, or `sol-pkg --db lfs_db ...`, picks it.
+DB_NAME = os.environ.get("SOL_PKG_DB") or "install_db"
+DB_ROOT = Path(DB_NAME) if os.path.isabs(DB_NAME) else ROOT / DB_NAME
+# <database>/settings.json: what differs for that database, e.g. for lfs_db
+# {"book": "lfs", "sources_dir": "/sources", "build_user": "root", "config": "lfs.toml"}
+SETTINGS_KEYS = {"description": str, "book": str, "sources_dir": str, "build_user": str, "config": str}
+
+
+def db_settings(db_root: Path = DB_ROOT) -> dict:
+    path = db_root / "settings.json"
+    return json.loads(path.read_text()) if path.is_file() else {}
+
+
+DB_SETTINGS = db_settings()
 
 # sol-pkg sets this when it starts one of the scripts, so messages can suggest
 # sol-pkg commands instead of the script names.

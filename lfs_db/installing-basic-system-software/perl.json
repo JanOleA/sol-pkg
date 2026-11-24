@@ -1,0 +1,71 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.cpan.org/src/5.0/perl-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "55761cf1543af326492fd194647796d1"}
+        }
+    ],
+    "dl_size": 14.2,
+    "inst_size": 261.0,
+    "sbu": 1.3,
+    "meta": {
+        "version": "5.44.0",
+        "dependencies": {
+            "required": [
+                "less"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: export BUILD_ZLIB=False",
+        "root: export BUILD_BZIP2=0",
+        "root: sh Configure -des -D prefix=/usr -D vendorprefix=/usr -D privlib=/usr/lib/perl5/5.44/core_perl -D archlib=/usr/lib/perl5/5.44/core_perl -D sitelib=/usr/lib/perl5/5.44/site_perl -D sitearch=/usr/lib/perl5/5.44/site_perl -D vendorlib=/usr/lib/perl5/5.44/vendor_perl -D vendorarch=/usr/lib/perl5/5.44/vendor_perl -D man1dir=/usr/share/man/man1 -D man3dir=/usr/share/man/man3 -D pager=\"/usr/bin/less -isR\" -D useshrplib -D usethreads",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: TEST_JOBS=$(nproc) make test_harness",
+        "root: make install",
+        "root: unset BUILD_ZLIB BUILD_BZIP2"
+    ],
+    "installed_programs": [
+        "corelist",
+        "cpan",
+        "enc2xs",
+        "encguess",
+        "h2ph",
+        "h2xs",
+        "instmodsh",
+        "json_pp",
+        "libnetcfg",
+        "perl",
+        "perl{version}",
+        "perlbug",
+        "perldoc",
+        "perlivp",
+        "perlthanks",
+        "piconv",
+        "pl2pm",
+        "pod2html",
+        "pod2man",
+        "pod2text",
+        "pod2usage",
+        "podchecker",
+        "podselect",
+        "prove",
+        "ptar",
+        "ptardiff",
+        "ptargrep",
+        "shasum",
+        "splain",
+        "xsubpp",
+        "zipdetails"
+    ],
+    "installed_libraries": [
+        "Many which cannot all be listed here"
+    ],
+    "installed_directories": [
+        "/usr/lib/perl5"
+    ]
+}

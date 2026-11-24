@@ -1,0 +1,82 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/groff/groff-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "d9d996af3d05ebab934380be708ea584"}
+        }
+    ],
+    "dl_size": 8.6,
+    "inst_size": 128.0,
+    "sbu": 0.6,
+    "meta": {
+        "version": "1.24.1",
+        "dependencies": {
+            "required": [
+                "findutils"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: PAGE={setting:paper} ./configure --prefix=/usr",
+        "root: make -j1",
+        "root[test,may-fail]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "addftinfo",
+        "afmtodit",
+        "chem",
+        "eqn",
+        "eqn2graph",
+        "gdiffmk",
+        "glilypond",
+        "gperl",
+        "gpinyin",
+        "grap2graph",
+        "grn",
+        "grodvi",
+        "groff",
+        "groffer",
+        "grog",
+        "grolbp",
+        "grolj4",
+        "gropdf",
+        "grops",
+        "grotty",
+        "hpftodit",
+        "indxbib",
+        "lkbib",
+        "lookbib",
+        "mmroff",
+        "neqn",
+        "nroff",
+        "pdfmom",
+        "pdfroff",
+        "pfbtops",
+        "pic",
+        "pic2graph",
+        "post-grohtml",
+        "preconv",
+        "pre-grohtml",
+        "refer",
+        "roff2dvi",
+        "roff2html",
+        "roff2pdf",
+        "roff2ps",
+        "roff2text",
+        "roff2x",
+        "soelim",
+        "tbl",
+        "tfmtodit",
+        "troff"
+    ],
+    "installed_directories": [
+        "/usr/lib/groff",
+        "/usr/share/doc/groff-{version}",
+        "/usr/share/groff"
+    ]
+}

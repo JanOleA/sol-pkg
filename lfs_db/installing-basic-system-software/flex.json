@@ -1,0 +1,42 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/westes/flex/releases/download/v{version}/flex-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "2882e3179748cc9f9c23ec593d6adc8d"}
+        }
+    ],
+    "dl_size": 1.4,
+    "inst_size": 33.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.6.4",
+        "dependencies": {
+            "required": [
+                "bc"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/flex-{version}",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install",
+        "root: ln -sv flex   /usr/bin/lex",
+        "root: ln -sv flex.1 /usr/share/man/man1/lex.1"
+    ],
+    "installed_programs": [
+        "flex",
+        "flex++",
+        "lex"
+    ],
+    "installed_libraries": [
+        "libfl.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/flex-{version}"
+    ]
+}

@@ -1,0 +1,37 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lz4/lz4/releases/download/v{version}/lz4-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "dead9f5f1966d9ae56e1e32761e4e675"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 4.2,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.10.0",
+        "dependencies": {
+            "required": [
+                "xz"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: make BUILD_STATIC=no PREFIX=/usr",
+        "root[test,may-fail]: make -j1 check",
+        "root: make BUILD_STATIC=no PREFIX=/usr install"
+    ],
+    "installed_programs": [
+        "lz4",
+        "lz4c",
+        "lz4cat",
+        "unlz4"
+    ],
+    "installed_libraries": [
+        "liblz4.so"
+    ]
+}

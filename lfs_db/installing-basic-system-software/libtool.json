@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/libtool/libtool-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "87743862e6cabfb9e76651bc64e31e5c"}
+        }
+    ],
+    "dl_size": 1.0,
+    "inst_size": 50.0,
+    "sbu": 0.6,
+    "meta": {
+        "version": "2.6.2",
+        "dependencies": {
+            "required": [
+                "bash"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install",
+        "root: rm -fv /usr/lib/libltdl.a"
+    ],
+    "installed_programs": [
+        "libtool",
+        "libtoolize"
+    ],
+    "installed_libraries": [
+        "libltdl.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libltdl",
+        "/usr/share/libtool"
+    ]
+}

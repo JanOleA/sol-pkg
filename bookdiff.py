@@ -275,8 +275,9 @@ def sort_out(diffs: list[Difference], accepted: dict[str, str]
 
 def book_draft(name: str, roots: dict[str, Path]) -> tuple[str, Path, dict, "b.Converter"] | None:
     """(book, page, draft, converter) for the book page of package name, or None."""
+    lfs_pages = {v: k for k, v in b.LFS_NAMES.items()}  # elfutils is LFS's libelf page
     for book_name, root in roots.items():
-        for page in dict.fromkeys((name, name.lower())):
+        for page in dict.fromkeys((lfs_pages.get(name, name), name, name.lower())):
             try:
                 with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                     path, only = b.find_page(root, page)
@@ -297,6 +298,11 @@ def book_draft(name: str, roots: dict[str, Path]) -> tuple[str, Path, dict, "b.C
                     _, draft = conv.convert()
             except SystemExit:
                 return None
+            if book_name == "lfs" and path.parent.name == "chapter08":
+                # chapter 8 is built in the book's order: each package requires the one before
+                chain = [n for _, n in b.lfs_chapter8(root)]
+                if name in chain and chain.index(name):
+                    draft["meta"]["dependencies"]["required"].insert(0, chain[chain.index(name) - 1])
             return book_name, path.relative_to(root), draft, conv
     return None
 
@@ -324,7 +330,7 @@ def main(argv: list[str]) -> int:
             names.append(a)
 
     roots = {}
-    for book_name in (only_book,) if only_book else b.BOOK_NAMES:
+    for book_name in (only_book,) if only_book else b.SEARCH_BOOKS:
         with contextlib.redirect_stdout(io.StringIO()):
             root = b.book_root(book_name)
         if root is not None:

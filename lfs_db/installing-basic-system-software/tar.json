@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/tar/tar-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "a2d8042658cfd8ea939e6d911eaf4152"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/lfs/13.1/tar-{version}-acl_fix-1.patch"
+            ],
+            "sums": {"md5sum": "dbab49e317105539611866dac5dd54f6"}
+        }
+    ],
+    "dl_size": 2.2,
+    "inst_size": 43.0,
+    "sbu": 0.5,
+    "meta": {
+        "version": "1.35",
+        "dependencies": {
+            "required": [
+                "patch"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: patch -Np1 -i ../tar-{version}-acl_fix-1.patch",
+        "root: FORCE_UNSAFE_CONFIGURE=1 ./configure --prefix=/usr",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install",
+        "root: make -C doc install-html docdir=/usr/share/doc/tar-{version}"
+    ],
+    "installed_programs": [
+        "tar"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/tar-{version}"
+    ]
+}

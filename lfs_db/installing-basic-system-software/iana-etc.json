@@ -1,0 +1,26 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/Mic92/iana-etc/releases/download/{version}/iana-etc-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "f6d2619cfac3a68f91392e28fe4067c3"}
+        }
+    ],
+    "dl_size": 0.6,
+    "inst_size": 4.8,
+    "sbu": 0.1,
+    "meta": {
+        "version": "20260805",
+        "dependencies": {
+            "required": [
+                "man-pages"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: cp -v services protocols /etc"
+    ]
+}

@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/patch/patch-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "149327a021d41c8f88d034eab41c039f"}
+        }
+    ],
+    "dl_size": 0.9,
+    "inst_size": 14.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "2.8",
+        "dependencies": {
+            "required": [
+                "make"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "patch"
+    ]
+}

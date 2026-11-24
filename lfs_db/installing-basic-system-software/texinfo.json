@@ -1,0 +1,56 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/texinfo/texinfo-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "915a09fcdfc2bf0f5ecf9e556d5698ff"}
+        }
+    ],
+    "dl_size": 6.6,
+    "inst_size": 151.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "7.3",
+        "dependencies": {
+            "required": [
+                "tar"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install",
+        "root[opt:tex]: make TEXMF=/usr/share/texmf install-tex",
+        "root[opt:docs]: pushd /usr/share/info\n  rm -v dir\n  for f in *\n    do install-info $f dir 2>/dev/null\n  done\npopd"
+    ],
+    "options": {
+        "tex": {
+            "description": "install the components that belong in a TeX installation"
+        }
+    },
+    "installed_programs": [
+        "info",
+        "install-info",
+        "makeinfo",
+        "pdftexi2dvi",
+        "pod2texi",
+        "texi2any",
+        "texi2dvi",
+        "texi2pdf",
+        "texindex"
+    ],
+    "installed_libraries": [
+        "MiscXS.so",
+        "Parsetexi.so",
+        "XSParagraph.so"
+    ],
+    "installed_directories": [
+        "/usr/share/texinfo",
+        "/usr/lib/texinfo"
+    ]
+}

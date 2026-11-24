@@ -1,0 +1,40 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/facebook/zstd/releases/download/v{version}/zstd-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "780fc1896922b1bc52a4e90980cdda48"}
+        }
+    ],
+    "dl_size": 2.3,
+    "inst_size": 88.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "1.5.7",
+        "dependencies": {
+            "required": [
+                "lz4"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: make prefix=/usr",
+        "root[test,may-fail]: make check",
+        "root: make prefix=/usr install",
+        "root: rm -v /usr/lib/libzstd.a"
+    ],
+    "installed_programs": [
+        "zstd",
+        "zstdcat",
+        "zstdgrep",
+        "zstdless",
+        "zstdmt",
+        "unzstd"
+    ],
+    "installed_libraries": [
+        "libzstd.so"
+    ]
+}

@@ -1,0 +1,62 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.sourceware.org/pub/bzip2/bzip2-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "67e051268d0c475ea773822f7500d0e5"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/lfs/13.1/bzip2-{version}-install_docs-1.patch"
+            ],
+            "sums": {"md5sum": "6a5ac7e89b791aae556de0f745916f7f"}
+        }
+    ],
+    "dl_size": 0.8,
+    "inst_size": 7.3,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.0.8",
+        "dependencies": {
+            "required": [
+                "zlib"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: patch -Np1 -i ../bzip2-{version}-install_docs-1.patch",
+        "root: sed -i 's@\\(ln -s -f \\)$(PREFIX)/bin/@\\1@' Makefile",
+        "root: sed -i \"s@(PREFIX)/man@(PREFIX)/share/man@g\" Makefile",
+        "root: make -f Makefile-libbz2_so",
+        "root: make clean",
+        "root: make -j{build_jobs}",
+        "root: make PREFIX=/usr install",
+        "root: cp -av libbz2.so.* /usr/lib",
+        "root: ln -sfv libbz2.so.1.0.8 /usr/lib/libbz2.so",
+        "root: ln -sfv libbz2.so.1.0.8 /usr/lib/libbz2.so.1",
+        "root: cp -v bzip2-shared /usr/bin/bzip2\nfor i in /usr/bin/{bzcat,bunzip2}; do\n  ln -sfv bzip2 $i\ndone",
+        "root: rm -fv /usr/lib/libbz2.a"
+    ],
+    "installed_programs": [
+        "bunzip2",
+        "bzcat",
+        "bzcmp",
+        "bzdiff",
+        "bzegrep",
+        "bzfgrep",
+        "bzgrep",
+        "bzip2",
+        "bzip2recover",
+        "bzless",
+        "bzmore"
+    ],
+    "installed_libraries": [
+        "libbz2.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/bzip2-{version}"
+    ]
+}

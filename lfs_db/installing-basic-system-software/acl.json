@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.savannah.gnu.org/releases/acl/acl-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "e289f370161698a96f50b2a3fdadf411"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 7.1,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.4.0",
+        "dependencies": {
+            "required": [
+                "attr"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/acl-{version}",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "chacl",
+        "getfacl",
+        "setfacl"
+    ],
+    "installed_libraries": [
+        "libacl.so"
+    ],
+    "installed_directories": [
+        "/usr/include/acl",
+        "/usr/share/doc/acl-{version}"
+    ]
+}

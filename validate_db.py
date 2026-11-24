@@ -27,11 +27,11 @@ import re
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from generate_index import build_index, how_to_run, load_index, package_files_dir  # noqa: F401 (re-exported)
+from generate_index import (DB_NAME, DB_ROOT, DB_SETTINGS, SETTINGS_KEYS, build_index, how_to_run,  # noqa: F401
+                            load_index, package_files_dir)
 from options import NAME_RE as OPTION_NAME_RE, option_tag
 
 ROOT = Path(__file__).resolve().parent
-DB_ROOT = ROOT / "install_db"
 GROUPS_PATH = DB_ROOT / "groups.json"
 # What is installed on this system: kept outside the repo, with the system it describes.
 # LFS_INSTALLER_STATE points elsewhere, e.g. /mnt/lfs/var/lib/lfs-installer from the host.

@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.kernel.org/pub/linux/libs/security/linux-privs/libcap2/libcap-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "0ff11419aa4813c0a0f84fe67bf3b39e"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 3.1,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.78",
+        "dependencies": {
+            "required": [
+                "acl"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: sed -i '/install -m.*STA/d' libcap/Makefile",
+        "root: make prefix=/usr lib=lib",
+        "root[test,may-fail]: make test",
+        "root: make prefix=/usr lib=lib install"
+    ],
+    "installed_programs": [
+        "capsh",
+        "getcap",
+        "getpcaps",
+        "setcap"
+    ],
+    "installed_libraries": [
+        "libcap.so",
+        "libpsx.so"
+    ]
+}

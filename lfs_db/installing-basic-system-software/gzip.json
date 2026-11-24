@@ -1,0 +1,45 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/gzip/gzip-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "4bf5a10f287501ee8e8ebe00ef62b2c2"}
+        }
+    ],
+    "dl_size": 0.8,
+    "inst_size": 21.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.14",
+        "dependencies": {
+            "required": [
+                "grub"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "gunzip",
+        "gzexe",
+        "gzip",
+        "uncompress",
+        "zcat",
+        "zcmp",
+        "zdiff",
+        "zegrep",
+        "zfgrep",
+        "zforce",
+        "zgrep",
+        "zless",
+        "zmore",
+        "znew"
+    ]
+}

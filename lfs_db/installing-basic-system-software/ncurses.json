@@ -1,0 +1,63 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://invisible-mirror.net/archives/ncurses/ncurses-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "dd45bf6854430af403452a7a6a40652c"}
+        }
+    ],
+    "dl_size": 3.6,
+    "inst_size": 47.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "6.6",
+        "dependencies": {
+            "required": [
+                "gcc"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --mandir=/usr/share/man --with-shared --without-debug --without-normal --with-cxx-shared --enable-pc-files --with-pkg-config-libdir=/usr/lib/pkgconfig",
+        "root: make -j{build_jobs}",
+        "root: make DESTDIR=$PWD/dest install",
+        "root: sed -e 's/^#if.*XOPEN.*$/#if 1/' -i dest/usr/include/curses.h",
+        "root: cp --remove-destination -av dest/* /",
+        "root: for lib in ncurses form panel menu ; do\n    ln -sfv lib${lib}w.so /usr/lib/lib${lib}.so\n    ln -sfv ${lib}w.pc    /usr/lib/pkgconfig/${lib}.pc\ndone",
+        "root: ln -sfv libncursesw.so /usr/lib/libcurses.so",
+        "root[opt:docs]: cp -v -R doc -T /usr/share/doc/ncurses-{version}"
+    ],
+    "installed_programs": [
+        "captoinfo",
+        "clear",
+        "infocmp",
+        "infotocap",
+        "ncursesw6-config",
+        "reset",
+        "tabs",
+        "tic",
+        "toe",
+        "tput",
+        "tset"
+    ],
+    "installed_libraries": [
+        "libcurses.so",
+        "libform.so",
+        "libformw.so",
+        "libmenu.so",
+        "libmenuw.so",
+        "libncurses.so",
+        "libncursesw.so",
+        "libncurses++w.so",
+        "libpanel.so",
+        "libpanelw.so"
+    ],
+    "installed_directories": [
+        "/usr/share/tabset",
+        "/usr/share/terminfo",
+        "/usr/share/doc/ncurses-{version}"
+    ]
+}

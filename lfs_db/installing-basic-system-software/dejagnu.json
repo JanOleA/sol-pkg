@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/dejagnu/dejagnu-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "68c5208c58236eba447d7d6d1326b821"}
+        }
+    ],
+    "dl_size": 0.6,
+    "inst_size": 7.4,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.6.3",
+        "dependencies": {
+            "required": [
+                "expect"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: mkdir -v build",
+        "root: cd       build",
+        "root: ../configure --prefix=/usr",
+        "root: makeinfo --html --no-split -o doc/dejagnu.html ../doc/dejagnu.texi",
+        "root: makeinfo --plaintext       -o doc/dejagnu.txt  ../doc/dejagnu.texi",
+        "root[test,may-fail]: make check",
+        "root: make install",
+        "root: install -v -dm755  /usr/share/doc/dejagnu-{version}",
+        "root: install -v -m644   doc/dejagnu.{html,txt} /usr/share/doc/dejagnu-{version}"
+    ],
+    "installed_programs": [
+        "dejagnu",
+        "runtest"
+    ]
+}

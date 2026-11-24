@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.savannah.gnu.org/releases/attr/attr-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "910a09c3ae0a211569d180586371cf7e"}
+        }
+    ],
+    "dl_size": 0.5,
+    "inst_size": 4.5,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.6.0",
+        "dependencies": {
+            "required": [
+                "mpc"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --disable-static --sysconfdir=/etc --docdir=/usr/share/doc/attr-{version}",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "attr",
+        "getfattr",
+        "setfattr"
+    ],
+    "installed_libraries": [
+        "libattr.so"
+    ],
+    "installed_directories": [
+        "/usr/include/attr",
+        "/usr/share/doc/attr-{version}"
+    ]
+}

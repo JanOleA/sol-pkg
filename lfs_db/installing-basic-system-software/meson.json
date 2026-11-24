@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/mesonbuild/meson/releases/download/{version}/meson-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "9f943c267d63016012efcb0f31ecdd7d"}
+        }
+    ],
+    "dl_size": 2.4,
+    "inst_size": 50.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.12.0",
+        "dependencies": {
+            "required": [
+                "setuptools"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: pip3 wheel -w dist --no-cache-dir --no-build-isolation --no-deps $PWD",
+        "root: pip3 install --no-index --find-links dist meson",
+        "root: install -vDm644 data/shell-completions/bash/meson /usr/share/bash-completion/completions/meson",
+        "root: install -vDm644 data/shell-completions/zsh/_meson /usr/share/zsh/site-functions/_meson"
+    ],
+    "installed_programs": [
+        "meson"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/meson-{version}.dist-info",
+        "/usr/lib/python3.14/site-packages/mesonbuild"
+    ]
+}

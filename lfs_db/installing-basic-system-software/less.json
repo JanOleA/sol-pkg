@@ -1,0 +1,34 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.greenwoodsoftware.com/less/less-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "c4c9eea5b1862783b078c67ca67c9185"}
+        }
+    ],
+    "dl_size": 1.0,
+    "inst_size": 17.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "704",
+        "dependencies": {
+            "required": [
+                "inetutils"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --sysconfdir=/etc",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "less",
+        "lessecho",
+        "lesskey"
+    ]
+}

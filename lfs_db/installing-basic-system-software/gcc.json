@@ -1,0 +1,95 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/gcc/gcc-{version}/gcc-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "19b777fb19ea4982731392481306f0d3"}
+        }
+    ],
+    "dl_size": 102.2,
+    "inst_size": 7475.2,
+    "sbu": 53,
+    "meta": {
+        "version": "16.2.0",
+        "dependencies": {
+            "required": [
+                "gawk"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: case $(uname -m) in\n  x86_64)\n    sed -e '/m64=/s/lib64/lib/' \\\n        -i.orig gcc/config/i386/t-linux64\n  ;;\nesac",
+        "root: mkdir -v build",
+        "root: cd       build",
+        "root: ../configure --prefix=/usr LD=ld --enable-languages=c,c++ --enable-default-pie --enable-default-ssp --enable-host-pie --enable-targets=all --disable-multilib --disable-bootstrap --disable-fixincludes --with-system-zlib",
+        "root: make -j{build_jobs}",
+        "root: ulimit -s -H unlimited",
+        "root: chown -R tester .",
+        "root[may-fail]: su tester -c \"PATH=$PATH make -k check\"",
+        "root[test,may-fail]: ../contrib/test_summary -t",
+        "root: make install",
+        "root: chown -v -R root:root $(gcc -print-file-name=include){,-fixed}",
+        "root: ln -svr /usr/bin/cpp /usr/lib",
+        "root: ln -sv gcc.1 /usr/share/man/man1/cc.1",
+        "root: ln -sfvr $(gcc -print-prog-name=liblto_plugin.so) /usr/lib/bfd-plugins/",
+        "root: echo 'int main(){}' | cc -x c - -v -Wl,--verbose &> dummy.log",
+        "root: readelf -l a.out | grep ': /lib'",
+        "root: grep -E -o '/usr/lib.*/S?crt[1in].*succeeded' dummy.log",
+        "root: grep -B4 '^ /usr/include' dummy.log",
+        "root: grep 'SEARCH.*/usr/lib' dummy.log |sed 's|; |\\n|g'",
+        "root: grep \"/lib.*/libc.so.6 \" dummy.log",
+        "root: grep found dummy.log",
+        "root: rm -v a.out dummy.log",
+        "root: mkdir -pv /usr/share/gdb/auto-load/usr/lib",
+        "root: mv -v /usr/lib/*gdb.py /usr/share/gdb/auto-load/usr/lib"
+    ],
+    "installed_programs": [
+        "c++",
+        "cc",
+        "cpp",
+        "g++",
+        "gcc",
+        "gcc-ar",
+        "gcc-nm",
+        "gcc-ranlib",
+        "gcov",
+        "gcov-dump",
+        "gcov-tool",
+        "lto-dump"
+    ],
+    "installed_libraries": [
+        "libasan.{a,so}",
+        "libatomic.{a,so}",
+        "libcc1.so",
+        "libgcc.a",
+        "libgcc_eh.a",
+        "libgcc_s.so",
+        "libgcov.a",
+        "libgomp.{a,so}",
+        "libhwasan.{a,so}",
+        "libitm.{a,so}",
+        "liblsan.{a,so}",
+        "liblto_plugin.so",
+        "libquadmath.{a,so}",
+        "libssp.{a,so}",
+        "libssp_nonshared.a",
+        "libstdc++.{a,so}",
+        "libstdc++exp.a",
+        "libstdc++fs.a",
+        "libsupc++.a",
+        "libtsan.{a,so}",
+        "libubsan.{a,so}"
+    ],
+    "installed_directories": [
+        "/usr/include/c++",
+        "/usr/lib/gcc",
+        "/usr/libexec/gcc",
+        "/usr/share/gcc-{version}"
+    ],
+    "notes": [
+        "The book calls this package's test suite critical: it always runs (--skip-tests doesn't skip it); look at its results if it failed."
+    ]
+}

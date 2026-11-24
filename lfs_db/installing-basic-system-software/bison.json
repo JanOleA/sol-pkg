@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/bison/bison-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "c28f119f405a2304ff0a7ccdcc629713"}
+        }
+    ],
+    "dl_size": 2.7,
+    "inst_size": 63.0,
+    "sbu": 2.1,
+    "meta": {
+        "version": "3.8.2",
+        "dependencies": {
+            "required": [
+                "gettext"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --docdir=/usr/share/doc/bison-{version}",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "bison",
+        "yacc"
+    ],
+    "installed_libraries": [
+        "liby.a"
+    ],
+    "installed_directories": [
+        "/usr/share/bison"
+    ]
+}

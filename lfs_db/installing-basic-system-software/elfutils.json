@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://sourceware.org/ftp/elfutils/{version}/elfutils-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "3e8ef51c43beceddbbb74879549cf72c"}
+        }
+    ],
+    "dl_size": 11.5,
+    "inst_size": 159.0,
+    "sbu": 0.3,
+    "meta": {
+        "version": "0.195",
+        "dependencies": {
+            "required": [
+                "openssl"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --disable-debuginfod --enable-libdebuginfod=dummy",
+        "root: make -C lib",
+        "root: make -C libelf",
+        "root[test,may-fail]: make -k check",
+        "root: make -C libelf install",
+        "root: install -vm644 config/libelf.pc /usr/lib/pkgconfig",
+        "root: rm /usr/lib/libelf.a"
+    ],
+    "installed_libraries": [
+        "libelf.so"
+    ],
+    "installed_directories": [
+        "/usr/include/elfutils"
+    ]
+}

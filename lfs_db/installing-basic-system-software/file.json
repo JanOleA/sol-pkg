@@ -1,0 +1,35 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://astron.com/pub/file/file-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "423686e97f731d8c24e9cd1a22b03dec"}
+        }
+    ],
+    "dl_size": 2.6,
+    "inst_size": 21.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "5.48",
+        "dependencies": {
+            "required": [
+                "zstd"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "file"
+    ],
+    "installed_libraries": [
+        "libmagic.so"
+    ]
+}

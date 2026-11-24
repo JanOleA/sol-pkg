@@ -54,6 +54,9 @@ Package database:
 
 `sol-pkg help COMMAND` shows the full help of the script behind COMMAND.
 
+`sol-pkg --db lfs_db COMMAND ...` uses another package database: lfs_db holds LFS
+chapter 8, built in the chroot (its settings.json: the LFS book, /sources, root).
+
 This file may be symlinked anywhere, e.g. ln -s $PWD/sol-pkg /usr/local/bin/
 """
 import ast
@@ -94,6 +97,12 @@ def run(script: str, args: list[str]) -> None:
 
 
 def main(argv: list[str]) -> int:
+    if argv[:1] == ["--db"]:  # another package database next to install_db, e.g. lfs_db
+        if len(argv) < 2 or not (HERE / argv[1]).is_dir():
+            print(f"sol-pkg: --db needs a database directory next to sol-pkg (e.g. lfs_db)", file=sys.stderr)
+            return 2
+        os.environ["SOL_PKG_DB"] = argv[1]
+        argv = argv[2:]
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__.rstrip())
         return 0 if argv else 2

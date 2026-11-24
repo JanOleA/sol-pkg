@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/PCRE2Project/pcre2/releases/download/pcre2-{version}/pcre2-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "aded5840ab5a7d772dd4e16fc294b665"}
+        }
+    ],
+    "dl_size": 2.0,
+    "inst_size": 28.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "10.47",
+        "dependencies": {
+            "required": [
+                "readline"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --docdir=/usr/share/doc/pcre2-{version} --enable-unicode --enable-jit --enable-pcre2-16 --enable-pcre2-32 --enable-pcre2grep-libz --enable-pcre2grep-libbz2 --enable-pcre2test-libreadline --disable-static",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "pcre2grep",
+        "pcre2test"
+    ],
+    "installed_libraries": [
+        "libpcre2-8.so",
+        "libpcre2-16.so",
+        "libpcre2-32.so",
+        "libpcre2-posix.so"
+    ]
+}

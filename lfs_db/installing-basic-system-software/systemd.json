@@ -1,0 +1,140 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/systemd/systemd/archive/v{version}/systemd-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "e3f04ccc83a28ec5e80c5432bb8329f5"}
+        },
+        {
+            "urls": [
+                "https://anduin.linuxfromscratch.org/LFS/systemd-man-pages-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "4c5533c1a2d0921dd4c5b5e6b8902570"}
+        }
+    ],
+    "dl_size": 18.4,
+    "inst_size": 396.0,
+    "sbu": 1.2,
+    "meta": {
+        "version": "261.2",
+        "dependencies": {
+            "required": [
+                "jinja2"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: sed -e 's/GROUP=\"render\"/GROUP=\"video\"/' -e 's/GROUP=\"sgx\", //' -i rules.d/50-udev-default.rules.in",
+        "root: mkdir -p build",
+        "root: cd       build",
+        "root: meson setup .. --prefix=/usr --buildtype=release -D default-dnssec=no -D firstboot=false -D install-tests=false -D ldconfig=false -D sysusers=false -D rpmmacrosdir=no -D homed=disabled -D man=disabled -D mode=release -D pamconfdir=no -D dev-kvm-mode=0660 -D nobody-group=nogroup -D sysupdate=disabled -D ukify=disabled -D docdir=/usr/share/doc/systemd-{version}",
+        "root: ninja",
+        "root[test,may-fail]: echo 'NAME=\"Linux From Scratch\"' > /etc/os-release",
+        "root[test,may-fail]: unshare -m ninja test",
+        "root[test,may-fail]: meson test test-copy",
+        "root: ninja install",
+        "root: tar -xf ../../systemd-man-pages-{version}.tar.xz --no-same-owner --strip-components=1 -C /usr/share/man",
+        "root: systemd-machine-id-setup",
+        "root: systemctl preset-all"
+    ],
+    "installed_programs": [
+        "bootctl",
+        "busctl",
+        "coredumpctl",
+        "halt",
+        "hostnamectl",
+        "init",
+        "journalctl",
+        "kernel-install",
+        "localectl",
+        "loginctl",
+        "machinectl",
+        "mount.ddi",
+        "networkctl",
+        "oomctl",
+        "portablectl",
+        "poweroff",
+        "reboot",
+        "resolvconf",
+        "resolvectl",
+        "run0",
+        "runlevel",
+        "shutdown",
+        "systemctl",
+        "systemd-ac-power",
+        "systemd-analyze",
+        "systemd-ask-password",
+        "systemd-cat",
+        "systemd-cgls",
+        "systemd-cgtop",
+        "systemd-confext",
+        "systemd-creds",
+        "systemd-delta",
+        "systemd-detect-virt",
+        "systemd-dissect",
+        "systemd-escape",
+        "systemd-hwdb",
+        "systemd-id128",
+        "systemd-inhibit",
+        "systemd-machine-id-setup",
+        "systemd-mount",
+        "systemd-notify",
+        "systemd-nspawn",
+        "systemd-path",
+        "systemd-pty-forward",
+        "systemd-repart",
+        "systemd-resolve",
+        "systemd-run",
+        "systemd-socket-activate",
+        "systemd-stdio-bridge",
+        "systemd-sysext",
+        "systemd-tmpfiles",
+        "systemd-tty-ask-password-agent",
+        "systemd-vpick",
+        "systemd-umount",
+        "timedatectl",
+        "udevadm",
+        "userdbctl",
+        "varlinkctl"
+    ],
+    "installed_libraries": [
+        "libnss_myhostname.so.2",
+        "libnss_mymachines.so.2",
+        "libnss_resolve.so.2",
+        "libnss_systemd.so.2",
+        "libsystemd.so",
+        "libsystemd-shared-{version}.so",
+        "libudev.so"
+    ],
+    "installed_directories": [
+        "/etc/binfmt.d",
+        "/etc/init.d",
+        "/etc/kernel",
+        "/etc/modules-load.d",
+        "/etc/sysctl.d",
+        "/etc/systemd",
+        "/etc/tmpfiles.d",
+        "/etc/udev",
+        "/etc/xdg/systemd",
+        "/usr/include/systemd",
+        "/usr/lib/binfmt.d",
+        "/usr/lib/credstore",
+        "/usr/lib/environment.d",
+        "/usr/lib/kernel",
+        "/usr/lib/modprobe.d",
+        "/usr/lib/modules-load.d",
+        "/usr/lib/systemd",
+        "/usr/lib/udev",
+        "/usr/lib/sysctl.d",
+        "/usr/lib/systemd",
+        "/usr/lib/tmpfiles.d",
+        "/usr/share/doc/systemd-{version}",
+        "/usr/share/factory",
+        "/usr/share/systemd",
+        "/var/lib/systemd",
+        "/var/log/journal"
+    ]
+}

@@ -1,0 +1,32 @@
+# SolLinux's choices for LFS chapter 8 (lfs_db: sol-pkg --db lfs_db ...), from
+# the commands used to build it (../install-cmds). The package files stay as the
+# book has them; see system.toml for the format.
+#
+#   sol-pkg --db lfs_db choices glibc     what there is to choose for glibc
+
+[defaults]
+options = { docs = true }   # the book's documentation steps (HTML manuals and the like)
+
+[settings]
+timezone = "Europe/Oslo"            # glibc: /etc/localtime
+paper = "A4"                        # groff: the default paper size
+extra_locales = ["nb_NO.UTF-8"]     # glibc: besides the book's minimal set (NAME.CHARSET)
+
+[packages.glibc]
+options = { ld-so-conf-d = true }
+
+[packages.grub]
+options = { bios = false, efi64 = true }
+reason = "boots with 64-bit UEFI"
+
+[packages.ninja]
+options = { ninjajobs = true }
+
+[packages.texinfo]
+options = { tex = true }
+
+[packages.e2fsprogs]
+options = { no-metadata-csum-seed = true }
+
+[packages.Python]
+options = { pip-conf = true }

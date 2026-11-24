@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/findutils/findutils-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "512c6875ed84034dca240c4bc9380b96"}
+        }
+    ],
+    "dl_size": 2.3,
+    "inst_size": 71.0,
+    "sbu": 0.9,
+    "meta": {
+        "version": "4.11.0",
+        "dependencies": {
+            "required": [
+                "diffutils"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --localstatedir=/var/lib/locate",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: chown -R tester .",
+        "root[test,may-fail]: su tester -c \"PATH=$PATH make check -k\"",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "find",
+        "locate",
+        "updatedb",
+        "xargs"
+    ],
+    "installed_directories": [
+        "/var/lib/locate"
+    ]
+}

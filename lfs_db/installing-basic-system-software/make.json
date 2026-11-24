@@ -1,0 +1,33 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/make/make-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "c8469a3713cbbe04d955d4ae4be23eeb"}
+        }
+    ],
+    "dl_size": 2.2,
+    "inst_size": 13.0,
+    "sbu": 0.6,
+    "meta": {
+        "version": "4.4.1",
+        "dependencies": {
+            "required": [
+                "libpipeline"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: chown -R tester .",
+        "root[test,may-fail]: su tester -c \"PATH=$PATH make check\"",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "make"
+    ]
+}

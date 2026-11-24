@@ -1,0 +1,54 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://sourceforge.net/projects/procps-ng/files/Production/procps-ng-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d47bdda51c4bd595a1ab21b8e538bcb3"}
+        }
+    ],
+    "dl_size": 1.5,
+    "inst_size": 28.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "4.0.7",
+        "dependencies": {
+            "required": [
+                "man-db"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --docdir=/usr/share/doc/procps-ng-{version} --disable-static --disable-kill --enable-watch8bit --with-systemd",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: chown -R tester .",
+        "root[test,may-fail]: su tester -c \"PATH=$PATH make check\"",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "free",
+        "pgrep",
+        "pidof",
+        "pkill",
+        "pmap",
+        "ps",
+        "pwdx",
+        "slabtop",
+        "sysctl",
+        "tload",
+        "top",
+        "uptime",
+        "vmstat",
+        "w",
+        "watch"
+    ],
+    "installed_libraries": [
+        "libproc-2.so"
+    ],
+    "installed_directories": [
+        "/usr/include/procps",
+        "/usr/share/doc/procps-ng-{version}"
+    ]
+}

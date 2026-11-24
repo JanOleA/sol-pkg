@@ -1,0 +1,59 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://downloads.sourceforge.net/tcl/tcl{version}-src.tar.gz"
+            ],
+            "sums": {"md5sum": "acfe0c9f7d0c626ecf026e834a888da6"}
+        },
+        {
+            "urls": [
+                "https://downloads.sourceforge.net/tcl/tcl{version}-html.tar.gz"
+            ],
+            "sums": {"md5sum": "54d1ff0f5eee4e81e5cdaa4baa343397"},
+            "option": "docs"
+        }
+    ],
+    "dl_size": 12.4,
+    "inst_size": 92.0,
+    "sbu": 2.9,
+    "meta": {
+        "version": "8.6.18",
+        "dependencies": {
+            "required": [
+                "flex"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: SRCDIR=$(pwd)",
+        "root: cd unix",
+        "root: ./configure --prefix=/usr --mandir=/usr/share/man --disable-rpath",
+        "root: make -j{build_jobs}",
+        "root: sed -e \"s|$SRCDIR/unix|/usr/lib|\" -e \"s|$SRCDIR|/usr/include|\" -i tclConfig.sh",
+        "root: sed -e \"s|$SRCDIR/unix/pkgs/tdbc1.1.13|/usr/lib/tdbc1.1.13|\" -e \"s|$SRCDIR/pkgs/tdbc1.1.13/generic|/usr/include|\" -e \"s|$SRCDIR/pkgs/tdbc1.1.13/library|/usr/lib/tcl8.6|\" -e \"s|$SRCDIR/pkgs/tdbc1.1.13|/usr/include|\" -i pkgs/tdbc1.1.13/tdbcConfig.sh",
+        "root: sed -e \"s|$SRCDIR/unix/pkgs/itcl4.3.7|/usr/lib/itcl4.3.7|\" -e \"s|$SRCDIR/pkgs/itcl4.3.7/generic|/usr/include|\" -e \"s|$SRCDIR/pkgs/itcl4.3.7|/usr/include|\" -i pkgs/itcl4.3.7/itclConfig.sh",
+        "root: unset SRCDIR",
+        "root[test,may-fail]: LC_ALL=C.UTF-8 make test",
+        "root: make install",
+        "root: chmod 644 /usr/lib/libtclstub8.6.a",
+        "root: chmod -v u+w /usr/lib/libtcl8.6.so",
+        "root: make install-private-headers",
+        "root: ln -sfv tclsh8.6 /usr/bin/tclsh",
+        "root: mv -v /usr/share/man/man3/{Thread,Tcl_Thread}.3",
+        "root: cd ..",
+        "root[opt:docs]: tar -xf ../tcl{version}-html.tar.gz --strip-components=1",
+        "root[opt:docs]: mkdir -v -p /usr/share/doc/tcl-{version}",
+        "root[opt:docs]: cp -v -r  ./html/* /usr/share/doc/tcl-{version}"
+    ],
+    "installed_programs": [
+        "tclsh",
+        "tclsh8.6"
+    ],
+    "installed_libraries": [
+        "libtcl8.6.so",
+        "libtclstub8.6.a"
+    ]
+}

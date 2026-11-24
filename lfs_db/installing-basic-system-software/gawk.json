@@ -1,0 +1,59 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/gawk/gawk-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d379c2110e7a3e15347dd5559a41ad64"}
+        }
+    ],
+    "dl_size": 3.7,
+    "inst_size": 47.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "5.4.1",
+        "dependencies": {
+            "required": [
+                "shadow"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: sed -i 's/extras//' Makefile.in",
+        "root: ./configure --prefix=/usr",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: chown -R tester .",
+        "root[test,may-fail]: su tester -c \"PATH=$PATH make check\"",
+        "root: rm -f /usr/bin/gawk-{version}",
+        "root: make install",
+        "root: ln -sv gawk.1 /usr/share/man/man1/awk.1",
+        "root[opt:docs]: install -vDm644 doc/{awkforai.txt,*.{eps,pdf,jpg}} -t /usr/share/doc/gawk-{version}"
+    ],
+    "installed_programs": [
+        "awk",
+        "gawk",
+        "gawk-{version}"
+    ],
+    "installed_libraries": [
+        "filefuncs.so",
+        "fnmatch.so",
+        "fork.so",
+        "inplace.so",
+        "intdiv.so",
+        "ordchr.so",
+        "readdir.so",
+        "readfile.so",
+        "revoutput.so",
+        "revtwoway.so",
+        "rwarray.so",
+        "time.so"
+    ],
+    "installed_directories": [
+        "/usr/lib/gawk",
+        "/usr/libexec/awk",
+        "/usr/share/awk",
+        "/usr/share/doc/gawk-{version}"
+    ]
+}

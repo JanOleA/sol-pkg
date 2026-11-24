@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """The system's build choices, kept in one file instead of in the packages:
-system.toml next to this script (SOL_PKG_CONFIG=FILE reads another file, and
---no-config in deps.py and runner.py ignores it).
+system.toml next to this script, or the file another package database's
+settings.json names ("config": "lfs.toml" for lfs_db); SOL_PKG_CONFIG=FILE reads
+another file, and --no-config in deps.py and runner.py ignores it.
 
     [defaults]                  # for every package
     with = ["vala"]             # optional dependencies to pull in wherever they are listed
     without = ["sphinx"]        # recommended dependencies never to pull in
     options = { docs = true }   # package options (options.py) on or off wherever they exist
     skip_tests = false          # leave out [test] steps
+
+    [settings]                  # values steps use as {setting:NAME}: a string, or a
+    timezone = "Europe/Oslo"    # list of strings (put in the step space-separated);
+    extra_locales = ["nb_NO.UTF-8"]   # lfs_db's glibc, groff, ... use these
 
     [packages.ffmpeg]           # for one package; overrides [defaults]
     with = ["zimg"]             # its optional dependencies to pull in
@@ -37,11 +42,11 @@ from pathlib import Path
 
 import options as package_options
 from options import NAME_RE as OPTION_NAME_RE
-from validate_db import (DB_ROOT, INSTALLED_PATH, PACKAGE_NAME_RE, JSONLoadError, conditional_tag,
+from validate_db import (DB_ROOT, DB_SETTINGS, INSTALLED_PATH, PACKAGE_NAME_RE, JSONLoadError, conditional_tag,
                          group_of, load_index, load_json, one_of_groups, parse_step)
 
 ROOT = Path(__file__).resolve().parent
-CONFIG_PATH = Path(os.environ.get("SOL_PKG_CONFIG", ROOT / "system.toml"))
+CONFIG_PATH = Path(os.environ.get("SOL_PKG_CONFIG") or ROOT / DB_SETTINGS.get("config", "system.toml"))
 
 # key: (type, applies to [defaults], applies to [packages.X])
 KEYS = {
@@ -62,6 +67,7 @@ class SystemConfig:
     defaults: dict = field(default_factory=dict)
     packages: dict = field(default_factory=dict)
     path: Path | None = None   # None: no file (or --no-config)
+    settings: dict = field(default_factory=dict)  # [settings]: NAME -> str or list of str
 
     def _pkg(self, name: str) -> dict:
         return self.packages.get(name, {})
@@ -110,8 +116,13 @@ def structure_errors(data: dict) -> list[str]:
     """Wrong tables, keys or types (the file is unusable with any of these)."""
     errors = []
     for top in data:
-        if top not in ("defaults", "packages"):
-            errors.append(f"unknown table [{top}] (only [defaults] and [packages.NAME])")
+        if top not in ("defaults", "packages", "settings"):
+            errors.append(f"unknown table [{top}] (only [defaults], [settings] and [packages.NAME])")
+    for name, value in (data.get("settings") or {}).items():
+        if not OPTION_NAME_RE.match(name.replace("_", "-")):
+            errors.append(f"[settings]: '{name}' is not a setting name (lowercase letters, digits, _ and -)")
+        if not (isinstance(value, str) or isinstance(value, list) and all(isinstance(v, str) for v in value)):
+            errors.append(f"[settings]: '{name}' must be a string or a list of strings")
 
     def check_table(where: str, table, in_defaults: bool) -> None:
         if not isinstance(table, dict):
@@ -160,7 +171,7 @@ def load(path: Path | None = None, enabled: bool = True) -> SystemConfig:
     errors = structure_errors(data)
     if errors:
         raise ConfigError(f"{path}:\n  " + "\n  ".join(errors))
-    return SystemConfig(data.get("defaults", {}), data.get("packages", {}), path)
+    return SystemConfig(data.get("defaults", {}), data.get("packages", {}), path, data.get("settings", {}))
 
 
 def check(cfg: SystemConfig, packages: dict[str, dict]) -> tuple[list[str], list[str]]:

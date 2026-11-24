@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://sourceforge.net/projects/psmisc/files/psmisc/psmisc-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "53eae841735189a896d614cba440eb10"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 6.8,
+    "sbu": 0.1,
+    "meta": {
+        "version": "23.7",
+        "dependencies": {
+            "required": [
+                "sed"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "fuser",
+        "killall",
+        "peekfd",
+        "prtstat",
+        "pslog",
+        "pstree",
+        "pstree.x11"
+    ]
+}

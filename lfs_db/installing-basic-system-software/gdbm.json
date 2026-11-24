@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/gdbm/gdbm-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "aaa600665bc89e2febb3c7bd90679115"}
+        }
+    ],
+    "dl_size": 1.2,
+    "inst_size": 13.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "1.26",
+        "dependencies": {
+            "required": [
+                "libtool"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --disable-static --enable-libgdbm-compat",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "gdbm_dump",
+        "gdbm_load",
+        "gdbmtool"
+    ],
+    "installed_libraries": [
+        "libgdbm.so",
+        "libgdbm_compat.so"
+    ]
+}

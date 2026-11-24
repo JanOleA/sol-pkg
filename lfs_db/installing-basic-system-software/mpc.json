@@ -1,0 +1,37 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/mpc/mpc-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "40c5fba305125279ea46041160e81daf"}
+        }
+    ],
+    "dl_size": 0.5,
+    "inst_size": 23.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.4.1",
+        "dependencies": {
+            "required": [
+                "mpfr"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/mpc-{version}",
+        "root: make -j{build_jobs}",
+        "root[opt:docs]: make html",
+        "root[test,may-fail]: make check",
+        "root: make install",
+        "root[opt:docs]: make install-html"
+    ],
+    "installed_libraries": [
+        "libmpc.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/mpc-{version}"
+    ]
+}

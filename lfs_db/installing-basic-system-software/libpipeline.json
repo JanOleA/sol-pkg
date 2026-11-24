@@ -1,0 +1,31 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.savannah.gnu.org/releases/libpipeline/libpipeline-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "17ac6969b2015386bcb5d278a08a40b5"}
+        }
+    ],
+    "dl_size": 1.0,
+    "inst_size": 10.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.5.8",
+        "dependencies": {
+            "required": [
+                "kbd"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr",
+        "root: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libpipeline.so"
+    ]
+}

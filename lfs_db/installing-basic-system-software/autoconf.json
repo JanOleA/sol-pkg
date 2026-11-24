@@ -1,0 +1,42 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/autoconf/autoconf-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "9cbad9a116ef845bafeed8e7bc771bf4"}
+        }
+    ],
+    "dl_size": 1.4,
+    "inst_size": 25.0,
+    "sbu": 0.1,
+    "sbu_tests": 0.4,
+    "meta": {
+        "version": "2.73",
+        "dependencies": {
+            "required": [
+                "perl"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "autoconf",
+        "autoheader",
+        "autom4te",
+        "autoreconf",
+        "autoscan",
+        "autoupdate",
+        "ifnames"
+    ],
+    "installed_directories": [
+        "/usr/share/autoconf"
+    ]
+}

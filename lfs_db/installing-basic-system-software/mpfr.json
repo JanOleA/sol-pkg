@@ -1,0 +1,40 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/mpfr/mpfr-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "7c32c39b8b6e3ae85f25156228156061"}
+        }
+    ],
+    "dl_size": 1.4,
+    "inst_size": 44.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "4.2.2",
+        "dependencies": {
+            "required": [
+                "gmp"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --disable-static --enable-thread-safe --docdir=/usr/share/doc/mpfr-{version}",
+        "root: make -j{build_jobs}",
+        "root[opt:docs]: make html",
+        "root[may-fail]: make check",
+        "root: make install",
+        "root[opt:docs]: make install-html"
+    ],
+    "installed_libraries": [
+        "libmpfr.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/mpfr-{version}"
+    ],
+    "notes": [
+        "The book calls this package's test suite critical: it always runs (--skip-tests doesn't skip it); look at its results if it failed."
+    ]
+}

@@ -1,0 +1,54 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://dbus.freedesktop.org/releases/dbus/dbus-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "97832e6f0a260936d28536e5349c22e5"}
+        }
+    ],
+    "dl_size": 1.1,
+    "inst_size": 17.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.16.2",
+        "dependencies": {
+            "required": [
+                "systemd"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: mkdir build",
+        "root: cd    build",
+        "root: meson setup --prefix=/usr --buildtype=release --wrap-mode=nofallback ..",
+        "root: ninja",
+        "root[test,may-fail]: ninja test",
+        "root: ninja install",
+        "root: ln -sfv /etc/machine-id /var/lib/dbus"
+    ],
+    "installed_programs": [
+        "dbus-cleanup-sockets",
+        "dbus-daemon",
+        "dbus-launch",
+        "dbus-monitor",
+        "dbus-run-session",
+        "dbus-send",
+        "dbus-test-tool",
+        "dbus-update-activation-environment",
+        "dbus-uuidgen"
+    ],
+    "installed_libraries": [
+        "libdbus-1.so"
+    ],
+    "installed_directories": [
+        "/etc/dbus-1",
+        "/usr/include/dbus-1.0",
+        "/usr/lib/dbus-1.0",
+        "/usr/share/dbus-1",
+        "/usr/share/doc/dbus-{version}",
+        "/var/lib/dbus"
+    ]
+}

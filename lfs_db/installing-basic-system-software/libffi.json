@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/libffi/libffi/releases/download/v{version}/libffi-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "96fe46f2a7bb82559b35a268a2c000ba"}
+        }
+    ],
+    "dl_size": 1.5,
+    "inst_size": 12.0,
+    "sbu": 1.7,
+    "meta": {
+        "version": "3.8.0",
+        "dependencies": {
+            "required": [
+                "elfutils"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --disable-static --with-gcc-arch=native",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libffi.so"
+    ]
+}

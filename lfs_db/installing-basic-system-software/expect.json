@@ -1,0 +1,44 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://prdownloads.sourceforge.net/expect/expect{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "00fce8de158422f5ccd2666512329bd2"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/lfs/13.1/expect-{version}-gcc15-1.patch"
+            ],
+            "sums": {"md5sum": "0ca4d6bb8d572fbcdb13cb36cd34833e"}
+        }
+    ],
+    "dl_size": 0.6,
+    "inst_size": 3.9,
+    "sbu": 0.2,
+    "meta": {
+        "version": "5.45.4",
+        "dependencies": {
+            "required": [
+                "tcl"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: python3 -c 'from pty import spawn; spawn([\"echo\", \"ok\"])'",
+        "root: patch -Np1 -i ../expect-{version}-gcc15-1.patch",
+        "root: ./configure --prefix=/usr --with-tcl=/usr/lib --enable-shared --disable-rpath --mandir=/usr/share/man --with-tclinclude=/usr/include",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make test",
+        "root: make install",
+        "root: ln -svf expect{version}/libexpect{version}.so /usr/lib"
+    ],
+    "installed_programs": [
+        "expect"
+    ],
+    "installed_libraries": [
+        "libexpect{version}.so"
+    ]
+}

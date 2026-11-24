@@ -1,0 +1,45 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/openssl/openssl/releases/download/openssl-{version}/openssl-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "07e316afe26b61e72206b81706b497bb"}
+        }
+    ],
+    "dl_size": 52.5,
+    "inst_size": 1024.0,
+    "sbu": 1.9,
+    "meta": {
+        "version": "4.0.1",
+        "dependencies": {
+            "required": [
+                "automake"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./config --prefix=/usr --openssldir=/etc/ssl --libdir=lib shared zlib-dynamic",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make test",
+        "root: make INSTALL_LIBS= MANSUFFIX=ssl install",
+        "root[opt:docs]: mv -v /usr/share/doc/openssl /usr/share/doc/openssl-{version}",
+        "root[opt:docs]: cp -vfr doc/* /usr/share/doc/openssl-{version}"
+    ],
+    "installed_programs": [
+        "c_rehash",
+        "openssl"
+    ],
+    "installed_libraries": [
+        "libcrypto.so",
+        "libssl.so"
+    ],
+    "installed_directories": [
+        "/etc/ssl",
+        "/usr/include/openssl",
+        "/usr/lib/engines",
+        "/usr/share/doc/openssl-{version}"
+    ]
+}

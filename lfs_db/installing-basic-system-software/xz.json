@@ -1,0 +1,61 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com//tukaani-project/xz/releases/download/v{version}/xz-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "a02753f34e5546d20213b87f876a0933"}
+        }
+    ],
+    "dl_size": 1.5,
+    "inst_size": 25.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "5.8.3",
+        "dependencies": {
+            "required": [
+                "bzip2"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/xz-{version}",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "lzcat",
+        "lzcmp",
+        "lzdiff",
+        "lzegrep",
+        "lzfgrep",
+        "lzgrep",
+        "lzless",
+        "lzma",
+        "lzmadec",
+        "lzmainfo",
+        "lzmore",
+        "unlzma",
+        "unxz",
+        "xz",
+        "xzcat",
+        "xzcmp",
+        "xzdec",
+        "xzdiff",
+        "xzegrep",
+        "xzfgrep",
+        "xzgrep",
+        "xzless",
+        "xzmore"
+    ],
+    "installed_libraries": [
+        "liblzma.so"
+    ],
+    "installed_directories": [
+        "/usr/include/lzma",
+        "/usr/share/doc/xz-{version}"
+    ]
+}

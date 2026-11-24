@@ -1,0 +1,35 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/gperf/gperf-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "31753b021ea78a21f154bf9eecb8b079"}
+        }
+    ],
+    "dl_size": 1.7,
+    "inst_size": 12.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "3.3",
+        "dependencies": {
+            "required": [
+                "gdbm"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --docdir=/usr/share/doc/gperf-{version}",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "gperf"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/gperf-{version}"
+    ]
+}

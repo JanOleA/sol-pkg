@@ -1,0 +1,89 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://downloads.sourceforge.net/project/e2fsprogs/e2fsprogs/v{version}/e2fsprogs-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "733a93bc688314834ff2d10530ff4dc4"}
+        }
+    ],
+    "dl_size": 9.6,
+    "inst_size": 101.0,
+    "sbu": 2.4,
+    "meta": {
+        "version": "1.47.4",
+        "dependencies": {
+            "required": [
+                "util-linux"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: mkdir -v build",
+        "root: cd       build",
+        "root: ../configure --prefix=/usr --sysconfdir=/etc --enable-elf-shlibs --disable-libblkid --disable-libuuid --disable-uuidd --disable-fsck",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install",
+        "root: rm -fv /usr/lib/{libcom_err,libe2p,libext2fs,libss}.a",
+        "root: gunzip -v /usr/share/info/libext2fs.info.gz",
+        "root: install-info --dir-file=/usr/share/info/dir /usr/share/info/libext2fs.info",
+        "root[opt:docs]: makeinfo -o      doc/com_err.info ../lib/et/com_err.texinfo",
+        "root[opt:docs]: install -v -m644 doc/com_err.info /usr/share/info",
+        "root[opt:docs]: install-info --dir-file=/usr/share/info/dir /usr/share/info/com_err.info",
+        "root[opt:no-metadata-csum-seed]: sed 's/metadata_csum_seed,//' -i /etc/mke2fs.conf"
+    ],
+    "options": {
+        "no-metadata-csum-seed": {
+            "description": "leave metadata_csum_seed out of mke2fs's defaults, for utilities (not in LFS or BLFS) that can't read ext4 with it"
+        }
+    },
+    "installed_programs": [
+        "badblocks",
+        "chattr",
+        "compile_et",
+        "debugfs",
+        "dumpe2fs",
+        "e2freefrag",
+        "e2fsck",
+        "e2image",
+        "e2label",
+        "e2mmpstatus",
+        "e2scrub",
+        "e2scrub_all",
+        "e2undo",
+        "e4crypt",
+        "e4defrag",
+        "filefrag",
+        "fsck.ext2",
+        "fsck.ext3",
+        "fsck.ext4",
+        "logsave",
+        "lsattr",
+        "mk_cmds",
+        "mke2fs",
+        "mkfs.ext2",
+        "mkfs.ext3",
+        "mkfs.ext4",
+        "mklost+found",
+        "resize2fs",
+        "tune2fs"
+    ],
+    "installed_libraries": [
+        "libcom_err.so",
+        "libe2p.so",
+        "libext2fs.so",
+        "libss.so"
+    ],
+    "installed_directories": [
+        "/usr/include/e2p",
+        "/usr/include/et",
+        "/usr/include/ext2fs",
+        "/usr/include/ss",
+        "/usr/lib/e2fsprogs",
+        "/usr/share/et",
+        "/usr/share/ss"
+    ]
+}

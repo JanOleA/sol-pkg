@@ -1,0 +1,67 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.python.org/ftp/python/{version}/Python-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "a4c4c2991b4126e227073c2d9445f432"}
+        },
+        {
+            "urls": [
+                "https://www.python.org/ftp/python/doc/{version}/python-{version}-docs-html.tar.bz2"
+            ],
+            "sums": {"md5sum": "bdf55dddc02a76961d61730f06d18849"},
+            "option": "docs"
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/lfs/13.1/Python-{version}-openssl_4-1.patch"
+            ],
+            "sums": {"md5sum": "597d7737df1b4ea4e184c193da523050"}
+        }
+    ],
+    "dl_size": 34.1,
+    "inst_size": 509.0,
+    "sbu": 2.7,
+    "meta": {
+        "version": "3.14.7",
+        "dependencies": {
+            "required": [
+                "mpdecimal"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: patch -Np1 -i ../Python-{version}-openssl_4-1.patch",
+        "root: ./configure --prefix=/usr --enable-shared --with-system-expat --enable-optimizations --without-static-libpython",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make test TESTOPTS=\"--timeout 120\"",
+        "root: make install",
+        "root[opt:pip-conf]: {config-file:etc/pip.conf}",
+        "root[opt:docs]: install -v -dm755 /usr/share/doc/python-{version}/html",
+        "root[opt:docs]: tar --strip-components=1 --no-same-owner --no-same-permissions -C /usr/share/doc/python-{version}/html -xvf ../python-{version}-docs-html.tar.bz2"
+    ],
+    "options": {
+        "pip-conf": {
+            "description": "/etc/pip.conf: no warnings from pip3 about running as root or about newer versions (pip3 is part of Python in LFS)"
+        }
+    },
+    "installed_programs": [
+        "idle3",
+        "pip3",
+        "pydoc3",
+        "python3",
+        "python3-config"
+    ],
+    "installed_libraries": [
+        "libpython3.14.so",
+        "libpython3.so"
+    ],
+    "installed_directories": [
+        "/usr/include/python3.14",
+        "/usr/lib/python3",
+        "/usr/share/doc/python-{version}"
+    ]
+}

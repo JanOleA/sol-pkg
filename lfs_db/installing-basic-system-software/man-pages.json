@@ -1,0 +1,25 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.kernel.org/pub/linux/docs/man-pages/man-pages-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "44915a91e4a28161dc421636a193fb3a"}
+        }
+    ],
+    "dl_size": 1.8,
+    "inst_size": 54.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "6.18",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: rm -v man3/crypt*",
+        "root: make -R GIT=false prefix=/usr install"
+    ]
+}

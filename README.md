@@ -101,6 +101,7 @@ sol-pkg import wget                      blfs_import.py
 sol-pkg bookdiff [PKG...]                how install_db differs from the books (bookdiff.py)
 sol-pkg test                             the tools' own tests (tests/)
 sol-pkg help install                     the full help of the script behind a command
+sol-pkg --db lfs_db deps e2fsprogs       any command on another package database (LFS chapter 8)
 ```
 
 The examples in the rest of this file call the scripts directly; `sol-pkg`
@@ -373,6 +374,7 @@ all of its tags allow it, so `[if:doxygen,if:graphviz]` needs both packages.
 | `{version}` | `meta.version` | steps, notes, download URLs, `installed_*` |
 | `{build_jobs}` | from `max_build_jobs` and the machine | steps, notes |
 | `{nproc}`, `{mem_gb}` | CPU count, memory in GB | steps, notes, `max_build_jobs` |
+| `{setting:NAME}` | `NAME` in the config file's `[settings]` (a list: space-separated); a step that runs without one is an error | steps |
 
 Shell variables such as `${FOO}` and brace expansions like `zsh.{html,txt}` are left
 alone.
@@ -628,6 +630,54 @@ Seven pages build a list of tarballs in one loop. Each is one package whose
   component only one side has, another version or checksum, or one built on one
   side and commented out on the other; `component:order` if the order differs.
 
+## LFS chapter 8 (lfs_db)
+
+`lfs_db/` holds the base system: LFS chapter 8, one package per section, built
+in the chroot after chapter 7. `sol-pkg --db lfs_db ...` (or `SOL_PKG_DB=lfs_db`)
+makes every command use it instead of install_db. Its `settings.json` says what
+differs: the LFS book (import, bookdiff), the sources in `/sources`, root as the
+build user, and `lfs.toml` as the config file instead of system.toml.
+
+The packages come from the book (`books/lfs-<version>/`, the HTML tarball):
+
+```
+sol-pkg --db lfs_db import chapter08     # every package, in the book's order -> drafts/lfs_db/
+sol-pkg --db lfs_db bookdiff             # compare with the book
+```
+
+- Each package requires the one before it in the book, so a plan for the last
+  (`e2fsprogs`) builds the whole chapter in order. Names are the ones base-lfs
+  uses (`elfutils` for "Libelf from Elfutils", `flit_core`).
+- Sources come from the book's `wget-list-systemd` and `md5sums`: the package's
+  tarball, and every listed file its commands use (patches, tzdata, the systemd
+  man pages; documentation tarballs only with `docs`).
+- Every step is `root:`. Test steps are `may-fail`: the run goes on and the
+  summary lists what failed. The test suites the book calls critical (glibc,
+  binutils, gcc, gmp, mpfr) always run (no `[test]`, so `--skip-tests` keeps
+  them) and are `may-fail` too, with a note to look at their results.
+- `passwd root` and `tzselect` ask questions, so they become notes; `exec
+  /usr/bin/bash --login` is left out (each step is a new shell anyway).
+- The book's choices are options (GRUB's `bios`/`efi64`/`efi32`, glibc's
+  `all-locales`, shadow's `no-mail-spool`, ...), and what it leaves to you is a
+  setting: `{setting:timezone}`, `{setting:extra_locales}`, `{setting:paper}`.
+  `lfs.toml` sets them for this system.
+
+To build chapter 8 with it, in the chroot after chapter 7 (its Python runs the
+tools; the runner manages without the ssl, zlib, bz2 and lzma modules):
+
+```
+# the sources from chapter 3 in /sources; this directory copied into the chroot
+mkdir -p /var/lib/lfs-installer
+echo '{"installed_groups": [], "installed_packages": {}}' > /var/lib/lfs-installer/installed.json
+./sol-pkg --db lfs_db install e2fsprogs --with-deps --yes --no-download
+```
+
+Each package gets its own install record and file list, so BLFS on top of it
+(install_db, the same installed.json) starts from a base that the tools know
+version by version. After a failure, fix it and continue with
+`--with-deps --resume`; at the end, run `passwd root` (and `tzselect` if you
+want to choose the timezone interactively) and go on with chapter 9.
+
 ## Tests
 
 `sol-pkg test` (or `python3 -m unittest discover -s tests -t .` here) runs the
@@ -650,7 +700,9 @@ runs one file.
 - `test_bookdiff.py`: the comparison with the books, on made-up packages and a
   few real pages;
 - `test_components.py`: loop pages: the format, its checks, how the runner
-  expands and unpacks components, the importer on the real pages, and bookdiff.
+  expands and unpacks components, the importer on the real pages, and bookdiff;
+- `test_lfs.py`: LFS chapter 8: settings, a database's settings.json, the runner
+  without compression modules, the importer on the LFS book, bookdiff's chain.
 
 When fixing a bug in the tools, add a test that fails without the fix.
 

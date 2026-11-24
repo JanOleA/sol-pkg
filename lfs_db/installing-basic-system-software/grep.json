@@ -1,0 +1,35 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/grep/grep-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "5d9301ed9d209c4a88c8d3a6fd08b9ac"}
+        }
+    ],
+    "dl_size": 1.8,
+    "inst_size": 48.0,
+    "sbu": 0.5,
+    "meta": {
+        "version": "3.12",
+        "dependencies": {
+            "required": [
+                "bison"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: sed -i \"s/echo/#echo/\" src/egrep.sh",
+        "root: ./configure --prefix=/usr",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "egrep",
+        "fgrep",
+        "grep"
+    ]
+}

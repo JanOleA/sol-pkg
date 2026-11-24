@@ -1,0 +1,33 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/gavinhoward/bc/releases/download/{version}/bc-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "ad4db5a0eb4fdbb3f6813be4b6b3da74"}
+        }
+    ],
+    "dl_size": 0.5,
+    "inst_size": 7.8,
+    "sbu": 0.1,
+    "meta": {
+        "version": "7.0.3",
+        "dependencies": {
+            "required": [
+                "m4"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: CC='gcc -std=c99' ./configure --prefix=/usr -G -O3 -r",
+        "root: make -j{build_jobs}",
+        "root[test,may-fail]: make test",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "bc",
+        "dc"
+    ]
+}

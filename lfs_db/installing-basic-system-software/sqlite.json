@@ -1,0 +1,46 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://sqlite.org/2026/sqlite-autoconf-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "ee54db5a5b04e77d4883ce0c051a1eba"}
+        },
+        {
+            "urls": [
+                "https://sqlite.org/2026/sqlite-doc-{version}.zip"
+            ],
+            "sums": {"md5sum": "2cd5b168d0e5c5ae2b99beb3a4269a73"},
+            "option": "docs"
+        }
+    ],
+    "dl_size": 14.4,
+    "inst_size": 128.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "3530400",
+        "dependencies": {
+            "required": [
+                "libffi"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root[opt:docs]: python3 -m zipfile -e ../sqlite-doc-{version}.zip .",
+        "root: ./configure --prefix=/usr --disable-static --enable-fts{4,5} CPPFLAGS=\"-D SQLITE_ENABLE_COLUMN_METADATA=1 -D SQLITE_ENABLE_UNLOCK_NOTIFY=1 -D SQLITE_ENABLE_DBSTAT_VTAB=1 -D SQLITE_SECURE_DELETE=1\"",
+        "root: make LDFLAGS.rpath=\"\"",
+        "root: make install",
+        "root[opt:docs]: cp -v -R sqlite-doc-{version} -T /usr/share/doc/sqlite-3.53.4"
+    ],
+    "installed_programs": [
+        "sqlite3"
+    ],
+    "installed_libraries": [
+        "libsqlite3.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/sqlite-3.53.4"
+    ]
+}

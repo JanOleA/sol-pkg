@@ -1,0 +1,52 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://distfiles.ariadne.space/pkgconf/pkgconf-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "18c528161e6b04ae36dc981af8c4d97e"}
+        },
+        {
+            "urls": [
+                "https://github.com/mesonbuild/meson/releases/download/1.12.0/meson-1.12.0.tar.gz"
+            ],
+            "sums": {"md5sum": "9f943c267d63016012efcb0f31ecdd7d"}
+        }
+    ],
+    "dl_size": 2.8,
+    "inst_size": 47.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "3.0.5",
+        "dependencies": {
+            "required": [
+                "ninja"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: tar -xf ../meson-1.12.0.tar.gz",
+        "root: mkdir build",
+        "root: cd    build",
+        "root: python3 ../meson-1.12.0/meson.py setup --prefix=/usr --buildtype=release ..",
+        "root: ninja",
+        "root[test,may-fail]: ninja test",
+        "root: ninja install",
+        "root: mv /usr/share/doc/pkgconf{,-{version}}",
+        "root: ln -sv pkgconf   /usr/bin/pkg-config",
+        "root: ln -sv pkgconf.1 /usr/share/man/man1/pkg-config.1"
+    ],
+    "installed_programs": [
+        "pkgconf",
+        "pkg-config",
+        "bomtool"
+    ],
+    "installed_libraries": [
+        "libpkgconf.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/pkgconf-{version}"
+    ]
+}
