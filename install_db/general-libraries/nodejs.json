@@ -11,6 +11,7 @@
     "inst_size": 1433.6,
     "sbu": 16,
     "sbu_tests": 3.5,
+    "max_build_jobs": "{mem_gb} / 2",
     "meta": {
         "version": "24.19.0",
         "dependencies": {

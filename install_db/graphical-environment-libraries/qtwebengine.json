@@ -10,6 +10,7 @@
     "dl_size": 553.0,
     "inst_size": 12288.0,
     "sbu": 44,
+    "max_build_jobs": "{mem_gb} / 2",
     "meta": {
         "version": "6.11.2",
         "dependencies": {
