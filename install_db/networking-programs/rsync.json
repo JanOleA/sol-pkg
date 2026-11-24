@@ -28,19 +28,26 @@
     "installation": [
         "root: groupadd -g 48 rsyncd",
         "root: useradd -c \"rsyncd Daemon\" -m -d /home/rsync -g rsyncd -s /bin/false -u 48 rsyncd",
-        "user: ./configure --prefix=/usr --disable-xxhash --without-included-zlib",
+        "user: ./configure --prefix=/usr {opt:xxhash} --without-included-zlib",
         "user: make -j{build_jobs}",
-        "user[opt:docs]: doxygen",
+        "user[opt:docs,if:doxygen]: doxygen",
         "user[test]: RSYNC_EXCLUDE=protected-regular make check",
         "root: make install",
-        "root[opt:docs]: install -v -m755 -d          /usr/share/doc/rsync-{version}/api",
-        "root[opt:docs]: install -v -m644 dox/html/*  /usr/share/doc/rsync-{version}/api",
+        "root[opt:docs,if:doxygen]: install -v -m755 -d          /usr/share/doc/rsync-{version}/api",
+        "root[opt:docs,if:doxygen]: install -v -m644 dox/html/*  /usr/share/doc/rsync-{version}/api",
         "root: {config-file:etc/rsyncd.conf}",
         "root[opt:service]: make -C /usr/src/blfs-systemd-units install-rsyncd"
     ],
     "options": {
         "service": {
             "description": "install and enable rsyncd.service from blfs-systemd-units: Only if you want to provide an rsync archive on this machine (the rsync client doesn't need it)"
+        },
+        "xxhash": {
+            "description": "Build with xxhash support",
+            "needs": [
+                "xxhash"
+            ],
+            "off": "--disable-xxhash"
         }
     },
     "installed_programs": [

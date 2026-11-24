@@ -1,0 +1,182 @@
+== adwaita-icon-theme (icons/adwaita-icon-theme.json; BLFS x/adwaita-icon-theme.html)
+   dep:gtk4  required in the book, optional here
+== breeze-icons (icons/breeze-icons.json; BLFS x/breeze-icons.html)
+   tied:WITH_ICON_GENERATION  -D WITH_ICON_GENERATION=OFF is fixed here; the book ties it to lxml: "-D WITH_ICON_GENERATION=OFF: This parameter disables generation of 24x24 dark icons, which requires the lxml-6.1.1 python module. This parameter can be removed "
+   (+ 1 switch tied to an unpackaged dependency; -v lists them)
+== cairo (graphical-environment-libraries/cairo.json; BLFS x/cairo.html)
+   dep:harfbuzz  recommended here, not in the book
+   (+ 2 choices without an option; -v lists them)
+== colord (system-utilities/colord.json; BLFS general/colord.html)
+   tied:docs  -D docs=false is fixed here; the book ties it to gtk-doc: "-D docs=false: This switch disables building of documentation. Omit if you have GTK-Doc-1.36.1 available."
+   tied:vapi  -D vapi=true is fixed here; the book ties it to vala: "-D vapi=true: This switch enables building the Vala bindings. Remove if you don't have Vala-0.56.19 installed."
+   (+ 1 switch tied to an unpackaged dependency; -v lists them)
+== curl (networking-libraries/curl.json; BLFS basicnet/curl.html)
+   dep:make-ca  a runtime dependency in the book only
+   (+ 19 optional dependencies, 5 choices without an option; -v lists them)
+== cyrus-sasl (security/cyrus-sasl.json; BLFS postlfs/cyrus-sasl.html)
+   tied:dblib  --with-dblib=lmdb is fixed here; the book ties it to lmdb: "--with-dblib=gdbm: This switch forces GDBM to be used instead of LMDB. Use this if you have not installed LMDB."
+   (+ 4 choices without an option; -v lists them)
+== dbus (system-utilities/dbus.json; BLFS general/dbus.html)
+   switch:asserts          the book uses -D asserts=true, not here
+   switch:intrusive_tests  the book uses -D intrusive_tests=true, not here
+== doxygen (programming/doxygen.json; BLFS general/doxygen.html)
+   tied:build_wizard  -D build_wizard=ON is fixed here; the book ties it to qt6: "-D build_wizard=OFF: Use this switch if Qt6 is not installed."
+   (+ 3 choices without an option; -v lists them)
+== fastfetch (general-utilities/fastfetch.json; SLFS general/fastfetch.html)
+   version                           book 2.67.1, here 2.71.0
+   dep:pkgconf                       recommended here, not in the book
+   dep:yyjson                        recommended in the book, not listed here
+   switch:BUILD_FLASHFETCH           the book uses -D BUILD_FLASHFETCH=OFF, not here
+   switch:ENABLE_SYSTEM_YYJSON       the book uses -D ENABLE_SYSTEM_YYJSON=ON, not here
+   switch:PACKAGES_DISABLE_CHOCO     the book uses -D PACKAGES_DISABLE_CHOCO=ON, not here
+   switch:PACKAGES_DISABLE_MACPORTS  the book uses -D PACKAGES_DISABLE_MACPORTS=ON, not here
+   switch:PACKAGES_DISABLE_SCOOP     the book uses -D PACKAGES_DISABLE_SCOOP=ON, not here
+   switch:PACKAGES_DISABLE_WINGET    the book uses -D PACKAGES_DISABLE_WINGET=ON, not here
+   switch:PACKAGES_REMOVE_DISABLED   the book uses -D PACKAGES_REMOVE_DISABLED=ON, not here
+   (+ 21 optional dependencies; -v lists them)
+== flatpak (general-utilities/flatpak.json; SLFS general/flatpak.html)
+   dep:nvidia       recommended in the book, not listed here
+   dep:nvidia-r580  recommended in the book, not listed here
+   tied:tests       -D tests=false is fixed here; the book ties it to socat: "-D tests=false: This parameter disables tests. Remove this parameter if you have socat installed."
+== gcr (gnome-libraries-and-desktop/gcr.json; BLFS gnome/gcr.html)
+   tied:gtk_doc  -D gtk_doc=true is fixed here; the book ties it to gi-docgen: "-D gtk_doc=true: Allow building this package without Gi-DocGen-2026.1 installed. If you have Gi-DocGen-2026.1 installed and you wish to rebuild and install the "
+   (+ 1 choice without an option; -v lists them)
+== glib-networking (networking-libraries/glib-networking.json; BLFS basicnet/glib-networking.html)
+   tied:libproxy  -D libproxy=disabled is fixed here; the book ties it to libproxy: "-D libproxy=disabled: This switch disables libproxy support. If you wish to build with libproxy to allow this package to retrieve proxy settings via it's API, r"
+== gnome-desktop (gnome-libraries-and-desktop/gnome-desktop.json; BLFS gnome/gnome-desktop.html)
+   tied:desktop_docs  -D desktop_docs=false is fixed here; the book ties it to itstool: "-D desktop_docs=false: This allows building the package without itstool-2.0.7 by disabling the installation of the copies and translations of the GNU FDL, GPL, "
+   (+ 4 choices without an option; -v lists them)
+== gnutls (security/gnutls.json; BLFS postlfs/gnutls.html)
+   tied:default-trust-store-pkcs11  --with-default-trust-store-pkcs11="pkcs11:" is fixed here; the book ties it to p11-kit: "--with-default-trust-store-pkcs11="pkcs11:": This switch tells gnutls to use the PKCS #11 trust store as the default trust. Omit this switch if p11-kit-0.26.5 i"
+   (+ 6 choices without an option; -v lists them)
+== go (programming/go.json; SLFS general/go.html)
+   version   book 1.26.6, here 1.27.4
+   dep:wget  required in the book, not listed here
+== graphviz (general-utilities/graphviz.json; BLFS general/graphviz.html)
+   dep:gegl  recommended in the book, not listed here
+   (+ 27 optional dependencies; -v lists them)
+== gs (printing/gs.json; BLFS pst/gs.html)
+   tied:system-libtiff  --with-system-libtiff is fixed here; the book ties it to tiff: "--with-system-libtiff: Remove this option if you've not installed tiff-4.7.2."
+   (+ 1 optional dependency, 1 choice without an option; -v lists them)
+== gtk4 (graphical-environment-libraries/gtk4.json; BLFS x/gtk4.html)
+   tied:vulkan  -D vulkan=enabled is fixed here; the book ties it to glslc, vulkan-loader: "-D vulkan=disabled: Use this switch instead of -D vulkan=enabled if you don't have Vulkan-Loader-1.4.357.0 or glslc from shaderc-2026.3 installed. It will disab"
+   (+ 5 choices without an option; -v lists them)
+== harfbuzz (graphics-and-font-libraries/harfbuzz.json; BLFS general/harfbuzz.html)
+   tied:graphite2  -D graphite2=enabled is fixed here; the book ties it to graphite2: "-D graphite2=enabled: This switch enables Graphite2 support, which is required for building texlive-20260301 or LibreOffice-26.2.5.2 with system harfbuzz."
+   (+ 1 choice without an option; -v lists them)
+== imath (graphics-and-font-libraries/imath.json; BLFS general/imath.html)
+   tied:PYTHON  -D PYTHON=ON is fixed here; the book ties it to numpy: "-D PYTHON=ON: This option enables building the Python modules. It can be disabled if NumPy-2.5.2 is not installed."
+== jasper (graphics-and-font-libraries/jasper.json; BLFS general/jasper.html)
+   tied:JAS_ENABLE_DOC  -D JAS_ENABLE_DOC=NO is fixed here; the book ties it to texlive: "-D JAS_ENABLE_DOC=NO: This option disables rebuilding the pdf documentation if texlive-20260301 is installed."
+== libavif (graphics-and-font-libraries/libavif.json; BLFS general/libavif.html)
+   tied:AVIF_BUILD_GDK_PIXBUF  -D AVIF_BUILD_GDK_PIXBUF=OFF is fixed here; the book ties it to gdk-pixbuf: "-D AVIF_BUILD_GDK_PIXBUF=OFF: This switch disables building the AVIF loader for applications which use gdk-pixbuf. The loader is useless when gdk-pixbuf is buil"
+== libcanberra (multimedia-libraries-and-drivers/libcanberra.json; BLFS multimedia/libcanberra.html)
+   dep:the-gnome-look-website  recommended in the book, not listed here
+   (+ 1 choice without an option; -v lists them)
+== libdrm (graphical-environment-libraries/libdrm.json; BLFS x/libdrm.html)
+   tied:valgrind  -D valgrind=disabled is fixed here; the book ties it to valgrind: "-D valgrind=disabled: This parameter disables building libdrm with valgrind support. This fixes building some packages that use libdrm. Change this parameter to"
+== libgusb (general-libraries/libgusb.json; BLFS general/libgusb.html)
+   tied:docs  -D docs=true is fixed here; the book ties it to gi-docgen: "-D docs=false: Allow building this package without Gi-DocGen-2026.1 installed. If you have Gi-DocGen-2026.1 installed and you wish to rebuild and install the AP"
+== libheif (graphics-and-font-libraries/libheif.json; BLFS general/libheif.html)
+   tied:WITH_GDK_PIXBUF  -D WITH_GDK_PIXBUF=OFF is fixed here; the book ties it to gdk-pixbuf: "-D WITH_GDK_PIXBUF=OFF: This option disables building the gdk-pixbuf loader, as gdk-pixbuf-2.44.7 is supposed to use this package via glycin-2.1.5 instead of th"
+   (+ 7 choices without an option; -v lists them)
+== libinput (graphical-environments/libinput.json; BLFS x/x7driver.html)
+   tied:debug-gui  -D debug-gui=false is fixed here; the book ties it to gtk3: "-D debug-gui=false: This switch disables creation of a visual debug helper for libinput. Remove if you want it, and you have GTK-3.24.52 installed."
+   tied:libwacom   -D libwacom=false is fixed here; the book ties it to libwacom: "-D libwacom=false: Remove this option if you have libwacom-2.19.1 installed, or if you are installing GNOME."
+   tied:tests      -D tests=true is fixed here; the book ties it to pyparsing, pytest: "-D tests=false: This switch disables compilation of the standard test suite. Even with the tests defined as false, you can still run the first six minor tests a"
+   (+ 1 choice without an option; -v lists them)
+== libjpeg (graphics-and-font-libraries/libjpeg.json; BLFS general/libjpeg.html)
+   dep:nasm  recommended in the book, not listed here
+   (+ 1 choice without an option; -v lists them)
+== libjxl (graphics-and-font-libraries/libjxl.json; BLFS general/libjxl.html)
+   tied:JPEGXL_ENABLE_PLUGINS  -D JPEGXL_ENABLE_PLUGINS=OFF is fixed here; the book ties it to gdk-pixbuf: "-D JPEGXL_ENABLE_PLUGINS=OFF: This parameter disables building the JPEG XL loader plugins for GIMP and gdk-pixbuf. The GIMP plugin isn't compatible with the GIM"
+   (+ 4 switches tied to unpackaged dependencies; -v lists them)
+== libraw (graphics-and-font-libraries/libraw.json; BLFS general/libraw.html)
+   tied:jasper  --enable-jasper is fixed here; the book ties it to jasper: "--enable-jasper: This switch enables support for JPEG2000 images. Remove it if you don't have jasper-4.2.9 installed."
+   tied:jpeg    --enable-jpeg is fixed here; the book ties it to libjpeg: "--enable-jpeg: This switch enables support for JPEG images. Remove it if you don't have libjpeg-turbo-3.2.0 installed."
+   tied:lcms    --enable-lcms is fixed here; the book ties it to lcms2: "--enable-lcms: This switch enables support for color management. Remove it if you don't have Little CMS-2.19.1 installed."
+== libsecret (gnome-libraries-and-desktop/libsecret.json; BLFS gnome/libsecret.html)
+   tied:gtk_doc  -D gtk_doc=true is fixed here; the book ties it to gi-docgen: "-D gtk_doc=false: Allow building this package without Gi-DocGen-2026.1 installed. If you have Gi-DocGen-2026.1 installed and you wish to rebuild and install the"
+   (+ 2 choices without an option; -v lists them)
+== libusb (general-libraries/libusb.json; BLFS general/libusb.html)
+   switch:tests-build  --enable-tests-build is not in the book's commands
+== libwacom (general-libraries/libwacom.json; BLFS general/libwacom.html)
+   tied:tests  -D tests=disabled is fixed here; the book ties it to pytest: "-D tests=disabled: This parameter disables some of the more advanced tests because they require pytest-9.1.1 and other two Python modules beyond the scope of BL"
+== libxcb (graphical-environment-libraries/libxcb.json; BLFS x/libxcb.html)
+   tied:doxygen  --without-doxygen is fixed here; the book ties it to doxygen: "--without-doxygen: Do not use doxygen to generate API documentation (default: auto). Without it, if Doxygen-1.18.0 is installed, the API documentation will be g"
+== libxkbcommon (general-libraries/libxkbcommon.json; BLFS general/libxkbcommon.html)
+   tied:enable-docs  -D enable-docs=false is fixed here; the book ties it to doxygen: "-D enable-docs=true: This switch enables documentation generation. Doxygen-1.18.0 is required."
+== libxmlb (general-libraries/libxmlb.json; BLFS general/libxmlb.html)
+   tied:gtkdoc  -D gtkdoc=false is fixed here; the book ties it to gtk-doc: "-D gtkdoc=false: This switch disables building the API documentation. Remove it if you have GTK-Doc-1.36.1 installed and wish to build the API documentation."
+   (+ 2 choices without an option; -v lists them)
+== mesa (graphical-environments/mesa.json; BLFS x/mesa.html)
+   tied:valgrind  -D valgrind=disabled is fixed here; the book ties it to valgrind: "-D valgrind=disabled: This parameter disables the usage of Valgrind during the build process. Remove this parameter if you have Valgrind installed, and wish to "
+   (+ 8 optional dependencies, 1 choice without an option; -v lists them)
+== neon (networking-libraries/neon.json; BLFS basicnet/neon.html)
+   tied:ssl  --with-ssl is fixed here; the book ties it to gnutls: "--with-ssl: This switch enables SSL support using OpenSSL. GnuTLS can be used instead, by passing --with-ssl=gnutls and --with-ca-bundle=/etc/pki/tls/certs/ca-b"
+   (+ 1 choice without an option; -v lists them)
+== networkmanager (networking-utilities/networkmanager.json; BLFS basicnet/networkmanager.html)
+   tied:clat           -D clat=false is fixed here; the book ties it to libbpf, llvm: "-D clat=false: This switch disables CLAT support. Remove it if you have installed libbpf, and also installed LLVM built with Clang and the BPF target enabled (n"
+   tied:modem_manager  -D modem_manager=false is fixed here; the book ties it to mobile-broadband-provider-info, modemmanager: "-D modem_manager=false: This switch is required if ModemManager is not installed. Omit this switch if you have built ModemManager and mobile-broadband-provider-"
+   (+ 2 choices without an option, 4 switches tied to unpackaged dependencies; -v lists them)
+== openssh (security/openssh.json; BLFS postlfs/openssh.html)
+   version  book 10.5p1, here 10.6p2
+   (+ 3 choices without an option; -v lists them)
+== pciutils (hardware/misc/pciutils.json; BLFS general/pciutils.html)
+   dep:hwdata  a runtime dependency in the book only
+== pipewire (multimedia-libraries-and-drivers/pipewire.json; BLFS multimedia/pipewire.html)
+   tied:session-managers  -D session-managers=[] is fixed here; the book ties it to wireplumber: "-D session-managers="[]": This switch allows specifying the session managers to build as subprojects. We specify an empty list to prevent meson from downloading"
+   (+ 4 choices without an option; -v lists them)
+== polkit (security/polkit.json; BLFS postlfs/polkit.html)
+   dep:systemd  a runtime dependency in the book only
+   tied:man     -D man=true is fixed here; the book ties it to libxslt: "-D man=false: Use this option to disable generating and installing manual pages. This is useful if libxslt is not installed."
+   (+ 6 optional dependencies, 5 choices without an option; -v lists them)
+== power-profiles-daemon (system-utilities/power-profiles-daemon.json; BLFS general/power-profiles-daemon.html)
+   tied:gtk_doc  -D gtk_doc=false is fixed here; the book ties it to gtk-doc: "-D gtk_doc=false: Prevents building the documentation. Remove this if you have GTK-Doc installed and wish to build the documentation."
+== pulseaudio (multimedia-libraries-and-drivers/pulseaudio.json; BLFS multimedia/pulseaudio.html)
+   tied:bluez5    -D bluez5=disabled is fixed here; the book ties it to bluez, dbus, sbc: "-D bluez5=disabled: This switch prevents a runtime error if dbus-1.16.2 and SBC-2.2 are both installed but BlueZ-5.87 is not installed. Remove this if you have "
+   switch:daemon  -D daemon=false is not in the book's commands
+   tied:doxygen   -D doxygen=false is fixed here; the book ties it to doxygen: "-D doxygen=false: This allows the package to compile if Doxygen-1.18.0 is not installed. Remove this if you have installed this and wish to build the documentat"
+   (+ 1 choice without an option, 1 switch tied to an unpackaged dependency; -v lists them)
+== qcoro (general-libraries/qcoro.json; BLFS general/qcoro.html)
+   switch:BUILD_TESTING  the book uses -D BUILD_TESTING=OFF, not here
+== sbc (multimedia-libraries-and-drivers/sbc.json; BLFS multimedia/sbc.html)
+   tied:tester  --disable-tester is fixed here; the book ties it to libsndfile: "--disable-tester: This disables the SBC tester. Remove it if you have installed libsndfile-1.2.2."
+== scenefx (graphical-environment-libraries/scenefx.json; SLFS graph/scenefx.html)
+   dep:lcms2         recommended here, not in the book
+   dep:libxkbcommon  required here, not in the book
+   dep:mesa          required here, not in the book
+== shared-mime-info (general-utilities/shared-mime-info.json; BLFS general/shared-mime-info.html)
+   tied:build-spec  -D build-spec=false is fixed here; the book ties it to xmlto: "-D build-spec=false: This parameter tells the build system to NOT insert the HTML specification into shared-mime-info-spec-html. Omit this parameter if xmlto-0."
+== systemd (system-utilities/systemd.json; BLFS general/systemd.html)
+   dep:linux-pam  recommended in the book, not listed here
+   dep:polkit     recommended in the book, not listed here
+   (+ 39 optional dependencies, 1 switch tied to an unpackaged dependency; -v lists them)
+== texlive (typesetting/texlive.json; BLFS pst/texlive.html)
+   dep:tex-path  recommended in the book, required here
+   (+ 2 optional dependencies, 2 choices without an option; -v lists them)
+== upower (system-utilities/upower.json; BLFS general/upower.html)
+   tied:gtk-doc  -D gtk-doc=false is fixed here; the book ties it to gtk-doc: "-D gtk-doc=false: Prevents building the documentation. Remove this if you have GTK-Doc installed and wish to build the documentation."
+   tied:man      -D man=false is fixed here; the book ties it to docbook-xsl, libxslt: "-D man=false: Prevents building the manual pages. Remove this if you have libxslt-1.1.45 and docbook-xsl-nons-1.79.2 installed and wish to build the manual page"
+== wget (networking-programs/wget.json; BLFS basicnet/wget.html)
+   tied:ssl  --with-ssl=openssl is fixed here; the book ties it to gnutls: "--with-ssl=openssl: This allows the program to use openssl instead of GnuTLS-3.8.13."
+   (+ 2 choices without an option; -v lists them)
+== wireplumber (multimedia-libraries-and-drivers/wireplumber.json; BLFS multimedia/wireplumber.html)
+   tied:system-lua  -D system-lua=true is fixed here; the book ties it to lua: "-D system-lua=true: This switch enables using the system version of Lua. Omit this switch if you have not installed Lua, but note that meson will download and i"
+== xdg-desktop-portal (graphical-environment-libraries/xdg-desktop-portal.json; BLFS x/xdg-desktop-portal.html)
+   dep:xdg-desktop-portal-gnome  required in the book, not listed here
+   dep:xdg-desktop-portal-gtk    a runtime dependency here only
+   dep:xdg-desktop-portal-lxqt   required in the book, not listed here
+   dep:xdg-desktop-portal-wlr    a runtime dependency here only
+== xdg-utils (other-x-based-programs/xdg-utils.json; BLFS xsoft/xdg-utils.html)
+   dep:links  required in the book, not listed here
+   dep:w3m    required in the book, not listed here
+== xine-lib (multimedia-libraries-and-drivers/xine-lib.json; BLFS multimedia/xine-lib.html)
+   dep:jack        required in the book, optional here
+   dep:pulseaudio  required in the book, optional here
+   (+ 1 choice without an option, 1 switch tied to an unpackaged dependency; -v lists them)
+== xterm (graphical-environments/xterm.json; BLFS x/xterm.html)
+   dep:dejavu-fonts  required in the book, not listed here
+   dep:noto-sans     required here, not in the book
+
+bookdiff: 58 of 387 packages differ from the books (0 accepted differences); 24 not in the books (-v lists them)
