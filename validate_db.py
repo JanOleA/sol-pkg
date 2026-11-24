@@ -72,7 +72,12 @@ OPTIONAL_META_KEYS = {
     # the book's remark on a dependency, by name: {"libavif": "runtime, deprecated"}
     # (shown by `sol-pkg choices`)
     "dependency_notes": dict,
+    # differences from the book that are on purpose, with the reason; keys as
+    # `sol-pkg bookdiff` prints them: "version", "dep:NAME", "switch:NAME", "choice:NAME", "tied:NAME"
+    "book_differences": dict,
 }
+
+BOOK_DIFFERENCE_KEY_RE = re.compile(r"^(version|(dep|switch|choice|tied):\S+)$")
 
 REQUIRED_DEPS_KEYS = {
     "required": list,
@@ -488,6 +493,13 @@ def validate_item(name: str, path: Path, known_packages: set[str],
                     errors.append(f"[{name}] meta.dependency_notes: '{d}' must be a non-empty string")
                 elif d not in listed:
                     warnings.append(f"[{name}] meta.dependency_notes: '{d}' is not one of its dependencies")
+        if isinstance(meta.get("book_differences"), dict):
+            for key, why in meta["book_differences"].items():
+                if not BOOK_DIFFERENCE_KEY_RE.match(key):
+                    errors.append(f"[{name}] meta.book_differences: '{key}' is not a bookdiff key "
+                                  "(version, dep:NAME, switch:NAME, choice:NAME or tied:NAME)")
+                elif not isinstance(why, str) or not why.strip():
+                    errors.append(f"[{name}] meta.book_differences: '{key}' needs the reason as a string")
         if isinstance(deps, dict):
             for k in sorted(set(deps) - set(REQUIRED_DEPS_KEYS) - {"runtime"}):
                 errors.append(f"[{name}] meta.dependencies: unknown key '{k}'")

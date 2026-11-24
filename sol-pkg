@@ -46,6 +46,9 @@ Package database:
            [--installed FILE] use FILE instead of installed.json
   index                       list every package file in install_db (generate_index.py)
   import PAGE... [OPTIONS]    draft packages from the BLFS or SLFS book (blfs_import.py)
+  bookdiff [PKG...] [-v]      how install_db differs from the books: versions, dependency
+           [--strict]         kinds, build switches, book choices that aren't options
+                              (bookdiff.py); meta.book_differences accepts one, with a reason
   test [-v] [PATTERN]         run the tools' own tests (tests/; unittest, no root needed);
                               PATTERN: e.g. 'test_deps*.py'
 
@@ -78,6 +81,7 @@ COMMANDS = {
     "validate": ("validate_db.py", []),
     "index":    ("generate_index.py", []),
     "import":   ("blfs_import.py", []),
+    "bookdiff": ("bookdiff.py", []),
 }
 
 

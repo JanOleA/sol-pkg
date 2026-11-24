@@ -121,6 +121,15 @@ class ValidateItem(unittest.TestCase):
         errors, _ = self.check(data)
         self.assertTrue(any('"optional" is replaced' in e for e in errors), errors)
 
+    def test_book_differences(self):
+        data = package()
+        data["meta"]["book_differences"] = {"version": "newer on purpose", "dep:linux-pam": "later"}
+        self.assertEqual(self.check(data), ([], []))
+        data["meta"]["book_differences"] = {"linux-pam": "no kind", "dep:x": ""}
+        errors, _ = self.check(data)
+        self.assertTrue(any("'linux-pam' is not a bookdiff key" in e for e in errors), errors)
+        self.assertTrue(any("'dep:x' needs the reason" in e for e in errors), errors)
+
     def test_spelled_out_version_warns(self):
         _, warnings = self.check(package(installed_directories=["/usr/share/doc/foo-1.2.3"]))
         self.assertTrue(any("spelled out" in w for w in warnings), warnings)

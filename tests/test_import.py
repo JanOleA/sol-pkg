@@ -156,6 +156,13 @@ class BLFS(unittest.TestCase):
         self.assertIn("[opt:docs]", text)
         self.assertEqual(draft["download"][1]["option"], "docs")
 
+    def test_web_address_is_not_a_dependency(self):
+        # boost's optional list ends with a link to the BLFS wiki: once recorded as
+        # 'https-wiki-linuxfromscratch-org-blfs-wiki-boost'
+        draft, _ = import_page("boost")["boost"]
+        deps = [d for k in ("required", "recommended", "optional") for d in draft["meta"]["dependencies"][k]]
+        self.assertFalse([d for d in deps if d.startswith(("http", "ftp"))], deps)
+
     def test_dependency_remarks_kept(self):
         # the remark that would have stopped glycin being left out of gdk-pixbuf
         draft, _ = import_page("gdk-pixbuf")["gdk-pixbuf"]

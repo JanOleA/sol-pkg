@@ -1,0 +1,330 @@
+#!/usr/bin/env python3
+"""bookdiff: compare install_db with the BLFS/SLFS books in books/.
+
+Usage: bookdiff.py [PKG...] [-v] [--strict] [--book blfs|slfs]
+
+Each package's book page is converted as `sol-pkg import` would, and the draft
+compared with the package file:
+
+  version         the book's version differs
+  dep:NAME        a dependency's kind differs (required/recommended/optional),
+                  or the book lists it and the package doesn't (or the other way
+                  round), or only one of them has it as a runtime dependency
+  switch:NAME     a build switch (-D NAME=..., --enable-NAME, --with-NAME, ...):
+                  the book's commands use it and the package doesn't (and has no
+                  option for it), the package uses one the book doesn't, the values
+                  differ, or the book offers it as a choice (Command Explanations)
+                  and the package has it fixed in a command instead of an option
+  choice:NAME     a switch the book offers as a choice that the package has no
+                  option for
+  tied:NAME       a switch both use, which the book's explanation ties to a
+                  dependency that isn't required ("use this if you have not
+                  installed X"): a candidate for an option with "needs"
+
+Optional dependencies that differ, and choice:NAME, are counted per package and
+listed with -v: the package files often leave out optional dependencies that
+aren't packaged.
+
+A difference that is on purpose goes into the package file with the reason:
+  "meta": {"book_differences": {"dep:linux-pam": "PAM comes later; rebuilt then"}}
+It is then shown as accepted (-v), and an entry that no longer matches a
+difference is reported, so it can be removed.
+
+  PKG...       only these packages (default: all of install_db)
+  -v           also list optional-dependency differences, choices and accepted
+               differences, and the packages that aren't in the books
+  --strict     exit 1 if a difference that isn't accepted is found
+  --book NAME  only look in that book
+"""
+import contextlib
+import io
+import json
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+import blfs_import as b
+from generate_index import DB_ROOT, load_index
+
+KINDS = ("required", "recommended", "optional")
+OPT_PLACEHOLDER_RE = re.compile(r"\{opt:[^}]*\}")
+# -D NAME=VALUE (meson, cmake; also -DNAME=VALUE) and autoconf's --enable/--disable/--with/--without
+SWITCH_RE = re.compile(r"(?<![\w-])(?:-D\s*([A-Za-z_][\w.:-]*)=(\S*)"
+                       r"|--(enable|disable|with|without)-([\w.+-]+)(?:=(\S*))?)")
+
+# an explanation that makes a switch depend on what is installed ("Remove this if
+# you have X installed", "requires X", "Use this switch if you have not installed X"),
+# not one that just mentions a package
+CONDITIONAL_RE = re.compile(r"\b(if|when|unless|remove|omit|requires?|required|needs?|instead|without)\b", re.I)
+
+
+@dataclass
+class Difference:
+    key: str       # what book_differences names it by: version, dep:X, switch:X, choice:X, tied:X
+    text: str
+    minor: bool = False  # counted unless -v: optional dependencies, choices not offered
+
+
+MINOR_LABELS = {"dep": ("optional dependency", "optional dependencies"),
+                "choice": ("choice without an option", "choices without an option"),
+                "tied": ("switch tied to an unpackaged dependency", "switches tied to unpackaged dependencies")}
+
+
+def plural(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
+def switches(text: str) -> dict[str, str]:
+    """NAME -> the switch as written, for each build switch in text."""
+    out = {}
+    for m in SWITCH_RE.finditer(text):
+        if m.group(1):
+            name = m.group(1)
+            out[name] = f"-D {name}={m.group(2).strip(chr(39) + chr(34))}"
+        else:
+            verb, name, value = m.group(3), m.group(4), m.group(5)
+            out[name] = f"--{verb}-{name}" + (f"={value}" if value else "")
+    return out
+
+
+def step_switches(steps: list[str]) -> dict[str, str]:
+    """Switches written in the steps' commands ({opt:NAME} placeholders left out)."""
+    out = {}
+    for s in steps:
+        parsed = b.parse_step(s)
+        out.update(switches(OPT_PLACEHOLDER_RE.sub(" ", parsed[2] if parsed else s)))
+    return out
+
+
+def option_switches(options: dict) -> dict[str, str]:
+    """switch NAME -> the package option whose on/off text has it."""
+    out = {}
+    for opt, d in (options or {}).items():
+        for text in (d.get("on", ""), d.get("off", "")):
+            for name in switches(text):
+                out[name] = opt
+    return out
+
+
+def explanations(conv: "b.Converter") -> dict[str, tuple[str, set[str]]]:
+    """switch NAME -> (the book's explanation, the pages it links) from Command
+    Explanations, for both the switches the commands use and those offered."""
+    out = {}
+    for section in conv.scope.find_all("div", "commands"):
+        for p in section.find_all("p"):
+            links = set()
+            for a in p.find_all("a"):
+                target, _, anchor = a.attrs.get("href", "").partition("#")
+                links.add(anchor if anchor and anchor != Path(target).stem else Path(target).stem)
+            text = " ".join(p.text().split())
+            for code in p.find_all("code"):
+                for name in switches(code.text()):
+                    out.setdefault(name, (text, links))
+    return out
+
+
+def offered(conv: "b.Converter") -> dict[str, str]:
+    """switch NAME -> switch, for the book's <code class="option"> choices."""
+    out = {}
+    for section in conv.scope.find_all("div", "commands"):
+        for p in section.find_all("p"):
+            code = p.find("code", "option")
+            if code is not None:
+                out.update(switches(code.text()))
+    return out
+
+
+def compare(data: dict, draft: dict, conv: "b.Converter | None" = None,
+            packaged: set[str] | None = None) -> list[Difference]:
+    """The differences between a package file and the draft from its book page.
+    conv: the converter, for the book's Command Explanations (without it, the
+    draft's options stand for the choices the book offers); packaged: the
+    lower-case names in install_db (tied:NAME is minor if none of its packages is)."""
+    out = []
+    have_meta, book_meta = data["meta"], draft["meta"]
+    if have_meta["version"] != book_meta["version"]:
+        out.append(Difference("version", f"book {book_meta['version']}, here {have_meta['version']}"))
+
+    # dependencies, by lower-case name (PyYAML here, pyyaml in the book)
+    have, book = have_meta["dependencies"], book_meta["dependencies"]
+    kind_have = {d.lower(): (d, k) for k in KINDS for d in have.get(k, [])}
+    kind_book = {d.lower(): (d, k) for k in KINDS for d in book.get(k, [])}
+    rt_have = {d.lower() for d in have.get("runtime", [])}
+    rt_book = {d.lower() for d in book.get("runtime", [])}
+    for low in sorted(set(kind_have) | set(kind_book) | rt_have | rt_book):
+        h, bk = kind_have.get(low), kind_book.get(low)
+        name = (h or bk or (low,))[0]
+        parts = []
+        if not (h and bk and h[1] == bk[1]):
+            if bk and not h:
+                parts.append(f"{bk[1]} in the book, not listed here")
+            elif h and not bk:
+                parts.append(f"{h[1]} here, not in the book")
+            else:
+                parts.append(f"{bk[1]} in the book, {h[1]} here")
+        if (low in rt_have) != (low in rt_book) and (h and bk):
+            parts.append(f"a runtime dependency {'in the book' if low in rt_book else 'here'} only")
+        if parts:
+            minor = {h and h[1], bk and bk[1]} <= {"optional", None}
+            out.append(Difference(f"dep:{name}", "; ".join(parts), minor))
+
+    # build switches
+    sw_have, sw_book = step_switches(data["installation"]), step_switches(draft["installation"])
+    by_option = option_switches(data.get("options"))
+    choices = offered(conv) if conv else option_switches(draft.get("options"))
+    choices = choices if conv else {n: n for n in choices}
+    explained = explanations(conv) if conv else {}
+    not_required = {d.lower() for k in ("recommended", "optional") for d in book.get(k, [])}
+    for name in sorted(set(sw_have) | set(sw_book) | set(choices)):
+        h, bk = sw_have.get(name), sw_book.get(name)
+        if h and bk:
+            if h != bk:
+                out.append(Difference(f"switch:{name}", f"book {bk}, here {h}"))
+            else:
+                why, links = explained.get(name, ("", set()))
+                # linked, or named in the text ("the loader is useless when gdk-pixbuf ...")
+                named = {d for d in not_required
+                         if re.search(rf"(?<![\w-]){re.escape(d)}(?![\w-])", why, re.I)}
+                tied = sorted((links & not_required) | named)
+                if tied and CONDITIONAL_RE.search(why):
+                    # nothing to switch on while none of them is packaged
+                    unpackaged = packaged is not None and not packaged & set(tied)
+                    out.append(Difference(f"tied:{name}", f"{h} is fixed here; the book ties it to "
+                                          f"{', '.join(tied)}{' (not packaged)' if unpackaged else ''}: "
+                                          f"\"{why[:160]}\"", unpackaged))
+        elif bk:
+            if name not in by_option:
+                out.append(Difference(f"switch:{name}", f"the book uses {bk}, not here"))
+        elif h:
+            if name in choices:
+                out.append(Difference(f"switch:{name}", f"{h} is fixed here; the book offers it as a "
+                                      "choice: make it an option"))
+            else:
+                out.append(Difference(f"switch:{name}", f"{h} is not in the book's commands"))
+        elif name not in by_option:
+            why = explained.get(name, ("",))[0]
+            out.append(Difference(f"choice:{name}", f"the book offers {choices[name]}, no option here"
+                                  + (f": \"{why[:120]}\"" if why else ""), minor=True))
+    return out
+
+
+def sort_out(diffs: list[Difference], accepted: dict[str, str]
+             ) -> tuple[list[Difference], list[Difference], list[Difference], list[str]]:
+    """(differences to show, minor ones, accepted ones, accepted keys that match
+    no difference any more) for meta.book_differences."""
+    keys = {d.key for d in diffs}
+    open_ = [d for d in diffs if d.key not in accepted]
+    return ([d for d in open_ if not d.minor], [d for d in open_ if d.minor],
+            [d for d in diffs if d.key in accepted], sorted(k for k in accepted if k not in keys))
+
+
+def book_draft(name: str, roots: dict[str, Path]) -> tuple[str, Path, dict, "b.Converter"] | None:
+    """(book, page, draft, converter) for the book page of package name, or None."""
+    for book_name, root in roots.items():
+        for page in dict.fromkeys((name, name.lower())):
+            try:
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    path, only = b.find_page(root, page)
+            except (LookupError, SystemExit):
+                continue
+            doc = b.parse_html(path.read_text(encoding="utf-8"))
+            sections = b.package_sections(doc)
+            if sections:
+                match = [s for s in sections if s[0] in (only, name, name.lower())]
+                if not match:
+                    return None  # a page of several packages (x7lib, frameworks6): a group
+                section = match[0]
+            else:
+                section = None
+            try:
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    conv = b.Converter(path, root, doc, section)
+                    _, draft = conv.convert()
+            except SystemExit:
+                return None
+            return book_name, path.relative_to(root), draft, conv
+    return None
+
+
+def main(argv: list[str]) -> int:
+    names, verbose, strict, only_book = [], False, False, None
+    it = iter(argv)
+    for a in it:
+        if a in ("-h", "--help"):
+            print(__doc__)
+            return 0
+        elif a == "-v":
+            verbose = True
+        elif a == "--strict":
+            strict = True
+        elif a == "--book":
+            only_book = next(it, None)
+            if only_book not in b.BOOK_NAMES:
+                print(f"--book needs one of: {', '.join(b.BOOK_NAMES)}", file=sys.stderr)
+                return 2
+        elif a.startswith("-"):
+            print(f"unknown option {a}", file=sys.stderr)
+            return 2
+        else:
+            names.append(a)
+
+    roots = {}
+    for book_name in (only_book,) if only_book else b.BOOK_NAMES:
+        with contextlib.redirect_stdout(io.StringIO()):
+            root = b.book_root(book_name)
+        if root is not None:
+            roots[book_name] = root
+    if not roots:
+        print(f"no books in {b.BOOKS_DIR}", file=sys.stderr)
+        return 2
+
+    index = load_index()
+    unknown = [n for n in names if n not in index]
+    if unknown:
+        print(f"not in install_db: {', '.join(unknown)}", file=sys.stderr)
+        return 2
+    packaged = {n.lower() for n in index}
+    differing = accepted_total = 0
+    unaccepted = False
+    not_in_books = []
+    for name in names or sorted(index, key=str.lower):
+        data = json.loads((DB_ROOT / index[name]).read_text())
+        found = book_draft(name, roots)
+        if found is None:
+            not_in_books.append(name)
+            continue
+        book_name, page, draft, conv = found
+        diffs = compare(data, draft, conv, packaged)
+        accepted = data["meta"].get("book_differences", {})
+        major, minor, acc, stale = sort_out(diffs, accepted)
+        accepted_total += len(acc)
+        if major:
+            unaccepted = True
+        if not (major or stale or (verbose and (minor or acc))):
+            continue
+        differing += bool(major or stale)
+        print(f"== {name} ({index[name]}; {book_name.upper()} {page})")
+        shown = major + (minor + acc if verbose else [])
+        width = max([len(d.key) for d in shown] + [len(k) for k in stale], default=0)
+        for d in major + (minor if verbose else []):
+            print(f"   {d.key:<{width}}  {d.text}")
+        if verbose:
+            for d in acc:
+                print(f"   {d.key:<{width}}  accepted: {accepted[d.key]}  ({d.text})")
+        for k in stale:
+            print(f"   {k:<{width}}  meta.book_differences names a difference there no longer is; remove it")
+        if minor and not verbose:
+            count = {p: sum(d.key.startswith(p + ":") for d in minor) for p in MINOR_LABELS}
+            parts = [plural(n, *MINOR_LABELS[p]) for p, n in count.items() if n]
+            print(f"   (+ {', '.join(parts)}; -v lists them)")
+    checked = len(names or index) - len(not_in_books)
+    print(f"\nbookdiff: {differing} of {checked} packages differ from the books"
+          f" ({accepted_total} accepted differences); {len(not_in_books)} not in the books"
+          + (f": {', '.join(not_in_books)}" if verbose and not_in_books else " (-v lists them)"
+             if not_in_books else ""))
+    return 1 if strict and unaccepted else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

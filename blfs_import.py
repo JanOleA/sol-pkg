@@ -824,6 +824,10 @@ class Converter:
                     self.note(f"{kind} dependency '{a.text()}' is from the LFS book; not recorded "
                               "(LFS packages are assumed to be installed)")
                     continue
+                if re.match(r"\s*(https?|ftp)://", a.text()):
+                    # "see https://wiki.linuxfromscratch.org/blfs/wiki/boost": a pointer, not a package
+                    self.note(f"{kind} paragraph links {a.text().strip()}; not recorded as a dependency")
+                    continue
                 name = slug(re.sub(r"-\d[\w.]*$", "", a.text()))
                 if name and PACKAGE_NAME_RE.match(name) and not any(name in v for v in deps.values()):
                     deps[kind].append(name)

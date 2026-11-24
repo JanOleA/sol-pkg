@@ -98,6 +98,7 @@ sol-pkg validate                         validate_db.py
 sol-pkg validate --summary               ... warnings grouped: missing required deps first
 sol-pkg index                            generate_index.py
 sol-pkg import wget                      blfs_import.py
+sol-pkg bookdiff [PKG...]                how install_db differs from the books (bookdiff.py)
 sol-pkg test                             the tools' own tests (tests/)
 sol-pkg help install                     the full help of the script behind a command
 ```
@@ -277,6 +278,7 @@ uses every feature.
 | `meta.dependencies` | yes | `required`, `recommended`, `optional`: lists of package names; optionally `runtime`: which of those are only needed to run the package, not to build it, or that the book says to install after it (cups's "Required (Postinstall)" cups-filters); these are installed after the package |
 | `meta.license` | no | |
 | `meta.dependency_notes` | no | the book's remark on a dependency, by name: `{"libavif": "runtime, deprecated"}`; the importer fills it in, `sol-pkg choices` shows it |
+| `meta.book_differences` | no | differences from the book that are on purpose, with the reason, by the key `sol-pkg bookdiff` prints: `{"version": "10.6p2 fixes CVE-...", "dep:linux-pam": "..."}` (see [Comparing with the books](#comparing-with-the-books)) |
 | `meta.rebuilds` | no | installed packages to rebuild once this one is installed, e.g. `["shadow", "systemd"]` for linux-pam (see [Dependencies](#dependencies)) |
 | `installation` | yes | the build steps, in order (below) |
 | `max_build_jobs` | no | number, or an expression like `"{mem_gb} / 2"`; default and upper limit is nproc + 1 |
@@ -511,6 +513,45 @@ correctly. To import:
 Pages that build many tarballs in one loop (`x7lib`, `x7app`, `x7font`, KDE
 Frameworks, Plasma) are a different shape and are not supported yet.
 
+## Comparing with the books
+
+`sol-pkg bookdiff` (bookdiff.py) converts each package's book page as the
+importer would and lists how the package file differs, one line per
+difference, keyed so a difference can be accepted:
+
+| key | difference |
+|---|---|
+| `version` | the book has another version |
+| `dep:NAME` | a dependency's kind differs, only one side lists it, or only one side has it as runtime |
+| `switch:NAME` | a build switch (`-D NAME=…`, `--enable-NAME`, `--with-NAME`, …): the book's commands use it and the package doesn't (and has no option for it), the package uses one the book doesn't, the values differ, or the book offers it as a choice and the package has it written into a command instead of an option |
+| `tied:NAME` | both use a switch that the book's explanation makes depend on a dependency that isn't required ("Remove this if you have X installed"): a candidate for an option with `needs` |
+| `choice:NAME` | the book offers a switch the package has no option for |
+
+```
+sol-pkg bookdiff                 every package in install_db
+sol-pkg bookdiff systemd mesa    only these
+sol-pkg bookdiff -v              also optional dependencies, choices without an option,
+                                 switches tied to unpackaged dependencies, accepted
+                                 differences and the packages that aren't in the books
+sol-pkg bookdiff --strict        exit 1 if a difference isn't accepted
+```
+
+Differences in optional dependencies, `choice:` lines, and `tied:` lines whose
+dependency isn't packaged are only counted unless `-v` is given: package files
+often leave out optional dependencies nobody has packaged, and a switch can't be
+turned on for something that isn't there.
+
+A difference that is on purpose goes into the package file, with the reason:
+
+```json
+"meta": {
+    "book_differences": {"version": "10.6p2: security fix, not in the book yet"}
+}
+```
+
+It is then only shown with `-v`. An entry that no longer matches a difference
+(the book caught up, or the package changed) is reported, so it can be removed.
+
 ## Tests
 
 `sol-pkg test` (or `python3 -m unittest discover -s tests -t .` here) runs the
@@ -527,7 +568,11 @@ runs one file.
   a source archive unpacks;
 - `test_installed_db.py`: `add` and `forget`, against a temporary state directory;
 - `test_import.py`: the importer on real book pages (skipped when a book isn't in
-  `books/`), one test per page shape or past bug.
+  `books/`), one test per page shape or past bug, and that no switch the book
+  offers as a choice is written straight into a package's commands;
+- `test_system_config.py`: system.toml, options, and how plans and runs use them;
+- `test_bookdiff.py`: the comparison with the books, on made-up packages and a
+  few real pages.
 
 When fixing a bug in the tools, add a test that fails without the fix.
 

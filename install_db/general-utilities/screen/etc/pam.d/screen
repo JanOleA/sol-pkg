@@ -1,0 +1,7 @@
+# Begin /etc/pam.d/screen
+# screen asks PAM for the password when unlocking a locked session (C-a x)
+
+auth    include system-auth
+account include system-account
+
+# End /etc/pam.d/screen
