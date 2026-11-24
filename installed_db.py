@@ -400,6 +400,11 @@ def cmd_info(names: list[str]) -> int:
                   + (f"; off: {', '.join(off)}" if off else ""))
             if rec.get("skip_tests"):
                 print("  tests:        skipped (--skip-tests)")
+        if rec.get("components"):  # a loop page (x7lib, frameworks6): what this build built
+            comps = rec["components"]
+            same = len(set(comps.values())) == 1
+            listed = ", ".join(comps) if same else ", ".join(f"{c}-{v}" for c, v in comps.items())
+            print(f"  components:   {len(comps)}{f' ({next(iter(comps.values()))})' if same else ''}: {listed}")
         if rec.get("config"):
             cfg = rec["config"]
             parts = [f"{k} {', '.join(v)}" if isinstance(v, list) else k for k, v in cfg.items()

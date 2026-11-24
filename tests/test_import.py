@@ -47,7 +47,7 @@ def import_page(page: str, book_name: str = "blfs") -> dict[str, tuple[dict, dic
         sections = [s for s in sections if s[0] == only]
     out = {}
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-        for conv in [b.Converter(path, root, doc, s) for s in sections] or [b.Converter(path, root, doc)]:
+        for conv in b.converters(path, root, doc, sections):
             _, draft = conv.convert()
             out[conv.name] = (draft, dict(conv.files))
     return out

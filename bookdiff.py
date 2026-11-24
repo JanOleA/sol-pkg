@@ -19,6 +19,10 @@ compared with the package file:
                   option for
   one_of:A/B      a group of alternatives ("GTK-3 or GTK-4": one of them will
                   do) that only the book or only the package has
+  component:NAME  a loop page's component (x7lib, frameworks6, plasma-all): one
+                  only the book or only the package lists, another version or
+                  checksum, or built on one side and commented out on the other;
+                  component:order if they are built in another order
   tied:NAME       a switch both use, which the book's explanation ties to a
                   dependency that isn't required ("use this if you have not
                   installed X"): a candidate for an option with "needs"
@@ -47,6 +51,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import blfs_import as b
+import components
 from validate_db import one_of_groups
 from generate_index import DB_ROOT, load_index
 
@@ -183,8 +188,11 @@ def compare(data: dict, draft: dict, conv: "b.Converter | None" = None,
                     for d in g)
         out.append(Difference(f"one_of:{'/'.join(g)}", f"alternatives (one of them will do) {where}", minor))
 
-    # build switches
-    sw_have, sw_book = step_switches(data["installation"]), step_switches(draft["installation"])
+    out += compare_components(data, draft)
+
+    # build switches (in the component steps too)
+    sw_have = step_switches(components.step_strings(data))
+    sw_book = step_switches(components.step_strings(draft))
     by_option = option_switches(data.get("options"))
     choices = offered(conv) if conv else option_switches(draft.get("options"))
     choices = choices if conv else {n: n for n in choices}
@@ -223,6 +231,38 @@ def compare(data: dict, draft: dict, conv: "b.Converter | None" = None,
     return out
 
 
+def compare_components(data: dict, draft: dict) -> list[Difference]:
+    """A loop page's components (components.py): which the book builds and the
+    package doesn't (or the other way round), versions, checksums, and the order."""
+    have = {c.name: c for c in components.components(data)}
+    book = {c.name: c for c in components.components(draft)}
+    out = []
+    for name in list(book) + [n for n in have if n not in book]:
+        h, bk = have.get(name), book.get(name)
+        key = f"component:{name}"
+        if bk and not h:
+            out.append(Difference(key, f"the book {'lists (commented out)' if bk.skip else 'builds'} "
+                                       f"{bk.full}; not listed here"))
+        elif h and not bk:
+            out.append(Difference(key, f"{h.full} is listed here, not in the book"))
+        elif h.version != bk.version:
+            out.append(Difference(key, f"book {bk.full}, here {h.version}"))
+        elif h.sums.get("md5sum") and bk.sums.get("md5sum") and h.sums["md5sum"] != bk.sums["md5sum"]:
+            out.append(Difference(key, f"md5sum of {h.file}: book {bk.sums['md5sum']}, here {h.sums['md5sum']}"))
+        elif bk.skip and not h.skip and not h.option:
+            out.append(Difference(key, "commented out in the book, always built here (an option would keep "
+                                       "the book's choice visible)"))
+        elif h.skip and not bk.skip:
+            out.append(Difference(key, f"the book builds it; not built here ({h.skip})"))
+    order_have = [n for n in have if n in book]
+    order_book = [n for n in book if n in have]
+    if order_have != order_book:
+        first = next(i for i, (a, x) in enumerate(zip(order_have, order_book)) if a != x)
+        out.append(Difference("component:order", f"built in another order than the book's, from "
+                                                 f"{order_have[first]} (book: {order_book[first]})"))
+    return out
+
+
 def sort_out(diffs: list[Difference], accepted: dict[str, str]
              ) -> tuple[list[Difference], list[Difference], list[Difference], list[str]]:
     """(differences to show, minor ones, accepted ones, accepted keys that match
@@ -253,7 +293,7 @@ def book_draft(name: str, roots: dict[str, Path]) -> tuple[str, Path, dict, "b.C
                 section = None
             try:
                 with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-                    conv = b.Converter(path, root, doc, section)
+                    conv = b.converters(path, root, doc, [section] if section else [])[0]
                     _, draft = conv.convert()
             except SystemExit:
                 return None

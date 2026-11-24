@@ -230,6 +230,12 @@ book's reason as the description:
   option's `default`, and for an option with `needs`: on when everything it needs
   is installed and not left out (`without`). So `without = ["gnome-desktop"]`
   for xdg-desktop-portal-gtk builds it with `-D wallpaper=disabled`.
+- A need can also be a package built with one of its options: plasma-all's
+  `discover` needs `"appstream:qt"`, met when appstream's install record says
+  it was built with `qt` on. A record without options (an install from before
+  options, or `sol-pkg add`) counts as built with it. An option switched on
+  anyway (command line, system.toml) says what is missing: "on (system.toml
+  [packages.plasma-all]; but appstream built without qt)".
 - In a plan, an option switched on (command line or system.toml) pulls in what it
   needs ("recommended (option wallpaper) by xdg-desktop-portal-gtk"); one
   switched off leaves that out.
@@ -289,6 +295,7 @@ uses every feature.
 | `installation` | yes | the build steps, in order (below) |
 | `max_build_jobs` | no | number, or an expression like `"{mem_gb} / 2"`; default and upper limit is nproc + 1 |
 | `options` | no | the book's choices for the package; see [Options](#options) |
+| `components` | no | the tarballs a loop page builds (x7lib, frameworks6, plasma-all); see [Loop pages](#loop-pages) |
 | `notes` | no | printed after a successful install |
 | `installed_programs`, `installed_libraries`, `installed_directories` | no | from the book's "Contents" section |
 
@@ -518,8 +525,20 @@ correctly. To import:
 - one of them: `sol-pkg import x7driver#libinput`, or `sol-pkg import libinput`
   (when no page has that name, the importer looks for a section).
 
-Pages that build many tarballs in one loop (`x7lib`, `x7app`, `x7font`, KDE
-Frameworks, Plasma) are a different shape and are not supported yet.
+Pages that build a list of tarballs in one bash loop (`x7lib`, `x7app`,
+`x7font`, `x7legacy`, `xcb-utilities`, `frameworks6`, `plasma-all`) become one
+package with a `components` list (see [Loop pages](#loop-pages)). The importer:
+- reads the list from the page's `cat > ….md5 << "EOF"`: each line is a
+  component, with its version and checksum; a commented-out line gets
+  `"skip": "commented out in the book"` (give the page's reason, or turn it
+  into an option);
+- turns the loop body into the shared steps (unpacking and cleanup are the
+  runner's job). A `case` branch gives the components it matches their own
+  steps, or just `args` when it only adds to one shared step (x7lib's libXt,
+  libXpm, libXfont2);
+- puts a `{components}` step where the loop was;
+- takes the version from the title, or, if the title has none ("Building
+  Plasma"), from the components when they all share one, else the book's.
 
 ## Comparing with the books
 
@@ -532,6 +551,7 @@ difference, keyed so a difference can be accepted:
 | `version` | the book has another version |
 | `dep:NAME` | a dependency's kind differs, only one side lists it, or only one side has it as runtime |
 | `one_of:A/B` | a group of alternatives that only the book or only the package has |
+| `component:NAME` | a loop page's component: only one side lists it, another version or checksum, or built on one side and commented out on the other (`component:order`: built in another order) |
 | `switch:NAME` | a build switch (`-D NAME=…`, `--enable-NAME`, `--with-NAME`, …): the book's commands use it and the package doesn't (and has no option for it), the package uses one the book doesn't, the values differ, or the book offers it as a choice and the package has it written into a command instead of an option |
 | `tied:NAME` | both use a switch that the book's explanation makes depend on a dependency that isn't required ("Remove this if you have X installed"): a candidate for an option with `needs` |
 | `choice:NAME` | the book offers a switch the package has no option for |
@@ -561,6 +581,44 @@ A difference that is on purpose goes into the package file, with the reason:
 It is then only shown with `-v`. An entry that no longer matches a difference
 (the book caught up, or the package changed) is reported, so it can be removed.
 
+## Loop pages
+
+Seven pages build a list of tarballs in one loop. Each is one package whose
+`components` say what to download and build; a `{components}` step in
+`installation` says when (steps before and after it run once). See
+[components.py](components.py) for the format:
+
+```json
+"components": {
+    "url": "https://www.x.org/pub/individual/lib/{file}",
+    "steps": ["user: ./configure $XORG_CONFIG {args}", "user: make -j{build_jobs}", "root: make install"],
+    "list": [
+        {"name": "libXt", "version": "1.3.1", "md5sum": "...", "args": "--with-appdefaultdir=/etc/X11/app-defaults"},
+        {"name": "libpciaccess", "version": "0.19", "md5sum": "...", "steps": ["user: meson setup ...", "..."]},
+        {"name": "breeze-icons", "md5sum": "...", "skip": "its own package"},
+        {"name": "discover", "md5sum": "...", "option": "discover"}
+    ]
+},
+"installation": ["root: {components}", "root: ..."]
+```
+
+- A component's `version` defaults to the package's (all of KDE's are the
+  same; every Xorg library has its own). In its steps `{version}` and `{name}`
+  are the component's.
+- `skip` keeps a component the book comments out in the list, with the reason,
+  so bookdiff can still compare the list; `option` builds it only when that
+  option is on (plasma-all's discover, flatpak-kcm, plasma-sdk).
+- The runner unpacks each component in the sources directory, runs its steps
+  there, and removes the tree after it (`--keep` keeps them). `--resume`
+  continues at the step that failed, inside the component it was building.
+  `sol-pkg steps` lists every step, a component whose steps are all skipped on
+  one line, and the components that aren't built.
+- The install record lists the components built, with their versions
+  (`sol-pkg info`). The file list covers the whole set.
+- `sol-pkg bookdiff` compares the list with the book's: `component:NAME` for a
+  component only one side has, another version or checksum, or one built on one
+  side and commented out on the other; `component:order` if the order differs.
+
 ## Tests
 
 `sol-pkg test` (or `python3 -m unittest discover -s tests -t .` here) runs the
@@ -581,7 +639,9 @@ runs one file.
   offers as a choice is written straight into a package's commands;
 - `test_system_config.py`: system.toml, options, and how plans and runs use them;
 - `test_bookdiff.py`: the comparison with the books, on made-up packages and a
-  few real pages.
+  few real pages;
+- `test_components.py`: loop pages: the format, its checks, how the runner
+  expands and unpacks components, the importer on the real pages, and bookdiff.
 
 When fixing a bug in the tools, add a test that fails without the fix.
 

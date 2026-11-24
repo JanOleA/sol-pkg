@@ -56,6 +56,7 @@ OPTIONAL_TOP_KEYS = {
     "installed_libraries": list,
     "installed_directories": list,
     "options": dict,   # the book's choices for this package; see options.py
+    "components": dict,  # a list of tarballs built in one loop (x7lib, frameworks6); see components.py
 }
 
 REQUIRED_META_KEYS = {
@@ -73,11 +74,11 @@ OPTIONAL_META_KEYS = {
     # (shown by `sol-pkg choices`)
     "dependency_notes": dict,
     # differences from the book that are on purpose, with the reason; keys as
-    # `sol-pkg bookdiff` prints them: "version", "dep:NAME", "switch:NAME", "choice:NAME", "tied:NAME", "one_of:A/B"
+    # `sol-pkg bookdiff` prints them: "version", "dep:NAME", "switch:NAME", "choice:NAME", "tied:NAME", "one_of:A/B", "component:NAME"
     "book_differences": dict,
 }
 
-BOOK_DIFFERENCE_KEY_RE = re.compile(r"^(version|(dep|switch|choice|tied|one_of):\S+)$")
+BOOK_DIFFERENCE_KEY_RE = re.compile(r"^(version|(dep|switch|choice|tied|one_of|component):\S+)$")
 
 REQUIRED_DEPS_KEYS = {
     "required": list,
@@ -339,7 +340,9 @@ def package_file_listing(files_dir: Path) -> set[str]:
 
 
 def _check_commands(name: str, field: str, cmds: list, files_dir: Path, used_files: set[str],
-                    known_packages: set[str], errors: list[str], warnings: list[str]) -> None:
+                    known_packages: set[str], errors: list[str], warnings: list[str],
+                    placeholders: frozenset[str] = frozenset()) -> None:
+    """placeholders: allowed besides ALLOWED_PLACEHOLDERS ({name} and {args} in component steps)."""
     for i, cmd in enumerate(cmds):
         where = f"[{name}] {field}[{i}]"
         if not isinstance(cmd, str):
@@ -368,8 +371,10 @@ def _check_commands(name: str, field: str, cmds: list, files_dir: Path, used_fil
             if role == "user" and not dest.startswith("/home/"):
                 errors.append(f"{where}: writing {dest} needs a 'root:' prefix")
 
+        if body.strip() == "{components}":
+            continue  # checked by components.check()
         for pm in PLACEHOLDER_NAME_RE.finditer(body):
-            if pm.group(1) not in ALLOWED_PLACEHOLDERS:
+            if pm.group(1) not in ALLOWED_PLACEHOLDERS | placeholders:
                 errors.append(f"{where}: unknown placeholder '{{{pm.group(1)}}}'")
 
 
@@ -459,6 +464,10 @@ def validate_item(name: str, path: Path, known_packages: set[str],
     if isinstance(data.get("installation"), list):
         _check_commands(name, "installation", data["installation"], files_dir, used_files,
                         known_packages, errors, warnings)
+    import components
+    for field, cmds in components.check(name, data, errors, warnings):
+        _check_commands(name, field, cmds, files_dir, used_files, known_packages, errors, warnings,
+                        frozenset(components.PLACEHOLDERS))
     for f in sorted(package_file_listing(files_dir) - used_files):
         warnings.append(f"[{name}] {files_dir.name}/{f} is never used by a {{config-file:...}} step")
 
@@ -511,7 +520,7 @@ def validate_item(name: str, path: Path, known_packages: set[str],
             for key, why in meta["book_differences"].items():
                 if not BOOK_DIFFERENCE_KEY_RE.match(key):
                     errors.append(f"[{name}] meta.book_differences: '{key}' is not a bookdiff key "
-                                  "(version, dep:NAME, switch:NAME, choice:NAME, tied:NAME or one_of:A/B)")
+                                  "(version, dep:NAME, switch:NAME, choice:NAME, tied:NAME, one_of:A/B or component:NAME)")
                 elif not isinstance(why, str) or not why.strip():
                     errors.append(f"[{name}] meta.book_differences: '{key}' needs the reason as a string")
         if isinstance(deps, dict):

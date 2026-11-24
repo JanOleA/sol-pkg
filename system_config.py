@@ -267,7 +267,7 @@ def show_choices(name: str, data: dict, cfg: SystemConfig, installed: dict) -> N
     steps = [parse_step(s) for s in data["installation"]]
     defs = package_options.definitions(data)
     if defs:
-        values = package_options.decide(data, name, set(installed), cfg)
+        values = package_options.decide(data, name, installed, cfg)
         uses = {}
         for s in steps:
             if not s:

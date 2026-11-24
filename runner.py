@@ -44,10 +44,15 @@ Usage:
 
 Must run as root (except --dry-run and --download-only). Missing sources are
 downloaded to SOURCES_DIR, trying each mirror in turn, and kept only if the
-checksum matches. Downloads marked "optional": true are only fetched and needed
-with --optional. Dependency resolution is not handled yet. Only one
-install can run at a time (SOURCES_DIR/.runner.lock). See README.md for the
-package format.
+checksum matches. Downloads with "option": NAME are only fetched and needed
+when that option is on. Only one install can run at a time
+(SOURCES_DIR/.runner.lock). See README.md for the package format.
+
+Loop pages (x7lib, frameworks6, plasma-all; see components.py): the
+{components} step is replaced by each component's steps, after the runner
+unpacks the component's tarball in SOURCES_DIR and makes it the working
+directory; the tree is removed again after its last step (unless --keep).
+--resume and --step work per step as usual, inside the components too.
 
 How steps run:
   * Every step is a separate `bash -eo pipefail` process with stdin from
@@ -58,7 +63,7 @@ How steps run:
   * The source tree is unpacked in SOURCES_DIR (like /sources in LFS), so the
     book's relative paths such as ../foo-docs.tar.xz work unchanged.
   * Steps may carry tags: role[tag,...]: command
-      optional   run only with --optional
+      opt:NAME   run only when option NAME is on (opt-not:NAME: when it's off)
       test       skipped with --skip-tests
       may-fail   a failure is reported, but the install continues
       if:PKG     run only if PKG is in /var/lib/lfs-installer/installed.json
@@ -95,6 +100,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
 
+import components
 import deps
 import installed_db
 import system_config
@@ -320,18 +326,24 @@ def option_on(values: dict, name: str) -> bool:
     return values.get(name, (False, ""))[0]
 
 
+def all_downloads(data: dict) -> list[dict]:
+    """The package's downloads and, for a package with components, theirs."""
+    return data["download"] + components.downloads(data)
+
+
 def needed_downloads(data: dict, values: dict) -> list[dict]:
     """The downloads this build needs: all but those for options that are off."""
-    return [item for item in data["download"] if not item.get("option") or option_on(values, item["option"])]
+    return [item for item in all_downloads(data) if not item.get("option") or option_on(values, item["option"])]
 
 
 def check_sources(data: dict, values: dict, fetch: bool, insecure_tls: bool) -> Path | None:
     """Make sure the needed downloads are in SOURCES_DIR with the right checksums,
     downloading missing ones if fetch is set. Returns the source tarball, or None
     for a package without downloads (e.g. one that only installs config files)."""
-    for item in data["download"]:
+    needed_items = needed_downloads(data, values)
+    for item in all_downloads(data):
         path = source_path(item)
-        needed = item in needed_downloads(data, values)
+        needed = item in needed_items
         if path.exists():
             print(f"Checking {path.name} ...")
             try:
@@ -395,14 +407,50 @@ def unpack(archive: Path, dest: Path) -> None:
 # ---------------------------------------------------------------- steps
 
 class Step(NamedTuple):
-    idx: int          # position in the package's "installation" list
+    idx: int          # position in the package's steps ({components} expanded)
     role: str         # "user" or "root"
     tags: list[str]
     body: str
+    component: str = ""  # the component the step builds (see components.py), or ""
 
 
 def parse_steps(data: dict) -> list[Step]:
-    return [Step(i, *parse_step(cmd)) for i, cmd in enumerate(data["installation"])]
+    """The package's steps, with {components} replaced by each component's (the
+    runner's unpack step, its steps, the runner's cleanup step)."""
+    steps = components.expand([parse_step(cmd) for cmd in data["installation"]], data)
+    return [Step(i, *s) for i, s in enumerate(steps)]
+
+
+def step_label(step: Step) -> str:
+    tags = f"[{','.join(step.tags)}]" if step.tags else ""
+    return f"{step.component + ' ' if step.component else ''}{step.role}{tags}: {step.body}"
+
+
+def component_step(step: Step, data: dict, src_dir: Path, state_dir: Path, user: pwd.struct_passwd,
+                   keep: bool) -> Path | None:
+    """Do the runner's own step around a component: unpack its tarball and make its
+    tree the working directory ({component-start}), or remove the tree and go back
+    to the package's directory ({component-end}). Returns the component's tree
+    after a start, None after an end; raises RunnerError if it isn't one."""
+    kind, name = components.INTERNAL_RE.fullmatch(step.body.strip()).groups()
+    comp = next(c for c in components.built(data) if c.name == name)
+    archive = source_path({"urls": [comp.url]})
+    tree, into = source_layout(archive, comp.full)
+    if kind == "start":
+        if tree.exists():
+            print(f"Removing old {tree}")
+            shutil.rmtree(tree)
+        unpack(archive, into)
+        if not tree.is_dir():
+            raise RunnerError(f"expected {tree} after unpacking {archive.name}")
+        chown_tree(tree, user)
+        (state_dir / "cwd").write_text(f"{tree}\n")
+        return tree
+    (state_dir / "cwd").write_text(f"{src_dir}\n")
+    if not keep and tree.exists():
+        shutil.rmtree(tree)
+    print(f"{comp.full} done")
+    return None
 
 
 def skip_reason(step: Step, values: dict, skip_tests: bool, installed: set[str]) -> str | None:
@@ -628,8 +676,10 @@ def apply_config(opts: dict, cfg: system_config.SystemConfig, name: str, data: d
         opts["skip_tests"] = True
         shown.append(f"[test] steps skipped ({cfg.where(name, 'skip_tests')} in system.toml)")
     opts["config"] = cfg.record(name)
-    values = package_options.decide(data, name, installed, cfg, opts["opt"], opts["optional"],
-                                    frozenset(opts["without"]))
+    # the install records, not just the names: an option may need a package built with one of its own
+    records = installed_db.load_db().get("installed_packages", {}) if installed_db.INSTALLED_PATH.exists() else {}
+    values = package_options.decide(data, name, {n: records.get(n, {}) for n in installed}, cfg,
+                                    opts["opt"], opts["optional"], frozenset(opts["without"]))
     unknown = sorted(set(opts["opt"]) - set(values))
     if unknown:
         raise RunnerError(f"{name} has no option {', '.join(unknown)} (its options: "
@@ -665,6 +715,9 @@ def finish_install(name: str, data: dict, start_ns: int | None, opts: dict, may_
         "build_seconds": int(round(build_seconds)),
         "files": None,
     }
+    built = [c for c in components.built(data) if not c.option or option_on(opts.get("values", {}), c.option)]
+    if built:
+        installed["components"] = {c.name: c.version for c in built}
     if start_ns is None:
         print("warning: this build was started by an older runner without a start time; no file list written")
     else:
@@ -931,14 +984,27 @@ def main() -> int:
     if opts["dry_run"]:
         selected = select_steps(steps, option_values, opts["skip_tests"], installed)
         print(f"{full}: {len(selected)} of {len(steps)} steps selected, build_jobs={values['build_jobs']}")
-        for step in steps:
-            reason = skip_reason(step, option_values, opts["skip_tests"], installed)
+        reasons = [skip_reason(s, option_values, opts["skip_tests"], installed) for s in steps]
+        shown = set()
+        for step, reason in zip(steps, reasons):
+            if step.component and step.component not in shown:
+                # a component none of whose steps run: one line instead of each step
+                mine = [i for i, s in enumerate(steps) if s.component == step.component]
+                why = {reasons[i] for i in mine}
+                if len(why) == 1 and None not in why:
+                    shown.add(step.component)
+                    print(f"  [{mine[0]:2d}-{mine[-1]}] skip ({why.pop()}) component {step.component}")
+                    continue
+            if step.component in shown:
+                continue
             mark = f"skip ({reason})" if reason else "run"
-            tags = f"[{','.join(step.tags)}]" if step.tags else ""
-            print(f"  [{step.idx:2d}] {mark:22s} {step.role}{tags}: {step.body}")
+            print(f"  [{step.idx:2d}] {mark:22s} {step_label(step)}")
+        for c in components.components(data):
+            if c.skip:
+                print(f"  not built: {c.full} ({c.skip})")
         needed = needed_downloads(data, option_values)
-        print("Sources:" if data["download"] else "Sources: none (the steps run in an empty directory)")
-        for item in data["download"]:
+        print("Sources:" if all_downloads(data) else "Sources: none (the steps run in an empty directory)")
+        for item in all_downloads(data):
             path = source_path(item)
             state = "present" if path.exists() else "missing" if item in needed else "missing (not needed)"
             print(f"  {state:22s} {path}")
@@ -1020,9 +1086,13 @@ def main() -> int:
     chown_tree(src_dir, user)
     chown_tree(state_dir, user)
 
+    # the tree of the component being built (chowned back after root steps like src_dir)
+    comp_dir = Path(progress["component_dir"]) if opts["resume"] and progress.get("component_dir") else None
+
     def save_progress(pos: int) -> None:
         progress_path.write_text(json.dumps({
             "src_dir": str(src_dir), "total_steps": len(steps), "selected": selected, "pos": pos,
+            "component_dir": str(comp_dir) if comp_dir else None,
             "options": {o: v[0] for o, v in option_values.items()},
             "skip_tests": opts["skip_tests"], "may_failed": may_failed,
             "skipped": skipped, "start_ns": start_ns, "build_seconds": build_seconds,
@@ -1031,8 +1101,7 @@ def main() -> int:
     asking = opts["step"]
     for pos in range(pos, len(selected)):
         step = steps[selected[pos]]
-        tags = f"[{','.join(step.tags)}]" if step.tags else ""
-        print(f"\n==> [{step.idx}/{len(steps) - 1}] {step.role}{tags}: {step.body}", flush=True)
+        print(f"\n==> [{step.idx}/{len(steps) - 1}] {step_label(step)}", flush=True)
         save_progress(pos)
         if asking:
             answer = ask_step()
@@ -1051,6 +1120,10 @@ def main() -> int:
         if CONFIG_FILE_RE.fullmatch(step.body.strip()):
             install_config_file(step.body, files_dir, step.role, user)
             continue
+        if components.INTERNAL_RE.fullmatch(step.body.strip()):
+            comp_dir = component_step(step, data, src_dir, state_dir, user, opts["keep"])
+            save_progress(pos + 1)
+            continue
         log_path = log_dir / f"{step.idx:02d}-{step.role}.log"
         t0 = time.monotonic()
         status = run_shell_step(step.idx, step.role, step.body, user, state_dir, log_path)
@@ -1060,13 +1133,15 @@ def main() -> int:
         if step.role == "root":
             chown_tree(src_dir, user)
             chown_tree(state_dir, user)
+            if comp_dir and comp_dir.exists():
+                chown_tree(comp_dir, user)
         if status != 0 and "may-fail" in step.tags:
             print(f"\n!! step {step.idx} failed with exit status {status} (may-fail, continuing)", file=sys.stderr)
             may_failed.append(step.idx)
         elif status != 0:
             print(f"\n!! step {step.idx} failed with exit status {status}", file=sys.stderr)
             print(f"   log:    {log_path}", file=sys.stderr)
-            print(f"   source: {src_dir}", file=sys.stderr)
+            print(f"   source: {comp_dir or src_dir}", file=sys.stderr)
             if not os.environ.get("__RUNNER_PARENT_LOCK"):  # --with-deps prints its own hint
                 print(f"   fix the problem, then: "
                       f"{how_to_run(f'sol-pkg install {name} --resume', f'runner.py {name} --resume')}",
@@ -1081,7 +1156,7 @@ def main() -> int:
         shutil.rmtree(src_dir)
     print(f"\n{full} installed in {format_duration(build_seconds)}. Logs: {log_dir}")
     for idx in skipped:
-        print(f"warning: step {idx} was skipped (--step): {steps[idx].role}: {steps[idx].body}")
+        print(f"warning: step {idx} was skipped (--step): {step_label(steps[idx])}")
     for idx in may_failed:
         print(f"warning: step {idx} failed but is marked may-fail; see {log_dir / f'{idx:02d}-{steps[idx].role}.log'}")
     for note in data.get("notes", []):

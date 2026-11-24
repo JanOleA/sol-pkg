@@ -3,7 +3,8 @@
     "options": {
         "wallpaper": {
             "description": "the GNOME wallpaper portal",   # why you'd want it (from the book)
-            "needs": ["gnome-desktop"],                    # dependencies it takes
+            "needs": ["gnome-desktop"],                    # dependencies it takes ("PKG:OPT":
+                                                           # PKG built with its option OPT on)
             "on": "-D wallpaper=enabled",                  # text for {opt:wallpaper} when on
             "off": "-D wallpaper=disabled",                # ... and when off
             "default": false                               # optional; see below
@@ -28,7 +29,11 @@ Whether an option is on, first match wins:
     3. the option's "default";
     4. with "needs": on when everything it needs is installed and not left out
        for this package (system.toml `without`, --without); so leaving out a
-       dependency turns its switch off, and `with` turns it on;
+       dependency turns its switch off, and `with` turns it on. A need
+       "appstream:qt" is a package built with one of its options on (plasma-all's
+       discover needs AppStream built with Qt): its install record says so;
+       one that doesn't record options (installed before they existed, or by
+       hand) counts as built with it;
     5. off.
 An option switched on (by 1 or 2) pulls in what it needs; one switched off
 leaves its recommended and optional needs out of the plan.
@@ -43,6 +48,28 @@ NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 TAG_RE = re.compile(r"^opt(-not)?:(.+)$")
 PLACEHOLDER_RE = re.compile(r"(?<!\$)\{opt:([^}]*)\}")
 DEF_KEYS = {"description": str, "needs": list, "on": str, "off": str, "default": bool}
+
+
+def need_package(need: str) -> str:
+    """'appstream:qt' -> 'appstream' (the package an option needs)."""
+    return need.partition(":")[0]
+
+
+def unmet(needs: list[str], installed, left_out: set[str]) -> list[str]:
+    """Why these needs aren't met ([] if they are). installed: names, or the
+    installed_packages records, which also tell which options a package was built with."""
+    out = []
+    for n in needs:
+        pkg, _, opt = n.partition(":")
+        if pkg in left_out:
+            out.append(f"{pkg} left out")
+        elif pkg not in installed:
+            out.append(f"{pkg} not installed")
+        elif opt and isinstance(installed, dict):
+            built = (installed[pkg].get("installed") or {}).get("options")
+            if built is not None and not built.get(opt):
+                out.append(f"{pkg} built without {opt}")
+    return out
 
 
 def option_tag(tag: str) -> tuple[bool, str] | None:
@@ -65,8 +92,9 @@ def definitions(data: dict) -> dict[str, dict]:
 def used_names(data: dict) -> set[str]:
     """Option names the steps (tags, placeholders) and downloads refer to."""
     from validate_db import parse_step  # here: validate_db imports this module
-    names = set()
-    for cmd in data.get("installation", []):
+    import components
+    names = components.option_names(data)
+    for cmd in components.step_strings(data):
         step = parse_step(cmd) if isinstance(cmd, str) else None
         if not step:
             continue
@@ -100,20 +128,21 @@ def decide(data: dict, pkg: str, installed: set[str], cfg=None, cli: dict[str, b
     defs = definitions(data)
     out = explicit(defs, pkg, cfg, cli, cli_all)
     left_out = set(without) | (cfg.without_for(pkg) if cfg is not None else set())
+    for name, (on, why) in list(out.items()):
+        problems = unmet(defs[name].get("needs", []), installed, set()) if on else []
+        if problems:  # switched on anyway: say what is missing (the plan may still install it)
+            out[name] = (on, f"{why}; but {', '.join(problems)}")
     for name, d in defs.items():
         if name in out:
             continue
         if "default" in d:
             out[name] = (d["default"], "default")
         elif d.get("needs"):
-            missing = [n for n in d["needs"] if n not in installed]
-            excluded = [n for n in d["needs"] if n in left_out]
-            if excluded:
-                out[name] = (False, f"{', '.join(excluded)} left out")
-            elif missing:
-                out[name] = (False, f"{', '.join(missing)} not installed")
+            problems = unmet(d["needs"], installed, left_out)
+            if problems:
+                out[name] = (False, ", ".join(problems))
             else:
-                out[name] = (True, f"{', '.join(d['needs'])} installed")
+                out[name] = (True, f"{', '.join(d['needs'])} installed".replace(":", " with "))
         else:
             out[name] = (False, "default")
     return out
@@ -150,6 +179,12 @@ def check(pkg: str, data: dict, errors: list[str], warnings: list[str]) -> None:
         if not isinstance(d.get("description"), str) or not d["description"].strip():
             errors.append(f"{where}: needs a description (why you'd want it; the book's reason)")
         for n in d.get("needs", []) if isinstance(d.get("needs"), list) else []:
+            if not isinstance(n, str) or n.count(":") > 1 or n.endswith(":"):
+                errors.append(f"{where}.needs: '{n}' is a package name, or PKG:OPTION")
+                continue
+            if ":" in n and not NAME_RE.match(n.partition(":")[2]):
+                errors.append(f"{where}.needs: '{n.partition(':')[2]}' is not an option name")
+            n = need_package(n)
             if n not in listed:
                 errors.append(f"{where}.needs: '{n}' is not one of {pkg}'s dependencies")
             elif n in (deps.get("required") or []) and n not in group_of(deps):
@@ -160,7 +195,8 @@ def check(pkg: str, data: dict, errors: list[str], warnings: list[str]) -> None:
         errors.append(f"[{pkg}] option '{name}' is used but not defined in \"options\"")
     for name in sorted(set(raw) - used):
         warnings.append(f"[{pkg}] options.{name} is not used by any step or download")
-    for i, cmd in enumerate(data.get("installation", [])):
+    import components
+    for i, cmd in enumerate(components.step_strings(data)):
         step = parse_step(cmd) if isinstance(cmd, str) else None
         if not step:
             continue

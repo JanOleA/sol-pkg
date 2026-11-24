@@ -208,6 +208,27 @@ class Deciding(unittest.TestCase):
         self.assertTrue(self.decide([], cfg, cli={"wallpaper": True})["wallpaper"])
         self.assertTrue(self.decide([], "", cli_all=True)["wallpaper"])
 
+    def test_need_with_an_option(self):
+        # plasma-all's discover needs AppStream built with Qt
+        data = {"meta": {"version": "1", "dependencies": {"required": [], "recommended": [],
+                                                         "optional": ["appstream"]}},
+                "download": [], "installation": ["user[opt:discover]: make discover"],
+                "options": {"discover": {"description": "d", "needs": ["appstream:qt"]}}}
+        rec = lambda opts: {"appstream": {"version": "1", "installed": {"options": opts} if opts is not None else {}}}  # noqa: E731
+        decide = lambda installed, **kw: options.decide(data, "p", installed, **kw)["discover"]  # noqa: E731
+        self.assertEqual(decide(rec({"qt": True})), (True, "appstream with qt installed"))
+        self.assertEqual(decide(rec({"qt": False})), (False, "appstream built without qt"))
+        self.assertTrue(decide(rec(None))[0])  # no options recorded: counts as built with it
+        self.assertTrue(decide({"appstream"})[0])  # names only
+        on, why = decide(rec({"qt": False}), cli={"discover": True})
+        self.assertTrue(on)
+        self.assertIn("but appstream built without qt", why)
+        # in a plan, it pulls in the package
+        plan = plan_for({"app": dict(pkg(optional=["appstream"]), options=data["options"],
+                                     installation=data["installation"]), "appstream": pkg()},
+                        ["app"], options={"discover": True})
+        self.assertIn("appstream", plan.order)
+
     def test_default_key(self):
         data = dict(self.DATA, options={"wallpaper": dict(self.DATA["options"]["wallpaper"], default=True)})
         self.assertTrue(options.decide(data, "p", set())["wallpaper"][0])

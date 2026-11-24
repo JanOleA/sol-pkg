@@ -1,0 +1,178 @@
+"""components.py: loop pages (x7lib, frameworks6, plasma-all) as one package with
+a list of components -- the format, the validator's checks, how the runner
+expands and builds them, the importer on the real pages, and bookdiff."""
+import io
+import json
+import sys
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+import bookdiff as bd  # noqa: E402
+import components  # noqa: E402
+import runner  # noqa: E402
+from tests.test_import import import_page  # noqa: E402
+from tests.test_validate import ValidateItem, package  # noqa: E402
+
+
+def loop_package(**over) -> dict:
+    data = package(download=[], installation=["root: {components}", "root: echo done"])
+    data["components"] = {
+        "url": "https://example.org/lib/{file}",
+        "steps": ["user: ./configure {args}", "user: make -j{build_jobs}", "root: make install"],
+        "list": [
+            {"name": "libA", "version": "1.0", "md5sum": "a" * 32},
+            {"name": "libB", "md5sum": "b" * 32, "args": "--with-x"},
+            {"name": "libC", "version": "2.0", "md5sum": "c" * 32, "steps": ["user: meson setup build"]},
+            {"name": "icons", "md5sum": "d" * 32, "skip": "a package of its own"},
+            {"name": "extra", "md5sum": "e" * 32, "option": "extra"},
+        ],
+    }
+    data["options"] = {"extra": {"description": "the extra component"}}
+    data.update(over)
+    return data
+
+
+class Format(unittest.TestCase):
+    def test_components(self):
+        cs = {c.name: c for c in components.components(loop_package())}
+        self.assertEqual(cs["libA"].file, "libA-1.0.tar.xz")
+        self.assertEqual(cs["libB"].version, "1.2.3")  # the package's
+        self.assertEqual(cs["libB"].url, "https://example.org/lib/libB-1.2.3.tar.xz")
+        self.assertEqual(cs["libB"].steps[0], "user: ./configure --with-x")
+        self.assertEqual(cs["libA"].steps[0], "user: ./configure")  # no trailing space for an empty {args}
+        self.assertEqual(cs["libC"].steps, ["user: meson setup build"])
+        self.assertEqual([c.name for c in components.built(loop_package())], ["libA", "libB", "libC", "extra"])
+
+    def test_downloads(self):
+        dl = components.downloads(loop_package())
+        self.assertEqual(len(dl), 4)  # not the skipped one
+        self.assertEqual(dl[3], {"urls": ["https://example.org/lib/extra-1.2.3.tar.xz"],
+                                 "sums": {"md5sum": "e" * 32}, "option": "extra"})
+
+
+class Validation(ValidateItem):
+    def test_valid(self):
+        self.assertEqual(self.check(loop_package()), ([], []))
+
+    def test_errors(self):
+        data = loop_package(installation=["root: echo no marker"])
+        data["components"]["list"] += [{"name": "libA", "md5sum": "f" * 32},
+                                       {"name": "nosum"},
+                                       {"name": "both", "md5sum": "0" * 32, "skip": "x", "option": "extra"}]
+        data["components"]["steps"].append("user: make {nope}")
+        errors, _ = self.check(data)
+        text = "\n".join(errors)
+        for expect in ("exactly one '{components}' step", "'libA' is listed twice", "needs an md5sum",
+                       "a skipped component isn't built", "unknown placeholder '{nope}'"):
+            self.assertIn(expect, text)
+
+    def test_marker_without_components(self):
+        errors, _ = self.check(package(installation=["root: {components}"]))
+        self.assertTrue(any("without a \"components\" list" in e for e in errors), errors)
+
+
+class RunnerSteps(unittest.TestCase):
+    def test_expanded(self):
+        steps = runner.parse_steps(loop_package())
+        bodies = [(s.component, s.body) for s in steps]
+        self.assertEqual(bodies[:5], [("libA", "{component-start:libA}"), ("libA", "./configure"),
+                                      ("libA", "make -j{build_jobs}"), ("libA", "make install"),
+                                      ("libA", "{component-end:libA}")])
+        self.assertEqual(bodies[-1], ("", "echo done"))
+        self.assertNotIn("icons", {s.component for s in steps})
+        # an optional component's steps, its unpack and cleanup included, follow its option
+        extra = [s for s in steps if s.component == "extra"]
+        self.assertTrue(all("opt:extra" in s.tags for s in extra))
+        values = {"extra": (False, "default")}
+        selected = runner.select_steps(steps, values, False, set())
+        self.assertNotIn("extra", {s.component for s in selected})
+
+    def test_needed_downloads(self):
+        data = loop_package()
+        names = lambda v: [Path(i["urls"][0]).name for i in runner.needed_downloads(data, v)]  # noqa: E731
+        self.assertNotIn("extra-1.2.3.tar.xz", names({}))
+        self.assertIn("extra-1.2.3.tar.xz", names({"extra": (True, "x")}))
+
+    def test_unpack_and_cleanup(self):
+        with tempfile.TemporaryDirectory() as d:
+            sources, state = Path(d) / "sources", Path(d) / "state"
+            sources.mkdir(), state.mkdir()
+            with tarfile.open(sources / "libA-1.0.tar.xz", "w:xz") as tf:
+                info = tarfile.TarInfo("libA-1.0/configure")
+                info.size = 1
+                tf.addfile(info, io.BytesIO(b"x"))
+            data = loop_package()
+            steps = runner.parse_steps(data)
+            with mock.patch.object(runner, "SOURCES_DIR", sources), mock.patch.object(runner, "chown_tree"), \
+                    mock.patch("sys.stdout", io.StringIO()):
+                tree = runner.component_step(steps[0], data, sources / "pkg", state, None, keep=False)
+                self.assertEqual(tree, sources / "libA-1.0")
+                self.assertTrue((tree / "configure").exists())
+                self.assertEqual((state / "cwd").read_text(), f"{tree}\n")
+                self.assertIsNone(runner.component_step(steps[4], data, sources / "pkg", state, None, keep=False))
+                self.assertFalse(tree.exists())
+                self.assertEqual((state / "cwd").read_text(), f"{sources / 'pkg'}\n")
+
+
+class Importer(unittest.TestCase):
+    def test_x7lib(self):
+        draft = import_page("x7lib")["x7lib"][0]
+        spec = draft["components"]
+        self.assertEqual(spec["url"], "https://www.x.org/pub/individual/lib/{file}")
+        self.assertIn("user: ./configure $XORG_CONFIG $docdir {args}", spec["steps"])
+        libs = {c["name"]: c for c in spec["list"]}
+        self.assertEqual(libs["libXt"]["args"], "--with-appdefaultdir=/etc/X11/app-defaults")  # a case branch
+        self.assertIn("user: ninja -C build", libs["libpciaccess"]["steps"])  # do_build() in its branch
+        self.assertIn("root: {components}", draft["installation"])
+        self.assertNotIn("user: bash -e", draft["installation"])
+
+    def test_frameworks6(self):
+        draft = import_page("frameworks6")["frameworks6"][0]
+        self.assertEqual(draft["meta"]["version"], draft["components"]["list"][0].get("version", draft["meta"]["version"]))
+        fw = {c["name"]: c for c in draft["components"]["list"]}
+        self.assertEqual(fw["breeze-icons"]["skip"], "commented out in the book")
+        self.assertTrue(any("pip3 install" in s for s in fw["kapidox"]["steps"]))  # its case branch, with continue
+        self.assertNotIn("version", fw["attica"])
+
+    def test_plasma_version_from_components(self):
+        # "Building Plasma" has no version in its title: all components are the same version
+        draft = import_page("plasma-all")["plasma-all"][0]
+        self.assertRegex(draft["meta"]["version"], r"^6\.")
+        self.assertEqual(draft["components"]["url"], "https://download.kde.org/stable/plasma/{version}/{file}")
+
+    def test_x7legacy_urls(self):
+        spec = import_page("x7legacy")["x7legacy"][0]["components"]
+        urls = {c["name"]: c["url"] for c in spec["list"]}
+        self.assertEqual(urls["bdftopcf"], "https://www.x.org/pub/individual/util/{file}")
+        self.assertEqual(urls["font-misc-misc"], "https://www.x.org/pub/individual/font/{file}")
+
+
+class BookDiff(unittest.TestCase):
+    def test_components_compared(self):
+        book = loop_package()
+        here = json.loads(json.dumps(book))
+        lst = here["components"]["list"]
+        lst[0]["version"] = "1.1"                       # libA newer here
+        lst[1]["md5sum"] = "9" * 32                     # libB another checksum
+        del lst[2]                                      # libC not here
+        lst[2]["skip"] = "not wanted"                   # icons: skipped on both sides
+        lst.append({"name": "mine", "md5sum": "0" * 32})
+        lst[0], lst[1] = lst[1], lst[0]
+        got = {d.key: d.text for d in bd.compare_components(here, book)}
+        self.assertEqual(got["component:libA"], "book libA-1.0, here 1.1")
+        self.assertIn("md5sum of libB-1.2.3.tar.xz", got["component:libB"])
+        self.assertIn("not listed here", got["component:libC"])
+        self.assertIn("listed here, not in the book", got["component:mine"])
+        self.assertIn("component:order", got)
+        self.assertNotIn("component:icons", got)
+        self.assertEqual(bd.compare_components(book, book), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

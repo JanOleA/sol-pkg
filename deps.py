@@ -170,9 +170,10 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
         defs = odefs.get(name, {})
         decided = package_options.explicit(defs, name, config, cli_options if name in targets else None,
                                            all_options and name in targets)
-        opt_on = {n: o for o, (on, _) in decided.items() if on for n in defs[o].get("needs", [])}
-        opt_off = {n: o for o, (on, _) in decided.items() if not on
-                   for n in defs[o].get("needs", []) if n not in opt_on}
+        need = package_options.need_package
+        opt_on = {need(n): o for o, (on, _) in decided.items() if on for n in defs[o].get("needs", [])}
+        opt_off = {need(n): o for o, (on, _) in decided.items() if not on
+                   for n in defs[o].get("needs", []) if need(n) not in opt_on}
         picked, passed_over = pick_alternatives(name, deps, recommended, opt_on, opt_off,
                                                 with_optional | cfg_with, leave_out)
         out = []

@@ -28,6 +28,11 @@ reason = "OpenCV's stack blur is faster; plasma-prep builds opencv anyway"
 with = ["socat"]
 reason = "kwallet-pam's pam_kwallet_init needs socat at runtime to unlock the wallet at login"
 
+[packages.plasma-all]
+with = ["socat"]
+options = { discover = true, flatpak-kcm = true }
+reason = "Discover, the software center (pulls in AppStream); socat: kwallet-pam's pam_kwallet_init needs it at runtime to unlock the wallet at login"
+
 [packages.xdg-desktop-portal-gtk]
 without = ["gnome-desktop"]
 reason = "not GNOME: gnome-desktop is only for the GNOME wallpaper portal (built with -D wallpaper=disabled)"

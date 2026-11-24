@@ -35,9 +35,12 @@ A `make install-<unit>` from the BLFS Systemd Units package becomes
 `make -C /usr/src/blfs-systemd-units install-<unit>` (as root), with the
 blfs-systemd-units package as a required dependency.
 """
+import contextlib
 import difflib
+import fnmatch
 import hashlib
 import html
+import io
 import json
 import re
 import shutil
@@ -1262,6 +1265,259 @@ class Converter:
         return self.chapter(), draft
 
 
+# ---------------------------------------------------------------- loop pages
+
+# x7lib, x7app, frameworks6, plasma-all: a list of tarballs with their md5 sums
+# (cat > lib-7.md5 << "EOF"), built one after another in a bash loop
+MD5_LIST_RE = re.compile(r'cat > ([\w.+-]+\.(?:md5|dat)) << "?EOF"?\n(.*?)\nEOF', re.S)
+LOOP_RE = re.compile(r"^\s*(for package in|while read)\b", re.M)
+COMPONENT_FILE_RE = re.compile(r"^(?P<name>.+?)-(?P<version>\d[\w.]*?)\.(?P<ext>tar\.\w+|zip)$")
+FUNC_DEF_RE = re.compile(r"^(\w+)\(\)\s*\{\s*(.*?);?\s*\}$")
+CASE_PATTERN_RE = re.compile(r"^(.+?)\s*\)\s*$")
+
+
+def is_loop_page(doc: "Node") -> bool:
+    """A page that builds a list of tarballs in one loop."""
+    text = "\n".join(p.raw_text() for p in doc.find_all("pre"))
+    return MD5_LIST_RE.search(text) is not None and LOOP_RE.search(text) is not None
+
+
+def _loop_lines(text: str) -> list[str]:
+    """The loop's lines, '\\' continuations joined, comments and blank lines dropped."""
+    out, cur = [], ""
+    for raw in text.split("\n"):
+        line = raw.strip()
+        if line.endswith("\\"):
+            cur += line[:-1].strip() + " "
+            continue
+        line = (cur + line).strip()
+        cur = ""
+        if line and not line.startswith("#"):
+            out.append(line.removesuffix("&&").strip())
+    return out
+
+
+def _as_step(cmd: str) -> str:
+    """A loop command as a step: as_root -> root, plain make in parallel, the
+    loop's variables as the component's placeholders."""
+    cmd = re.sub(r"\$\{?packagedir\}?", "{name}-{version}", cmd)
+    cmd = re.sub(r"\$\{?name\}?", "{name}", cmd)
+    role = "user"
+    if cmd.startswith("as_root "):
+        role, cmd = "root", cmd[len("as_root "):]
+    return f"{role}: {parallel_make(cmd)}"
+
+
+def parse_loop(text: str) -> tuple[list[str], list[tuple[list[str], list[str] | None]], list[str]]:
+    """(shared steps, [(case patterns, the steps of the components they match, or
+    None for the shared ones)], notes) from the book's loop. What is done before
+    pushd (unpacking) and the cleanup after popd are the runner's job, except ldconfig."""
+    lines = _loop_lines(text)
+    notes = []
+    try:
+        start = next(i for i, l in enumerate(lines) if l.startswith("pushd"))
+        end = max(i for i, l in enumerate(lines) if l.startswith("popd"))
+    except (StopIteration, ValueError):
+        return [], [], ["no pushd/popd in the loop: write the component steps by hand"]
+    after = [l for l in lines[end + 1:] if l != "done" and not l.startswith("done ")]
+    tail = [l for l in after if "ldconfig" in l]
+    body = lines[start + 1:end]
+
+    # function definitions (x7lib's do_build/do_test/do_install), a case statement
+    funcs: dict[str, str] = {}
+    before, branches, post, i = [], [], [], 0
+    while i < len(body):
+        line = body[i]
+        if line.startswith("case "):
+            j = i + 1
+            pats, cmds, bfuncs = None, [], {}
+            while j < len(body) and body[j] != "esac":
+                l = body[j]
+                m = CASE_PATTERN_RE.match(l)
+                if pats is None and m:
+                    pats, cmds, bfuncs = [p.strip() for p in m.group(1).split("|")], [], {}
+                elif l == ";;":
+                    branches.append((pats, cmds, bfuncs))
+                    pats = None
+                elif (fm := FUNC_DEF_RE.match(l)):
+                    bfuncs[fm.group(1)] = fm.group(2)
+                else:
+                    cmds.append(l.removesuffix(";;").strip())
+                    if l.endswith(";;"):
+                        branches.append((pats, cmds, bfuncs))
+                        pats = None
+                j += 1
+            i = j + 1
+            continue
+        if (fm := FUNC_DEF_RE.match(line)):
+            funcs[fm.group(1)] = fm.group(2)
+        elif line.startswith("unset "):
+            pass
+        elif branches:
+            post.append(line)
+        else:
+            before.append(line)
+        i += 1
+
+    def steps_for(cmds: list[str], fns: dict[str, str], with_post: bool) -> list[str]:
+        out = []
+        for c in before + cmds + (post if with_post else []):
+            if c.split()[0] in ("echo", "continue", "popd") or c.startswith("rm -rf") or c.startswith("as_root rm -rf"):
+                continue
+            c = fns.get(c, c)  # do_build -> make
+            out += [_as_step(x.strip()) for x in c.split(";") if x.strip()]
+        return out + [_as_step(t) for t in tail]
+
+    default = next((b for b in branches if b[0] == ["*"]), None)
+    shared = steps_for(default[1] if default else [], dict(funcs, **(default[2] if default else {})), True)
+    special = []
+    for pats, cmds, bfuncs in branches:
+        if pats == ["*"]:
+            continue
+        own = steps_for(cmds, dict(funcs, **bfuncs), "continue" not in cmds)
+        special.append((pats, own))
+    if any("do_test" in l for l in text.split("\n")):
+        notes.append("the book's loop has a commented-out test command; add a [test] step if you want "
+                     "the components' tests run")
+    return shared, special, notes
+
+
+def _args_of(own: list[str], shared: list[str]) -> tuple[int, str] | None:
+    """(index, extra text) if own is shared with text appended to one step."""
+    if len(own) != len(shared):
+        return None
+    diff = [i for i, (a, b) in enumerate(zip(own, shared)) if a != b]
+    if len(diff) == 1 and own[diff[0]].startswith(shared[diff[0]] + " "):
+        return diff[0], own[diff[0]][len(shared[diff[0]]) + 1:]
+    return None
+
+
+def converters(path: Path, book: Path, doc: "Node", sections: list) -> list["Converter"]:
+    """One converter per package section, or one for the page: a LoopConverter for
+    a loop page."""
+    if sections:
+        return [Converter(path, book, doc, sec) for sec in sections]
+    return [(LoopConverter if is_loop_page(doc) else Converter)(path, book, doc)]
+
+
+class LoopConverter(Converter):
+    """A loop page (see is_loop_page): one package with a "components" list."""
+
+    def check_page(self) -> Node:
+        # frameworks6 and plasma-all have no package block: everything is in the page
+        packages = self.scope.find_all("div", "package")
+        return packages[0] if len(packages) == 1 else self.scope
+
+    def title_version(self) -> str:
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                return super().title_version()
+        except SystemExit:
+            # "Building Plasma": the components' version, if they all have the same one;
+            # "Xorg Libraries": each has its own, and the set takes the book's version
+            listing = "\n".join(p.raw_text() for p in self.doc.find_all("pre"))
+            m = MD5_LIST_RE.search(listing)
+            versions = {fm.group("version") for line in (m.group(2) if m else "").split("\n") if line.split()
+                        and (fm := COMPONENT_FILE_RE.match(line.split()[-1]))}
+            if len(versions) == 1:
+                return versions.pop()
+            m = re.search(r"-(\d[\w.]*)$", self.book.name)
+            version = m.group(1) if m else "1"
+            self.note(f"the page title has no version; the package's version is the book's ({version}), "
+                      "and each component has its own")
+            return version
+
+    def downloads(self, package: Node) -> tuple[list[dict], float | None, float | None]:
+        items, dl_size, inst_size = super().downloads(package)
+        self.base_url = items[0]["urls"][0] if items else None
+        # the Package Information download is the directory the components are in
+        self.review = [r for r in self.review if "checksum" not in r and "MD5" not in r]
+        return [], dl_size, inst_size
+
+    def convert(self) -> tuple[str, dict]:
+        chapter, draft = super().convert()
+        version = draft["meta"]["version"]
+        steps = draft["installation"]
+        loop_i = next((i for i, s in enumerate(steps) if LOOP_RE.search(s.partition(":")[2])), None)
+        loop_text = steps[loop_i].partition(":")[2] if loop_i is not None else ""
+        if loop_i is not None:
+            steps[loop_i] = "root: {components}"
+        # the subshell around the loop: each step is a shell of its own anyway
+        draft["installation"] = [s for s in steps if s.partition(":")[2].strip() not in ("bash -e", "exit")]
+        # as_root outside the loop (x7app's rm -f xkeystone): a root step
+        draft["installation"] = [re.sub(r"^user(\[[^\]]*\])?:\s*as_root\s+", r"root\1: ", s)
+                                 for s in draft["installation"]]
+        self.review = [r for r in self.review if not (
+            "When installing multiple packages in a script" in r
+            or (loop_i is not None and r.startswith(f"step {loop_i} is kept as one multi-line block")))]
+
+        listing = "\n".join(p.raw_text() for p in self.doc.find_all("pre"))
+        m = MD5_LIST_RE.search(listing)
+        base = (self.base_url or "").rstrip("/")
+        if version in base:
+            base = base.replace(version, "{version}")
+        items = []
+        for line in (m.group(2) if m else "").split("\n"):
+            parts = line.split()
+            if len(parts) < 2:
+                continue
+            commented = parts[0].startswith("#")
+            md5, file = parts[0].lstrip("#"), parts[-1]
+            fm = COMPONENT_FILE_RE.match(file)
+            if not fm:
+                self.note(f"component file '{file}' has no name-version: add it by hand")
+                continue
+            item = {"name": fm.group("name")}
+            if fm.group("version") != version:
+                item["version"] = fm.group("version")
+            if fm.group("ext") != "tar.xz":
+                item["file"] = "{name}-{version}." + fm.group("ext")
+            if len(parts) == 3:  # x7legacy: md5, directory, file
+                item["url"] = f"{base.rsplit('/', 1)[0] if base.endswith('/' + parts[1].strip('/')) else base}/{parts[1].strip('/')}/{{file}}"
+            item["md5sum"] = md5
+            if commented:
+                item["skip"] = "commented out in the book"
+            items.append(item)
+
+        shared, special, notes = parse_loop(loop_text)
+        for n in notes:
+            self.note(n)
+        # a case branch that only adds to one shared step becomes "args" ({args} in that step)
+        arg_steps = set()
+        for pats, own in special:
+            for item in items:
+                full = f"{item['name']}-{item.get('version', version)}"
+                if not any(fnmatch.fnmatch(full, p) or fnmatch.fnmatch(item["name"], p) for p in pats):
+                    continue
+                a = _args_of(own, shared)
+                if a:
+                    arg_steps.add(a[0])
+                    item["args"] = a[1]
+                else:
+                    item["steps"] = own
+        for i in arg_steps:
+            shared[i] += " {args}"
+        spec = {"url": f"{base}/{{file}}", "steps": shared, "list": items}
+        # before "installation", whose {components} step builds them
+        draft = {**{k: v for k, v in draft.items() if k != "installation"}, "components": spec,
+                 "installation": draft["installation"]}
+        draft = {k: draft[k] for k in [k for k in draft if k not in ("installed_programs", "installed_libraries",
+                                       "installed_directories", "_review")]
+                 + [k for k in ("installed_programs", "installed_libraries", "installed_directories") if k in draft]}
+        if loop_i is None:
+            self.note("no build loop found: add the '{components}' step where the components are built")
+        if not shared:
+            self.note(f"the loop could not be converted; write components.steps from it: '{loop_text[:800]}'")
+        skipped = [i["name"] for i in items if "skip" in i]
+        if skipped:
+            self.note(f"commented out in the book (\"skip\"): {', '.join(skipped)}. Give the reason from the "
+                      "page, or make one an option (\"option\": NAME) instead of skipping it")
+        self.note(f"{len(items)} components, built with: {' / '.join(shared)}; check the steps against "
+                  "the book's loop, and which components have their own")
+        draft["_review"] = self.review
+        return chapter, draft
+
+
 # ---------------------------------------------------------------- output
 
 def render(draft: dict) -> str:
@@ -1380,7 +1636,7 @@ def main(argv: list[str]) -> int:
         elif sections:
             print(f"{path.relative_to(book)} has {len(sections)} packages: "
                   f"{', '.join(a for a, _ in sections)}", file=sys.stderr)
-        jobs += [Converter(path, book, doc, sec) for sec in sections] or [Converter(path, book, doc)]
+        jobs += converters(path, book, doc, sections)
 
     for conv in jobs:
         chapter, draft = conv.convert()
