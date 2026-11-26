@@ -15,7 +15,9 @@
         "dependencies": {
             "required": [
                 "luit",
-                "noto-sans"
+                "dejavu-fonts",
+                "hack-font",
+                "noto-fonts"
             ],
             "recommended": [],
             "optional": [
@@ -24,8 +26,18 @@
                 "man2html"
             ],
             "runtime": [
-                "noto-sans"
+                "dejavu-fonts",
+                "hack-font",
+                "noto-fonts"
+            ],
+            "one_of": [
+                ["dejavu-fonts", "hack-font", "noto-fonts"]
             ]
+        },
+        "book_differences": {
+            "dep:hack-font": "the book asks for \"a monospace TTF or OTF font such as Dejavu fonts\" at runtime: any of these will do (noto-fonts has Noto Sans Mono)",
+            "dep:noto-fonts": "the book asks for \"a monospace TTF or OTF font such as Dejavu fonts\" at runtime: any of these will do (noto-fonts has Noto Sans Mono)",
+            "one_of:dejavu-fonts/hack-font/noto-fonts": "the book asks for \"a monospace TTF or OTF font such as Dejavu fonts\" at runtime: any of these will do (noto-fonts has Noto Sans Mono)"
         }
     },
     "installation": [

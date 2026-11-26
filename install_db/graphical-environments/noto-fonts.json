@@ -1,0 +1,56 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/notofonts/latin-greek-cyrillic/releases/download/NotoSans-v{version}/NotoSans-v{version}.zip"
+            ],
+            "sums": {
+                "md5sum": "dafd9ac74b93e8e833cbbe34c04e14bf"
+            }
+        },
+        {
+            "urls": [
+                "https://github.com/notofonts/latin-greek-cyrillic/releases/download/NotoSerif-v{version}/NotoSerif-v{version}.zip"
+            ],
+            "sums": {
+                "md5sum": "4f0b104380edf09b40958f027a7b3da7"
+            }
+        },
+        {
+            "urls": [
+                "https://github.com/notofonts/latin-greek-cyrillic/releases/download/NotoSansMono-v2.014/NotoSansMono-v2.014.zip"
+            ],
+            "sums": {
+                "md5sum": "756fdc80d2cda9e35d301b4279fb6f2a"
+            }
+        }
+    ],
+    "dl_size": 219.7,
+    "inst_size": 81.3,
+    "sbu": 0,
+    "meta": {
+        "version": "2.015",
+        "dependencies": {
+            "required": [
+                "fontconfig"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: python3 -m zipfile -e ../NotoSerif-v{version}.zip .",
+        "user: python3 -m zipfile -e ../NotoSansMono-v2.014.zip .",
+        "root: install -v -d -m755 /usr/share/fonts/noto",
+        "root: install -v -m644 NotoSans/unhinted/ttf/*.ttf NotoSerif/unhinted/ttf/*.ttf NotoSansMono/unhinted/ttf/*.ttf /usr/share/fonts/noto",
+        "root: fc-cache -v /usr/share/fonts/noto"
+    ],
+    "installed_directories": [
+        "/usr/share/fonts/noto"
+    ],
+    "notes": [
+        "Not a book page: BLFS's TTF and OTF fonts page recommends Noto Sans, Noto Serif and Noto Sans Mono for Latin, Greek and Cyrillic, and names Noto Sans as KDE Plasma's preferred font; frameworks6 lists Noto fonts as a runtime dependency (FrameworkIntegration).",
+        "From notofonts/latin-greek-cyrillic on GitHub, one release per family: Noto Sans Mono's newest is 2.014. The static unhinted TTFs are installed: with Plasma's default slight hinting FreeType ignores a font's own hints, so the hinted files only add size.",
+        "CJK and emoji are separate (notofonts/noto-cjk, googlefonts/noto-emoji)."
+    ]
+}
