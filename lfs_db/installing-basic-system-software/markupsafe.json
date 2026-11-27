@@ -14,10 +14,14 @@
         "version": "3.0.3",
         "dependencies": {
             "required": [
-                "vim"
+                "nano"
             ],
             "recommended": [],
             "optional": []
+        },
+        "book_differences": {
+            "dep:nano": "nano (from BLFS) is built between Vim and MarkupSafe in this chain",
+            "dep:vim": "nano (from BLFS) is built between Vim and MarkupSafe in this chain"
         }
     },
     "installation": [

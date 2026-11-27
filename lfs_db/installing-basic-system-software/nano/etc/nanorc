@@ -1,0 +1,10 @@
+include /usr/share/nano/*.nanorc
+
+set autoindent
+set constantshow
+set fill 72
+set historylog
+set multibuffer
+set positionlog
+set quickblank
+set regexp

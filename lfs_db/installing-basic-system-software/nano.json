@@ -1,0 +1,52 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.nano-editor.org/dist/v9/nano-{version}.tar.xz"
+            ],
+            "sums": {
+                "md5sum": "9bb0f37945afa964d16bffd9e4da3106"
+            }
+        }
+    ],
+    "dl_size": 1.7,
+    "inst_size": 30.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "9.2",
+        "dependencies": {
+            "required": [
+                "vim"
+            ],
+            "recommended": [],
+            "optional": []
+        },
+        "book_differences": {
+            "dep:vim": "not in LFS: BLFS's nano (postlfs/nano.html), built in the chroot after Vim as on the first system; vim is only its place in the chapter 8 chain"
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --sysconfdir=/etc --enable-utf8 --docdir=/usr/share/doc/nano-{version}",
+        "root: make -j{build_jobs}",
+        "root: make install",
+        "root: install -v -m644 doc/{nano.html,sample.nanorc} /usr/share/doc/nano-{version}",
+        "root[opt:nanorc]: {config-file:etc/nanorc}"
+    ],
+    "options": {
+        "nanorc": {
+            "default": true,
+            "description": "/etc/nanorc: syntax highlighting for every file type nano has (include /usr/share/nano/*.nanorc) and the book's example settings, without 'set nohelp'"
+        }
+    },
+    "installed_programs": [
+        "nano",
+        "rnano"
+    ],
+    "installed_directories": [
+        "/usr/share/nano",
+        "/usr/share/doc/nano-{version}"
+    ],
+    "notes": [
+        "From BLFS, not LFS: a second editor besides Vim, put in the chain between Vim and MarkupSafe."
+    ]
+}
