@@ -1647,7 +1647,7 @@ class LfsConverter(Converter):
             if body in ("passwd root", "tzselect"):
                 notes.append(f"run '{body}' yourself: it asks questions")
                 continue
-            steps.append(s)
+            steps.append(rerunnable(s))
         draft["installation"] = steps
         if notes:
             draft["notes"] = draft.get("notes", []) + notes
@@ -1660,6 +1660,21 @@ class LfsConverter(Converter):
             if users and len(opts) == 1 and all(next(iter(opts)) in tags for tags in users):
                 item["option"] = next(iter(opts))[4:]
         return chapter, draft
+
+
+LN_NO_FORCE_RE = re.compile(r"^(\s*ln -)([a-eg-z]*s[a-eg-z]*)(?= )", re.M)
+DOC_MV_RE = re.compile(r"^(\s*)mv (-v )?(/usr/share/doc/[^\s{]+)(?: (/usr/share/doc/\S+)|\{,(-\S+)\})\s*$", re.M)
+
+
+def rerunnable(step: str) -> str:
+    """The book's commands assume a first install; make them work on a reinstall
+    of the same version too: `ln -sv` -> `ln -sfnv` (n: replace a link to a
+    directory, as vim's doc link, instead of putting a new one inside it), and
+    `rm -rf` the target of a doc directory's `mv` first (else it moves inside)."""
+    head, sep, body = step.partition(": ")
+    body = LN_NO_FORCE_RE.sub(lambda m: m.group(1) + m.group(2).replace("s", "sfn", 1), body)
+    body = DOC_MV_RE.sub(lambda m: f"{m.group(1)}rm -rf {m.group(4) or m.group(3) + m.group(5)}\n{m.group(0)}", body)
+    return head + sep + body
 
 
 def lfs_chapter8(book: Path) -> list[tuple[Path, str]]:

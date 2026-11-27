@@ -25,8 +25,8 @@
         "root: make -j{build_jobs}",
         "root[test,may-fail]: make check",
         "root: make install",
-        "root: ln -sv flex   /usr/bin/lex",
-        "root: ln -sv flex.1 /usr/share/man/man1/lex.1"
+        "root: ln -sfnv flex   /usr/bin/lex",
+        "root: ln -sfnv flex.1 /usr/share/man/man1/lex.1"
     ],
     "installed_programs": [
         "flex",

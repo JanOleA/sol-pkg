@@ -34,9 +34,9 @@
         "root: ninja",
         "root[test,may-fail]: ninja test",
         "root: ninja install",
-        "root: mv /usr/share/doc/pkgconf{,-{version}}",
-        "root: ln -sv pkgconf   /usr/bin/pkg-config",
-        "root: ln -sv pkgconf.1 /usr/share/man/man1/pkg-config.1"
+        "root: rm -rf /usr/share/doc/pkgconf-{version}\nmv /usr/share/doc/pkgconf{,-{version}}",
+        "root: ln -sfnv pkgconf   /usr/bin/pkg-config",
+        "root: ln -sfnv pkgconf.1 /usr/share/man/man1/pkg-config.1"
     ],
     "installed_programs": [
         "pkgconf",

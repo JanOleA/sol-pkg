@@ -64,6 +64,15 @@ class Settings(unittest.TestCase):
         self.assertEqual((env["MAKEFLAGS"], env["TESTSUITEFLAGS"]), ("-j6", "-j6"))
         self.assertNotIn("MAKEFLAGS", runner.make_env("root", user, Path("/tmp")))
 
+    def test_root_build_user_keeps_ownership(self):
+        # chapter 8 runs `chown -R tester .` before su tester -c "make check"
+        import pwd
+        with mock.patch.object(runner.subprocess, "run") as run:
+            runner.chown_tree(Path("/tmp"), pwd.getpwuid(0))
+            run.assert_not_called()
+            runner.chown_tree(Path("/tmp"), pwd.struct_passwd(("builder", "x", 1000, 1000, "", "/home/b", "/bin/bash")))
+            run.assert_called_once()
+
 
 class WithoutCompressionModules(unittest.TestCase):
     def test_source_layout_asks_tar(self):
@@ -77,6 +86,13 @@ class WithoutCompressionModules(unittest.TestCase):
             with mock.patch.object(runner, "SOURCES_DIR", Path(d)), \
                     mock.patch.object(runner.tarfile, "open", side_effect=tarfile.CompressionError("no zlib")):
                 self.assertEqual(runner.source_layout(archive, "foo-1.0"), (Path(d) / "foo-1.0", Path(d)))
+            # Python 3.14: a missing module is a ReadError that lists each method tried
+            with mock.patch.object(runner, "SOURCES_DIR", Path(d)), \
+                    mock.patch.object(runner.tarfile, "open", side_effect=tarfile.ReadError("no bz2")):
+                self.assertEqual(runner.source_layout(archive, "foo-1.0"), (Path(d) / "foo-1.0", Path(d)))
+            bad = Path(d, "bad.tar.bz2"); bad.write_bytes(b"not an archive")
+            with mock.patch.object(runner, "SOURCES_DIR", Path(d)), self.assertRaises(runner.RunnerError):
+                runner.source_layout(bad, "bad")
 
 
 class LfsBook(unittest.TestCase):
@@ -109,6 +125,15 @@ class LfsBook(unittest.TestCase):
         _, d = self.convert("shadow")
         self.assertFalse([s for s in d["installation"] if s.endswith(": passwd root")])
         self.assertTrue(any("passwd root" in n for n in d["notes"]))
+
+    def test_rerunnable(self):
+        # a reinstall of the same version (gawk's ln -sv stopped one)
+        self.assertEqual(b.rerunnable("root: ln -sv gawk.1 /usr/share/man/man1/awk.1"),
+                         "root: ln -sfnv gawk.1 /usr/share/man/man1/awk.1")
+        self.assertEqual(b.rerunnable("root: ln -sfvr x /usr/lib/bfd-plugins/"), "root: ln -sfvr x /usr/lib/bfd-plugins/")
+        self.assertEqual(b.rerunnable("root: mv /usr/share/doc/pkgconf{,-{version}}"),
+                         "root: rm -rf /usr/share/doc/pkgconf-{version}\nmv /usr/share/doc/pkgconf{,-{version}}")
+        self.assertEqual(b.rerunnable("root: mv -v /usr/bin/chroot /usr/sbin"), "root: mv -v /usr/bin/chroot /usr/sbin")
 
     def test_doc_download_follows_its_steps(self):
         _, d = self.convert("tcl")

@@ -384,9 +384,13 @@ def source_layout(archive: Path, full: str) -> tuple[Path, Path]:
         try:
             with tarfile.open(archive) as tf:
                 names = [m.name + "/" if m.isdir() else m.name for m in tf]
-        except tarfile.CompressionError:
-            # a Python without that compression module (chapter 7's, in the LFS chroot): ask tar
-            out = subprocess.run(["tar", "-tf", str(archive)], capture_output=True, text=True, check=True)
+        except (tarfile.CompressionError, tarfile.ReadError):
+            # a Python without that compression module (chapter 7's, in the LFS chroot): ask tar.
+            # Python 3.14 reports a missing module as a ReadError listing every method it
+            # tried, the same error as for a broken archive, so tar decides which it is
+            out = subprocess.run(["tar", "-tf", str(archive)], capture_output=True, text=True)
+            if out.returncode != 0:
+                raise RunnerError(f"cannot list {archive.name}: {out.stderr.strip() or 'tar failed'}")
             names = out.stdout.splitlines()
     names = [n.removeprefix("./") for n in names]
     names = [n for n in names if n not in ("", ".", "./")]
@@ -592,6 +596,11 @@ def format_duration(seconds: float) -> str:
 
 
 def chown_tree(path: Path, user: pwd.struct_passwd) -> None:
+    """Give the tree to the build user (after a root step, so user steps can write
+    in it). Not when that is root (lfs_db): root owns it anyway, and LFS's own
+    `chown -R tester .` before a test suite must stay as it is."""
+    if user.pw_uid == 0:
+        return
     subprocess.run(["chown", "-R", f"{user.pw_uid}:{user.pw_gid}", str(path)], check=True)
 
 

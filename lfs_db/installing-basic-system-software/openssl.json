@@ -25,7 +25,7 @@
         "root: make -j{build_jobs}",
         "root[test,may-fail]: make test",
         "root: make INSTALL_LIBS= MANSUFFIX=ssl install",
-        "root[opt:docs]: mv -v /usr/share/doc/openssl /usr/share/doc/openssl-{version}",
+        "root[opt:docs]: rm -rf /usr/share/doc/openssl-{version}\nmv -v /usr/share/doc/openssl /usr/share/doc/openssl-{version}",
         "root[opt:docs]: cp -vfr doc/* /usr/share/doc/openssl-{version}"
     ],
     "installed_programs": [

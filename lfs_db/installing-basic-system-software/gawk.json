@@ -28,7 +28,7 @@
         "root[test,may-fail]: su tester -c \"PATH=$PATH make check\"",
         "root: rm -f /usr/bin/gawk-{version}",
         "root: make install",
-        "root: ln -sv gawk.1 /usr/share/man/man1/awk.1",
+        "root: ln -sfnv gawk.1 /usr/share/man/man1/awk.1",
         "root[opt:docs]: install -vDm644 doc/{awkforai.txt,*.{eps,pdf,jpg}} -t /usr/share/doc/gawk-{version}"
     ],
     "installed_programs": [
