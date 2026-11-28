@@ -20,7 +20,9 @@
             ],
             "recommended": [
                 "libxslt",
-                "linux-pam"
+                "linux-pam",
+                "docbook",
+                "docbook-xsl"
             ],
             "optional": [],
             "runtime": [
@@ -29,6 +31,10 @@
         },
         "dependency_notes": {
             "glib2": "GObject Introspection recommended"
+        },
+        "book_differences": {
+            "dep:docbook": "the book's note: with libxslt installed, docbook-xml and docbook-xsl-nons are required (-D man=true; xsltproc --nonet can't fetch the stylesheets): recommended along with libxslt",
+            "dep:docbook-xsl": "the book's note: with libxslt installed, docbook-xml and docbook-xsl-nons are required (-D man=true; xsltproc --nonet can't fetch the stylesheets): recommended along with libxslt"
         }
     },
     "installation": [
