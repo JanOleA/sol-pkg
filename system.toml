@@ -47,6 +47,7 @@ reason = "no Intel GPU: VA-API comes from Mesa (nouveau, radeonsi)"
 
 [packages.libvpx]
 skip_tests = true
+reason = "VP9/RealtimeTest.IntegerOverflowLarge gets OOM-killed with 8 GB RAM + 8 GB swap; everything before it passed"
 
 # Examples:
 #
