@@ -808,7 +808,17 @@ class Converter:
         heading_runtime = RUNTIME_RE.search(heading) is not None
         # text after each link, up to the next link, e.g. "(runtime, built after ...)"
         links, after, cur, lead = [], {}, None, ""
-        for c in p.children:
+
+        def inline(children):
+            # a link inside an element, e.g. the book's <span class="phrase">, which
+            # wraps "Systemd-261.2 (runtime)": its own link, not text after the one before
+            for c in children:
+                if isinstance(c, Node) and c.tag != "a" and c.find("a") is not None:
+                    yield from inline(c.children)
+                else:
+                    yield c
+
+        for c in inline(p.children):
             if isinstance(c, Node) and c.tag == "a":
                 cur = c
                 links.append(c)

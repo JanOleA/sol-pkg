@@ -31,6 +31,28 @@
         "user: make -j{build_jobs}",
         "root: make exec_prefix=/usr pamddir= install",
         "root: make -C man install-man",
-        "root: echo 'Now follow the BLFS guide to configure Shadow to work with PAM support'"
+        "root: install -v -m644 /etc/login.defs /etc/login.defs.orig",
+        "root: for FUNCTION in FAIL_DELAY FAILLOG_ENAB LASTLOG_ENAB MAIL_CHECK_ENAB OBSCURE_CHECKS_ENAB PORTTIME_CHECKS_ENAB QUOTAS_ENAB CONSOLE MOTD_FILE FTMP_FILE NOLOGINS_FILE ENV_HZ PASS_MIN_LEN SU_WHEEL_ONLY PASS_CHANGE_TRIES PASS_ALWAYS_WARN CHFN_AUTH ENCRYPT_METHOD ENVIRON_FILE; do\n    sed -i \"s/^${FUNCTION}/# &/\" /etc/login.defs\ndone",
+        "root: {config-file:etc/pam.d/login}",
+        "root: {config-file:etc/pam.d/passwd}",
+        "root: {config-file:etc/pam.d/su}",
+        "root: {config-file:etc/pam.d/chpasswd}",
+        "root: {config-file:etc/pam.d/newusers}",
+        "root: {config-file:etc/pam.d/chage}",
+        "root: {config-file:etc/pam.d/chfn}",
+        "root: {config-file:etc/pam.d/chgpasswd}",
+        "root: {config-file:etc/pam.d/chsh}",
+        "root: {config-file:etc/pam.d/groupadd}",
+        "root: {config-file:etc/pam.d/groupdel}",
+        "root: {config-file:etc/pam.d/groupmems}",
+        "root: {config-file:etc/pam.d/groupmod}",
+        "root: {config-file:etc/pam.d/useradd}",
+        "root: {config-file:etc/pam.d/userdel}",
+        "root: {config-file:etc/pam.d/usermod}",
+        "root: if [ -f /etc/login.access ]; then mv -v /etc/login.access{,.NOUSE}; fi",
+        "root: if [ -f /etc/limits ]; then mv -v /etc/limits{,.NOUSE}; fi"
+    ],
+    "notes": [
+        "Test before logging out, as the book warns: log in on another console, as root and as a normal user. If that fails, the PAM files in /etc/pam.d are wrong, and logging out locks you out."
     ]
 }

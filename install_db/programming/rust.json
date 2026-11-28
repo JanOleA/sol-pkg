@@ -18,7 +18,8 @@
             "required": [
                 "bash-startup-files",
                 "cmake",
-                "curl"
+                "curl",
+                "make-ca"
             ],
             "recommended": [
                 "libssh2",
@@ -30,7 +31,8 @@
             "llvm": "built with -D LLVM_LINK_LLVM_DYLIB=ON so that rust can link to the system installed version of LLVM instead of building its shipped version"
         },
         "book_differences": {
-            "dep:bash-startup-files": "the book assumes /etc/profile from The Bash Shell Startup Files, which sources /etc/profile.d (and defines pathappend); on a fresh LFS nothing else reads the file this package installs there"
+            "dep:bash-startup-files": "the book assumes /etc/profile from The Bash Shell Startup Files, which sources /etc/profile.d (and defines pathappend); on a fresh LFS nothing else reads the file this package installs there",
+            "dep:make-ca": "the book only notes that the certificate store may need to be set up: x.py downloads the stage0 compiler over HTTPS, which fails without make-ca's certificates (and so does everything that fetches crates: cargo-c, cbindgen, glycin, librsvg...)"
         }
     },
     "installation": [

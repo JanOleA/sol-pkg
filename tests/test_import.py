@@ -193,6 +193,17 @@ class BLFS(unittest.TestCase):
         self.assertEqual(notes["libavif"], "runtime, deprecated")
         self.assertNotIn("shared-mime-info", notes)  # no remark in the book
 
+    def test_link_inside_a_phrase_span(self):
+        # "libtirpc-1.3.7, <span class="phrase">Systemd-261.2 (runtime),</span>": the
+        # span hid the Systemd link, and its "(runtime)" was taken for libtirpc's remark
+        deps = import_page("xorg-server")["xorg-server"][0]["meta"]["dependencies"]
+        self.assertIn("libtirpc", deps["recommended"])
+        self.assertIn("systemd", deps["recommended"])
+        self.assertNotIn("libtirpc", deps.get("runtime", []))
+        self.assertIn("systemd", deps["runtime"])
+        deps = import_page("wireplumber")["wireplumber"][0]["meta"]["dependencies"]
+        self.assertNotIn("pipewire", deps.get("runtime", []))
+
     def test_python_venv_rewritten(self):
         # each step is a new shell, so activate/deactivate can't work
         draft, _ = import_page("fuse")["fuse"]

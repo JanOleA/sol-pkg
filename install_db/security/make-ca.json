@@ -22,7 +22,6 @@
                 "nss"
             ],
             "runtime": [
-                "p11-kit",
                 "nss"
             ]
         },
@@ -31,7 +30,8 @@
             "nss": "to generate a shared NSSDB"
         },
         "book_differences": {
-            "dep:bash-startup-files": "the book assumes /etc/profile from The Bash Shell Startup Files, which sources /etc/profile.d (and defines pathappend); on a fresh LFS nothing else reads the file this package installs there"
+            "dep:bash-startup-files": "the book assumes /etc/profile from The Bash Shell Startup Files, which sources /etc/profile.d (and defines pathappend); on a fresh LFS nothing else reads the file this package installs there",
+            "dep:p11-kit": "the book calls it runtime, but these steps run make-ca -g, which needs p11-kit's trust to generate the stores: it has to be installed before"
         }
     },
     "installation": [

@@ -33,7 +33,6 @@
             ],
             "optional": [],
             "runtime": [
-                "libtirpc",
                 "xorg-libinput-driver"
             ]
         },
