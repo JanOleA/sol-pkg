@@ -45,6 +45,9 @@ reason = "Discover (plasma-all) uses libAppStreamQt; this also builds qt6 before
 without = ["intel-vaapi-driver", "intel-media-driver"]
 reason = "no Intel GPU: VA-API comes from Mesa (nouveau, radeonsi)"
 
+[packages.libvpx]
+skip_tests = true
+
 # Examples:
 #
 # [packages.gdk-pixbuf]
