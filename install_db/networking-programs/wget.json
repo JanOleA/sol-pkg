@@ -44,7 +44,7 @@
         "user: unset NEW_LINE",
         "user: ./configure --prefix=/usr --sysconfdir=/etc --with-ssl=openssl",
         "user: make -j{build_jobs}",
-        "user[test]: make check",
+        "user[test,if:perl-http-daemon,if:perl-io-socket-ssl]: make check",
         "root: make install"
     ],
     "installed_programs": [
