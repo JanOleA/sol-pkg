@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/p/python-dbusmock/python_dbusmock-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "e90b10618f5a0c7f5dcc4d4a56c6ce07"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 2.4,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.38.1",
+        "dependencies": {
+            "required": [
+                "dbus-python"
+            ],
+            "recommended": [],
+            "optional": [
+                "pytest",
+                "pygobject3",
+                "bluez",
+                "upower"
+            ]
+        },
+        "dependency_notes": {
+            "pytest": "required to run the test suite",
+            "pygobject3": "required to run the test suite",
+            "bluez": "optional for the test suite",
+            "upower": "optional for the test suite; if not installed one test will fail"
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user python-dbusmock",
+        "user[test,if:pytest,may-fail]: LC_ALL=C pytest"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/dbusmock",
+        "/usr/lib/python3.14/site-packages/python_dbusmock-{version}.dist-info"
+    ]
+}

@@ -24,13 +24,16 @@
                 "docbook",
                 "docbook-xsl"
             ],
-            "optional": [],
+            "optional": [
+                "python-dbusmock"
+            ],
             "runtime": [
                 "systemd"
             ]
         },
         "dependency_notes": {
-            "glib2": "GObject Introspection recommended"
+            "glib2": "GObject Introspection recommended",
+            "python-dbusmock": "required for tests"
         },
         "book_differences": {
             "dep:docbook": "the book's note: with libxslt installed, docbook-xml and docbook-xsl-nons are required (-D man=true; xsltproc --nonet can't fetch the stylesheets): recommended along with libxslt",
@@ -44,7 +47,7 @@
         "user: cd    build",
         "user: meson setup .. --prefix=/usr --buildtype=release -D man=true -D session_tracking=logind -D tests=true",
         "user: ninja",
-        "user[test]: ninja test",
+        "user[test,if:python-dbusmock]: ninja test",
         "root: ninja install"
     ],
     "installed_programs": [

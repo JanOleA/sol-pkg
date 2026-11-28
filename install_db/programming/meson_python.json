@@ -1,0 +1,45 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://files.pythonhosted.org/packages/source/m/meson_python/meson_python-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "032ed60b1d86c448331fc0a2ba81f499"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 20.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.20.0",
+        "dependencies": {
+            "required": [
+                "pyproject-metadata"
+            ],
+            "recommended": [
+                "patchelf"
+            ],
+            "optional": [
+                "pypa-build",
+                "cython",
+                "git",
+                "pytest",
+                "pytest-mock"
+            ],
+            "runtime": [
+                "patchelf"
+            ]
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user meson_python",
+        "user[test,if:pytest,if:git,if:patchelf]: python3 -m venv --system-site-packages testenv",
+        "user[test,if:pytest,if:git,if:patchelf]: testenv/bin/pip3 install --group=test",
+        "user[test,if:pytest,if:git,if:patchelf]: HOME= testenv/bin/python -m pytest"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/meson_python",
+        "/usr/lib/python3.14/site-packages/meson_python-{version}.dist-info"
+    ]
+}

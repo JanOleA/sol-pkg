@@ -1,0 +1,40 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://dbus.freedesktop.org/releases/dbus-python/dbus-python-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "edca335d1c80f338e3255455eb876b72"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 1.7,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.4.0",
+        "dependencies": {
+            "required": [
+                "dbus",
+                "glib2",
+                "meson_python",
+                "patchelf"
+            ],
+            "recommended": [],
+            "optional": [
+                "pygobject3"
+            ]
+        },
+        "dependency_notes": {
+            "pygobject3": "for tests"
+        }
+    },
+    "installation": [
+        "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
+        "root: pip3 install --no-index --find-links dist --no-user dbus-python",
+        "user[test]: DBUS_TOP_SRCDIR=$PWD PYTHON=python3 dbus-run-session test/run-test.sh"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/dbus",
+        "/usr/lib/python3.14/site-packages/dbus_python-{version}.egg-info"
+    ]
+}
