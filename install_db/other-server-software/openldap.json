@@ -44,8 +44,8 @@
         }
     },
     "installation": [
-        "root: groupadd -g 83 ldap",
-        "root: useradd  -c \"OpenLDAP Daemon Owner\" -d /var/lib/openldap -u 83 -g ldap -s /bin/false ldap",
+        "root: getent group ldap > /dev/null || groupadd -g 83 ldap",
+        "root: getent passwd ldap > /dev/null || useradd  -c \"OpenLDAP Daemon Owner\" -d /var/lib/openldap -u 83 -g ldap -s /bin/false ldap",
         "user: patch -Np1 -i ../openldap-{version}-consolidated-1.patch",
         "user: autoconf",
         "user: ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --libexecdir=/usr/lib --disable-static --disable-debug --with-tls=openssl --with-cyrus-sasl --without-systemd --enable-dynamic --enable-crypt --enable-spasswd --enable-slapd --enable-modules --enable-rlookups --enable-backends=mod --disable-sql --disable-wt --enable-overlays=mod",

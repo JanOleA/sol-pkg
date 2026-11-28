@@ -134,6 +134,15 @@ class LfsBook(unittest.TestCase):
         self.assertEqual(b.rerunnable("root: mv /usr/share/doc/pkgconf{,-{version}}"),
                          "root: rm -rf /usr/share/doc/pkgconf-{version}\nmv /usr/share/doc/pkgconf{,-{version}}")
         self.assertEqual(b.rerunnable("root: mv -v /usr/bin/chroot /usr/sbin"), "root: mv -v /usr/bin/chroot /usr/sbin")
+        # polkit's useradd stopped a rerun: the user was there from the first try
+        self.assertEqual(b.rerunnable("root: useradd -c \"Owner\" -d /etc/polkit-1 -u 27 -g polkitd -s /bin/false polkitd"),
+                         "root: getent passwd polkitd > /dev/null || useradd -c \"Owner\" -d /etc/polkit-1 -u 27 "
+                         "-g polkitd -s /bin/false polkitd")
+        self.assertEqual(b.rerunnable("root: groupadd -g 19 lpadmin"),
+                         "root: getent group lpadmin > /dev/null || groupadd -g 19 lpadmin")
+        for same in ("root: groupadd -g 102 dummy -U tester", "root: useradd -D --gid 999",
+                     "root: getent group flatpak > /dev/null || groupadd -g 67 flatpak"):
+            self.assertEqual(b.rerunnable(same), same)
 
     def test_doc_download_follows_its_steps(self):
         _, d = self.convert("tcl")

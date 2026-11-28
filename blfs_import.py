@@ -1290,7 +1290,7 @@ class Converter:
             **({"sbu_tests": self.sbu_tests} if self.sbu_tests is not None else {}),
             "meta": {"version": version, "dependencies": {**deps, **({"one_of": self.one_of} if self.one_of else {})},
                      **({"dependency_notes": self.dep_notes} if self.dep_notes else {})},
-            "installation": steps,
+            "installation": [rerunnable(s) for s in steps],
         }
         if self.uses_units and SYSTEMD_UNITS_PKG not in deps["required"]:
             deps["required"].append(SYSTEMD_UNITS_PKG)
@@ -1674,16 +1674,22 @@ class LfsConverter(Converter):
 
 LN_NO_FORCE_RE = re.compile(r"^(\s*ln -)([a-eg-z]*s[a-eg-z]*)(?= )", re.M)
 DOC_MV_RE = re.compile(r"^(\s*)mv (-v )?(/usr/share/doc/[^\s{]+)(?: (/usr/share/doc/\S+)|\{,(-\S+)\})\s*$", re.M)
+# "useradd -c ... -u 27 -g polkitd -s /bin/false polkitd": the name is the last word, after
+# an option's value (not "groupadd -g 102 dummy -U tester", whose last word is -U's)
+ACCOUNT_ADD_RE = re.compile(r"^(\s*)(useradd|groupadd)( +(?:\S+ +)*?(?!-)\S+ +)([a-z_][a-z0-9_-]*)\s*$", re.M)
 
 
 def rerunnable(step: str) -> str:
     """The book's commands assume a first install; make them work on a reinstall
     of the same version too: `ln -sv` -> `ln -sfnv` (n: replace a link to a
     directory, as vim's doc link, instead of putting a new one inside it), and
-    `rm -rf` the target of a doc directory's `mv` first (else it moves inside)."""
+    `rm -rf` the target of a doc directory's `mv` first (else it moves inside), and
+    `useradd`/`groupadd` NAME only if there is no such user or group yet."""
     head, sep, body = step.partition(": ")
     body = LN_NO_FORCE_RE.sub(lambda m: m.group(1) + m.group(2).replace("s", "sfn", 1), body)
     body = DOC_MV_RE.sub(lambda m: f"{m.group(1)}rm -rf {m.group(4) or m.group(3) + m.group(5)}\n{m.group(0)}", body)
+    body = ACCOUNT_ADD_RE.sub(lambda m: f"{m.group(1)}getent {'passwd' if m.group(2) == 'useradd' else 'group'} "
+                              f"{m.group(4)} > /dev/null || {m.group(0).strip()}", body)
     return head + sep + body
 
 

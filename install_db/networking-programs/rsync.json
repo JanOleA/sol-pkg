@@ -26,8 +26,8 @@
         }
     },
     "installation": [
-        "root: groupadd -g 48 rsyncd",
-        "root: useradd -c \"rsyncd Daemon\" -m -d /home/rsync -g rsyncd -s /bin/false -u 48 rsyncd",
+        "root: getent group rsyncd > /dev/null || groupadd -g 48 rsyncd",
+        "root: getent passwd rsyncd > /dev/null || useradd -c \"rsyncd Daemon\" -m -d /home/rsync -g rsyncd -s /bin/false -u 48 rsyncd",
         "user: ./configure --prefix=/usr {opt:xxhash} --without-included-zlib",
         "user: make -j{build_jobs}",
         "user[opt:docs,if:doxygen]: doxygen",

@@ -41,9 +41,9 @@
         }
     },
     "installation": [
-        "root: groupadd -fg 84 avahi",
-        "root: useradd -c \"Avahi Daemon Owner\" -d /run/avahi-daemon -u 84 -g avahi -s /bin/false avahi",
-        "root: groupadd -fg 86 netdev",
+        "root: getent group avahi > /dev/null || groupadd -fg 84 avahi",
+        "root: getent passwd avahi > /dev/null || useradd -c \"Avahi Daemon Owner\" -d /run/avahi-daemon -u 84 -g avahi -s /bin/false avahi",
+        "root: getent group netdev > /dev/null || groupadd -fg 86 netdev",
         "user: patch -Np1 -i ../avahi-{version}-ipv6_race_condition_fix-1.patch",
         "user: autoreconf -fiv",
         "user: ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --disable-libevent --disable-mono --disable-monodoc --disable-manpages --disable-python --disable-qt3 --disable-qt4 --disable-qt5 --enable-core-docs --with-distro=none --with-dbus-system-address='unix:path=/run/dbus/system_bus_socket'",
