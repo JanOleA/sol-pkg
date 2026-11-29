@@ -72,6 +72,10 @@ OPTIONAL_META_KEYS = {
     # the book's remark on a dependency, by name: {"libavif": "runtime, deprecated"}
     # (shown by `sol-pkg choices`)
     "dependency_notes": dict,
+    # dependencies that must be built with some of their options on, by name:
+    # {"libcanberra": ["gtk3"]} (the book: "libcanberra, built with GTK-3 support");
+    # a plan switches them on and rebuilds an installed copy built without them
+    "dependency_options": dict,
     # differences from the book that are on purpose, with the reason; keys as
     # `sol-pkg bookdiff` prints them: "version", "dep:NAME", "switch:NAME", "choice:NAME", "tied:NAME", "one_of:A/B", "component:NAME"
     "book_differences": dict,
@@ -417,6 +421,20 @@ def validate_item(name: str, path: Path, known_packages: set[str],
                     errors.append(f"[{name}] meta.dependency_notes: '{d}' must be a non-empty string")
                 elif d not in listed:
                     warnings.append(f"[{name}] meta.dependency_notes: '{d}' is not one of its dependencies")
+        if isinstance(meta.get("dependency_options"), dict) and isinstance(deps, dict):
+            listed = {d for k in REQUIRED_DEPS_KEYS for d in deps.get(k, []) if isinstance(deps.get(k), list)}
+            for d, opts in meta["dependency_options"].items():
+                where = f"[{name}] meta.dependency_options.{d}"
+                if d not in listed:
+                    errors.append(f"[{name}] meta.dependency_options: '{d}' is not one of its dependencies")
+                if not isinstance(opts, list) or not opts:
+                    errors.append(f"{where} must be a non-empty list of option names")
+                    continue
+                for o in opts:
+                    if not isinstance(o, str) or not OPTION_NAME_RE.match(o):
+                        errors.append(f"{where}: '{o}' is not an option name")
+                if len(set(map(str, opts))) != len(opts):
+                    errors.append(f"{where}: an option is listed twice")
         always = meta.get("rebuilds_always")
         if isinstance(always, list):
             for r in always:
@@ -541,6 +559,30 @@ def find_required_cycles(packages: dict[str, dict]) -> list[list[str]]:
         if n not in state:
             visit(n)
     return cycles
+
+
+def validate_named_options(packages: dict[str, dict], errors: list[str]) -> None:
+    """Options named on another package exist there: an option's needs
+    ("appstream:qt") and meta.dependency_options ({"libcanberra": ["gtk3"]})."""
+    import options
+
+    def check(where: str, pkg: str, opt: str) -> None:
+        if pkg in packages and opt not in options.definitions(packages[pkg]):
+            known = ", ".join(sorted(options.definitions(packages[pkg]))) or "none"
+            errors.append(f"{where}: {pkg} has no option '{opt}' (its options: {known})")
+
+    for name, data in sorted(packages.items()):
+        for oname, d in (data.get("options") or {}).items() if isinstance(data.get("options"), dict) else ():
+            for n in d.get("needs", []) if isinstance(d, dict) and isinstance(d.get("needs"), list) else []:
+                if isinstance(n, str) and n.count(":") == 1:
+                    pkg, _, opt = n.partition(":")
+                    check(f"[{name}] options.{oname}.needs", pkg, opt)
+        meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+        dep_opts = meta.get("dependency_options")
+        for pkg, opts in dep_opts.items() if isinstance(dep_opts, dict) else ():
+            for opt in opts if isinstance(opts, list) else []:
+                if isinstance(opt, str):
+                    check(f"[{name}] meta.dependency_options.{pkg}", pkg, opt)
 
 
 def validate_groups(known_packages: set[str], errors: list[str], warnings: list[str]) -> None:
@@ -674,6 +716,8 @@ def main() -> int:
 
     for cycle in find_required_cycles(packages):
         errors.append(f"[deps] required dependency cycle: {' -> '.join(cycle)}")
+
+    validate_named_options(packages, errors)
 
     validate_groups(known_packages, errors, warnings)
 

@@ -271,6 +271,13 @@ def show_choices(name: str, data: dict, cfg: SystemConfig, installed: dict) -> N
             remark = notes.get(d, "")
             if d in runtime and "runtime" not in remark.lower():
                 remark = f"runtime{'; ' + remark if remark else ''}"
+            need = (meta.get("dependency_options") or {}).get(d, [])
+            if need:
+                remark = f"built with its option {', '.join(need)} on{'; ' + remark if remark else ''}"
+                built = (installed.get(d, {}).get("installed") or {}).get("options")
+                lacking = [o for o in need if built is not None and not built.get(o)]
+                if d in installed and lacking:
+                    status = f"installed without {', '.join(lacking)}: rebuilt"
             label = kind if i == 0 else ""
             print(f"  {label:<12} {d:<{width}}  {status:<28} {remark}".rstrip())
     steps = [parse_step(s) for s in data["installation"]]

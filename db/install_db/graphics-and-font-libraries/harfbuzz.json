@@ -42,11 +42,19 @@
             "fonttools": "Python 3 module, for the test suite"
         }
     },
+    "options": {
+        "graphite2": {
+            "description": "Graphite2 support, which is required for building texlive or LibreOffice with system harfbuzz",
+            "needs": [
+                "graphite2"
+            ],
+            "on": "-D graphite2=enabled"
+        }
+    },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user[if:graphite2]: EXTRA_CONFIG=\"-D graphite2=enabled\"",
-        "user: meson setup .. --prefix=/usr --buildtype=release $EXTRA_CONFIG",
+        "user: meson setup .. --prefix=/usr --buildtype=release {opt:graphite2}",
         "user: ninja",
         "user[test]: ninja test",
         "root: ninja install"

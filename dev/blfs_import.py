@@ -1313,6 +1313,10 @@ class Converter:
         for cls in ("using", "starting", "testing", "use"):
             for section in self.scope.find_all("div", cls):
                 self.note(f"the book has a '{cls}' section that is not converted: '{section.text()[:200]}'")
+        for dep, remark in self.dep_notes.items():
+            if re.search(r"(?i)\b(built|compiled|configured) with\b", remark):
+                self.note(f"{dep}: the book says '{remark}'. If that is one of {dep}'s options, list it "
+                          f"in meta.dependency_options ({{\"{dep}\": [OPTION]}}), so a plan builds {dep} with it")
 
         draft = {
             "download": downloads,

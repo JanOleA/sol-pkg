@@ -1,9 +1,12 @@
 """system_config.py (system.toml), and how deps.py, runner.py and the importer
 use it: with/without in plans, optional/skip_tests in runs, and the book's
 remarks on dependencies."""
+import io
+import json
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -284,6 +287,62 @@ class OptionPlans(unittest.TestCase):
               "q": pkg()}
         plan = plan_for(db, ["t"], config=config("[packages.b]\noptions = { o = true }\n"))
         self.assertEqual(plan.order, ["q", "p", "a", "b", "t"])
+
+    # notification-daemon needs libcanberra built with gtk3 (meta.dependency_options)
+    CANBERRA = {"nd": dict(pkg(required=["canberra"])),
+                "canberra": dict(pkg(recommended=["gtk3"]),
+                                 options={"gtk3": {"description": "g", "needs": ["gtk3"], "off": "--disable-gtk3"}},
+                                 installation=["user: ./configure {opt:gtk3}"]),
+                "gtk3": pkg()}
+
+    def canberra_db(self, extra_required=()):
+        db = json.loads(json.dumps(self.CANBERRA))
+        db["nd"]["meta"]["dependencies"]["required"] = list(extra_required) + ["canberra"]
+        db["nd"]["meta"]["dependency_options"] = {"canberra": ["gtk3"]}
+        return db
+
+    def test_dependency_options_switch_the_option_on(self):
+        # without the entry, --no-recommended builds libcanberra without gtk3
+        self.assertEqual(plan_for(self.CANBERRA, ["nd"], recommended=False).order, ["canberra", "nd"])
+        plan = plan_for(self.canberra_db(), ["nd"], recommended=False)
+        self.assertEqual(plan.order, ["gtk3", "canberra", "nd"])
+        self.assertEqual(plan.required_options, {"canberra": {"gtk3": "nd"}})
+        # system.toml switching it off doesn't win either
+        cfg = config("[packages.canberra]\noptions = { gtk3 = false }\n")
+        self.assertEqual(plan_for(self.canberra_db(), ["nd"], config=cfg).order, ["gtk3", "canberra", "nd"])
+
+    def test_dependency_options_rebuild_an_installed_copy_built_without(self):
+        rec = lambda opts: {"canberra": {"version": "1.0", "dependencies": {},  # noqa: E731
+                                         "installed": {"options": opts} if opts is not None else {}}}
+        plan = plan_for(self.canberra_db(), ["nd"], rec({"gtk3": False}), recommended=False)
+        self.assertEqual(plan.order, ["gtk3", "canberra", "nd"])
+        self.assertIn("rebuilt with gtk3 on, for nd", plan.reason["canberra"])
+        self.assertEqual(plan_for(self.canberra_db(), ["nd"], rec({"gtk3": True})).order, ["nd"])
+        self.assertEqual(plan_for(self.canberra_db(), ["nd"], rec(None)).order, ["nd"])
+
+    def test_dependency_options_found_after_the_package_was_placed(self):
+        # t needs a, then nd; a places canberra (without gtk3) before nd is looked at
+        db = self.canberra_db()
+        db["a"] = pkg(required=["canberra"])
+        db["t"] = pkg(required=["a", "nd"])
+        plan = plan_for(db, ["t"], recommended=False)
+        self.assertEqual(plan.order, ["gtk3", "canberra", "a", "nd", "t"])
+
+    def test_dependency_options_only_for_dependencies_pulled_in(self):
+        db = self.canberra_db()
+        db["nd"]["meta"]["dependencies"] = {"required": [], "recommended": [], "optional": ["canberra"]}
+        plan = plan_for(db, ["nd"])
+        self.assertEqual((plan.order, plan.required_options), (["nd"], {}))
+
+    def test_choices_show_dependency_options(self):
+        data = self.canberra_db()["nd"]
+        installed = {"canberra": {"version": "1.0", "installed": {"options": {"gtk3": False}}}}
+        out = io.StringIO()
+        with redirect_stdout(out):
+            sc.show_choices("nd", data, config(""), installed)
+        line = next(x for x in out.getvalue().splitlines() if "canberra" in x)
+        self.assertIn("installed without gtk3: rebuilt", line)
+        self.assertIn("built with its option gtk3 on", line)
 
     def test_command_line_beats_config(self):
         cfg = config('[packages.app]\nwithout = ["gd"]\n')

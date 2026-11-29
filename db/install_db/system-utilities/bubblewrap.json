@@ -26,6 +26,11 @@
             "libxslt": "to generate manual pages",
             "libseccomp": "built with python bindings, for tests"
         },
+        "dependency_options": {
+            "libseccomp": [
+                "python"
+            ]
+        },
         "book_differences": {
             "version": "0.13.1: sa-13.1-006 asks for 0.12.0 or later (symlink traversal during sandbox setup), not in the book yet"
         }

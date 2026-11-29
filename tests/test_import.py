@@ -193,6 +193,14 @@ class BLFS(unittest.TestCase):
         self.assertEqual(notes["libavif"], "runtime, deprecated")
         self.assertNotIn("shared-mime-info", notes)  # no remark in the book
 
+    def test_built_with_remark_is_reviewed(self):
+        # "libcanberra-0.30 (Built with GTK-3 support)": a candidate for meta.dependency_options
+        draft, _ = import_page("notification-daemon")["notification-daemon"]
+        self.assertTrue(any(r.startswith("libcanberra: the book says 'Built with GTK-3")
+                            and "meta.dependency_options" in r for r in draft["_review"]), draft["_review"])
+        draft, _ = import_page("gdk-pixbuf")["gdk-pixbuf"]
+        self.assertFalse([r for r in draft["_review"] if "dependency_options" in r])
+
     def test_tests_needing_a_session(self):
         tags = b.test_session_tags
         self.assertEqual(tags("An already active graphical session with a bus address is necessary to run "

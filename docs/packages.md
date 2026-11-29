@@ -27,6 +27,7 @@ feature, and `sol-pkg validate` checks all of this.
 | `meta.dependencies` | yes | `required`, `recommended`, `optional`: lists of package names; optionally `runtime`: which of those are only needed to run the package, not to build it, or that the book says to install after it (cups's "Required (Postinstall)" cups-filters); these are installed after the package; optionally `one_of`: groups of alternatives, any one of which will do, e.g. `[["gtk3", "gtk4"]]` (the names are also in one of the kind lists, all in the same one; see [using.md](using.md#plans-dependencies)) |
 | `meta.license` | no | |
 | `meta.dependency_notes` | no | the book's remark on a dependency, by name: `{"libavif": "runtime, deprecated"}`; the importer fills it in, `sol-pkg choices` shows it |
+| `meta.dependency_options` | no | dependencies that must be built with some of their options on, by name: `{"libcanberra": ["gtk3"]}` for the book's "libcanberra (built with GTK-3 support)" (see [Options](#options)) |
 | `meta.book_differences` | no | differences from the book that are on purpose, with the reason, by the key `sol-pkg bookdiff` prints: `{"version": "10.6p2 fixes CVE-...", "dep:linux-pam": "..."}` (see [maintaining.md](maintaining.md#comparing-with-the-books)) |
 | `meta.rebuilds`, `meta.rebuilds_always` | no | installed packages to rebuild once this one is installed, e.g. `["shadow", "systemd"]` for linux-pam (see [Rebuilds](#rebuilds)) |
 | `installation` | yes | the build steps, in order (see [Steps](#steps)) |
@@ -179,6 +180,25 @@ book's reason as the description:
   `[opt:tests]` steps must also carry `[test]`, so `--skip-tests` leaves them
   out. `service` (install and enable the package's systemd unit) is the third
   name shared across packages.
+
+When the book says a dependency has to be built with something ("libcanberra
+(built with GTK-3 support)" on notification-daemon's page), and that something
+is one of the dependency's options, list it in the depending package's
+`meta.dependency_options`:
+
+```json
+"meta": {
+    "dependencies": {"required": ["gtk3", "libcanberra"], "recommended": [], "optional": []},
+    "dependency_options": {"libcanberra": ["gtk3"]}
+}
+```
+
+A plan that pulls libcanberra in for notification-daemon then builds it with
+`gtk3` on, like an option's `"libcanberra:gtk3"` need. The dependency stays in
+`meta.dependencies` as the book lists it. The importer adds a `_review` note for
+each "built with" remark; if the dependency has no option for it, add one when
+the book offers the switch (libcanberra's `--disable-gtk3`), or leave it as a
+`dependency_notes` remark. The validator checks that the option exists.
 
 How an option is switched on or off is in [using.md](using.md#options).
 

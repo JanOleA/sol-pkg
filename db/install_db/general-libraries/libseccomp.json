@@ -28,9 +28,20 @@
             "cython": "for python bindings"
         }
     },
+    "options": {
+        "python": {
+            "description": "the Python bindings (needs Cython); --disable-static must not be given with it",
+            "needs": [
+                "cython"
+            ],
+            "on": "--enable-python",
+            "off": "--disable-static"
+        }
+    },
     "installation": [
-        "user: ./configure --prefix=/usr --disable-static",
+        "user: ./configure --prefix=/usr {opt:python}",
         "user: make -j{build_jobs}",
+        "user[opt:python,test]: sed 's/env python/&3/' -i tests/regression",
         "user[test]: make check",
         "root: make install"
     ],

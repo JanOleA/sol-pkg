@@ -145,6 +145,11 @@ defines them is in [packages.md](packages.md#options).
   discover needs it"): what that option needs (qt6) is built before it, its
   build gets `--opt qt`, and an installed copy whose record says it was built
   without the option is rebuilt first.
+- A package's `meta.dependency_options` works the same way: notification-daemon
+  lists `{"libcanberra": ["gtk3"]}`, so a plan that pulls libcanberra in for it
+  builds libcanberra with `gtk3` on (GTK-3 first, even with `--no-recommended`),
+  and rebuilds an installed libcanberra whose record says `gtk3` was off.
+  `sol-pkg choices notification-daemon` shows it next to the dependency.
 - In a plan, an option switched on (command line or system.toml) pulls in what it
   needs ("recommended (option wallpaper) by xdg-desktop-portal-gtk"); one
   switched off leaves that out.

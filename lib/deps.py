@@ -303,6 +303,18 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
             plan.alternatives[name] = records
         return picked, passed_over
 
+    def need_dependency_options(name: str, pulled_in: set[str]) -> None:
+        """meta.dependency_options of a package being built: those options on for the
+        dependencies it pulls in (notification-daemon: libcanberra built with gtk3)."""
+        for dep, opts in (meta(name).get("dependency_options") or {}).items():
+            if dep not in pulled_in:
+                continue
+            for opt in opts:
+                if opt not in required.get(dep, {}):
+                    required.setdefault(dep, {})[opt] = name
+                    if state.get(dep):  # placed (or looked at) before this was known
+                        raise _Restart
+
     def built_without(name: str) -> list[str]:
         """Options other packages need on that name's install record says were off."""
         built = (installed[name].get("installed") or {}).get("options")
@@ -339,7 +351,9 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
         state[name] = "visiting"
         stack.append(name)
         after = []
-        for dep, kind, runtime_only in wanted(name):
+        deps_wanted = wanted(name)
+        need_dependency_options(name, {d for d, _, _ in deps_wanted})
+        for dep, kind, runtime_only in deps_wanted:
             if runtime_only:
                 # only needed once name is used: placed after everything the requested
                 # package needs to build, so a runtime dependency that itself needs one

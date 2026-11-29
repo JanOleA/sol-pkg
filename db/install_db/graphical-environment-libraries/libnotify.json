@@ -1,0 +1,82 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/libnotify/0.8/libnotify-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "35bef24dc1e9a336394556d09345e078"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 2.2,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.8.8",
+        "dependencies": {
+            "required": [
+                "gdk-pixbuf",
+                "notification-daemon",
+                "xfce4-notifyd",
+                "lxqt-notificationd"
+            ],
+            "recommended": [
+                "gtk4"
+            ],
+            "optional": [
+                "glib2",
+                "gi-docgen",
+                "xmlto",
+                "python-dbusmock",
+                "xvfb-run"
+            ],
+            "runtime": [
+                "notification-daemon",
+                "xfce4-notifyd",
+                "lxqt-notificationd"
+            ],
+            "one_of": [
+                [
+                    "notification-daemon",
+                    "xfce4-notifyd",
+                    "lxqt-notificationd"
+                ]
+            ]
+        },
+        "dependency_notes": {
+            "gtk4": "required for tests",
+            "glib2": "with GObject Introspection",
+            "xmlto": "for documentation",
+            "xvfb-run": "optional for the test suite"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D gtk_doc=false -D man=false ..",
+        "user: ninja",
+        "user[opt:tests,test]: ninja test",
+        "user[opt:docs,if:gi-docgen,if:xmlto]: sed \"/docs_dir =/s@\\$@ / 'libnotify'@\" -i ../docs/reference/meson.build",
+        "user[opt:docs,if:gi-docgen,if:xmlto]: meson configure -D gtk_doc=true",
+        "user[opt:docs,if:gi-docgen,if:xmlto]: ninja",
+        "root: ninja install &&\nif [ -e /usr/share/doc/libnotify ]; then\n  rm -rf /usr/share/doc/libnotify-{version}\n  mv -v  /usr/share/doc/libnotify{,-{version}}\nfi"
+    ],
+    "options": {
+        "tests": {
+            "description": "Use this option if you have not installed the recommended dependency GTK-4.22.4.",
+            "off": "-D tests=false",
+            "needs": [
+                "gtk4"
+            ]
+        }
+    },
+    "installed_programs": [
+        "notify-send"
+    ],
+    "installed_libraries": [
+        "libnotify.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libnotify",
+        "/usr/share/gtk-doc/html/libnotify"
+    ]
+}

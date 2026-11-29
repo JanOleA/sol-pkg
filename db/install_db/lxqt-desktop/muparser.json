@@ -1,0 +1,37 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/beltoforion/muparser/archive/v{version}/muparser-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "04d4224cb01712207b85af05a255b6fc"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 4.6,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.3.5",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir -v build",
+        "user: cd       build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "user[test]: make test",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libmuparser.so"
+    ],
+    "installed_directories": [
+        "/usr/lib/cmake/muparser"
+    ]
+}

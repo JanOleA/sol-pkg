@@ -38,9 +38,18 @@
             ]
         }
     },
+    "options": {
+        "gtk3": {
+            "description": "support for GTK+-3 (libcanberra-gtk3.so); --disable-gtk3 disables it",
+            "needs": [
+                "gtk3"
+            ],
+            "off": "--disable-gtk3"
+        }
+    },
     "installation": [
         "user: patch -Np1 -i ../libcanberra-{version}-wayland-1.patch",
-        "user: ./configure --prefix=/usr --disable-oss",
+        "user: ./configure --prefix=/usr --disable-oss {opt:gtk3}",
         "user: make -j{build_jobs}",
         "root: make docdir=/usr/share/doc/libcanberra-{version} install"
     ],

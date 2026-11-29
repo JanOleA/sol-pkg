@@ -58,6 +58,11 @@
         "dependency_notes": {
             "harfbuzz": "built with graphite2 enabled",
             "libpaper": "used by at least context and xelatex"
+        },
+        "dependency_options": {
+            "harfbuzz": [
+                "graphite2"
+            ]
         }
     },
     "installation": [

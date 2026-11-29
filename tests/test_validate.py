@@ -149,6 +149,33 @@ class ValidateItem(unittest.TestCase):
         self.assertTrue(any("'linux-pam' is not a bookdiff key" in e for e in errors), errors)
         self.assertTrue(any("'dep:x' needs the reason" in e for e in errors), errors)
 
+    def test_dependency_options(self):
+        data = package()
+        data["meta"]["dependencies"]["required"] = ["libcanberra"]
+        data["meta"]["dependency_options"] = {"libcanberra": ["gtk3"]}
+        self.assertEqual(self.check(data, known={"libcanberra"}), ([], []))
+        data["meta"]["dependency_options"] = {"gtk3": ["x"], "libcanberra": ["GTK", "gtk3", "gtk3"]}
+        errors, _ = self.check(data, known={"libcanberra", "gtk3"})
+        self.assertIn("[foo] meta.dependency_options: 'gtk3' is not one of its dependencies", errors)
+        self.assertIn("[foo] meta.dependency_options.libcanberra: 'GTK' is not an option name", errors)
+        self.assertIn("[foo] meta.dependency_options.libcanberra: an option is listed twice", errors)
+        data["meta"]["dependency_options"] = {"libcanberra": []}
+        errors, _ = self.check(data, known={"libcanberra"})
+        self.assertIn("[foo] meta.dependency_options.libcanberra must be a non-empty list of option names", errors)
+
+    def test_named_options_exist_on_the_other_package(self):
+        canberra = package(options={"gtk3": {"description": "g", "needs": [], "off": "--disable-gtk3"}},
+                           installation=["user: ./configure {opt:gtk3}"])
+        nd = package()
+        nd["meta"]["dependency_options"] = {"canberra": ["gtk3", "gtk2"]}
+        plasma = package(options={"discover": {"description": "d", "needs": ["canberra:qt", "canberra:gtk3"]}})
+        errors = []
+        v.validate_named_options({"canberra": canberra, "nd": nd, "plasma": plasma, "other": package()}, errors)
+        self.assertEqual(errors, [
+            "[nd] meta.dependency_options.canberra: canberra has no option 'gtk2' (its options: gtk3)",
+            "[plasma] options.discover.needs: canberra has no option 'qt' (its options: gtk3)",
+        ])
+
     def test_spelled_out_version_warns(self):
         _, warnings = self.check(package(installed_directories=["/usr/share/doc/foo-1.2.3"]))
         self.assertTrue(any("spelled out" in w for w in warnings), warnings)

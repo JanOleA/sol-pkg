@@ -1,0 +1,44 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/notification-daemon/3.20/notification-daemon-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "2de7f4075352831f1d98d8851b642124"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 4.1,
+    "sbu": 0.1,
+    "meta": {
+        "version": "3.20.0",
+        "dependencies": {
+            "required": [
+                "gtk3",
+                "libcanberra"
+            ],
+            "recommended": [],
+            "optional": []
+        },
+        "dependency_notes": {
+            "libcanberra": "Built with GTK-3.24.52 support"
+        },
+        "dependency_options": {
+            "libcanberra": [
+                "gtk3"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --disable-static",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "user[opt:extra]: pgrep -l notification-da",
+        "user[opt:extra]: notify-send -i info Information \"Hi ${USER}, This is a Test\""
+    ],
+    "options": {
+        "extra": {
+            "description": "You can test the notification daemon with the command notify-send:"
+        }
+    }
+}
