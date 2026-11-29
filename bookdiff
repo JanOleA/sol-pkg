@@ -1,18 +1,3 @@
-== alsa-lib (multimedia-libraries-and-drivers/alsa-lib.json; BLFS multimedia/alsa-lib.html)
-   dep:systemd  recommended in the book, not listed here
-   dep:doxygen  optional in the book, not listed here
-   dep:python2  optional in the book, not listed here
-== at-spi2-core (graphical-environment-libraries/at-spi2-core.json; BLFS x/at-spi2-core.html)
-   choice:docs  the book offers -D docs=true, no option here: "-D docs=true: Use this switch if you want to build the documentation. Note that you must have both Gi-DocGen-2026.1 and "
-== avahi (networking-utilities/avahi.json; BLFS basicnet/avahi.html)
-   choice:compat-howl       the book offers --enable-compat-howl, no option here: "--enable-compat-howl: This option enables the compatibility layer for HOWL."
-   choice:compat-libdns_sd  the book offers --enable-compat-libdns_sd, no option here: "--enable-compat-libdns_sd: This option enables the compatibility layer for libdns_sd."
-   choice:dbus              the book offers --disable-dbus, no option here: "--disable-dbus: This parameter disables the use of D-Bus."
-   choice:gtk               the book offers --disable-gtk, no option here: "--disable-gtk: This parameter disables the use of GTK+2."
-   choice:gtk3              the book offers --disable-gtk3, no option here: "--disable-gtk3: This parameter disables the use of GTK+3."
-   choice:libdaemon         the book offers --disable-libdaemon, no option here: "--disable-libdaemon: This parameter disables the use of libdaemon. If you use this option, avahi-daemon won't be built."
-   tied:libevent            --disable-libevent is fixed here; the book ties it to libevent (not packaged): "--disable-libevent: This parameter disables the use of libevent-2.1.13. Remove if you have it installed."
-   choice:tests             the book offers --enable-tests, no option here: "--enable-tests: This option enables the building of tests and examples."
 == bluez (system-utilities/bluez.json; BLFS general/bluez.html)
    choice:manpages  the book offers --disable-manpages, no option here: "--disable-manpages: This switch disables generating the manual pages. Add this switch if you don't have docutils-0.23 in"
 == breeze-icons (icons/breeze-icons.json; BLFS x/breeze-icons.html)
@@ -607,4 +592,4 @@
 == xwayland (graphical-environments/xwayland.json; BLFS x/xwayland.html)
    choice:secure-rpc  the book offers -D secure-rpc=false, no option here: "-D secure-rpc=false: This option disables building RPC support if libtirpc-1.3.7 is not installed."
 
-bookdiff: 55 of 403 packages differ from the books (21 accepted differences, -a lists them); 26 not in the books: autotiling, bash-startup-files, bat, blfs-systemd-units, cli11, dejavu-fonts, dms, dotfiles-prep, hack-font, i3ipc, jq, kf6-intro, kitty, noto-fonts, plasma-login-manager, python-xlib, quickshell, stow, swayfx, swayidle, swayr, tex-path, which, wl-clipboard, xorg-env, zimg
+bookdiff: 54 of 403 packages differ from the books (21 accepted differences, -a lists them); 26 not in the books: autotiling, bash-startup-files, bat, blfs-systemd-units, cli11, dejavu-fonts, dms, dotfiles-prep, hack-font, i3ipc, jq, kf6-intro, kitty, noto-fonts, plasma-login-manager, python-xlib, quickshell, stow, swayfx, swayidle, swayr, tex-path, which, wl-clipboard, xorg-env, zimg

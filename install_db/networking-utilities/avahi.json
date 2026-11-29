@@ -46,7 +46,7 @@
         "root: getent group netdev > /dev/null || groupadd -fg 86 netdev",
         "user: patch -Np1 -i ../avahi-{version}-ipv6_race_condition_fix-1.patch",
         "user: autoreconf -fiv",
-        "user: ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --disable-libevent --disable-mono --disable-monodoc --disable-manpages --disable-python --disable-qt3 --disable-qt4 --disable-qt5 --enable-core-docs --with-distro=none --with-dbus-system-address='unix:path=/run/dbus/system_bus_socket'",
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var {opt:disable-dbus} {opt:disable-gtk} {opt:disable-gtk3} {opt:disable-libdaemon} {opt:tests} {opt:compat-howl} {opt:compat-libdns-sd} --disable-static {opt:libevent} --disable-mono --disable-monodoc --disable-manpages --disable-python --disable-qt3 --disable-qt4 --disable-qt5 --enable-core-docs --with-distro=none --with-dbus-system-address='unix:path=/run/dbus/system_bus_socket'",
         "user: make -j{build_jobs}",
         "root: make install",
         "root[opt:enable-daemon]: mkdir -pv /etc/systemd/resolved.conf.d",
@@ -60,6 +60,48 @@
         },
         "enable-dnsconfd": {
             "description": "start avahi-dnsconfd at boot (it also enables avahi-daemon)"
+        },
+        "disable-dbus": {
+            "description": "This parameter disables the use of D-Bus",
+            "on": "--disable-dbus",
+            "default": false
+        },
+        "disable-gtk": {
+            "description": "This parameter disables the use of GTK+2",
+            "on": "--disable-gtk",
+            "default": false
+        },
+        "disable-gtk3": {
+            "description": "This parameter disables the use of GTK+3",
+            "on": "--disable-gtk3",
+            "default": false
+        },
+        "disable-libdaemon": {
+            "description": "This parameter disables the use of libdaemon. If you use this option, avahi-daemon won't be built.",
+            "on": "--disable-libdaemon",
+            "default": false
+        },
+        "tests": {
+            "description": "This option enables the building of tests and examples.",
+            "on": "--enable-tests",
+            "default": false
+        },
+        "compat-howl": {
+            "description": "This option enables the compatibility layer for HOWL.",
+            "on": "--enable-compat-howl",
+            "default": false
+        },
+        "compat-libdns-sd": {
+            "description": "This option enables the compatibility layer for libdns_sd.",
+            "on": "--enable-compat-libdns_sd",
+            "default": false
+        },
+        "libevent": {
+            "description": "This option enables the the use of libevent-2.1.13. Off by default if it is not installed.",
+            "off": "--disable-libevent",
+            "needs": [
+                "libevent"
+            ]
         }
     },
     "installed_programs": [

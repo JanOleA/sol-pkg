@@ -33,10 +33,20 @@
             "gsettings-desktop-schemas": "Runtime"
         }
     },
+    "options": {
+        "docs": {
+            "description": "Use this switch if you want to build the documentation. Note that you must have both Gi-DocGen-2026.1 and sphinx-9.1.0 installed on your system.",
+            "on": "-D docs=true",
+            "needs": [
+                "gi-docgen",
+                "sphinx"
+            ]
+        }
+    },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup .. --prefix=/usr --buildtype=release -D gtk2_atk_adaptor=false",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D gtk2_atk_adaptor=false {opt:docs}",
         "user: ninja",
         "root: ninja install",
         "user[opt:tests,test,may-fail]: dbus-run-session ninja test"
