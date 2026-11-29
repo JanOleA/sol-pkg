@@ -193,6 +193,19 @@ class BLFS(unittest.TestCase):
         self.assertEqual(notes["libavif"], "runtime, deprecated")
         self.assertNotIn("shared-mime-info", notes)  # no remark in the book
 
+    def test_tests_needing_a_session(self):
+        tags = b.test_session_tags
+        self.assertEqual(tags("An already active graphical session with a bus address is necessary to run "
+                              "the tests. To test the results, issue ninja test.")[0], ["graphical", "session-bus"])
+        self.assertEqual(tags("A session bus address is necessary to run the tests.")[0], ["session-bus"])
+        self.assertEqual(tags("The tests must be run in an X session.")[0], ["graphical"])
+        for not_all in ("One test needs to be run in an X session.",
+                        "One test will fail if you are not in a graphical environment.",
+                        "To test the results, ensure Systemd has been rebuilt (if you are interacting via a "
+                        "SSH or graphical session, also ensure the server has been built with PAM).",
+                        "You can test the notification daemon with notify-send, in a graphical environment."):
+            self.assertEqual(tags(not_all)[0], [], not_all)
+
     def test_link_inside_a_phrase_span(self):
         # "libtirpc-1.3.7, <span class="phrase">Systemd-261.2 (runtime),</span>": the
         # span hid the Systemd link, and its "(runtime)" was taken for libtirpc's remark

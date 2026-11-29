@@ -364,9 +364,17 @@ Each step is one string, `role[tags]: command`:
 | `may-fail` | if it fails, the install continues and the failure is recorded |
 | `if:PKG` | runs only if PKG is in `installed.json` |
 | `if-not:PKG` | runs only if PKG is not in `installed.json` |
+| `graphical` | runs only in a graphical session (`DISPLAY` or `WAYLAND_DISPLAY` set when sol-pkg starts), with `DISPLAY`, `WAYLAND_DISPLAY`, `XAUTHORITY` and `XDG_RUNTIME_DIR` passed on; from a text console it's skipped, with a note |
+| `session-bus` | runs under `dbus-run-session`, with a D-Bus session bus of its own (the build user can't use the desktop's) |
 
 Tags combine, e.g. `user[test,may-fail]: make check`. A step runs only if
 all of its tags allow it, so `[if:doxygen,if:graphviz]` needs both packages.
+For tests the book says need "an active graphical session with a bus address"
+(NetworkManager, cups, pygobject3) that is `[test,graphical,session-bus]`; the
+importer adds both from the book's sentence. A `[graphical]` step runs as the
+build user, so that user must be able to reach the display: the same user as
+the session, or let in with e.g. `xhost +SI:localuser:builder`.
+
 `if:` and `if-not:` together choose between two versions of a step:
 
 ```

@@ -34,7 +34,7 @@
         "user: cd    build-gkr",
         "user: meson setup --prefix=/usr --buildtype=release ..",
         "user: ninja",
-        "user[test,may-fail]: ninja test",
+        "user[test,may-fail,session-bus]: ninja test",
         "root: ninja install"
     ],
     "installed_programs": [

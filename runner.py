@@ -77,6 +77,11 @@ How steps run:
       may-fail   a failure is reported, but the install continues
       if:PKG     run only if PKG is in /var/lib/lfs-installer/installed.json
       if-not:PKG run only if PKG is not in it
+      graphical  run only in a graphical session (DISPLAY or WAYLAND_DISPLAY set);
+                 the step gets DISPLAY, WAYLAND_DISPLAY, XAUTHORITY and
+                 XDG_RUNTIME_DIR, which the build user must be able to use
+      session-bus
+                 run under dbus-run-session, with a D-Bus session bus of its own
     A step runs only if all of its tags allow it.
   * {config-file:SRC[,DEST[,MODE]]} steps are done by the runner itself: it
     copies SRC from the package's files directory (security/linux-pam/ for
@@ -481,6 +486,14 @@ def component_step(step: Step, data: dict, src_dir: Path, state_dir: Path, user:
     return None
 
 
+GRAPHICAL_VARS = ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR")
+
+
+def graphical_session() -> bool:
+    """Whether the runner was started in a graphical session ([graphical] steps)."""
+    return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+
+
 def skip_reason(step: Step, values: dict, skip_tests: bool, installed: set[str]) -> str | None:
     """Why this step is skipped, or None if it runs. values: the package's options."""
     if "test" in step.tags and skip_tests:
@@ -494,6 +507,8 @@ def skip_reason(step: Step, values: dict, skip_tests: bool, installed: set[str])
             return f"{cond[1]} not installed"
         if cond and not cond[0] and cond[1] in installed:
             return f"{cond[1]} installed"
+    if "graphical" in step.tags and not graphical_session():
+        return "no graphical session"
     return None
 
 
@@ -512,7 +527,8 @@ def install_config_file(body: str, files_dir: Path, role: str, user: pwd.struct_
     print(f"Installed {files_dir.name}/{src} -> {dest} (mode {mode:o})")
 
 
-def make_env(role: str, user: pwd.struct_passwd, state_dir: Path, jobs: int | None = None) -> dict[str, str]:
+def make_env(role: str, user: pwd.struct_passwd, state_dir: Path, jobs: int | None = None,
+             graphical: bool = False) -> dict[str, str]:
     env = {
         "PATH": BASE_PATH,
         "HOME": "/root" if role == "root" else user.pw_dir,
@@ -522,7 +538,7 @@ def make_env(role: str, user: pwd.struct_passwd, state_dir: Path, jobs: int | No
         "__RUNNER_STATE": str(state_dir),
         "__RUNNER_PROFILE": PROFILE_PATH,
     }
-    for k in ("TERM", "LANG", "LC_ALL"):
+    for k in ("TERM", "LANG", "LC_ALL") + (GRAPHICAL_VARS if graphical else ()):
         if k in os.environ:
             env[k] = os.environ[k]
     if jobs is not None:
@@ -589,9 +605,11 @@ def log_tail(log_path: Path, n: int) -> list[str]:
 
 def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
                    state_dir: Path, log_path: Path, jobs: int | None = None,
-                   show_output: bool = False) -> int:
+                   show_output: bool = False, tags: list[str] | tuple = ()) -> int:
     """Run one step, its output into log_path. show_output: also to the terminal,
-    as it comes; else a status line, and the log's last lines if the step fails."""
+    as it comes; else a status line, and the log's last lines if the step fails.
+    tags: [graphical] passes the session's display variables on, [session-bus]
+    runs the step under dbus-run-session."""
     script = state_dir / "step.sh"
     script.write_text(f"{STEP_PROLOGUE}\n{body}\n{STEP_EPILOGUE}")
     script.chmod(0o644)
@@ -603,10 +621,17 @@ def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
     with log_path.open("w") as log:
         log.write(f"# step {idx} ({role}): {body}\n")
         log.flush()
+        argv = ["/bin/bash", str(script)]
+        if "session-bus" in tags:
+            # a bus of the step's own: the build user can't use the desktop user's
+            dbus_run = shutil.which("dbus-run-session", path=BASE_PATH)
+            if dbus_run is None:
+                raise RunnerError(f"step {idx} is [session-bus], but dbus-run-session (D-Bus) isn't installed")
+            argv = [dbus_run, "--"] + argv
         proc = subprocess.Popen(
-            ["/bin/bash", str(script)],
+            argv,
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            env=make_env(role, user, state_dir, jobs), cwd="/", **kwargs,
+            env=make_env(role, user, state_dir, jobs, "graphical" in tags), cwd="/", **kwargs,
         )
         fd = proc.stdout.fileno()
         try:
@@ -1280,6 +1305,12 @@ def main() -> int:
             print(f"Resuming {full} after its last step")
     else:
         selected = [s.idx for s in select_steps(steps, option_values, opts["skip_tests"], installed)]
+        if not graphical_session():
+            for s in steps:
+                if "graphical" in s.tags and skip_reason(s, option_values, opts["skip_tests"], installed) \
+                        == "no graphical session":
+                    print(f"note: step {s.idx} skipped, no graphical session (DISPLAY/WAYLAND_DISPLAY): "
+                          f"{step_label(s)}")
         pos = 0
         may_failed = []
         skipped = []
@@ -1353,7 +1384,8 @@ def main() -> int:
         log_path = log_dir / f"{step.idx:02d}-{step.role}.log"
         t0 = time.monotonic()
         status = run_shell_step(step.idx, step.role, step.body, user, state_dir, log_path,
-                                values["build_jobs"] if PARALLEL_MAKE else None, opts["show_output"])
+                                values["build_jobs"] if PARALLEL_MAKE else None, opts["show_output"],
+                                step.tags)
         # time spent in steps only, so a pause before --resume isn't counted
         build_seconds += time.monotonic() - t0
         save_progress(pos)

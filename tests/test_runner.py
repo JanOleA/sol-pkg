@@ -1,6 +1,7 @@
 """runner.py: which steps run, build jobs, placeholders and where a source
 archive unpacks. Nothing here builds anything or needs root."""
 import io
+import shutil
 import sys
 import tarfile
 import tempfile
@@ -54,6 +55,25 @@ class StepSelection(unittest.TestCase):
         s = steps("user[if:glycin]: x", "user[opt:docs]: y")
         self.assertEqual(runner.skip_reason(s[0], {}, False, set()), "glycin not installed")
         self.assertEqual(runner.skip_reason(s[1], {}, False, set()), "option docs off")
+
+    def test_graphical_only_in_a_session(self):
+        import os
+        s = steps("user[test,graphical]: ninja test", "user[opt:tests,test,graphical]: ninja test")
+        with mock.patch.dict(os.environ):
+            for k in ("DISPLAY", "WAYLAND_DISPLAY"):
+                os.environ.pop(k, None)
+            self.assertEqual(runner.skip_reason(s[0], {}, False, set()), "no graphical session")
+            self.assertEqual(runner.skip_reason(s[1], {}, False, set()), "option tests off")  # the first reason
+            os.environ["WAYLAND_DISPLAY"] = "wayland-0"
+            self.assertIsNone(runner.skip_reason(s[0], {}, False, set()))
+
+    def test_graphical_session_passed_on(self):
+        import os
+        import pwd
+        user = pwd.getpwuid(os.getuid())
+        with mock.patch.dict(os.environ, {"DISPLAY": ":0", "XAUTHORITY": "/home/x/.Xauthority"}):
+            self.assertEqual(runner.make_env("user", user, Path("/tmp"), graphical=True)["DISPLAY"], ":0")
+            self.assertNotIn("DISPLAY", runner.make_env("user", user, Path("/tmp")))
 
     def test_step_index_kept(self):
         # --resume and the logs refer to the position in "installation"
@@ -170,7 +190,7 @@ class StepOutput(unittest.TestCase):
     """Step output goes to the log; the terminal gets a status line, the result
     and, when the step fails, the log's last lines (--show-output: everything)."""
 
-    def run_step(self, body: str, show_output: bool = False) -> tuple[int, str, str]:
+    def run_step(self, body: str, show_output: bool = False, tags=()) -> tuple[int, str, str]:
         import os
         import pwd
         with tempfile.TemporaryDirectory() as d:
@@ -182,7 +202,7 @@ class StepOutput(unittest.TestCase):
             out = io.TextIOWrapper(io.BytesIO(), write_through=True)
             with mock.patch.object(sys, "stdout", out):
                 status = runner.run_shell_step(3, "root", body, pwd.getpwuid(os.getuid()), state, log,
-                                               show_output=show_output)
+                                               show_output=show_output, tags=tags)
             return status, out.buffer.getvalue().decode(), log.read_text()
 
     def test_only_in_the_log(self):
@@ -200,6 +220,14 @@ class StepOutput(unittest.TestCase):
         self.assertIn("| error: boom", shown)
         self.assertIn("| line 50", shown)
         self.assertNotIn("| line 20\n", shown)  # only the last 30 lines
+
+    @unittest.skipUnless(shutil.which("dbus-run-session", path=runner.BASE_PATH), "no dbus-run-session")
+    def test_session_bus(self):
+        # gnome-keyring: "A session bus address is necessary to run the tests"
+        status, _, log = self.run_step('echo "bus=${DBUS_SESSION_BUS_ADDRESS:-none}"', tags=["session-bus"])
+        self.assertEqual(status, 0)
+        self.assertRegex(log, r"bus=unix:")
+        self.assertIn("bus=none", self.run_step('echo "bus=${DBUS_SESSION_BUS_ADDRESS:-none}"')[2])
 
     def test_show_output(self):
         status, shown, log = self.run_step("echo hello", show_output=True)

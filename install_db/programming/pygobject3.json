@@ -37,7 +37,7 @@
         "user: cd    build",
         "user: meson setup --prefix=/usr --buildtype=release ..",
         "user: ninja",
-        "user[test,may-fail]: ninja test",
+        "user[test,may-fail,graphical,session-bus]: ninja test",
         "root: ninja install"
     ],
     "installed_libraries": [

@@ -81,6 +81,28 @@ DOC_HINT_RE = re.compile(r"\b(doc|docs|documentation|doxygen|gtk-?doc|gi-docgen|
                          r"html|pdf|postscript|texi\w*|dvi)\b|/share/doc/|\bdoc/", re.I)
 TEST_HINT_RE = re.compile(r"\b(to test|test suite|run the tests?|tests?,? (issue|run))\b", re.I)
 SIZE_RE = re.compile(r"([\d.]+)\s*([KMG])B", re.I)
+# a sentence saying the tests need a graphical session or a D-Bus session bus
+# ("An already active graphical session with a bus address is necessary to run the
+# tests"); not one about a single test, or about what fails without one
+TESTS_IN_RE = re.compile(r"\b(the tests|test suite|run the tests|to test the results|tests (must|need|should|require))", re.I)
+GRAPHICAL_HINT_RE = re.compile(r"\bgraphical (session|environment)|\bX (session|Window display)|\bWayland session|"
+                               r"\brunning X\b", re.I)
+SESSION_BUS_HINT_RE = re.compile(r"\bbus address|\bsession bus\b", re.I)
+NOT_ALL_TESTS_RE = re.compile(r"^\s*(one|some|several|a few)\b|\bfail|\bvia an? (SSH or )?graphical", re.I)
+
+
+def test_session_tags(text: str) -> tuple[list[str], list[str]]:
+    """([graphical] / [session-bus] the page's test steps need, the sentences saying so)."""
+    tags, why = [], []
+    for sentence in re.split(r"(?<=[.!?])\s+", " ".join(text.split())):
+        if not TESTS_IN_RE.search(sentence) or NOT_ALL_TESTS_RE.search(sentence):
+            continue
+        found = [t for t, r in (("graphical", GRAPHICAL_HINT_RE), ("session-bus", SESSION_BUS_HINT_RE))
+                 if r.search(sentence) and t not in tags]
+        if found:
+            tags += found
+            why.append(sentence[:300])
+    return tags, why
 
 
 # ---------------------------------------------------------------- a minimal DOM
@@ -1274,6 +1296,14 @@ class Converter:
                 self.steps(section, where, steps)
         if not steps:
             self.note("no installation commands found")
+        session, why = test_session_tags(" ".join(sec.text() for sec in self.scope.find_all("div", "installation")))
+        tested = [i for i, st in enumerate(steps) if "test" in (parse_step(st) or ("", [], ""))[1]]
+        if session and tested:
+            for i in tested:
+                role, tags, body = parse_step(steps[i])
+                steps[i] = f"{role}[{','.join(tags + [t for t in session if t not in tags])}]: {body}"
+            self.note(f"{step_range(tested[0], tested[-1])} tagged [{','.join(session)}] because of: "
+                      + " / ".join(f"'{w}'" for w in why))
         for section in self.scope.find_all("div", "kernel"):
             self.note("the book has a kernel configuration section; check your kernel and add a note: "
                       f"'{section.text()[:300]}'")

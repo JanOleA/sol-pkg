@@ -69,7 +69,7 @@
         "user: cd    build",
         "user: meson setup .. --prefix=/usr --buildtype=release -D libaudit=no -D nmtui=true -D ovs=false -D ppp=false -D nbft=false -D selinux=false -D qt=false -D session_tracking=systemd -D nm_cloud_setup=false -D clat=false -D modem_manager=false",
         "user: ninja",
-        "user[opt:tests,test,may-fail]: ninja test",
+        "user[opt:tests,test,may-fail,graphical,session-bus]: ninja test",
         "root: ninja install",
         "root: rm -rf /usr/share/doc/NetworkManager-{version}",
         "root: mv -v /usr/share/doc/NetworkManager{,-{version}}",

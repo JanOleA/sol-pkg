@@ -79,7 +79,7 @@
         "user[opt:docs,if:gi-docgen]: sed \"s@'doc'@& / 'gtk-{version}'@\" -i ../docs/reference/meson.build",
         "user[opt:docs,if:gi-docgen]: meson configure -D documentation=true",
         "user[opt:docs,if:gi-docgen]: ninja",
-        "user[opt:tests,test,may-fail]: env -u{GALLIUM_DRIVER,MESA_LOADER_DRIVER_OVERRIDE} LIBGL_ALWAYS_SOFTWARE=1 VK_LOADER_DRIVERS_SELECT='lvp*' dbus-run-session meson test --setup x11 --no-suite=headless",
+        "user[opt:tests,test,may-fail,graphical]: env -u{GALLIUM_DRIVER,MESA_LOADER_DRIVER_OVERRIDE} LIBGL_ALWAYS_SOFTWARE=1 VK_LOADER_DRIVERS_SELECT='lvp*' dbus-run-session meson test --setup x11 --no-suite=headless",
         "root: ninja install",
         "root: mkdir -pv /usr/share/gtk-4.0\ncat > /usr/share/gtk-4.0/settings.ini << \"EOF\"\n[Settings]\ngtk-theme-name = Adwaita\ngtk-icon-theme-name = oxygen\ngtk-font-name = DejaVu Sans 12\ngtk-cursor-theme-size = 18\ngtk-xft-antialias = 1\ngtk-xft-hinting = 1\ngtk-xft-hintstyle = hintslight\ngtk-xft-rgba = rgb\ngtk-cursor-theme-name = Adwaita\nEOF"
     ],

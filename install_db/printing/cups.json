@@ -50,7 +50,7 @@
         "user: sed -i '/& ipp->prev)/s/prev/& \\&\\& ipp->prev->next == *attr/' cups/ipp.c",
         "user: ./configure --libdir=/usr/lib --with-rundir=/run/cups --with-system-groups=lpadmin --with-docdir=/usr/share/cups/doc-{version}",
         "user: make -j{build_jobs}",
-        "user[test,may-fail]: LC_ALL=C make -k check",
+        "user[test,may-fail,graphical,session-bus]: LC_ALL=C make -k check",
         "root: make install",
         "root: ln -svnf ../cups/doc-{version} /usr/share/doc/cups-{version}",
         "root: echo \"ServerName /run/cups/cups.sock\" > /etc/cups/client.conf",

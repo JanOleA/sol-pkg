@@ -109,8 +109,9 @@ CHECKSUM_KEYS = ("md5sum", "sha256sum")
 STEP_RE = re.compile(r"^(user|root)(?:\[([^\]]*)\])?:\s*(.*)$", re.IGNORECASE | re.DOTALL)
 # optional: only with --optional; test: skipped with --skip-tests; may-fail: failure is
 # logged but the install continues; if:PKG / if-not:PKG (not listed here): only when
-# PKG is / is not installed
-KNOWN_TAGS = {"test", "may-fail"}
+# PKG is / is not installed; graphical: only in a graphical session; session-bus: run
+# under dbus-run-session
+KNOWN_TAGS = {"test", "may-fail", "graphical", "session-bus"}
 TRAILING_AND_RE = re.compile(r"\s&&\s*$")
 # (?<!\$) so shell variables like ${foo} are not mistaken for placeholders
 PLACEHOLDER_NAME_RE = re.compile(r"(?<!\$)\{([a-z_][a-z0-9_]*)\}")

@@ -49,7 +49,7 @@
         "user: meson setup .. --prefix=/usr --buildtype=release -D gtk2_atk_adaptor=false {opt:docs}",
         "user: ninja",
         "root: ninja install",
-        "user[opt:tests,test,may-fail]: dbus-run-session ninja test"
+        "user[opt:tests,test,may-fail,graphical]: dbus-run-session ninja test"
     ],
     "installed_libraries": [
         "libatk-1.0.so",
