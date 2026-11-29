@@ -3,6 +3,7 @@
 
 Usage:
     runner.py PACKAGE... [--opt NAME[=off],...] [--optional] [--skip-tests] [--resume] [--step] [--keep] [--dry-run]
+                      [--show-output]
                       [--user NAME] [--download-only | --no-download] [--insecure-tls]
                       [--with-deps [--yes] [--no-recommended] [--with PKG,...] [--without PKG,...]
                                    [--rebuilds]] [--no-config]
@@ -23,6 +24,10 @@ Usage:
     --step       ask before every step: run it, skip it, run the rest without
                  asking, or stop (continue later with --resume)
     --keep       keep the unpacked source tree after a successful install
+    --show-output  show the steps' output in the terminal as it comes; by default it
+                 only goes to the logs, and the terminal shows a status line (time,
+                 lines so far, the latest line) and, if a step fails, the last
+                 lines of its log
     --with-deps  first install the dependencies that are not installed yet, in
                  build order (see deps.py): required, recommended (unless
                  --no-recommended or left out with --without) and the optional
@@ -83,6 +88,7 @@ How steps run:
     recorded in /var/lib/lfs-installer/installed.json (see installed_db.py).
 """
 import ast
+import codecs
 import fcntl
 import hashlib
 import json
@@ -90,6 +96,7 @@ import operator
 import os
 import pwd
 import re
+import select
 import shutil
 import subprocess
 import sys
@@ -523,14 +530,76 @@ def make_env(role: str, user: pwd.struct_passwd, state_dir: Path, jobs: int | No
     return env
 
 
+FAILED_TAIL_LINES = 30  # of a failed step's log, shown when its output wasn't
+ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07|[\x00-\x08\x0b-\x1f\x7f]")
+
+
+class StepProgress:
+    """The one status line shown while a step runs with its output going only to
+    the log: elapsed time, lines so far and the latest line, redrawn in place.
+    Only on a terminal; elsewhere (output piped to a file) nothing until the end."""
+
+    def __init__(self):
+        self.tty = sys.stdout.isatty()
+        self.start = time.monotonic()
+        self.lines = 0
+        self.last = ""
+        self.partial = ""
+        self.drawn = 0.0
+
+    def feed(self, text: str) -> None:
+        # \r too: progress meters (wget, curl) redraw their line with it
+        parts = re.split(r"\r\n?|\n", self.partial + text)
+        self.partial = parts.pop()
+        self.lines += text.count("\n")
+        for p in reversed(parts):
+            p = ANSI_RE.sub("", p).strip()
+            if p:
+                self.last = p
+                break
+
+    def draw(self, force: bool = False) -> None:
+        now = time.monotonic()
+        if not self.tty or (not force and now - self.drawn < 0.25):
+            return
+        self.drawn = now
+        width = shutil.get_terminal_size((80, 24)).columns
+        head = f"   {format_duration(now - self.start)} | {plural(self.lines, 'line')}"
+        line = f"{head} | {self.last}" if self.last else head
+        if len(line) >= width:
+            line = line[:max(width - 2, 0)] + "…"
+        sys.stdout.write(f"\r\x1b[K{line}")
+        sys.stdout.flush()
+
+    def clear(self) -> None:
+        if self.tty:
+            sys.stdout.write("\r\x1b[K")
+            sys.stdout.flush()
+
+
+def plural(n: int, word: str) -> str:
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def log_tail(log_path: Path, n: int) -> list[str]:
+    with log_path.open(errors="replace") as f:
+        lines = f.read().splitlines()[1:]  # not the "# step" header
+    return lines[-n:]
+
+
 def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
-                   state_dir: Path, log_path: Path, jobs: int | None = None) -> int:
+                   state_dir: Path, log_path: Path, jobs: int | None = None,
+                   show_output: bool = False) -> int:
+    """Run one step, its output into log_path. show_output: also to the terminal,
+    as it comes; else a status line, and the log's last lines if the step fails."""
     script = state_dir / "step.sh"
     script.write_text(f"{STEP_PROLOGUE}\n{body}\n{STEP_EPILOGUE}")
     script.chmod(0o644)
     kwargs = {}
     if role == "user":
         kwargs = {"user": user.pw_uid, "group": user.pw_gid, "extra_groups": []}
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+    progress = None if show_output else StepProgress()
     with log_path.open("w") as log:
         log.write(f"# step {idx} ({role}): {body}\n")
         log.flush()
@@ -539,11 +608,40 @@ def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             env=make_env(role, user, state_dir, jobs), cwd="/", **kwargs,
         )
-        for line in iter(proc.stdout.readline, b""):
-            sys.stdout.buffer.write(line)
-            sys.stdout.flush()
-            log.write(line.decode(errors="replace"))
-        return proc.wait()
+        fd = proc.stdout.fileno()
+        try:
+            while True:
+                # a timeout, so the elapsed time keeps moving through a quiet stretch
+                ready, _, _ = select.select([fd], [], [], 0.5)
+                if ready:
+                    chunk = os.read(fd, 65536)
+                    if not chunk:
+                        break
+                    text = decoder.decode(chunk)
+                    log.write(text)
+                    if progress is None:
+                        sys.stdout.buffer.write(chunk)
+                        sys.stdout.flush()
+                    else:
+                        progress.feed(text)
+                if progress is not None:
+                    progress.draw()
+            log.write(decoder.decode(b"", final=True))
+            status = proc.wait()
+        finally:
+            if progress is not None:
+                progress.clear()
+    if progress is not None:
+        took = format_duration(time.monotonic() - progress.start)
+        print(f"   {'done' if status == 0 else 'failed'} in {took} ({plural(progress.lines, 'line')}; log: {log_path.name})")
+        if status != 0:
+            tail = log_tail(log_path, FAILED_TAIL_LINES)
+            if tail:
+                print(f"   last {len(tail)} lines of {log_path}:")
+                for line in tail:
+                    print(f"   | {line}")
+        sys.stdout.flush()
+    return status
 
 
 STEP_PROMPT = "   run this step? [Y]es / [s]kip / run the [r]est without asking / [q]uit: "
@@ -619,7 +717,7 @@ def write_baseline(state_dir: Path, user: pwd.struct_passwd) -> None:
 
 def parse_args(argv: list[str]) -> dict:
     opts = {"optional": False, "opt": {}, "skip_tests": False, "resume": False, "step": False, "keep": False,
-            "dry_run": False,
+            "dry_run": False, "show_output": False,
             "download_only": False, "no_download": False, "insecure_tls": False,
             "user": DEFAULT_BUILD_USER, "package": None, "packages": [],
             "with_deps": False, "yes": False, "no_recommended": False, "with": set(), "rebuilds": False,
@@ -645,6 +743,8 @@ def parse_args(argv: list[str]) -> dict:
             opts["step"] = True
         elif a == "--keep":
             opts["keep"] = True
+        elif a == "--show-output":
+            opts["show_output"] = True
         elif a == "--dry-run":
             opts["dry_run"] = True
         elif a == "--download-only":
@@ -1011,6 +1111,7 @@ def install_with_deps(opts: dict) -> int:
             fetch_sources(full[n], packages[n], wants_optional[n], opts["insecure_tls"])
 
     common = [flag for flag, key in (("--skip-tests", "skip_tests"), ("--step", "step"), ("--keep", "keep"),
+                                     ("--show-output", "show_output"),
                                      ("--no-download", "no_download"), ("--insecure-tls", "insecure_tls"),
                                      ("--no-config", "no_config"))
               if opts[key]] + ["--user", opts["user"]]
@@ -1252,7 +1353,7 @@ def main() -> int:
         log_path = log_dir / f"{step.idx:02d}-{step.role}.log"
         t0 = time.monotonic()
         status = run_shell_step(step.idx, step.role, step.body, user, state_dir, log_path,
-                                values["build_jobs"] if PARALLEL_MAKE else None)
+                                values["build_jobs"] if PARALLEL_MAKE else None, opts["show_output"])
         # time spent in steps only, so a pause before --resume isn't counted
         build_seconds += time.monotonic() - t0
         save_progress(pos)

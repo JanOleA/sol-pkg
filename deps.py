@@ -48,6 +48,10 @@ Which dependencies are pulled in:
     the package, so it is installed after the package instead of before.
     That also resolves the usual runtime cycles (A needs B to run, B needs
     A to build).
+    Except for a package that lists meta.rebuilds: the rebuild runs right after
+    it and uses it at once (gdk-pixbuf loads images through glycin, which runs
+    bubblewrap), so its runtime dependencies come before it, unless one of them
+    is what it rebuilds or that would be a build cycle.
   * A cycle through build dependencies is broken where the book allows it:
     if A needs B and B's meta.rebuilds lists A, A is built first without B,
     then B, then A is rebuilt. Other cycles are reported, nothing is planned.
@@ -91,6 +95,8 @@ class Plan:
     # package needs PKG:OPTION (appstream: {qt: "plasma-all's discover"})
     required_options: dict[str, dict[str, str]] = field(default_factory=dict)
     restart: bool = False  # internal: a required option turned up for a package already placed
+    # internal: (A, B): B is runtime-only for A, but placed before A, as A lists meta.rebuilds
+    promoted: set[tuple[str, str]] = field(default_factory=set)
 
     @property
     def walk(self) -> set[str]:
@@ -124,11 +130,13 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
     odefs: dict[str, dict] = {}
     sbus: dict[str, tuple] = {}
     deferred: set[tuple[str, str]] = set()  # (A, B): A is built without B first, B after it
+    keep_runtime: set[tuple[str, str]] = set()  # (A, B): B stays after A, though A lists rebuilds
     required: dict[str, dict[str, str]] = {}  # options other packages' options need (grows)
     prefer: set[str] = set()  # alternatives the plan needs anyway (grows)
     while True:
         plan = _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred, sbus,
-                             without, config, odefs, options or {}, all_options, required, prefer)
+                             without, config, odefs, options or {}, all_options, required, prefer,
+                             keep_runtime)
         if plan.restart:
             continue  # again, now knowing the option before the package is placed
         if plan.cycle is None:
@@ -141,8 +149,14 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
                 prefer |= better
                 continue
             break
-        # break the cycle at an edge A -> B where B's meta.rebuilds lists A
         cyc = plan.cycle
+        # a runtime dependency moved before its package (for a rebuild) that closes a
+        # cycle goes back to after it
+        back = {(a, b) for a, b in zip(cyc, cyc[1:]) if (a, b) in plan.promoted} - keep_runtime
+        if back:
+            keep_runtime |= back
+            continue
+        # break the cycle at an edge A -> B where B's meta.rebuilds lists A
         edge = next(((a, b) for a, b in zip(cyc, cyc[1:])
                      if a in metas.get(b, {}).get("rebuilds", []) and (a, b) not in deferred), None)
         if edge is None:
@@ -169,7 +183,7 @@ def _predict_rebuilds(plan: Plan, installed: dict[str, dict], metas: dict[str, d
 
 def _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred,
                   sbus=None, without=frozenset(), config=None, odefs=None, cli_options=None,
-                  all_options=False, required=None, prefer=frozenset()) -> Plan:
+                  all_options=False, required=None, prefer=frozenset(), keep_runtime=frozenset()) -> Plan:
     sbus = {} if sbus is None else sbus
     odefs = {} if odefs is None else odefs
     required = {} if required is None else required
@@ -191,6 +205,13 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
         """(dependency, kind, runtime only) for the dependencies that are pulled in."""
         deps = meta(name)["dependencies"]
         runtime = set(deps.get("runtime", []))
+        # a package name lists in meta.rebuilds is rebuilt right after it and uses it at
+        # once, so what name needs to run must be there before it (glycin: bubblewrap,
+        # which the gdk-pixbuf rebuild's image loading runs). Not the rebuilt packages
+        # themselves (vulkan-loader: mesa), and not where that would be a build cycle
+        rebuilt = meta(name).get("rebuilds", [])
+        promote = {d for d in runtime if d not in rebuilt and (name, d) not in keep_runtime} if rebuilt else set()
+        runtime -= promote
         cfg_with = config.with_for(name) if config else set()
         leave_out = set(without) | (config.without_for(name) if config else set())
         # options switched on or off (command line for the targets, system.toml)
@@ -235,6 +256,10 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
                     out.append((d, kind, d in runtime))
                 elif kind == "optional" and d in cfg_with:
                     out.append((d, "optional (system.toml)", d in runtime))
+        if promote:
+            plan.promoted |= {(name, d) for d, _, _ in out if d in promote}
+            out = [(d, f"{k} (runtime; before it for its rebuild of {', '.join(rebuilt)})" if d in promote else k, rt)
+                   for d, k, rt in out]
         return out
 
     def pick_alternatives(name, deps, recommended, opt_on, opt_off, named, leave_out):

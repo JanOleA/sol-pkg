@@ -166,6 +166,58 @@ class SourceLayout(unittest.TestCase):
                          runner.SOURCES_DIR / "swayr-0.28.3")
 
 
+class StepOutput(unittest.TestCase):
+    """Step output goes to the log; the terminal gets a status line, the result
+    and, when the step fails, the log's last lines (--show-output: everything)."""
+
+    def run_step(self, body: str, show_output: bool = False) -> tuple[int, str, str]:
+        import os
+        import pwd
+        with tempfile.TemporaryDirectory() as d:
+            state = Path(d)
+            (state / "cwd").write_text(f"{d}\n")
+            (state / "vars.sh").write_text("")
+            (state / "baseline").write_text("")
+            log = state / "03-root.log"
+            out = io.TextIOWrapper(io.BytesIO(), write_through=True)
+            with mock.patch.object(sys, "stdout", out):
+                status = runner.run_shell_step(3, "root", body, pwd.getpwuid(os.getuid()), state, log,
+                                               show_output=show_output)
+            return status, out.buffer.getvalue().decode(), log.read_text()
+
+    def test_only_in_the_log(self):
+        status, shown, log = self.run_step("echo compiling foo.c; echo compiling bar.c")
+        self.assertEqual(status, 0)
+        self.assertIn("compiling bar.c", log)
+        self.assertNotIn("compiling", shown)
+        self.assertIn("done in", shown)
+        self.assertIn("2 lines", shown)
+
+    def test_failure_shows_the_tail(self):
+        status, shown, _ = self.run_step("for i in $(seq 50); do echo line $i; done; echo 'error: boom' >&2; exit 3")
+        self.assertEqual(status, 3)
+        self.assertIn("failed in", shown)
+        self.assertIn("| error: boom", shown)
+        self.assertIn("| line 50", shown)
+        self.assertNotIn("| line 20\n", shown)  # only the last 30 lines
+
+    def test_show_output(self):
+        status, shown, log = self.run_step("echo hello", show_output=True)
+        self.assertEqual((status, shown), (0, "hello\n"))
+        self.assertIn("hello", log)
+
+    def test_status_line_text(self):
+        p = runner.StepProgress()
+        p.feed("\x1b[32m[1/9]\x1b[0m Building CXX object a.o\n[2/9] Buil")
+        self.assertEqual((p.lines, p.last), (1, "[1/9] Building CXX object a.o"))
+        p.feed("ding b.o\n 45% [====>    ]\r 90% [=======> ]\r")
+        self.assertEqual((p.lines, p.last), (2, "90% [=======> ]"))
+
+    def test_flag(self):
+        self.assertTrue(runner.parse_args(["zsh", "--show-output"])["show_output"])
+        self.assertFalse(runner.parse_args(["zsh"])["show_output"])
+
+
 class SeveralPackages(unittest.TestCase):
     def test_arguments(self):
         opts = runner.parse_args(["curl", "brotli", "curl", "--yes"])

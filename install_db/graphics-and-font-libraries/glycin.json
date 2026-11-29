@@ -38,9 +38,6 @@
                 "gi-docgen",
                 "gtk4",
                 "libopenraw"
-            ],
-            "runtime": [
-                "bubblewrap"
             ]
         },
         "dependency_notes": {
@@ -50,7 +47,10 @@
         },
         "rebuilds": [
             "gdk-pixbuf"
-        ]
+        ],
+        "book_differences": {
+            "dep:bubblewrap": "the book calls it runtime, but gdk-pixbuf is rebuilt right after glycin (meta.rebuilds) and loads every image through glycin's loaders, which run under bwrap: its tests, and anything later in a plan that loads an image (gtk3's icon caches), fail with 'Could not spawn ... bwrap' if it comes after glycin"
+        }
     },
     "installation": [
         "user: if [ \"$XORG_PREFIX\" != /usr ]; then\n  cargo vendor\n  patch -Np1 -i ../glycin-{version}-xorg_prefix-1.patch\nfi",

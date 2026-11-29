@@ -7,7 +7,7 @@ Installing (runner.py; run as root):
   install PKG... [OPTIONS]    build and install PKG (several: in dependency order, one
                               plan and summary); OPTIONS: --opt NAME[=off],..., --optional
                               (all options on), --skip-tests,
-                              --resume, --step, --keep, --with-deps (--yes,
+                              --resume, --step, --keep, --show-output, --with-deps (--yes,
                               --no-recommended, --with PKG,..., --without PKG,...,
                               --rebuilds), --no-download, --insecure-tls, --user NAME,
                               --no-config

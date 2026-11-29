@@ -134,7 +134,10 @@ The dependencies:
   cups-filters, when an earlier run stopped right after cups); a version that
   differs from install_db is reported;
 - a dependency also listed under `runtime` is placed after the package that
-  needs it, which also resolves the usual runtime cycles;
+  needs it, which also resolves the usual runtime cycles. Not for a package
+  with `meta.rebuilds`: the rebuild right after it uses it at once, so its
+  runtime dependencies come first (glycin's bubblewrap, for the gdk-pixbuf
+  rebuild), unless one is the package it rebuilds or that would be a cycle;
 - a cycle through build dependencies is broken where `meta.rebuilds` allows
   it (below); other cycles are reported instead of a plan;
 - dependencies that are not in install_db are listed: write a package for
@@ -147,7 +150,7 @@ The dependencies:
 - it fetches and checks every package's sources before building anything;
 - it runs the runner once per package, so `if:` tags see what was installed
   earlier in the same run. `--opt` and `--optional` apply only to PKG; `--skip-tests`,
-  `--step`, `--keep`, `--no-download`, `--insecure-tls` and `--user` to all;
+  `--step`, `--keep`, `--show-output`, `--no-download`, `--insecure-tls` and `--user` to all;
 - it stops at the first failure. Fix it, then rerun with `--with-deps
   --resume`: finished packages are installed by then and drop out of the plan,
   and the one that failed continues where it stopped;
@@ -406,6 +409,7 @@ python3 runner.py zsh                    # as root
 python3 runner.py zsh --skip-tests --keep
 python3 runner.py zsh --resume           # after fixing a failed step
 python3 runner.py zsh --step             # ask before every step: run, skip, run the rest, or stop
+python3 runner.py zsh --show-output      # the steps' output in the terminal too, not only in the logs
 python3 runner.py git --with-deps        # install git's missing dependencies first, then git
 python3 runner.py zsh --download-only    # just fetch the sources (no root needed)
 ```
@@ -422,7 +426,12 @@ are in `/blfs_sources`, unpacks the source and runs the steps.
   `--insecure-tls`. That skips the certificate check, but the checksum is still
   verified, so a wrong file is still rejected.
 
-- **If a step fails,** the runner stops and prints the log path. You can edit the
+- **Step output goes to the logs** (`/blfs_sources/.logs/<pkg>-<ver>/NN-role.log`).
+  The terminal shows one status line per running step, redrawn in place: elapsed
+  time, lines so far and the latest line (only on a terminal; piped, nothing until
+  the step ends), then `done in ...`. `--show-output` shows the output as it comes
+  instead, as before.
+- **If a step fails,** the runner stops and prints the log's last 30 lines and its path. You can edit the
   step in the JSON, then `--resume` continues from that step with the original
   options and `--skip-tests` choice. Editing steps is fine; adding or
   removing steps means starting over.

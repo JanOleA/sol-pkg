@@ -182,6 +182,38 @@ class Cycles(unittest.TestCase):
         self.assertEqual(plan.rebuilds, {"glycin": ["gdk-pixbuf"]})
         self.assertEqual(plan.built_without, {"gdk-pixbuf": ["glycin"]})
 
+    def test_runtime_dependency_before_a_rebuild(self):
+        # glycin needs bubblewrap only to run, but gdk-pixbuf, rebuilt right after
+        # glycin, loads images through it: bubblewrap must be there before glycin
+        db = {"gdk-pixbuf": pkg(recommended=["glycin"]),
+              "glycin": pkg(required=["bubblewrap"], runtime=["bubblewrap"], recommended=["gdk-pixbuf"],
+                            rebuilds=["gdk-pixbuf"]),
+              "bubblewrap": pkg()}
+        plan = plan_for(db, ["gdk-pixbuf"])
+        self.assertTrue(plan.ok)
+        self.assertLess(plan.order.index("bubblewrap"), plan.order.index("glycin"))
+        self.assertIn("for its rebuild of gdk-pixbuf", plan.reason["bubblewrap"])
+        # without a rebuild it stays after
+        plan = plan_for({"glycin": pkg(required=["bubblewrap"], runtime=["bubblewrap"]), "bubblewrap": pkg()},
+                        ["glycin"])
+        self.assertEqual(plan.order, ["glycin", "bubblewrap"])
+
+    def test_runtime_dependency_that_is_rebuilt_stays_after(self):
+        # vulkan-loader: mesa is runtime, and also what it rebuilds
+        db = {"vulkan-loader": pkg(recommended=["mesa"], runtime=["mesa"], rebuilds=["mesa"]),
+              "mesa": pkg(recommended=["vulkan-loader"])}
+        plan = plan_for(db, ["vulkan-loader"])
+        self.assertTrue(plan.ok)
+        self.assertEqual(plan.order, ["vulkan-loader", "mesa"])
+
+    def test_runtime_dependency_kept_after_when_moving_it_is_a_cycle(self):
+        # moving c before a for a's rebuild of b would need a before c: c stays after
+        db = {"a": pkg(recommended=["c"], runtime=["c"], rebuilds=["b"]), "b": pkg(),
+              "c": pkg(required=["a"])}
+        plan = plan_for(db, ["a"])
+        self.assertTrue(plan.ok)
+        self.assertEqual(plan.order, ["a", "c"])
+
     def test_cycle_without_rebuilds_is_reported(self):
         plan = plan_for({"a": pkg(required=["b"]), "b": pkg(required=["a"])}, ["a"])
         self.assertFalse(plan.ok)
