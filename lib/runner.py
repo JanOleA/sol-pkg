@@ -637,6 +637,7 @@ def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
             log.write(decoder.decode(b"", final=True))
             status = proc.wait()
         finally:
+            proc.stdout.close()  # our end of the pipe; left open, it lingers until garbage collection
             if progress is not None:
                 progress.clear()
     if progress is not None:
