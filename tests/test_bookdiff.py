@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT / "lib"), str(ROOT / "dev")]
 
 import bookdiff as bd  # noqa: E402
 from tests.test_import import book  # noqa: E402

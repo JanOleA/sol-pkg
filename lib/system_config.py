@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The system's build choices, kept in one file instead of in the packages:
-/etc/sol-pkg/system.toml (system.toml next to this script when /etc has none;
+/etc/sol-pkg/system.toml (system.toml in the sol-pkg directory, above lib/, when /etc has none;
 system.toml.example is a start), or the file another package database's
 settings.json names ("config": "lfs.toml" for lfs_db); SOL_PKG_CONFIG=FILE reads
 another file, and --no-config in deps.py and runner.py ignores it.

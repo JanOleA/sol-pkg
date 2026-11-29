@@ -1,4 +1,4 @@
 __pycache__/
-books/
-.book-cache/
-drafts/
+dev/books/
+dev/.book-cache/
+dev/drafts/

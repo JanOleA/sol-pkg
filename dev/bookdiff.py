@@ -52,6 +52,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))  # the runtime modules
 import blfs_import as b
 import components
 from packages import load_index, one_of_groups

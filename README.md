@@ -7,28 +7,37 @@ installed and which files each package owns.
 ## Layout
 
 ```
-install_db/
-    groups.json             named groups of packages (e.g. base-lfs)
-    item_example.json       example package, kept valid by validate_db.py
-    <category>/<pkg>.json   one package
-    <category>/<pkg>/       the package's config files (optional), e.g.
-                            security/linux-pam/etc/pam.d/system-auth
-sol-pkg                     runs all of the scripts below; see "The sol-pkg command"
-settings.py                 paths and machine settings: /etc/sol-pkg/sol-pkg.toml (sol-pkg settings)
-steps.py                    the step syntax: role[tags]: command
-packages.py                 reading package files and the index  (the tools build this index on demand)
-generate_index.py           list every package and its file
-validate_db.py              check every package                  (-v, --strict, --no-optional, --summary, --installed)
-runner.py                   build and install one package        (see --help)
-installed_db.py             list, info, files, owner, add, forget, available
-system_config.py            the system's build choices in system.toml (sol-pkg choices)
-system.toml.example         those choices (optional deps wanted, recommended ones left out, options, ...);
-lfs.toml.example            the real ones go in /etc/sol-pkg/
-options.py                  package options: the book's choices for one package (see "Options")
-deps.py                     dependencies of packages, in build order (sol-pkg deps)
-blfs_import.py              draft a package from a BLFS or SLFS book page (see below)
-drafts/                     the drafts it writes (not in git)
+lib/                        the tool: what install.sh installs, with db/
+    sol-pkg                 runs all of the scripts below; see "The sol-pkg command"
+    settings.py             paths and machine settings: /etc/sol-pkg/sol-pkg.toml (sol-pkg settings)
+    steps.py                the step syntax: role[tags]: command
+    packages.py             reading package files and the index (the tools build this index on demand)
+    generate_index.py       list every package and its file
+    validate_db.py          check every package                  (-v, --strict, --no-optional, --summary, --installed)
+    runner.py               build and install one package        (see --help)
+    installed_db.py         list, info, files, owner, add, forget, available
+    system_config.py        the system's build choices in system.toml (sol-pkg choices)
+    options.py              package options: the book's choices for one package (see "Options")
+    components.py           loop pages: several tarballs built in one package (see "Loop pages")
+    deps.py                 dependencies of packages, in build order (sol-pkg deps)
+db/                         the package databases (db_dir)
+    install_db/             BLFS and the rest, on top of a finished LFS
+        groups.json             named groups of packages (e.g. base-lfs)
+        item_example.json       example package, kept valid by validate_db.py
+        <category>/<pkg>.json   one package
+        <category>/<pkg>/       the package's config files (optional), e.g.
+                                security/linux-pam/etc/pam.d/system-auth
+    lfs_db/                 LFS chapter 8 (see "LFS chapter 8")
+dev/                        for maintaining the databases; not installed (install.sh --with-dev: the scripts)
+    blfs_import.py          draft a package from a BLFS or SLFS book page (see below)
+    bookdiff.py             compare the databases with the books
+    books/                  the books (not in git)
+    .book-cache/            unpacked and rendered books (not in git)
+    drafts/                 the drafts blfs_import.py writes (not in git)
 tests/                      the tools' own tests (sol-pkg test)
+install.sh                  install lib/ and db/ (see "Installing")
+system.toml.example         the system's choices (optional deps wanted, recommended ones left out,
+lfs.toml.example            options, ...); the real ones go in /etc/sol-pkg/
 ```
 
 ### Settings for this machine
@@ -51,7 +60,7 @@ logs_dir = "/var/log/sol-pkg"
 ```
 
 A config file given by name (`system.toml`, `lfs.toml`) is read from
-`/etc/sol-pkg/` when it's there, and otherwise from next to sol-pkg.
+`/etc/sol-pkg/` when it's there, and otherwise from the sol-pkg directory (this one).
 
 ### Where things are
 
@@ -92,11 +101,26 @@ copy: `sol-pkg deps qt6 --installed /tmp/installed-test.json`.
 ## The sol-pkg command
 
 `sol-pkg` hands each command to the script that does the work, so it can be run
-from any directory. Link it into the `PATH` once:
+from any directory.
+
+### Installing
+
+`install.sh` copies the tool (`lib/`) and the databases (`db/`) to
+`/usr/lib/sol-pkg/`, about 3 MB, with `/usr/bin/sol-pkg` linked to it; run it
+again to update. `PREFIX=/usr/local` installs elsewhere, `DESTDIR=/mnt/lfs`
+under another root, and `--with-dev` adds the maintainer scripts and the tests
+(not the books). Settings and choices live in `/etc/sol-pkg/` and are left alone.
 
 ```
-ln -s /root/package_installer/sol-pkg /usr/local/bin/sol-pkg
+./install.sh                     # as root, from a checkout
+sol-pkg settings                 # check where everything is
 ```
+
+A git checkout can also be used as it is, with `sol-pkg sync` (git pull) to
+update it: link `lib/sol-pkg` into the `PATH`, e.g.
+`ln -s $PWD/lib/sol-pkg /usr/local/bin/sol-pkg`.
+
+### Commands
 
 ```
 sol-pkg install zsh [--skip-tests ...]   build and install         (runner.py)
@@ -125,7 +149,7 @@ sol-pkg add pip=25.2                     record a package installed by hand
 sol-pkg forget pyyaml                    drop an install record (a mistaken or duplicate add);
                                          files are left alone, --force for runner installs
 
-sol-pkg sync                             git pull --ff-only in this directory
+sol-pkg sync                             git pull --ff-only, in a git checkout
 sol-pkg validate                         validate_db.py
 sol-pkg validate --summary               ... warnings grouped: missing required deps first
 sol-pkg index                            generate_index.py
@@ -194,7 +218,7 @@ The dependencies:
 
 What this system wants differently from the book is kept in one file,
 `/etc/sol-pkg/system.toml` (start from [system.toml.example](system.toml.example);
-`system.toml` next to sol-pkg is read when /etc has none), with the reason for each choice, instead of in the
+`system.toml` in this directory is read when /etc has none), with the reason for each choice, instead of in the
 package files (which stay as the book has them) or in command-line options that
 are forgotten after the install:
 
@@ -324,7 +348,7 @@ directory. That suits setup pages such as the Xorg build environment
 
 ## Package format
 
-See [install_db/item_example.json](install_db/item_example.json) for a package that
+See [db/install_db/item_example.json](db/install_db/item_example.json) for a package that
 uses every feature.
 
 | key | required | meaning |
@@ -441,14 +465,14 @@ about files in the directory that no step uses.
 ## Running an install
 
 ```
-python3 runner.py zsh --dry-run          # show which steps run, with placeholders filled in
-python3 runner.py zsh                    # as root
-python3 runner.py zsh --skip-tests --keep
-python3 runner.py zsh --resume           # after fixing a failed step
-python3 runner.py zsh --step             # ask before every step: run, skip, run the rest, or stop
-python3 runner.py zsh --show-output      # the steps' output in the terminal too, not only in the logs
-python3 runner.py git --with-deps        # install git's missing dependencies first, then git
-python3 runner.py zsh --download-only    # just fetch the sources (no root needed)
+python3 lib/runner.py zsh --dry-run          # show which steps run, with placeholders filled in
+python3 lib/runner.py zsh                    # as root
+python3 lib/runner.py zsh --skip-tests --keep
+python3 lib/runner.py zsh --resume           # after fixing a failed step
+python3 lib/runner.py zsh --step             # ask before every step: run, skip, run the rest, or stop
+python3 lib/runner.py zsh --show-output      # the steps' output in the terminal too, not only in the logs
+python3 lib/runner.py git --with-deps        # install git's missing dependencies first, then git
+python3 lib/runner.py zsh --download-only    # just fetch the sources (no root needed)
 ```
 
 The runner checks the package with the validator, makes sure the needed sources
@@ -496,13 +520,13 @@ following the book by hand. They get no file list, but they count as installed
 for `if:`/`if-not:` tags and dependencies:
 
 ```
-python3 installed_db.py add wget                     # in install_db: meta and version from there
-python3 installed_db.py add flit-core=3.12.0 pip=25.2 # not in install_db: give the version
+python3 lib/installed_db.py add wget                     # in install_db: meta and version from there
+python3 lib/installed_db.py add flit-core=3.12.0 pip=25.2 # not in install_db: give the version
 ```
 
 ## Drafting packages from the book
 
-`blfs_import.py` reads the books in `books/` and writes a draft for each page you
+`dev/blfs_import.py` reads the books in `dev/books/` and writes a draft for each page you
 name. A page is looked up in BLFS first, then SLFS (`--book blfs|slfs` to pick one):
 - `books/blfs-<version>/`: the HTML book, unpacked (`index.html` at the top) or as
   its tarball (unpacked once into `.book-cache/`).
@@ -513,11 +537,11 @@ name. A page is looked up in BLFS first, then SLFS (`--book blfs|slfs` to pick o
   by URL; those are recorded by their BLFS page name.
 
 ```
-python3 blfs_import.py wget                      # -> drafts/networking-programs/wget.json
-python3 blfs_import.py make-ca p11-kit libtasn1
-python3 blfs_import.py libsoup3 --fetch-sums     # compute md5 sums for patches (the book has none)
-python3 blfs_import.py linux-pam --diff --force  # compare with the package in install_db/
-python3 blfs_import.py socat --fetch-sums        # from SLFS (not in BLFS)
+python3 dev/blfs_import.py wget                      # -> dev/drafts/networking-programs/wget.json
+python3 dev/blfs_import.py make-ca p11-kit libtasn1
+python3 dev/blfs_import.py libsoup3 --fetch-sums     # compute md5 sums for patches (the book has none)
+python3 dev/blfs_import.py linux-pam --diff --force  # compare with the package in install_db/
+python3 dev/blfs_import.py socat --fetch-sums        # from SLFS (not in BLFS)
 ```
 
 It takes from the page:
@@ -573,7 +597,7 @@ has to be reviewed before it can be used. To finish one:
 1. Go through `_review`.
 2. Fix the steps.
 3. Delete the key.
-4. Move the draft and its config files into `install_db/`. The tools find it
+4. Move the draft and its config files into `db/install_db/`. The tools find it
    there by its file name; there is no index file to update.
 
 Some pages have several packages, each in its own section: `x7driver` (the
@@ -648,7 +672,7 @@ It is then only shown with `-a` (`--accepted`). An entry that no longer matches 
 Seven pages build a list of tarballs in one loop. Each is one package whose
 `components` say what to download and build; a `{components}` step in
 `installation` says when (steps before and after it run once). See
-[components.py](components.py) for the format:
+[components.py](lib/components.py) for the format:
 
 ```json
 "components": {
@@ -683,7 +707,7 @@ Seven pages build a list of tarballs in one loop. Each is one package whose
 
 ## LFS chapter 8 (lfs_db)
 
-`lfs_db/` holds the base system: LFS chapter 8, one package per section, built
+`db/lfs_db/` holds the base system: LFS chapter 8, one package per section, built
 in the chroot after chapter 7. `sol-pkg --db lfs_db ...` (or `SOL_PKG_DB=lfs_db`)
 makes every command use it instead of install_db. Its `settings.json` says what
 differs: the LFS book (import, bookdiff), the sources in `/sources`, root as the
@@ -692,10 +716,10 @@ build user, `lfs.toml` as the config file instead of system.toml, and
 `-j{build_jobs}`, as the book's chroot command sets them, so test suites
 (`make check`) run in parallel like the builds (`make -j1 check` still wins).
 
-The packages come from the book (`books/lfs-<version>/`, the HTML tarball):
+The packages come from the book (`dev/books/lfs-<version>/`, the HTML tarball):
 
 ```
-sol-pkg --db lfs_db import chapter08     # every package, in the book's order -> drafts/lfs_db/
+sol-pkg --db lfs_db import chapter08     # every package, in the book's order -> dev/drafts/lfs_db/
 sol-pkg --db lfs_db bookdiff             # compare with the book
 ```
 
@@ -725,7 +749,7 @@ tools; the runner manages without the ssl, zlib, bz2 and lzma modules):
 # lfs.toml.example copied to /etc/sol-pkg/lfs.toml, with [settings] filled in
 mkdir -p /var/lib/lfs-installer
 echo '{"installed_groups": [], "installed_packages": {}}' > /var/lib/lfs-installer/installed.json
-./sol-pkg --db lfs_db install e2fsprogs --with-deps --yes --no-download
+./lib/sol-pkg --db lfs_db install e2fsprogs --with-deps --yes --no-download
 ```
 
 Each package gets its own install record and file list, so BLFS on top of it
@@ -750,7 +774,7 @@ runs one file.
   a source archive unpacks;
 - `test_installed_db.py`: `add` and `forget`, against a temporary state directory;
 - `test_import.py`: the importer on real book pages (skipped when a book isn't in
-  `books/`), one test per page shape or past bug, and that no switch the book
+  `dev/books/`), one test per page shape or past bug, and that no switch the book
   offers as a choice is written straight into a package's commands;
 - `test_system_config.py`: system.toml, options, and how plans and runs use them;
 - `test_bookdiff.py`: the comparison with the books, on made-up packages and a

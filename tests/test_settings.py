@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT / "lib"), str(ROOT / "dev")]
 
 import settings as st  # noqa: E402
 
@@ -33,7 +33,7 @@ class Lookup(unittest.TestCase):
         self.assertEqual((s.db_name, s.sources_dir, s.build_user, s.state_dir, s.sbu_minutes),
                          ("install_db", Path("/blfs_sources"), "builder", Path("/var/lib/lfs-installer"), 3))
         self.assertEqual(s.logs_dir, Path("/blfs_sources/.logs"))
-        self.assertEqual(s.db_root, st.ROOT / "install_db")
+        self.assertEqual(s.db_root, st.ROOT / "db" / "install_db")
 
     def test_machine_file(self):
         s = self.load('sources_dir = "/var/cache/src"\nlogs_dir = "/var/log/sol-pkg"\nsbu_minutes = 5\n'

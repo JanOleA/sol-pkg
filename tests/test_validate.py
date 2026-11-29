@@ -11,7 +11,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT / "lib"), str(ROOT / "dev")]
 
 import validate_db as v  # noqa: E402
 
@@ -202,7 +202,7 @@ class WholeDatabase(unittest.TestCase):
         with tempfile.TemporaryDirectory() as state:
             Path(state, "installed.json").write_text('{"installed_groups": [], "installed_packages": {}}')
             env = {**os.environ, "LFS_INSTALLER_STATE": state}
-            r = subprocess.run([sys.executable, str(ROOT / "validate_db.py"), "--summary"],
+            r = subprocess.run([sys.executable, str(ROOT / "lib" / "validate_db.py"), "--summary"],
                                capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("(0 errors,", r.stdout)

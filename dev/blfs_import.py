@@ -52,6 +52,7 @@ import urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))  # the runtime modules
 from validate_db import (
     DB_NAME,
     DB_ROOT,
@@ -64,14 +65,15 @@ from validate_db import (
     load_json,
 )
 
-BOOKS_DIR = ROOT / "books"
+DEV_DIR = Path(__file__).resolve().parent
+BOOKS_DIR = DEV_DIR / "books"
 BOOK_NAMES = ("blfs", "slfs", "lfs")
 # searched in this order for a page (SLFS has packages BLFS doesn't: scenefx, socat,
 # ...), or the book of the package database (lfs_db: the LFS book); --book picks one
 SEARCH_BOOKS = (DB_SETTINGS["book"],) if DB_SETTINGS.get("book") else ("blfs", "slfs")
-CACHE_DIR = ROOT / ".book-cache"
+CACHE_DIR = DEV_DIR / ".book-cache"
 # drafts for install_db in drafts/, for another database in drafts/<its name>/
-DRAFTS_DIR = ROOT / "drafts" if DB_NAME == "install_db" else ROOT / "drafts" / Path(DB_NAME).name
+DRAFTS_DIR = DEV_DIR / "drafts" if DB_NAME == "install_db" else DEV_DIR / "drafts" / Path(DB_NAME).name
 
 VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
 # The text before a command block that suggests the block is optional

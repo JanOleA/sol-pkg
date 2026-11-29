@@ -61,10 +61,10 @@ Package database:
 chapter 8, built in the chroot (its settings.json: the LFS book, /sources, root).
 
 Settings for this machine go in /etc/sol-pkg/sol-pkg.toml (see `sol-pkg help
-settings`); package choices in /etc/sol-pkg/system.toml, or system.toml next to
-sol-pkg.
+settings`); package choices in /etc/sol-pkg/system.toml, or system.toml in the
+sol-pkg directory (above lib/).
 
-This file may be symlinked anywhere, e.g. ln -s $PWD/sol-pkg /usr/local/bin/
+This file may be symlinked anywhere, e.g. ln -s $PWD/lib/sol-pkg /usr/local/bin/
 """
 import ast
 import os
@@ -72,34 +72,39 @@ import shutil
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent  # resolve(): works through a symlink
+HERE = Path(__file__).resolve().parent  # lib/; resolve(): works through a symlink
+TOP = HERE.parent  # the sol-pkg directory: lib/, db/, dev/ and tests/ (the last two if there)
 
 # command: (script, arguments put before the user's)
 COMMANDS = {
-    "install":  ("runner.py", []),
-    "steps":    ("runner.py", ["--dry-run"]),
-    "download": ("runner.py", ["--download-only"]),
-    "list":     ("installed_db.py", ["list"]),
-    "info":     ("installed_db.py", ["info"]),
-    "files":    ("installed_db.py", ["files"]),
-    "available": ("installed_db.py", ["available"]),
-    "owner":    ("installed_db.py", ["owner"]),
-    "add":      ("installed_db.py", ["add"]),
-    "forget":   ("installed_db.py", ["forget"]),
-    "deps":     ("deps.py", []),
-    "choices":  ("system_config.py", []),
-    "validate": ("validate_db.py", []),
-    "index":    ("generate_index.py", []),
-    "import":   ("blfs_import.py", []),
-    "bookdiff": ("bookdiff.py", []),
-    "settings": ("settings.py", []),
+    "install":  ("lib/runner.py", []),
+    "steps":    ("lib/runner.py", ["--dry-run"]),
+    "download": ("lib/runner.py", ["--download-only"]),
+    "list":     ("lib/installed_db.py", ["list"]),
+    "info":     ("lib/installed_db.py", ["info"]),
+    "files":    ("lib/installed_db.py", ["files"]),
+    "available": ("lib/installed_db.py", ["available"]),
+    "owner":    ("lib/installed_db.py", ["owner"]),
+    "add":      ("lib/installed_db.py", ["add"]),
+    "forget":   ("lib/installed_db.py", ["forget"]),
+    "deps":     ("lib/deps.py", []),
+    "choices":  ("lib/system_config.py", []),
+    "validate": ("lib/validate_db.py", []),
+    "index":    ("lib/generate_index.py", []),
+    "import":   ("dev/blfs_import.py", []),
+    "bookdiff": ("dev/bookdiff.py", []),
+    "settings": ("lib/settings.py", []),
 }
 
 
 def run(script: str, args: list[str]) -> None:
     """Replace this process with the script, so its exit status, Ctrl-C and
     the runner's lock behave exactly as when it is run directly."""
-    path = str(HERE / script)
+    path = TOP / script
+    if not path.is_file():
+        sys.exit(f"sol-pkg: {script} is not installed here (the maintainer tools in dev/ come with the "
+                 "git checkout, or install.sh --with-dev)")
+    path = str(path)
     os.environ["SOL_PKG"] = "1"  # the scripts then suggest sol-pkg commands in their messages
     os.execv(sys.executable, [sys.executable, path, *args])
 
@@ -122,7 +127,10 @@ def main(argv: list[str]) -> int:
     if cmd == "help":
         if len(args) == 1 and args[0] in COMMANDS:
             script, _ = COMMANDS[args[0]]
-            print(ast.get_docstring(ast.parse((HERE / script).read_text())))
+            if not (TOP / script).is_file():
+                print(f"sol-pkg: {script} is not installed here", file=sys.stderr)
+                return 1
+            print(ast.get_docstring(ast.parse((TOP / script).read_text())))
         else:
             print(__doc__.rstrip())
         return 0
@@ -131,14 +139,23 @@ def main(argv: list[str]) -> int:
         if git is None:
             print("sol-pkg: git is not installed", file=sys.stderr)
             return 1
+        import subprocess
+        if subprocess.run([git, "-C", str(TOP), "rev-parse", "--git-dir"], capture_output=True).returncode:
+            print(f"sol-pkg: {TOP} is not a git checkout; update it by running install.sh again "
+                  "from an updated checkout", file=sys.stderr)
+            return 1
         # --ff-only: if local commits and upstream have diverged, stop and say so
         # rather than making a merge commit
-        os.execv(git, [git, "-C", str(HERE), "pull", "--ff-only", *args])
+        os.execv(git, [git, "-C", str(TOP), "pull", "--ff-only", *args])
     if cmd == "test":
+        if not (TOP / "tests").is_dir():
+            print("sol-pkg: the tests are not installed here (git checkout, or install.sh --with-dev)",
+                  file=sys.stderr)
+            return 1
         verbose = [a for a in args if a == "-v"]
         pattern = [a for a in args if a != "-v"]
         os.execv(sys.executable, [sys.executable, "-m", "unittest", "discover", *verbose,
-                                  "-s", str(HERE / "tests"), "-t", str(HERE),
+                                  "-s", str(TOP / "tests"), "-t", str(TOP),
                                   *(["-p", pattern[0]] if pattern else [])])
     if cmd not in COMMANDS:
         print(f"sol-pkg: unknown command '{cmd}' (sol-pkg --help lists them)", file=sys.stderr)

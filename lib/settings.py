@@ -17,7 +17,7 @@ SOL_PKG_SETTINGS=FILE reads FILE instead of /etc/sol-pkg/sol-pkg.toml
 /etc/sol-pkg/sol-pkg.toml, every key optional:
 
     default_db = "install_db" # the database used without --db
-    db_dir = "/srv/sol-pkg"   # where databases given by name are (default: next to sol-pkg)
+    db_dir = "/srv/sol-pkg"   # where databases given by name are (default: db/ in the sol-pkg directory)
     state_dir = "/var/lib/lfs-installer"   # installed.json and the file lists
     sbu_minutes = 5           # how long one SBU takes on this machine
     # these can also be set by a database's settings.json:
@@ -25,7 +25,7 @@ SOL_PKG_SETTINGS=FILE reads FILE instead of /etc/sol-pkg/sol-pkg.toml
     logs_dir = "/var/log/sol-pkg"    # default: .logs in sources_dir
     build_user = "builder"           # who runs the user: steps
     config = "system.toml"           # the package choices (see system_config.py);
-                                     # a relative name is looked for in /etc/sol-pkg/, then next to sol-pkg
+                                     # a relative name is looked for in /etc/sol-pkg/, then in the sol-pkg directory
     parallel_make = false            # MAKEFLAGS etc. for every step (lfs_db)
 
     [db.lfs_db]               # only for lfs_db
@@ -40,7 +40,8 @@ import sys
 import tomllib
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent  # the code, and (for now) the databases and configs
+ROOT = Path(__file__).resolve().parent.parent  # the sol-pkg directory: lib/ (this, and the sol-pkg command), db/, dev/
+LIB_DIR = ROOT / "lib"
 ETC_DIR = Path("/etc/sol-pkg")
 SETTINGS_PATH = Path(os.environ.get("SOL_PKG_SETTINGS") or ETC_DIR / "sol-pkg.toml")
 
@@ -53,7 +54,7 @@ MACHINE_KEYS = {"default_db": str, "db_dir": str, "state_dir": str, "sbu_minutes
 
 DEFAULTS = {
     "default_db": "install_db",
-    "db_dir": str(ROOT),
+    "db_dir": str(ROOT / "db"),
     "state_dir": "/var/lib/lfs-installer",
     "sbu_minutes": 3,  # 2.96 on the Ryzen 3 3200G (93 recorded builds)
     "sources_dir": "/blfs_sources",
@@ -178,7 +179,7 @@ def db_path(name: str, db_dir: Path) -> Path:
 
 
 def config_path(config: str) -> Path:
-    """An absolute path as it is; a name: /etc/sol-pkg/NAME if it exists, else next to sol-pkg."""
+    """An absolute path as it is; a name: /etc/sol-pkg/NAME if it exists, else in the sol-pkg directory."""
     p = Path(config)
     if p.is_absolute():
         return p

@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT / "lib"), str(ROOT / "dev")]
 
 import blfs_import as b  # noqa: E402
 
@@ -23,7 +23,7 @@ def book(name: str) -> Path:
             _roots[name] = None
         elif name == "slfs" and not (shutil.which("xsltproc") and shutil.which("make")):
             _roots[name] = None  # rendering the XML needs them (unless already cached)
-            cached = sorted((ROOT / ".book-cache").glob("slfs*"))
+            cached = sorted((ROOT / "dev" / ".book-cache").glob("slfs*"))
             if cached and (cached[0] / "index.html").exists():
                 _roots[name] = cached[0]
         else:
@@ -130,7 +130,7 @@ class BLFS(unittest.TestCase):
         root = book("blfs")
         not_choices = {"--no-deps", "-C", "-fPIC"}  # pip/tar/CFLAGS markup, not build choices
         found = []
-        for f in sorted((ROOT / "install_db").rglob("*.json")):
+        for f in sorted((ROOT / "db" / "install_db").rglob("*.json")):
             if f.name == "index.json":
                 continue
             steps = [s for s in json.loads(f.read_text()).get("installation", [])

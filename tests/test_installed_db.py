@@ -30,7 +30,7 @@ class InstalledDB(unittest.TestCase):
 
     def run_db(self, *args: str) -> subprocess.CompletedProcess:
         env = {**os.environ, "LFS_INSTALLER_STATE": str(self.state)}
-        return subprocess.run([sys.executable, str(ROOT / "installed_db.py"), *args],
+        return subprocess.run([sys.executable, str(ROOT / "lib" / "installed_db.py"), *args],
                               capture_output=True, text=True, env=env)
 
     def test_add_needs_version_outside_install_db(self):
