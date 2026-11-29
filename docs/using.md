@@ -1,0 +1,302 @@
+# Using sol-pkg
+
+How to install packages with sol-pkg, and where it keeps what it knows. How
+to write a package file is in [packages.md](packages.md).
+
+- [Settings](#settings)
+- [Where things are](#where-things-are)
+- [Choices: system.toml](#choices-systemtoml)
+- [Options](#options)
+- [Plans: dependencies](#plans-dependencies)
+- [Installing a plan](#installing-a-plan)
+- [Running an install](#running-an-install)
+- [Rebuilds](#rebuilds)
+- [Install records](#install-records)
+- [Upgrading from lfs-installer](#upgrading-from-lfs-installer)
+
+## Settings
+
+Every path below can be changed in `/etc/sol-pkg/sol-pkg.toml` (`sol-pkg help
+settings` lists the keys; `SOL_PKG_SETTINGS=FILE` reads another file).
+`sol-pkg settings` shows each setting in effect and where it comes from. A
+setting is taken from the first of:
+
+1. the environment: `SOL_PKG_DB` (or `--db`), `SOL_PKG_CONFIG`, `SOL_PKG_STATE`;
+2. a `[db.NAME]` table in sol-pkg.toml, for that database only;
+3. the database's own `settings.json` (lfs_db's `/sources` and root);
+4. the top level of sol-pkg.toml, for every database;
+5. the defaults: the paths below, `builder`, 3 minutes per SBU.
+
+```toml
+# /etc/sol-pkg/sol-pkg.toml on a slower machine, logs kept apart from the sources
+sbu_minutes = 5
+logs_dir = "/var/log/sol-pkg"
+```
+
+`sbu_minutes` is how long one SBU takes on this machine. Plans use it to turn
+each package's `sbu` (and `sbu_tests`, unless `--skip-tests`) into minutes.
+
+A config file given by name (`system.toml`, `lfs.toml`) is read from
+`/etc/sol-pkg/` when it's there, and otherwise from the sol-pkg directory (above
+`lib/`).
+
+## Where things are
+
+The runner keeps its working files in `/blfs_sources` (`sources_dir`), which also
+holds the source tarballs:
+
+```
+/blfs_sources/<tarballs, patches>   downloaded by the runner, or by hand
+/blfs_sources/<pkg>-<ver>/          unpacked source tree (removed after install unless --keep)
+/blfs_sources/.state/<pkg>-<ver>/   progress for --resume
+/blfs_sources/.logs/<pkg>-<ver>/    one log per step: NN-user.log / NN-root.log (logs_dir)
+```
+
+What is installed is recorded on the system itself (`state_dir`), not in the repo:
+
+```
+/var/lib/sol-pkg/installed.json       what is installed (written by the runner)
+/var/lib/sol-pkg/files/<pkg>.list     files each package installed or changed
+/var/lib/sol-pkg/runner.lock          only one install runs at a time, whichever database it is from
+```
+
+A new system needs an empty `installed.json` before the first install; see
+[First install](../README.md#first-install).
+
+`state_dir` in sol-pkg.toml, or `SOL_PKG_STATE=DIR`, makes every command use DIR
+instead, e.g. to look at the LFS system from the host:
+`SOL_PKG_STATE=/mnt/lfs/var/lib/sol-pkg`.
+
+`sol-pkg deps`, `sol-pkg validate` and `sol-pkg available` also take
+`--installed FILE`, which reads the installed packages from FILE instead, e.g.
+to try a plan against an edited copy:
+`sol-pkg deps qt6 --installed /tmp/installed-test.json`.
+
+## Choices: system.toml
+
+What this system wants differently from the book is kept in one file,
+`/etc/sol-pkg/system.toml` (start from [system.toml.example](../system.toml.example);
+`system.toml` in the sol-pkg directory is read when /etc has none), with the
+reason for each choice, instead of in the package files (which stay as the book
+has them) or in command-line options that are forgotten after the install:
+
+```toml
+[defaults]                  # for every package
+with = ["vala"]             # optional dependencies to pull in wherever they are listed
+without = ["sphinx"]        # recommended dependencies never to pull in
+options = { docs = false }  # package options on or off wherever a package has them
+skip_tests = false          # leave out [test] steps
+
+[packages.openssh]          # for one package; overrides [defaults]
+options = { service = true }
+skip_tests = true
+reason = "sshd at boot"
+```
+
+- `deps` and `install --with-deps` pull in `with` and leave out `without`, on top
+  of `--with`, `--without PKG,...` and `--no-recommended` on the command line. A
+  plan names what system.toml pulled in ("optional (system.toml) by ffmpeg") and
+  which recommended dependencies were left out. `without` never applies to a
+  required dependency.
+- `options` switches package options (see [Options](#options)) on or off, also
+  inside a `--with-deps` run; `--opt` on the command line overrides it for the
+  requested package. `skip_tests` switches on `--skip-tests`. The install record
+  keeps what the file decided (`"config"` in installed.json) and every option's
+  value (`"options"`); `sol-pkg info` shows both.
+- `--no-config` (deps, install) ignores the file; `SOL_PKG_CONFIG=FILE` reads
+  another one.
+- `sol-pkg choices PKG` shows, before installing, everything there is to decide:
+  each dependency with the book's remark on it ("runtime, deprecated", "circular:
+  build gdk-pixbuf without glycin first, ..."), whether it is installed or what
+  system.toml does with it; each option with its description, whether it is on
+  and why; and the package's `[test]` and `if:` steps. `sol-pkg choices` alone
+  lists what the file sets and checks it.
+- `sol-pkg validate` checks the file too: a `without` naming a required
+  dependency is an error; choices that change nothing (a `with` that isn't one of
+  the package's optional dependencies, an option a package doesn't have, an
+  unknown package) are warnings. A recommended dependency the file leaves out is
+  decided, so the validator doesn't warn that it isn't packaged.
+
+## Options
+
+Options are the book's choices for a package: steps to run only if you want them
+(documentation, extra test suites, starting a daemon at boot, extra components,
+configuration files), and build switches to add or change. How a package
+defines them is in [packages.md](packages.md#options).
+
+- Whether an option is on, first match wins: the command line (`--opt NAME`,
+  `--opt NAME=off`, `--optional` for all of them; only for the requested
+  package), system.toml (`options` in `[packages.PKG]`, then `[defaults]`), the
+  option's `default`, and for an option with `needs`: on when everything it needs
+  is installed and not left out (`without`). So `without = ["gnome-desktop"]`
+  for xdg-desktop-portal-gtk builds it with `-D wallpaper=disabled`.
+- Names shared across packages make one choice in `[defaults]` work everywhere:
+  `docs` (extra documentation), `tests` (extra test suites: very long ones, or
+  ones that fetch data or modules from the network; both are off unless switched
+  on) and `service` (install and enable the package's systemd unit).
+- A need can also be a package built with one of its options: plasma-all's
+  `discover` needs `"appstream:qt"`, met when appstream's install record says
+  it was built with `qt` on. A record without options (an install from before
+  options, or `sol-pkg add`) counts as built with it. An option switched on
+  anyway (command line, system.toml) says what is missing: "on (system.toml
+  [packages.plasma-all]; but appstream built without qt)".
+- In a plan, such an option switched on also switches the needed option on for
+  that package ("note: appstream is built with its option qt on: plasma-all's
+  discover needs it"): what that option needs (qt6) is built before it, its
+  build gets `--opt qt`, and an installed copy whose record says it was built
+  without the option is rebuilt first.
+- In a plan, an option switched on (command line or system.toml) pulls in what it
+  needs ("recommended (option wallpaper) by xdg-desktop-portal-gtk"); one
+  switched off leaves that out.
+- `sol-pkg choices PKG` lists a package's options; `sol-pkg steps PKG` and every
+  install print each option's value and why.
+
+## Plans: dependencies
+
+`sol-pkg deps PKG` lists what installing PKG takes, in the order to install it,
+why each package is there, and roughly how long each takes to build (see
+`sbu_minutes` in [Settings](#settings); `--skip-tests` leaves the time for tests
+out). `sol-pkg install PKG --with-deps` shows the same list. The dependencies:
+
+- required dependencies are always pulled in, recommended ones unless
+  `--no-recommended`, optional ones only when named with `--with a,b`;
+- alternatives (`one_of`, "GTK-3 or GTK-4"): of a required or recommended
+  group, one is pulled in. That is the one named with `--with` or `with` in
+  system.toml, else one that is installed or already in the plan, or that
+  another package in the plan needs anyway (nasm for libjpeg's "NASM or yasm",
+  since dav1d needs nasm: the plan is worked out again if the first pass picked
+  otherwise), else the first the book lists that is packaged and not left out
+  (`--without`, `without`). The plan has a note for each such choice. `sol-pkg available`
+  counts a required group as met when any one of it is installed;
+- installed packages are skipped and their build dependencies are not looked
+  into, but their runtime dependencies are: a missing one is installed (e.g.
+  cups-filters, when an earlier run stopped right after cups); a version that
+  differs from install_db is reported;
+- a dependency also listed under `runtime` is placed after the package that
+  needs it, which also resolves the usual runtime cycles. Not for a package
+  with `meta.rebuilds`: the rebuild right after it uses it at once, so its
+  runtime dependencies come first (glycin's bubblewrap, for the gdk-pixbuf
+  rebuild), unless one is the package it rebuilds or that would be a cycle;
+- a cycle through build dependencies is broken where `meta.rebuilds` allows
+  it (see [Rebuilds](#rebuilds)); other cycles are reported instead of a plan;
+- dependencies that are not in install_db are listed: write a package for
+  them, or record them with `sol-pkg add NAME=VERSION`.
+
+## Installing a plan
+
+`sol-pkg install PKG --with-deps` installs that plan:
+
+- it shows the plan and asks once (`--yes` doesn't ask; needed without a
+  terminal), and takes `--no-recommended` and `--with` like `deps`;
+- it fetches and checks every package's sources before building anything;
+- it runs the runner once per package, so `if:` tags see what was installed
+  earlier in the same run. `--opt` and `--optional` apply only to PKG; `--skip-tests`,
+  `--step`, `--keep`, `--show-output`, `--no-download`, `--insecure-tls` and `--user` to all;
+- it stops at the first failure. Fix it, then rerun with `--with-deps
+  --resume`: finished packages are installed by then and drop out of the plan,
+  and the one that failed continues where it stopped;
+- at the end, or when it stops, it prints a summary with one row per build
+  (rebuilds get their own row). Each row shows the build time and file count,
+  and lists the steps that failed but are marked `may-fail` (with their logs),
+  steps skipped with `--step`, and the package's notes. A failed package row
+  names the step that failed, and packages that didn't start are listed;
+- each install record says why the package was installed: `"reason":
+  "requested"` or e.g. `"recommended by git"` (`sol-pkg info` shows it).
+
+## Running an install
+
+```
+sol-pkg steps zsh                        # show which steps run, with placeholders filled in
+sol-pkg install zsh                      # as root
+sol-pkg install zsh --skip-tests --keep
+sol-pkg install zsh --resume             # after fixing a failed step
+sol-pkg install zsh --step               # ask before every step: run, skip, run the rest, or stop
+sol-pkg install zsh --show-output        # the steps' output in the terminal too, not only in the logs
+sol-pkg download zsh                     # just fetch the sources (no root needed)
+```
+
+The runner checks the package with the validator, makes sure the needed sources
+are in `/blfs_sources`, unpacks the source and runs the steps.
+
+- **Missing sources are downloaded.** The runner tries each URL in turn, and a
+  file is only kept (renamed from a temporary `.part` name) once its checksum
+  matches. A file that is already there with a wrong checksum is an error:
+  delete it to download it again. `--no-download` turns downloading off.
+- **No CA certificates yet?** Until BLFS's make-ca is installed, HTTPS downloads
+  fail with a certificate error. Download the file by hand, or use
+  `--insecure-tls`. That skips the certificate check, but the checksum is still
+  verified, so a wrong file is still rejected.
+- **Step output goes to the logs** (`/blfs_sources/.logs/<pkg>-<ver>/NN-role.log`).
+  The terminal shows one status line per running step, redrawn in place: elapsed
+  time, lines so far and the latest line (only on a terminal; piped, nothing until
+  the step ends), then `done in ...`. `--show-output` shows the output as it comes
+  instead.
+- **If a step fails,** the runner stops and prints the log's last 30 lines and its
+  path. You can edit the step in the JSON, then `--resume` continues from that
+  step with the original options and `--skip-tests` choice. Editing steps is
+  fine; adding or removing steps means starting over.
+- **With `--step`,** the runner shows each step and asks before running it.
+  Skipped steps are listed at the end and recorded with the install (`skipped`
+  in `installed.json`). Stopping saves the position: `--resume` starts at that
+  step, and asks again only if you pass `--step` again.
+- **A `[graphical]` step** (tests that need a display) runs only when sol-pkg was
+  started in a graphical session, and as the build user, so that user must be
+  able to reach the display: the same user as the session, or let in with e.g.
+  `xhost +SI:localuser:builder`. From a text console it's skipped, with a note.
+- **After the last step,** the runner:
+  - writes `/var/lib/sol-pkg/files/<pkg>.list`: every file or symlink whose ctime changed
+    during the build. It skips `/proc`, `/sys`, `/dev`, `/run`, `/tmp`, `/var/tmp`,
+    `/var/log`, `/var/cache`, `/home`, `/root`, `/mnt`, `/media`, `/blfs_sources`,
+    `/var/lib/sol-pkg` and the sol-pkg directory. It also leaves out a few shared
+    files such as `/etc/ld.so.cache` and the info `dir`. Files the package only
+    modified (e.g. `/etc/shells`) are listed too. On a reinstall, files from the
+    previous list that are still on disk stay in it.
+  - records the package in `installed.json`: its `meta` plus date,
+    flags, failed `may-fail` steps, build time (time spent in steps, including
+    failed attempts) and the file list.
+  - prints the package's notes.
+
+## Rebuilds
+
+Some packages add features to ones built before them, and the book says to
+rebuild those: Shadow and systemd after Linux-PAM, Mesa after Vulkan-Loader,
+cairo after HarfBuzz. The triggering package lists them in `meta.rebuilds`
+(see [packages.md](packages.md#rebuilds)).
+
+- After an install, the runner marks the listed packages that are installed
+  as needing a rebuild (`"needs_rebuild": ["linux-pam"]` in installed.json).
+  `sol-pkg list --needs-rebuild` shows them; reinstalling one clears its mark.
+- `--with-deps` rebuilds a marked package right after the package that
+  marked it, if it is part of the plan or one of the installed packages the
+  plan depends on, so the rebuilt version is there for what comes next.
+  Others are only marked, unless `--rebuilds`, or the triggering package's
+  `meta.rebuilds_always` lists them: linux-pam's shadow and systemd, which
+  only use PAM once rebuilt, are rebuilt whenever they are installed.
+  `sol-pkg deps` shows the rebuilds and marks it expects.
+- The same entries break cycles: cairo recommends harfbuzz and harfbuzz
+  recommends cairo, but since harfbuzz rebuilds cairo, the plan is cairo
+  (built without harfbuzz), harfbuzz, cairo again.
+
+## Install records
+
+`sol-pkg owner /usr/bin/zsh` shows which package lists a file.
+
+`sol-pkg add` records packages you installed some other way, e.g. by following
+the book by hand. They get no file list, but they count as installed for
+`if:`/`if-not:` tags and dependencies:
+
+```
+sol-pkg add wget                         # in install_db: meta and version from there
+sol-pkg add flit-core=3.12.0 pip=25.2    # not in install_db: give the version
+```
+
+`sol-pkg forget PKG` drops a record (a mistaken or duplicate `add`); the files
+are left alone, and `--force` is needed for a package the runner installed.
+
+## Upgrading from lfs-installer
+
+Before sol-pkg had its own name, the install records were in
+`/var/lib/lfs-installer` (and `SOL_PKG_STATE` was `LFS_INSTALLER_STATE`, which
+still works). If that directory is there and `/var/lib/sol-pkg` isn't, every
+command stops and says to move it: `mv /var/lib/lfs-installer /var/lib/sol-pkg`,
+with no install running. Nothing in it depends on where it is.

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install sol-pkg: the tool (lib/, with the sol-pkg command) and the package databases (db/),
+# Install sol-pkg: the tool (lib/, with the sol-pkg command), the package databases (db/) and docs/,
 # without the books, drafts and maintainer tools.
 #
 #   ./install.sh [--with-dev]
@@ -40,6 +40,7 @@ mkdir -p "$dest" "$bin"
 copy_dir "$src/lib" "$dest/lib"
 chmod 755 "$dest/lib/sol-pkg"
 copy_dir "$src/db" "$dest/db"
+copy_dir "$src/docs" "$dest/docs"
 cp "$src/system.toml.example" "$src/lfs.toml.example" "$src/README.md" "$dest/"
 
 if [ "$with_dev" = yes ]; then

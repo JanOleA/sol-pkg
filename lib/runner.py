@@ -55,7 +55,7 @@ Must run as root (except --dry-run and --download-only). Missing sources are
 downloaded to SOURCES_DIR, trying each mirror in turn, and kept only if the
 checksum matches. Downloads with "option": NAME are only fetched and needed
 when that option is on. Only one install can run at a time
-(/var/lib/sol-pkg/runner.lock, shared by every database). See README.md for the package format.
+(/var/lib/sol-pkg/runner.lock, shared by every database). See docs/packages.md for the package format.
 
 Loop pages (x7lib, frameworks6, plasma-all; see components.py): the
 {components} step is replaced by each component's steps, after the runner
@@ -907,7 +907,7 @@ def check_can_install(opts: dict, name: str) -> None:
                           "to just list the steps)")
     if not installed_db.INSTALLED_PATH.exists():
         raise RunnerError(f"{installed_db.INSTALLED_PATH} does not exist. Move the existing database "
-                          "there (see README.md), or create an empty one:\n"
+                          "there (see docs/using.md), or create an empty one:\n"
                           f"  mkdir -p {installed_db.STATE_DIR}\n"
                           f"  echo '{{\"installed_groups\": [], \"installed_packages\": {{}}}}' > {installed_db.INSTALLED_PATH}")
 

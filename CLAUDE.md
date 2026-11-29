@@ -3,9 +3,11 @@
 A package installer for a BLFS system built on LFS: a database of packages
 (sources, checksums, build steps taken from the BLFS/SLFS/LFS books) and a
 runner that builds and installs them, recording what was installed and which
-files each package owns. README.md is the full documentation: the package
-format, step tags, options, settings and how an install runs. Read the relevant
-section before changing a package or the tools.
+files each package owns. The documentation is in docs/: using.md (settings,
+system.toml, options, plans, how an install runs), packages.md (the package
+format, steps, tags, options, loop pages), maintaining.md (import, bookdiff,
+layout, tests) and lfs.md (lfs_db). Read the relevant section before changing a
+package or the tools.
 
 ## Layout
 
@@ -23,6 +25,7 @@ section before changing a package or the tools.
   - `blfs_import.py` drafts packages from the books.
   - `bookdiff.py` compares the databases with the books.
   - `books/`, `.book-cache/` and `drafts/` are not in git.
+- `docs/`: the documentation (README.md only gives an overview).
 - `tests/`: unittest, standard library only.
 
 The runtime uses only Python's standard library (3.11+, for tomllib). It also
@@ -54,7 +57,7 @@ tools, add a test that fails without the fix.
   into a command; a test checks this. The shared option names are `docs`,
   `tests` and `service`.
 - Step tags: `test`, `may-fail`, `graphical`, `session-bus`, `if:PKG`/`if-not:PKG`
-  and `opt:`/`opt-not:`. README.md "Tags" covers them.
+  and `opt:`/`opt-not:`. docs/packages.md "Tags" covers them.
 - Keep the validator's warnings about `if:`/`if-not:` tags naming packages not in
   the database. The user uses them as a to-do list.
 - For packages BLFS doesn't have, check SLFS (`dev/books/slfs-*`) for

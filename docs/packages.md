@@ -1,0 +1,246 @@
+# Package files
+
+How a package is written. A package is one file,
+`db/install_db/<category>/<pkg>.json`, that follows the book's page; what
+differs from the book on purpose is recorded with a reason (see
+[maintaining.md](maintaining.md#comparing-with-the-books)).
+[db/install_db/item_example.json](../db/install_db/item_example.json) uses every
+feature, and `sol-pkg validate` checks all of this.
+
+- [Format](#format)
+- [Steps](#steps)
+- [Tags](#tags)
+- [Placeholders](#placeholders)
+- [Config files](#config-files)
+- [Options](#options)
+- [Rebuilds](#rebuilds)
+- [Loop pages](#loop-pages)
+
+## Format
+
+| key | required | meaning |
+|---|---|---|
+| `download` | yes | list of `{"urls": [...], "sums": {...}, "option": NAME}`; the first entry is the source tarball. May be `[]` (below) |
+| `dl_size`, `inst_size` | yes | sizes in MB, from the book |
+| `sbu`, `sbu_tests` | no | the book's estimated build time in SBU, and the extra time for its tests when the book gives that separately ("add 4.1 SBU for tests"); plans show them in minutes (see [using.md](using.md#settings)). `sbu_tests` only counts if the package has a `[test]` step |
+| `meta.version` | yes | the package version; everywhere else, write `{version}` |
+| `meta.dependencies` | yes | `required`, `recommended`, `optional`: lists of package names; optionally `runtime`: which of those are only needed to run the package, not to build it, or that the book says to install after it (cups's "Required (Postinstall)" cups-filters); these are installed after the package; optionally `one_of`: groups of alternatives, any one of which will do, e.g. `[["gtk3", "gtk4"]]` (the names are also in one of the kind lists, all in the same one; see [using.md](using.md#plans-dependencies)) |
+| `meta.license` | no | |
+| `meta.dependency_notes` | no | the book's remark on a dependency, by name: `{"libavif": "runtime, deprecated"}`; the importer fills it in, `sol-pkg choices` shows it |
+| `meta.book_differences` | no | differences from the book that are on purpose, with the reason, by the key `sol-pkg bookdiff` prints: `{"version": "10.6p2 fixes CVE-...", "dep:linux-pam": "..."}` (see [maintaining.md](maintaining.md#comparing-with-the-books)) |
+| `meta.rebuilds`, `meta.rebuilds_always` | no | installed packages to rebuild once this one is installed, e.g. `["shadow", "systemd"]` for linux-pam (see [Rebuilds](#rebuilds)) |
+| `installation` | yes | the build steps, in order (see [Steps](#steps)) |
+| `max_build_jobs` | no | number, or an expression like `"{mem_gb} / 2"`; default and upper limit is nproc + 1 |
+| `options` | no | the book's choices for the package (see [Options](#options)) |
+| `components` | no | the tarballs a loop page builds (x7lib, frameworks6, plasma-all; see [Loop pages](#loop-pages)) |
+| `notes` | no | printed after a successful install |
+| `installed_programs`, `installed_libraries`, `installed_directories` | no | from the book's "Contents" section |
+
+**Package names** are the file names: `shells/zsh.json` is `zsh`. Dependencies and
+`if:`/`if-not:` tags use these names.
+
+**Downloads.** Every download is needed for an install, except those with
+`"option": NAME`, which are only needed when that option is on. The local file name
+is the last part of the URL (without any `?query`); all mirrors of one download
+must have the same file name. Use `md5sum` (what BLFS lists) or `sha256sum`.
+
+A package with `"download": []` has no source: its steps run in an empty
+directory. That suits a package that only installs config files, and setup
+pages such as the Xorg build environment (`xorg-env`), so packages can depend
+on them.
+
+## Steps
+
+Each step is one string, `role[tags]: command`:
+
+```
+"user: ./configure --prefix=/usr"
+"user[test]: make check"
+"root: make install"
+```
+
+- `user:` runs as the build user (`builder`), `root:` as root.
+- Each step runs in its own `bash -eo pipefail`, but the current directory and
+  shell variables carry over to the next step, so `cd build` or
+  `export FOO=bar` keep working, also when the next step runs as the other user.
+  A step that fails carries nothing over. The directory stack and shell
+  functions are not carried over either, so keep `pushd … popd` in one step.
+- Each step first sources `/etc/profile` (and so `/etc/profile.d/*.sh`), like a
+  login shell. Variables that packages put there, such as `/opt/rustc/bin` in
+  `PATH` from rustc or `XORG_PREFIX`, are set without the package listing them.
+  Only variables a step changes are carried over; the rest come from the
+  profile again, for the step's own user. A carried `PATH` keeps the
+  directories the profile adds for that user (`/usr/sbin` for root). The umask
+  is always 022, whatever `umask.sh` says.
+- The source tarball is unpacked in `/blfs_sources`, and the first step starts in
+  the unpacked directory, so the book's `../foo.patch` paths work as written.
+  It may also be a `.zip` (the DocBook packages), which needs no extra step.
+  A zip with its files at the top instead of in one directory, like
+  `docbook-xml-4.5.zip`, is unpacked into `/blfs_sources/<name>-<version>`,
+  which is what the book does by hand with `python3 -m zipfile -e`.
+- A step may span several lines (`\n` in the JSON), e.g. for a heredoc.
+- Don't end a step with `&&`; split it into steps or join the lines.
+- A step that starts a process in the background (`Xvfb &`) must stop it even
+  when a later command fails (`trap 'kill $PID' EXIT`): the runner reads the
+  step's output until every process holding it has exited.
+
+## Tags
+
+| tag | effect |
+|---|---|
+| `opt:NAME` | runs only when option NAME is on (`opt:docs`, `opt:tests`, or one of the package's `options`) |
+| `opt-not:NAME` | runs only when option NAME is off |
+| `test` | skipped with `--skip-tests` |
+| `may-fail` | if it fails, the install continues and the failure is recorded |
+| `if:PKG` | runs only if PKG is in `installed.json` |
+| `if-not:PKG` | runs only if PKG is not in `installed.json` |
+| `graphical` | runs only in a graphical session (`DISPLAY` or `WAYLAND_DISPLAY` set when sol-pkg starts), with `DISPLAY`, `WAYLAND_DISPLAY`, `XAUTHORITY` and `XDG_RUNTIME_DIR` passed on; from a text console it's skipped, with a note |
+| `session-bus` | runs under `dbus-run-session`, with a D-Bus session bus of its own (the build user can't use the desktop's) |
+
+Tags combine, e.g. `user[test,may-fail]: make check`. A step runs only if
+all of its tags allow it, so `[if:doxygen,if:graphviz]` needs both packages.
+For tests the book says need "an active graphical session with a bus address"
+(NetworkManager, cups, pygobject3) that is `[test,graphical,session-bus]`; the
+importer adds both from the book's sentence.
+
+`if:` and `if-not:` together choose between two versions of a step:
+
+```
+"user[if:doxygen]: ./configure --prefix=/usr --enable-docs",
+"user[if-not:doxygen]: ./configure --prefix=/usr --disable-docs",
+```
+
+## Placeholders
+
+| placeholder | value | allowed in |
+|---|---|---|
+| `{version}` | `meta.version` | steps, notes, download URLs, `installed_*` |
+| `{build_jobs}` | from `max_build_jobs` and the machine | steps, notes |
+| `{nproc}`, `{mem_gb}` | CPU count, memory in GB | steps, notes, `max_build_jobs` |
+| `{setting:NAME}` | `NAME` in the config file's `[settings]` (a list: space-separated); a step that runs without one is an error | steps |
+| `{opt:NAME}` | the option's `on` or `off` text (see [Options](#options)) | steps |
+
+Shell variables such as `${FOO}` and brace expansions like `zsh.{html,txt}` are left
+alone.
+
+## Config files
+
+Config files the book creates with `cat > /etc/... << "EOF"` go in the package's
+files directory instead, and the step names them:
+
+```
+"root: {config-file:etc/pam.d/system-auth}"                  -> /etc/pam.d/system-auth, mode 644
+"root: {config-file:test/other,/etc/pam.d/other}"            -> a different destination
+"root: {config-file:etc/foo/secret.conf,/etc/foo/secret.conf,600}"
+```
+
+The source path is relative to the files directory (`security/linux-pam/` for
+`security/linux-pam.json`). It must be the whole step. The validator warns
+about files in the directory that no step uses.
+
+## Options
+
+The book offers choices for many packages: steps to run only if you want them
+(documentation, extra test suites, starting a daemon at boot, extra components,
+configuration files), and build switches to add or change ("Command
+Explanations"). Each such choice is an option, never written straight into a
+command (a test checks this). The package lists them under `"options"`, with the
+book's reason as the description:
+
+```json
+"options": {
+    "wallpaper": {
+        "description": "the wallpaper portal, which is only for GNOME",
+        "needs": ["gnome-desktop"],
+        "on": "-D wallpaper=enabled",
+        "off": "-D wallpaper=disabled"
+    },
+    "gtk-doc": {
+        "description": "build the API documentation",
+        "on": "-D gtk_doc=true",
+        "needs": ["gtk-doc"],
+        "default": false
+    },
+    "service": {"description": "install and enable sshd.service: to start the SSH server at boot"}
+}
+```
+
+- A step tagged `[opt:NAME]` runs only when the option is on, `[opt-not:NAME]`
+  only when it is off; `{opt:NAME}` in a command is replaced by its `on` or `off`
+  text (which may use `{version}`). A download with `"option": NAME` is only
+  needed when it is on.
+- `needs` lists what the option needs; without a `default`, the option is on
+  when all of it is installed. Give `"default": false` to an option that should
+  stay off until asked for, even then (documentation, say). A need may also be
+  a package built with one of its options: `"appstream:qt"`.
+- `docs` (extra documentation) and `tests` (extra test suites: very long ones,
+  or ones that fetch data or modules from the network) exist in every package
+  that uses them, without being listed; both are off unless switched on.
+  `[opt:tests]` steps must also carry `[test]`, so `--skip-tests` leaves them
+  out. `service` (install and enable the package's systemd unit) is the third
+  name shared across packages.
+
+How an option is switched on or off is in [using.md](using.md#options).
+
+## Rebuilds
+
+When the book says to rebuild packages after this one (Shadow and systemd
+after Linux-PAM, Mesa after Vulkan-Loader, cairo after HarfBuzz), list them in
+the *triggering* package's `meta.rebuilds`:
+
+```
+linux-pam.json:   "rebuilds": ["shadow", "systemd"]
+harfbuzz.json:    "rebuilds": ["cairo"]
+```
+
+`meta.rebuilds_always` lists those to rebuild whenever they are installed, not
+only when a plan needs them: linux-pam's shadow and systemd, which only use PAM
+once rebuilt. What a plan does with these is in [using.md](using.md#rebuilds).
+
+The same entries break dependency cycles. cairo recommends harfbuzz and harfbuzz
+recommends cairo; since harfbuzz rebuilds cairo, the plan is cairo, harfbuzz,
+cairo again. Steps tagged `if-not:harfbuzz` / `if:harfbuzz` pick the right
+switches for each build.
+
+The importer can't fill `rebuilds` in, but it adds a `_review` note for each
+sentence in the book about rebuilding a package after another, or about a cycle.
+
+## Loop pages
+
+Seven pages build a list of tarballs in one loop (`x7lib`, `x7app`, `x7font`,
+`x7legacy`, `xcb-utilities`, `frameworks6`, `plasma-all`). Each is one package
+whose `components` say what to download and build; a `{components}` step in
+`installation` says when (steps before and after it run once). See
+[components.py](../lib/components.py) for the format:
+
+```json
+"components": {
+    "url": "https://www.x.org/pub/individual/lib/{file}",
+    "steps": ["user: ./configure $XORG_CONFIG {args}", "user: make -j{build_jobs}", "root: make install"],
+    "list": [
+        {"name": "libXt", "version": "1.3.1", "md5sum": "...", "args": "--with-appdefaultdir=/etc/X11/app-defaults"},
+        {"name": "libpciaccess", "version": "0.19", "md5sum": "...", "steps": ["user: meson setup ...", "..."]},
+        {"name": "breeze-icons", "md5sum": "...", "skip": "its own package"},
+        {"name": "discover", "md5sum": "...", "option": "discover"}
+    ]
+},
+"installation": ["root: {components}", "root: ..."]
+```
+
+- A component's `version` defaults to the package's (all of KDE's are the
+  same; every Xorg library has its own). In its steps `{version}` and `{name}`
+  are the component's.
+- `skip` keeps a component the book comments out in the list, with the reason,
+  so bookdiff can still compare the list; `option` builds it only when that
+  option is on (plasma-all's discover, flatpak-kcm, plasma-sdk).
+- The runner unpacks each component in the sources directory, runs its steps
+  there, and removes the tree after it (`--keep` keeps them). `--resume`
+  continues at the step that failed, inside the component it was building.
+  `sol-pkg steps` lists every step, a component whose steps are all skipped on
+  one line, and the components that aren't built.
+- The install record lists the components built, with their versions
+  (`sol-pkg info`). The file list covers the whole set.
+- The BLFS KF6 and Plasma pages run plain `make`, so `parallel_make` (see
+  [lfs.md](lfs.md)) or `MAKEFLAGS=-j<cores>` has to be set for them.
+- `sol-pkg bookdiff` compares the list with the book's (`component:` keys; see
+  [maintaining.md](maintaining.md#comparing-with-the-books)).
