@@ -18,26 +18,54 @@
             ],
             "recommended": [
                 "glib2",
-                "vala"
+                "vala",
+                "systemd"
             ],
             "optional": [
                 "gtk-doc",
                 "xmlto",
                 "python-dbusmock",
                 "pygobject3"
+            ],
+            "runtime": [
+                "systemd"
             ]
         },
         "dependency_notes": {
             "glib2": "with GObject Introspection"
         }
     },
+    "options": {
+        "docbook": {
+            "description": "This switch enables building the D-Bus interface API documentation.",
+            "on": "-D docbook=true",
+            "needs": [
+                "xmlto"
+            ]
+        },
+        "gtk-doc": {
+            "description": "This switch enables building the libaccountsservice API documentation.",
+            "on": "-D gtk_doc=true",
+            "needs": [
+                "gtk-doc"
+            ]
+        },
+        "vapi": {
+            "description": "This switch enables building the vala bindings.",
+            "on": "-D vapi=true",
+            "off": "-D vapi=false",
+            "needs": [
+                "vala"
+            ]
+        }
+    },
     "installation": [
         "user: sed -i '/^SIMULATED_SYSTEM_LOCALE/s/en_IE.UTF-8/en_HK.iso88591/' tests/test-daemon.py",
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup .. --prefix=/usr --buildtype=release -D admin_group=adm",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D admin_group=adm {opt:docbook} {opt:gtk-doc} {opt:vapi}",
         "user: ninja",
-        "user[test,may-fail]: ninja test",
+        "user[test,if:python-dbusmock,if:pygobject3]: ninja test",
         "root: ninja install",
         "root: {config-file:etc/polkit-1/rules.d/40-adm.rules}"
     ],

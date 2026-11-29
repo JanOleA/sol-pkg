@@ -1,8 +1,3 @@
-== accountsservice (system-utilities/accountsservice.json; BLFS general/accountsservice.html)
-   dep:systemd     recommended in the book, not listed here
-   choice:docbook  the book offers -D docbook=true, no option here: "-D docbook=true: This switch enables building the D-Bus interface API documentation (needs xmlto-0.0.29)."
-   choice:gtk_doc  the book offers -D gtk_doc=true, no option here: "-D gtk_doc=true: This switch enables building the libaccountsservice API documentation (needs GTK-Doc-1.36.1)."
-   choice:vapi     the book offers -D vapi=false, no option here: "-D vapi=false: This switch disables building the vala bindings. Use it if you have not installed Vala-0.56.19."
 == alsa-lib (multimedia-libraries-and-drivers/alsa-lib.json; BLFS multimedia/alsa-lib.html)
    dep:systemd  recommended in the book, not listed here
    dep:doxygen  optional in the book, not listed here
@@ -23,16 +18,10 @@
 == breeze-icons (icons/breeze-icons.json; BLFS x/breeze-icons.html)
    tied:BUILD_TESTING         -D BUILD_TESTING=OFF is fixed here; the book ties it to frameworks6: "-D BUILD_TESTING=OFF: This parameter disables building the testing framework, which requires some modules from KDE Frameworks-6.29.0."
    tied:WITH_ICON_GENERATION  -D WITH_ICON_GENERATION=OFF is fixed here; the book ties it to lxml: "-D WITH_ICON_GENERATION=OFF: This parameter disables generation of 24x24 dark icons, which requires the lxml-6.1.1 python module. This parameter can be removed "
-== brotli (general-libraries/brotli.json; BLFS general/brotli.html)
-   version  accepted: 1.2.1: sa-13.1-082 (CVE-2026-111497, out-of-bounds write in the decoder), not in the book yet  (book 1.2.0, here 1.2.1)
-== bubblewrap (system-utilities/bubblewrap.json; BLFS general/bubblewrap.html)
-   version  accepted: 0.13.1: sa-13.1-006 asks for 0.12.0 or later (symlink traversal during sandbox setup), not in the book yet  (book 0.11.2, here 0.13.1)
 == cairo (graphical-environment-libraries/cairo.json; BLFS x/cairo.html)
    dep:harfbuzz     recommended here, not in the book
    choice:gtk_doc   the book offers -D gtk_doc=true, no option here: "-D gtk_doc=true: Use this parameter if GTK-Doc is installed and you wish to create and install the documentation."
    choice:xlib-xcb  the book offers -D xlib-xcb=enabled, no option here: "-D xlib-xcb=enabled: This switch enables several experimental Xlib/XCB functions used by some window managers."
-== certifi (programming/certifi.json; BLFS general/python-dependencies.html)
-   version  accepted: 2026.11.20: sa-13.1-077 asks for 2026.10.19 or later (compromised emSign roots removed), not in the book yet  (book 2026.6.17, here 2026.11.20)
 == colord (system-utilities/colord.json; BLFS general/colord.html)
    dep:systemd            recommended in the book, not listed here
    tied:docs              -D docs=false is fixed here; the book ties it to gtk-doc: "-D docs=false: This switch disables building of documentation. Omit if you have GTK-Doc-1.36.1 available."
@@ -69,7 +58,6 @@
    choice:gnutls     the book offers --with-gnutls, no option here: "--with-openssl: This parameter chooses OpenSSL as SSL/TLS implementation. This option is not needed if --with-gnutls is "
    choice:gssapi     the book offers --with-gssapi, no option here: "--with-gssapi: This parameter adds Kerberos 5 support to libcurl."
    choice:libssh2    the book offers --with-libssh2, no option here: "--with-libssh2: This parameter adds SSH support to cURL. This is disabled by default."
-   version           accepted: 8.23.0: sa-13.1-070 (21 fixes, including a use-after-free in HTTP/2 uploads; also sa-13.1-011), not in the book yet  (book 8.21.0, here 8.23.0)
 == cyrus-sasl (security/cyrus-sasl.json; BLFS postlfs/cyrus-sasl.html)
    tied:dblib     --with-dblib=lmdb is fixed here; the book ties it to lmdb: "--with-dblib=gdbm: This switch forces GDBM to be used instead of LMDB. Use this if you have not installed LMDB."
    choice:ldap    the book offers --with-ldap, no option here: "--with-ldap: This switch enables LDAP support through OpenLDAP."
@@ -137,8 +125,6 @@
 == fontconfig (graphics-and-font-libraries/fontconfig.json; BLFS general/fontconfig.html)
    dep:tl-installer             optional in the book, not listed here
    one_of:texlive/tl-installer  alternatives (one of them will do) in the book, not here
-== frameworks6 (kde/frameworks6.json; BLFS kde/frameworks6.html)
-   dep:kf6-intro  accepted: the book's build assumes the environment from Introduction to KF6 (a sentence in the Recommended paragraph, which the importer reads as a dependency)  (recommended in the book, required here)
 == freeglut (graphical-environment-libraries/freeglut.json; BLFS x/freeglut.html)
    choice:FREEGLUT_GLES  the book offers -D FREEGLUT_GLES=ON, no option here: "-D FREEGLUT_GLES=ON: This option makes FreeGLUT use OpenGL ES instead of normal OpenGL. Use this if you have not install"
 == frei0r (multimedia-libraries-and-drivers/frei0r.json; BLFS multimedia/frei0r.html)
@@ -160,7 +146,6 @@
 == glycin (graphics-and-font-libraries/glycin.json; BLFS general/glycin.html)
    choice:glycin-loaders  the book offers -D glycin-loaders=..., no option here: "-D glycin-loaders=...: Use this option to specify the image loaders to be built. The default is glycin-heif,glycin-image"
    choice:vapi            the book offers -D vapi=false, no option here: "-D vapi=false: This option allows building this package without Vala-0.56.19 installed."
-   dep:bubblewrap         accepted: the book calls it runtime, but gdk-pixbuf is rebuilt right after glycin (meta.rebuilds) and loads every image through glycin's loaders, which run under bwrap: its tests, and anything later in a plan that loads an image (gtk3's icon caches), fail with 'Could not spawn ... bwrap' if it comes after glycin  (a runtime dependency in the book only)
 == gnome-desktop (gnome-libraries-and-desktop/gnome-desktop.json; BLFS gnome/gnome-desktop.html)
    tied:desktop_docs       -D desktop_docs=false is fixed here; the book ties it to itstool: "-D desktop_docs=false: This allows building the package without itstool-2.0.7 by disabling the installation of the copies and translations of the GNU FDL, GPL, "
    choice:build_gtk4       the book offers -D build_gtk4=false, no option here: "-D build_gtk4=false: Use this option if you wish to build this package without GTK-4.22.4 installed. Note that it will l"
@@ -185,7 +170,6 @@
    dep:wget  required in the book, not listed here
 == gpgme (security/gpgme.json; BLFS postlfs/gpgme.html)
    choice:gpg-test  the book offers --disable-gpg-test, no option here: "--disable-gpg-test: Use this switch if GnuPG-2.5.21 is not installed."
-   version          accepted: 2.3.1: sa-13.1-134 (CVE-2026-129975, double free on a crafted long user ID), not in the book yet  (book 2.1.2, here 2.3.1)
 == graphene (graphical-environment-libraries/graphene.json; BLFS x/graphene.html)
    choice:gtk_doc  the book offers -D gtk_doc=true, no option here: "-D gtk_doc=true: Use this switch if you have GTK-Doc-1.36.1 installed and wish to generate the API documentation."
 == graphite2 (graphics-and-font-libraries/graphite2.json; BLFS general/graphite2.html)
@@ -294,7 +278,6 @@
    choice:WITH_OpenJPEG_DECODER  the book offers -D WITH_OpenJPEG_DECODER=ON, no option here: "-D WITH_OpenJPEG_ENCODER=ON -D WITH_OpenJPEG_DECODER=ON: These options allow using OpenJPEG-2.5.4 to encode and decode H"
    choice:WITH_OpenJPEG_ENCODER  the book offers -D WITH_OpenJPEG_ENCODER=ON, no option here: "-D WITH_OpenJPEG_ENCODER=ON -D WITH_OpenJPEG_DECODER=ON: These options allow using OpenJPEG-2.5.4 to encode and decode H"
    choice:WITH_SvtEnc            the book offers -D WITH_SvtEnc=ON, no option here: "-D WITH_SvtEnc=ON: This option allows using SVT-AV1-4.2.0 to encode AV1 data for AVIF files."
-   version                       accepted: 1.23.7: sa-13.1-095 (sixteen fixes for crafted HEIF/AVIF images; also sa-13.1-004, -018, -034 and -056), not in the book yet  (book 1.23.1, here 1.23.7)
 == libical (general-libraries/libical.json; BLFS general/libical.html)
    choice:LIBICAL_ENABLE_BUILTIN_TZDATA  the book offers -D LIBICAL_ENABLE_BUILTIN_TZDATA=true, no option here: "-D LIBICAL_ENABLE_BUILTIN_TZDATA=true: This switch is used to use the included timezone data."
 == libidn2 (general-libraries/libidn2.json; BLFS general/libidn2.html)
@@ -360,7 +343,6 @@
    tied:enable-docs  -D enable-docs=false is fixed here; the book ties it to doxygen: "-D enable-docs=true: This switch enables documentation generation. Doxygen-1.18.0 is required."
 == libxml2 (general-libraries/libxml2.json; BLFS general/libxml2.html)
    choice:python  the book offers -D python=enabled, no option here: "-D python=enabled: This switch enables the libxml2 Python bindings. Note that those bindings are deprecated due to flaws"
-   version        accepted: 2.15.4: sa-13.1-013 (CVE-2026-86138, heap buffer overflow in xmlDictAddQString), not in the book yet  (book 2.15.3, here 2.15.4)
 == libxmlb (general-libraries/libxmlb.json; BLFS general/libxmlb.html)
    tied:gtkdoc           -D gtkdoc=false is fixed here; the book ties it to gtk-doc: "-D gtkdoc=false: This switch disables building the API documentation. Remove it if you have GTK-Doc-1.36.1 installed and wish to build the API documentation."
    choice:introspection  the book offers -D introspection=false, no option here: "-D introspection=false: Use this switch if you have not built GLib-2.88.3 with GObject Introspection."
@@ -390,9 +372,6 @@
    dep:sharutils   optional in the book, not listed here
    dep:zip         optional in the book, not listed here
    choice:gnutls   the book offers --with-gnutls, no option here: "--with-gnutls: This enables experimental support for linking GnuTLS into Lynx. Remove the --with-ssl switch if you want "
-== make-ca (security/make-ca.json; BLFS postlfs/make-ca.html)
-   dep:bash-startup-files  accepted: the book assumes /etc/profile from The Bash Shell Startup Files, which sources /etc/profile.d (and defines pathappend); on a fresh LFS nothing else reads the file this package installs there  (required here, not in the book)
-   dep:p11-kit             accepted: the book calls it runtime, but these steps run make-ca -g, which needs p11-kit's trust to generate the stores: it has to be installed before  (a runtime dependency in the book only)
 == mesa (graphical-environments/mesa.json; BLFS x/mesa.html)
    tied:valgrind               -D valgrind=disabled is fixed here; the book ties it to valgrind: "-D valgrind=disabled: This parameter disables the usage of Valgrind during the build process. Remove this parameter if you have Valgrind installed, and wish to "
    dep:libdisplay-info         optional in the book, not listed here
@@ -426,8 +405,6 @@
    tied:ppp             -D ppp=false is fixed here; the book ties it to ppp (not packaged): "-D ppp=false: This switch disables PPP support in NetworkManager since the programs necessary for it are not installed. Remove this switch if you need PPP suppo"
 == nodejs (general-libraries/nodejs.json; BLFS general/nodejs.html)
    choice:npm  the book offers --without-npm, no option here: "--without-npm: This option tells the build system to not build npm (use if you'd like to build a separate npm later)."
-== nss (security/nss.json; BLFS postlfs/nss.html)
-   version  accepted: 3.134: sa-13.1-078 asks for 3.131.1 or later (compromised emSign roots removed from the built-in store), not in the book yet  (book 3.126, here 3.134)
 == openldap (other-server-software/openldap.json; BLFS server/openldap.html)
    choice:slp         the book offers --enable-slp, no option here: "--enable-slp: This switch enables SLPv2 support. Use it if you have installed OpenSLP."
    choice:versioning  the book offers --disable-versioning, no option here: "--disable-versioning: This switch disables symbol versioning in the OpenLDAP libraries. The default is to have symbol ve"
@@ -479,8 +456,6 @@
    choice:gtk_doc        the book offers -D gtk_doc=true, no option here: "-D gtk_doc=true: Use this option to enable building and installing the API documentation."
    choice:introspection  the book offers -D introspection=false, no option here: "-D introspection=false: Use this option if you are certain that you do not need gobject-introspection files for polkit, "
    choice:os_type        the book offers -D os_type=lfs, no option here: "-D os_type=lfs: Use this switch if you did not create the /etc/lfs-release file or distribution auto detection will fail"
-   dep:docbook           accepted: the book's note: with libxslt installed, docbook-xml and docbook-xsl-nons are required (-D man=true; xsltproc --nonet can't fetch the stylesheets): recommended along with libxslt  (recommended here, not in the book)
-   dep:docbook-xsl       accepted: the book's note: with libxslt installed, docbook-xml and docbook-xsl-nons are required (-D man=true; xsltproc --nonet can't fetch the stylesheets): recommended along with libxslt  (recommended here, not in the book)
 == poppler (graphics-and-font-libraries/poppler.json; BLFS general/poppler.html)
    choice:ENABLE_GTK_DOC  the book offers -D ENABLE_GTK_DOC=ON, no option here: "-D ENABLE_GTK_DOC=ON: Use this parameter if GTK-Doc is installed and you wish to rebuild and install the API documentati"
 == power-profiles-daemon (system-utilities/power-profiles-daemon.json; BLFS general/power-profiles-daemon.html)
@@ -498,15 +473,11 @@
    choice:pycairo  the book offers -D pycairo=disabled, no option here: "-D pycairo=disabled: use this switch if you do not have PyCairo-1.29.1 installed."
 == qcoro (general-libraries/qcoro.json; BLFS general/qcoro.html)
    switch:BUILD_TESTING  the book uses -D BUILD_TESTING=OFF, not here
-== qt6 (graphical-environment-libraries/qt6.json; BLFS x/qt6.html)
-   dep:bash-startup-files  accepted: the book assumes /etc/profile from The Bash Shell Startup Files, which sources /etc/profile.d (and defines pathappend); on a fresh LFS nothing else reads the file this package installs there  (required here, not in the book)
 == rust (programming/rust.json; BLFS general/rust.html)
-   dep:cranelift           optional in the book, not listed here
-   dep:gdb                 optional in the book, not listed here
-   dep:jemalloc            optional in the book, not listed here
-   dep:libgit2             optional in the book, not listed here
-   dep:bash-startup-files  accepted: the book assumes /etc/profile from The Bash Shell Startup Files, which sources /etc/profile.d (and defines pathappend); on a fresh LFS nothing else reads the file this package installs there  (required here, not in the book)
-   dep:make-ca             accepted: the book only notes that the certificate store may need to be set up: x.py downloads the stage0 compiler over HTTPS, which fails without make-ca's certificates (and so does everything that fetches crates: cargo-c, cbindgen, glycin, librsvg...)  (required here, not in the book)
+   dep:cranelift  optional in the book, not listed here
+   dep:gdb        optional in the book, not listed here
+   dep:jemalloc   optional in the book, not listed here
+   dep:libgit2    optional in the book, not listed here
 == sbc (multimedia-libraries-and-drivers/sbc.json; BLFS multimedia/sbc.html)
    tied:tester  --disable-tester is fixed here; the book ties it to libsndfile: "--disable-tester: This disables the SBC tester. Remove it if you have installed libsndfile-1.2.2."
 == scenefx (graphical-environment-libraries/scenefx.json; SLFS graph/scenefx.html)
@@ -606,8 +577,6 @@
    choice:asm  the book offers --disable-asm, no option here: "--disable-asm: Use this switch if you didn't install NASM."
 == x7lib (graphical-environments/x7lib.json; BLFS x/x7lib.html)
    choice:fop  the book offers --with-fop, no option here: "--with-fop: Use fop-2.11 to generate PDF documentation (only for the libXfont package)."
-== xdg-dbus-proxy (general-utilities/xdg-dbus-proxy.json; BLFS general/xdg-dbus-proxy.html)
-   version  accepted: 0.1.9: sa-13.1-037 (CVE-2026-94422, D-Bus filter bypass and sandbox escape), not in the book yet  (book 0.1.8, here 0.1.9)
 == xdg-desktop-portal (graphical-environment-libraries/xdg-desktop-portal.json; BLFS x/xdg-desktop-portal.html)
    dep:xdg-desktop-portal-gnome  required in the book, not listed here
    dep:xdg-desktop-portal-gtk    a runtime dependency here only
@@ -635,11 +604,7 @@
    choice:xephyr           the book offers -D xephyr=true, no option here: "-D xephyr=true: This option allows building Xephyr if its dependencies are met."
 == xorgproto (graphical-environments/xorgproto.json; BLFS x/xorgproto.html)
    choice:legacy  the book offers -D legacy=true, no option here: "-D legacy=true: Installs legacy headers needed by old programs (such as LessTif)."
-== xterm (graphical-environments/xterm.json; BLFS x/xterm.html)
-   dep:hack-font                             accepted: the book asks for "a monospace TTF or OTF font such as Dejavu fonts" at runtime: any of these will do (noto-fonts has Noto Sans Mono)  (required here, not in the book)
-   dep:noto-fonts                            accepted: the book asks for "a monospace TTF or OTF font such as Dejavu fonts" at runtime: any of these will do (noto-fonts has Noto Sans Mono)  (required here, not in the book)
-   one_of:dejavu-fonts/hack-font/noto-fonts  accepted: the book asks for "a monospace TTF or OTF font such as Dejavu fonts" at runtime: any of these will do (noto-fonts has Noto Sans Mono)  (alternatives (one of them will do) here, not in the book)
 == xwayland (graphical-environments/xwayland.json; BLFS x/xwayland.html)
    choice:secure-rpc  the book offers -D secure-rpc=false, no option here: "-D secure-rpc=false: This option disables building RPC support if libtirpc-1.3.7 is not installed."
 
-bookdiff: 56 of 403 packages differ from the books (21 accepted differences); 26 not in the books: autotiling, bash-startup-files, bat, blfs-systemd-units, cli11, dejavu-fonts, dms, dotfiles-prep, hack-font, i3ipc, jq, kf6-intro, kitty, noto-fonts, plasma-login-manager, python-xlib, quickshell, stow, swayfx, swayidle, swayr, tex-path, which, wl-clipboard, xorg-env, zimg
+bookdiff: 55 of 403 packages differ from the books (21 accepted differences, -a lists them); 26 not in the books: autotiling, bash-startup-files, bat, blfs-systemd-units, cli11, dejavu-fonts, dms, dotfiles-prep, hack-font, i3ipc, jq, kf6-intro, kitty, noto-fonts, plasma-login-manager, python-xlib, quickshell, stow, swayfx, swayidle, swayr, tex-path, which, wl-clipboard, xorg-env, zimg

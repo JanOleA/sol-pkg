@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """bookdiff: compare install_db with the BLFS/SLFS books in books/.
 
-Usage: bookdiff.py [PKG...] [-v] [--strict] [--book blfs|slfs]
+Usage: bookdiff.py [PKG...] [-v] [-a] [--strict] [--book blfs|slfs]
 
 Each package's book page is converted as `sol-pkg import` would, and the draft
 compared with the package file:
@@ -33,12 +33,14 @@ aren't packaged.
 
 A difference that is on purpose goes into the package file with the reason:
   "meta": {"book_differences": {"dep:linux-pam": "PAM comes later; rebuilt then"}}
-It is then shown as accepted (-v), and an entry that no longer matches a
+It is then shown as accepted (-a), and an entry that no longer matches a
 difference is reported, so it can be removed.
 
   PKG...       only these packages (default: all of install_db)
-  -v           also list optional-dependency differences, choices and accepted
-               differences, and the packages that aren't in the books
+  -v           also list optional-dependency differences, choices, and the
+               packages that aren't in the books
+  -a, --accepted
+               also list the accepted differences, with their reasons
   --strict     exit 1 if a difference that isn't accepted is found
   --book NAME  only look in that book
 """
@@ -308,7 +310,7 @@ def book_draft(name: str, roots: dict[str, Path]) -> tuple[str, Path, dict, "b.C
 
 
 def main(argv: list[str]) -> int:
-    names, verbose, strict, only_book = [], False, False, None
+    names, verbose, show_accepted, strict, only_book = [], False, False, False, None
     it = iter(argv)
     for a in it:
         if a in ("-h", "--help"):
@@ -316,6 +318,8 @@ def main(argv: list[str]) -> int:
             return 0
         elif a == "-v":
             verbose = True
+        elif a in ("-a", "--accepted"):
+            show_accepted = True
         elif a == "--strict":
             strict = True
         elif a == "--book":
@@ -361,15 +365,15 @@ def main(argv: list[str]) -> int:
         accepted_total += len(acc)
         if major:
             unaccepted = True
-        if not (major or stale or (verbose and (minor or acc))):
+        if not (major or stale or (verbose and minor) or (show_accepted and acc)):
             continue
         differing += bool(major or stale)
         print(f"== {name} ({index[name]}; {book_name.upper()} {page})")
-        shown = major + (minor + acc if verbose else [])
+        shown = major + (minor if verbose else []) + (acc if show_accepted else [])
         width = max([len(d.key) for d in shown] + [len(k) for k in stale], default=0)
         for d in major + (minor if verbose else []):
             print(f"   {d.key:<{width}}  {d.text}")
-        if verbose:
+        if show_accepted:
             for d in acc:
                 print(f"   {d.key:<{width}}  accepted: {accepted[d.key]}  ({d.text})")
         for k in stale:
@@ -380,7 +384,8 @@ def main(argv: list[str]) -> int:
             print(f"   (+ {', '.join(parts)}; -v lists them)")
     checked = len(names or index) - len(not_in_books)
     print(f"\nbookdiff: {differing} of {checked} packages differ from the books"
-          f" ({accepted_total} accepted differences); {len(not_in_books)} not in the books"
+          f" ({plural(accepted_total, 'accepted difference', 'accepted differences')}{'' if show_accepted or not accepted_total else ', -a lists them'});"
+          f" {len(not_in_books)} not in the books"
           + (f": {', '.join(not_in_books)}" if verbose and not_in_books else " (-v lists them)"
              if not_in_books else ""))
     return 1 if strict and unaccepted else 0

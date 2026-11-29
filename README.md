@@ -584,8 +584,9 @@ difference, keyed so a difference can be accepted:
 sol-pkg bookdiff                 every package in install_db
 sol-pkg bookdiff systemd mesa    only these
 sol-pkg bookdiff -v              also optional dependencies, choices without an option,
-                                 switches tied to unpackaged dependencies, accepted
-                                 differences and the packages that aren't in the books
+                                 switches tied to unpackaged dependencies and the
+                                 packages that aren't in the books
+sol-pkg bookdiff -a              also the accepted differences, with their reasons
 sol-pkg bookdiff --strict        exit 1 if a difference isn't accepted
 ```
 
@@ -602,7 +603,7 @@ A difference that is on purpose goes into the package file, with the reason:
 }
 ```
 
-It is then only shown with `-v`. An entry that no longer matches a difference
+It is then only shown with `-a` (`--accepted`). An entry that no longer matches a difference
 (the book caught up, or the package changed) is reported, so it can be removed.
 
 ## Loop pages
