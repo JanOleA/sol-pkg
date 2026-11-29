@@ -3,6 +3,7 @@ the database's settings.json, defaults) and the checks on those files."""
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,7 +32,7 @@ class Lookup(unittest.TestCase):
     def test_defaults(self):
         s = st.load({}, self.dir / "none.toml")
         self.assertEqual((s.db_name, s.sources_dir, s.build_user, s.state_dir, s.sbu_minutes),
-                         ("install_db", Path("/blfs_sources"), "builder", Path("/var/lib/lfs-installer"), 3))
+                         ("install_db", Path("/blfs_sources"), "builder", Path("/var/lib/sol-pkg"), 3))
         self.assertEqual(s.logs_dir, Path("/blfs_sources/.logs"))
         self.assertEqual(s.db_root, st.ROOT / "db" / "install_db")
 
@@ -55,7 +56,7 @@ class Lookup(unittest.TestCase):
 
     def test_environment_wins(self):
         s = self.load('default_db = "lfs_db"\nstate_dir = "/a"\nconfig = "/etc/x.toml"\n',
-                      SOL_PKG_DB="install_db", LFS_INSTALLER_STATE="/mnt/lfs/state", SOL_PKG_CONFIG="/tmp/c.toml")
+                      SOL_PKG_DB="install_db", SOL_PKG_STATE="/mnt/lfs/state", SOL_PKG_CONFIG="/tmp/c.toml")
         self.assertEqual((s.db_name, s.state_dir, s.config_path),
                          ("install_db", Path("/mnt/lfs/state"), Path("/tmp/c.toml")))
 
@@ -77,6 +78,25 @@ class Lookup(unittest.TestCase):
         (self.dir / "install_db" / "settings.json").write_text('{"sources": "/x"}')
         with self.assertRaises(st.SettingsError):
             self.load()
+
+    def test_old_state_directory(self):
+        old = self.dir / "lfs-installer"
+        old.mkdir()
+        with mock.patch.object(st, "OLD_STATE_DIR", old):
+            s = self.load(f'state_dir = "{self.dir / "sol-pkg"}"\n')
+            self.assertIsNone(st.moved_state_hint(s))  # set on purpose: no hint
+            s = st.load({}, self.dir / "none.toml")
+            s.state_dir = self.dir / "sol-pkg"  # the default, as if on the box
+            hint = st.moved_state_hint(s)
+            self.assertIn(f"mv {old} {self.dir / 'sol-pkg'}", hint)
+            s.state_dir.mkdir()
+            self.assertIsNone(st.moved_state_hint(s))  # moved
+
+    def test_old_state_variable(self):
+        s = self.load(LFS_INSTALLER_STATE="/old")
+        self.assertEqual(s.state_dir, Path("/old"))
+        s = self.load(LFS_INSTALLER_STATE="/old", SOL_PKG_STATE="/new")
+        self.assertEqual(s.state_dir, Path("/new"))
 
     def test_rows(self):
         rows = {k: (v, o) for k, v, o in self.load('sbu_minutes = 4.5\n').rows()}

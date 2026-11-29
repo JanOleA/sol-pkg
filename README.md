@@ -47,7 +47,7 @@ settings` lists the keys; `SOL_PKG_SETTINGS=FILE` reads another file).
 `sol-pkg settings` shows each setting in effect and where it comes from. A
 setting is taken from the first of:
 
-1. the environment: `SOL_PKG_DB` (or `--db`), `SOL_PKG_CONFIG`, `LFS_INSTALLER_STATE`;
+1. the environment: `SOL_PKG_DB` (or `--db`), `SOL_PKG_CONFIG`, `SOL_PKG_STATE`;
 2. a `[db.NAME]` table in sol-pkg.toml, for that database only;
 3. the database's own `settings.json` (lfs_db's `/sources` and root);
 4. the top level of sol-pkg.toml, for every database;
@@ -75,24 +75,30 @@ source tarballs:
 ```
 
 Only one install runs at a time, whichever database it is from: the lock is
-`/var/lib/lfs-installer/runner.lock`, beside the installed.json they share.
+`/var/lib/sol-pkg/runner.lock`, beside the installed.json they share.
 
 What is installed is recorded on the system itself, not in the repo:
 
 ```
-/var/lib/lfs-installer/installed.json       what is installed (written by the runner)
-/var/lib/lfs-installer/files/<pkg>.list     files each package installed or changed
+/var/lib/sol-pkg/installed.json       what is installed (written by the runner)
+/var/lib/sol-pkg/files/<pkg>.list     files each package installed or changed
 ```
 
 On a new system, create an empty database before the first install:
 
 ```
-mkdir -p /var/lib/lfs-installer
-echo '{"installed_groups": [], "installed_packages": {}}' > /var/lib/lfs-installer/installed.json
+mkdir -p /var/lib/sol-pkg
+echo '{"installed_groups": [], "installed_packages": {}}' > /var/lib/sol-pkg/installed.json
 ```
 
-`state_dir` in sol-pkg.toml, or `LFS_INSTALLER_STATE=DIR`, makes every script use DIR instead, e.g. to look at
-the LFS system from the host: `LFS_INSTALLER_STATE=/mnt/lfs/var/lib/lfs-installer`.
+`state_dir` in sol-pkg.toml, or `SOL_PKG_STATE=DIR`, makes every script use DIR instead, e.g. to look at
+the LFS system from the host: `SOL_PKG_STATE=/mnt/lfs/var/lib/sol-pkg`.
+
+Before sol-pkg had its own name this was `/var/lib/lfs-installer` (and
+`SOL_PKG_STATE` was `LFS_INSTALLER_STATE`, which still works). If that
+directory is there and `/var/lib/sol-pkg` isn't, every command stops and says
+to move it: `mv /var/lib/lfs-installer /var/lib/sol-pkg`, with no install
+running. Nothing in it depends on where it is.
 
 `sol-pkg deps`, `sol-pkg validate` and `sol-pkg available` also take `--installed FILE`, which reads
 the installed packages from FILE instead, e.g. to try a plan against an edited
@@ -501,10 +507,10 @@ are in `/blfs_sources`, unpacks the source and runs the steps.
   in `installed.json`). Stopping saves the position: `--resume` starts at that
   step, and asks again only if you pass `--step` again.
 - **After the last step,** the runner:
-  - writes `/var/lib/lfs-installer/files/<pkg>.list`: every file or symlink whose ctime changed
+  - writes `/var/lib/sol-pkg/files/<pkg>.list`: every file or symlink whose ctime changed
     during the build. It skips `/proc`, `/sys`, `/dev`, `/run`, `/tmp`, `/var/tmp`,
     `/var/log`, `/var/cache`, `/home`, `/root`, `/mnt`, `/media`, `/blfs_sources`,
-    `/var/lib/lfs-installer` and this directory. It also leaves out a few shared files such as
+    `/var/lib/sol-pkg` and this directory. It also leaves out a few shared files such as
     `/etc/ld.so.cache` and the info `dir`. Files the package only modified
     (e.g. `/etc/shells`) are listed too. On a reinstall, files from the previous
     list that are still on disk stay in it.
@@ -747,8 +753,8 @@ tools; the runner manages without the ssl, zlib, bz2 and lzma modules):
 ```
 # the sources from chapter 3 in /sources; this directory copied into the chroot;
 # lfs.toml.example copied to /etc/sol-pkg/lfs.toml, with [settings] filled in
-mkdir -p /var/lib/lfs-installer
-echo '{"installed_groups": [], "installed_packages": {}}' > /var/lib/lfs-installer/installed.json
+mkdir -p /var/lib/sol-pkg
+echo '{"installed_groups": [], "installed_packages": {}}' > /var/lib/sol-pkg/installed.json
 ./lib/sol-pkg --db lfs_db install e2fsprogs --with-deps --yes --no-download
 ```
 

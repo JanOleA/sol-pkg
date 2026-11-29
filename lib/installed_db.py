@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The installed-packages database (/var/lib/lfs-installer/installed.json) and file lists.
+"""The installed-packages database (/var/lib/sol-pkg/installed.json) and file lists.
 
 Each entry in "installed_packages" is the package's "meta" block from install_db
 plus, for packages installed through this tool, an "installed" record:
@@ -7,8 +7,13 @@ plus, for packages installed through this tool, an "installed" record:
     "installed": {
         "date": "2026-11-13T14:02:11",
         "options": {"docs": false}, "skip_tests": false, "may_failed": [],
-        "files": "/var/lib/lfs-installer/files/zsh.list", "file_count": 1234
+        "files": "files/zsh.list", "file_count": 1234
     }
+
+"files" is set when there is a file list: files/<pkg>.list in the state
+directory. Older records give its full path, e.g.
+/var/lib/lfs-installer/files/zsh.list; either way the list is looked for in
+the state directory, so the directory can be moved.
 
 The file list holds every non-directory path (files and symlinks) whose ctime
 changed while the package was being installed. It also includes files the
@@ -45,8 +50,9 @@ Usage:
                                        installed packages from FILE instead
                                        of installed.json, e.g. a test copy
 
-LFS_INSTALLER_STATE=DIR (or state_dir in /etc/sol-pkg/sol-pkg.toml) uses DIR instead of /var/lib/lfs-installer, e.g. to
-look at an LFS system from the host: /mnt/lfs/var/lib/lfs-installer.
+SOL_PKG_STATE=DIR (or state_dir in /etc/sol-pkg/sol-pkg.toml) uses DIR instead of
+/var/lib/sol-pkg, e.g. to look at an LFS system from the host:
+SOL_PKG_STATE=/mnt/lfs/var/lib/sol-pkg.
 """
 import fnmatch
 import json
@@ -263,7 +269,7 @@ def cmd_forget(args: list[str]) -> int:
             return 1
         files = (pkgs[name].get("installed") or {}).get("files")
         if files and not force:
-            print(f"error: {name} was installed by the runner and has a file list ({files}); "
+            print(f"error: {name} was installed by the runner and has a file list ({list_path(name)}); "
                   "forgetting it leaves its files on disk unowned. Use --force to do it anyway.",
                   file=sys.stderr)
             return 1
@@ -272,8 +278,8 @@ def cmd_forget(args: list[str]) -> int:
                        and name in v.get("dependencies", {}).get("required", []))
         files = (pkgs.pop(name).get("installed") or {}).get("files")
         if files:
-            Path(files).unlink(missing_ok=True)
-        print(f"Forgot {name}" + (f" and removed {files}" if files else "")
+            list_path(name).unlink(missing_ok=True)
+        print(f"Forgot {name}" + (f" and removed {list_path(name)}" if files else "")
               + (f"; still required by installed {', '.join(users)}" if users else ""))
     save_db(db)
     return 0
@@ -418,7 +424,7 @@ def cmd_info(names: list[str]) -> int:
         if rec.get("build_seconds") is not None:
             print(f"  build time:   {_duration(rec['build_seconds'])}")
         if rec.get("files"):
-            print(f"  files:        {rec.get('file_count', '?')}, in {rec['files']}")
+            print(f"  files:        {rec.get('file_count', '?')}, in {list_path(name)}")
         else:
             print("  files:        no list (recorded with 'add')" if "skip_tests" not in rec else "  files:        no list")
     return status

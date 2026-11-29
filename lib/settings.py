@@ -5,7 +5,7 @@ Every path and machine setting the tools use comes from here. They are looked
 up in this order, and the first place that sets one wins:
 
   1. the environment: SOL_PKG_DB (also `sol-pkg --db NAME`), SOL_PKG_CONFIG,
-     LFS_INSTALLER_STATE
+     SOL_PKG_STATE (LFS_INSTALLER_STATE, its old name, still works)
   2. [db.NAME] in /etc/sol-pkg/sol-pkg.toml: for one package database
   3. the database's own settings.json, e.g. lfs_db's /sources and root
   4. the top level of /etc/sol-pkg/sol-pkg.toml: for every database
@@ -18,7 +18,7 @@ SOL_PKG_SETTINGS=FILE reads FILE instead of /etc/sol-pkg/sol-pkg.toml
 
     default_db = "install_db" # the database used without --db
     db_dir = "/srv/sol-pkg"   # where databases given by name are (default: db/ in the sol-pkg directory)
-    state_dir = "/var/lib/lfs-installer"   # installed.json and the file lists
+    state_dir = "/var/lib/sol-pkg"   # installed.json, the file lists and the lock
     sbu_minutes = 5           # how long one SBU takes on this machine
     # these can also be set by a database's settings.json:
     sources_dir = "/blfs_sources"    # downloads and build trees
@@ -55,13 +55,17 @@ MACHINE_KEYS = {"default_db": str, "db_dir": str, "state_dir": str, "sbu_minutes
 DEFAULTS = {
     "default_db": "install_db",
     "db_dir": str(ROOT / "db"),
-    "state_dir": "/var/lib/lfs-installer",
+    "state_dir": "/var/lib/sol-pkg",
     "sbu_minutes": 3,  # 2.96 on the Ryzen 3 3200G (93 recorded builds)
     "sources_dir": "/blfs_sources",
     "build_user": "builder",
     "config": "system.toml",
     "parallel_make": False,
 }
+
+
+# where the install records were kept before sol-pkg had its own name
+OLD_STATE_DIR = Path("/var/lib/lfs-installer")
 
 
 class SettingsError(Exception):
@@ -160,8 +164,9 @@ class Settings:
         config = pick("config", [("SOL_PKG_CONFIG", {"config": env["SOL_PKG_CONFIG"]}
                                   if env.get("SOL_PKG_CONFIG") else None)] + layers)
         self.config_path = config_path(config)
-        self.state_dir = Path(pick("state_dir", [("LFS_INSTALLER_STATE", {"state_dir": env["LFS_INSTALLER_STATE"]}
-                                                  if env.get("LFS_INSTALLER_STATE") else None), (where, top)]))
+        self.state_dir = Path(pick("state_dir", [(var, {"state_dir": env[var]} if env.get(var) else None)
+                                                 for var in ("SOL_PKG_STATE", "LFS_INSTALLER_STATE")]
+                                   + [(where, top)]))
         self.sbu_minutes = pick("sbu_minutes", [(where, top)])
 
     def rows(self) -> list[tuple[str, str, str]]:
@@ -192,10 +197,23 @@ def load(env=os.environ, path: Path = SETTINGS_PATH) -> Settings:
     return Settings(machine, env)
 
 
+def moved_state_hint(s: Settings) -> str | None:
+    """When the install records are still in the old directory and nothing says to
+    use it: how to move them. Without this, the tools would find no installed.json
+    and see a system with nothing installed."""
+    if s.origin.get("state_dir") == "default" and not s.state_dir.exists() and OLD_STATE_DIR.is_dir():
+        return (f"the install records are in {OLD_STATE_DIR}, whose new place is {s.state_dir}. "
+                f"Move them (with no install running):\n  mv {OLD_STATE_DIR} {s.state_dir}\n"
+                f"or keep them where they are with state_dir = \"{OLD_STATE_DIR}\" in {SETTINGS_PATH}")
+    return None
+
+
 try:
     SETTINGS = load()
 except SettingsError as e:
     sys.exit(f"error: {e}")
+if __name__ != "__main__" and moved_state_hint(SETTINGS):  # `sol-pkg settings` shows it as a note
+    sys.exit(f"error: {moved_state_hint(SETTINGS)}")
 
 DB_NAME = SETTINGS.db_name
 DB_ROOT = SETTINGS.db_root
@@ -229,6 +247,9 @@ def main() -> int:
     w2 = max(len(r[1]) for r in rows)
     for k, v, origin in rows:
         print(f"  {k:<{w1}}  {v:<{w2}}  ({origin})")
+    hint = moved_state_hint(SETTINGS)
+    if hint:
+        print(f"\nnote: {hint}")
     return 0
 
 

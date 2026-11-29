@@ -1,5 +1,5 @@
 """installed_db.py add/forget/list, run as commands against a temporary state
-directory (LFS_INSTALLER_STATE), so the real /var/lib/lfs-installer is never touched."""
+directory (SOL_PKG_STATE), so the real /var/lib/sol-pkg is never touched."""
 import json
 import os
 import subprocess
@@ -29,7 +29,7 @@ class InstalledDB(unittest.TestCase):
         return json.loads((self.state / "installed.json").read_text())["installed_packages"]
 
     def run_db(self, *args: str) -> subprocess.CompletedProcess:
-        env = {**os.environ, "LFS_INSTALLER_STATE": str(self.state)}
+        env = {**os.environ, "SOL_PKG_STATE": str(self.state)}
         return subprocess.run([sys.executable, str(ROOT / "lib" / "installed_db.py"), *args],
                               capture_output=True, text=True, env=env)
 
@@ -68,6 +68,19 @@ class InstalledDB(unittest.TestCase):
         r = self.run_db("forget", "foo", "--force")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertNotIn("foo", self.read())
+        self.assertFalse(lst.exists())
+
+    def test_old_full_list_path_after_a_move(self):
+        # recorded as /var/lib/lfs-installer/files/foo.list; the state directory moved since
+        lst = self.state / "files" / "foo.list"
+        lst.write_text("/usr/bin/foo\n")
+        self.write({"foo": {"version": "1", "dependencies": {"required": []},
+                            "installed": {"date": "2026-11-01T10:00:00", "files": "/var/lib/lfs-installer/files/foo.list",
+                                          "file_count": 1}}})
+        r = self.run_db("info", "foo")
+        self.assertIn(f"in {lst}", r.stdout)
+        r = self.run_db("forget", "foo", "--force")
+        self.assertEqual(r.returncode, 0, r.stderr)
         self.assertFalse(lst.exists())
 
     def test_forget_is_all_or_nothing(self):

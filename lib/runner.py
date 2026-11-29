@@ -55,7 +55,7 @@ Must run as root (except --dry-run and --download-only). Missing sources are
 downloaded to SOURCES_DIR, trying each mirror in turn, and kept only if the
 checksum matches. Downloads with "option": NAME are only fetched and needed
 when that option is on. Only one install can run at a time
-(/var/lib/lfs-installer/runner.lock, shared by every database). See README.md for the package format.
+(/var/lib/sol-pkg/runner.lock, shared by every database). See README.md for the package format.
 
 Loop pages (x7lib, frameworks6, plasma-all; see components.py): the
 {components} step is replaced by each component's steps, after the runner
@@ -75,7 +75,7 @@ How steps run:
       opt:NAME   run only when option NAME is on (opt-not:NAME: when it's off)
       test       skipped with --skip-tests
       may-fail   a failure is reported, but the install continues
-      if:PKG     run only if PKG is in /var/lib/lfs-installer/installed.json
+      if:PKG     run only if PKG is in /var/lib/sol-pkg/installed.json
       if-not:PKG run only if PKG is not in it
       graphical  run only in a graphical session (DISPLAY or WAYLAND_DISPLAY set);
                  the step gets DISPLAY, WAYLAND_DISPLAY, XAUTHORITY and
@@ -89,8 +89,8 @@ How steps run:
   * After each root step the source tree is chowned back to the build user.
   * Each step's output is shown and logged to LOGS_DIR/<pkg>-<ver>/.
   * After the last step, every file whose ctime changed since the build started
-    is written to /var/lib/lfs-installer/files/<pkg>.list, and the package is
-    recorded in /var/lib/lfs-installer/installed.json (see installed_db.py).
+    is written to /var/lib/sol-pkg/files/<pkg>.list, and the package is
+    recorded in /var/lib/sol-pkg/installed.json (see installed_db.py).
 """
 import ast
 import codecs
@@ -874,9 +874,9 @@ def finish_install(name: str, data: dict, start_ns: int | None, opts: dict, may_
                   f"on disk and in the list, e.g. {kept[0]}")
         files = sorted(set(files) | set(kept))
         path = installed_db.write_list(name, files)
-        installed["files"] = str(path)
+        installed["files"] = str(path.relative_to(installed_db.STATE_DIR))  # files/<pkg>.list
         installed["file_count"] = len(files)
-        print(f"{len(files)} files recorded in {installed['files']}")
+        print(f"{len(files)} files recorded in {path}")
         for other, shared in installed_db.other_owners(name, files).items():
             print(f"note: {len(shared)} of these files are also listed by {other} "
                   f"(overwritten or modified), e.g. {shared[0]}")

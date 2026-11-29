@@ -201,7 +201,7 @@ class WholeDatabase(unittest.TestCase):
         packages that aren't packaged or installed on this machine)."""
         with tempfile.TemporaryDirectory() as state:
             Path(state, "installed.json").write_text('{"installed_groups": [], "installed_packages": {}}')
-            env = {**os.environ, "LFS_INSTALLER_STATE": state}
+            env = {**os.environ, "SOL_PKG_STATE": state}
             r = subprocess.run([sys.executable, str(ROOT / "lib" / "validate_db.py"), "--summary"],
                                capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
