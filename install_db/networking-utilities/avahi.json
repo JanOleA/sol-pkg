@@ -46,20 +46,22 @@
         "root: getent group netdev > /dev/null || groupadd -fg 86 netdev",
         "user: patch -Np1 -i ../avahi-{version}-ipv6_race_condition_fix-1.patch",
         "user: autoreconf -fiv",
-        "user: ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var {opt:disable-dbus} {opt:disable-gtk} {opt:disable-gtk3} {opt:disable-libdaemon} {opt:tests} {opt:compat-howl} {opt:compat-libdns-sd} --disable-static {opt:libevent} --disable-mono --disable-monodoc --disable-manpages --disable-python --disable-qt3 --disable-qt4 --disable-qt5 --enable-core-docs --with-distro=none --with-dbus-system-address='unix:path=/run/dbus/system_bus_socket'",
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var {opt:disable-dbus} {opt:disable-gtk} {opt:gtk3} {opt:libdaemon} {opt:examples} {opt:compat-howl} {opt:compat-libdns-sd} --disable-static {opt:libevent} --disable-mono --disable-monodoc --disable-manpages --disable-python --disable-qt3 --disable-qt4 --disable-qt5 --enable-core-docs --with-distro=none --with-dbus-system-address='unix:path=/run/dbus/system_bus_socket'",
         "user: make -j{build_jobs}",
         "root: make install",
-        "root[opt:enable-daemon]: mkdir -pv /etc/systemd/resolved.conf.d",
-        "root[opt:enable-daemon]: {config-file:etc/systemd/resolved.conf.d/no-mdns.conf}",
-        "root[opt:enable-daemon]: systemctl enable avahi-daemon",
-        "root[opt:enable-dnsconfd]: systemctl enable avahi-dnsconfd"
+        "root[opt:service,opt:libdaemon]: mkdir -pv /etc/systemd/resolved.conf.d",
+        "root[opt:service,opt:libdaemon]: {config-file:etc/systemd/resolved.conf.d/no-mdns.conf}",
+        "root[opt:service,opt:libdaemon]: systemctl enable avahi-daemon",
+        "root[opt:enable-dnsconfd,opt-not:service,opt:libdaemon]: mkdir -pv /etc/systemd/resolved.conf.d",
+        "root[opt:enable-dnsconfd,opt-not:service,opt:libdaemon]: {config-file:etc/systemd/resolved.conf.d/no-mdns.conf}",
+        "root[opt:enable-dnsconfd,opt:libdaemon]: systemctl enable avahi-dnsconfd"
     ],
     "options": {
-        "enable-daemon": {
-            "description": "start avahi-daemon at boot; turns off systemd-resolved's own Multicast DNS so the two don't clash"
+        "service": {
+            "description": "start avahi-daemon at boot; turns off systemd-resolved's own Multicast DNS so the two don't clash (needs libdaemon on: without it avahi-daemon isn't built)"
         },
         "enable-dnsconfd": {
-            "description": "start avahi-dnsconfd at boot (it also enables avahi-daemon)"
+            "description": "start avahi-dnsconfd at boot; it also starts avahi-daemon, so this turns off systemd-resolved's Multicast DNS too (needs libdaemon on)"
         },
         "disable-dbus": {
             "description": "This parameter disables the use of D-Bus",
@@ -71,18 +73,22 @@
             "on": "--disable-gtk",
             "default": false
         },
-        "disable-gtk3": {
-            "description": "This parameter disables the use of GTK+3",
-            "on": "--disable-gtk3",
-            "default": false
+        "gtk3": {
+            "description": "build with GTK+3 (libavahi-ui-gtk3); off: --disable-gtk3",
+            "off": "--disable-gtk3",
+            "needs": [
+                "gtk3"
+            ]
         },
-        "disable-libdaemon": {
-            "description": "This parameter disables the use of libdaemon. If you use this option, avahi-daemon won't be built.",
-            "on": "--disable-libdaemon",
-            "default": false
+        "libdaemon": {
+            "description": "build with libdaemon; off: --disable-libdaemon, and avahi-daemon won't be built",
+            "off": "--disable-libdaemon",
+            "needs": [
+                "libdaemon"
+            ]
         },
-        "tests": {
-            "description": "This option enables the building of tests and examples.",
+        "examples": {
+            "description": "This option enables the building of tests and examples (the package has no test suite to run).",
             "on": "--enable-tests",
             "default": false
         },
