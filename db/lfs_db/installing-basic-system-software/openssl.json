@@ -12,6 +12,9 @@
     "sbu": 1.9,
     "meta": {
         "version": "4.0.3",
+        "book_differences": {
+            "version": "4.0.3: sa-13.1-046 (14 fixes, including a DTLS heap over-read, CVE-2026-84782; also sa-13.1-021 for 4.0.2), not in the book yet"
+        },
         "dependencies": {
             "required": [
                 "automake"

@@ -41,14 +41,16 @@
             "on": "-D docbook=true",
             "needs": [
                 "xmlto"
-            ]
+            ],
+            "default": false
         },
         "gtk-doc": {
             "description": "This switch enables building the libaccountsservice API documentation.",
             "on": "-D gtk_doc=true",
             "needs": [
                 "gtk-doc"
-            ]
+            ],
+            "default": false
         },
         "vapi": {
             "description": "This switch enables building the vala bindings.",

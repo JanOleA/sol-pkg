@@ -44,6 +44,7 @@
         "user: ../configure --prefix=/usr --with-system-readline --with-system-zlib --with-python=/usr/bin/python3",
         "user: make -j{build_jobs}",
         "user[opt:docs]: make -C gdb/doc doxy",
+        "user[opt:tests,test,may-fail]: pushd gdb/testsuite\nmake  site.exp\necho  \"set gdb_test_timeout 30\" >> site.exp\nmake check 2>&1 | tee gdb-check.log\npopd",
         "root: make -C gdb install",
         "root: make -C gdbserver install",
         "root[opt:docs]: install -d /usr/share/doc/gdb-{version}",

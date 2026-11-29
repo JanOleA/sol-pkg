@@ -25,6 +25,9 @@
     "sbu": 2.7,
     "meta": {
         "version": "3.14.10",
+        "book_differences": {
+            "version": "3.14.10: sa-13.1-088/089 (tarfile filter bypasses, eMudhra CA keys, tempfile race; the advisories name 3.15.2, released together with 3.14.10, which keeps Python on 3.14 so the Python modules need no rebuild; also sa-13.1-044 for 3.14.8), not in the book yet"
+        },
         "dependencies": {
             "required": [
                 "mpdecimal"
