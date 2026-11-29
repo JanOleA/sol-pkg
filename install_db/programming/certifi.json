@@ -16,6 +16,9 @@
             "required": [],
             "recommended": [],
             "optional": []
+        },
+        "book_differences": {
+            "version": "2026.11.20: sa-13.1-077 asks for 2026.10.19 or later (compromised emSign roots removed), not in the book yet"
         }
     },
     "installation": [

@@ -33,12 +33,24 @@
         },
         "dependency_notes": {
             "p11-kit": "runtime"
+        },
+        "rebuilds": ["make-ca"],
+        "rebuilds_always": ["make-ca"],
+        "book_differences": {
+            "version": "3.134: sa-13.1-078 asks for 3.131.1 or later (compromised emSign roots removed from the built-in store), not in the book yet"
+        }
+    },
+    "options": {
+        "gtests": {
+            "description": "compile NSS's gtest suite; the book doesn't recommend running it (it is known to hang), and has no step that does",
+            "off": "NSS_DISABLE_GTESTS=1",
+            "default": false
         }
     },
     "installation": [
         "user: patch -Np1 -i ../nss-standalone-1.patch",
         "user: cd nss",
-        "user: make BUILD_OPT=1 NSPR_INCLUDE_DIR=/usr/include/nspr USE_SYSTEM_ZLIB=1 ZLIB_LIBS=-lz NSS_ENABLE_WERROR=0 NSS_USE_SYSTEM_SQLITE=1 NSS_DISABLE_GTESTS=1 $([ $(uname -m) = x86_64 ] && echo USE_64=1)",
+        "user: make BUILD_OPT=1 NSPR_INCLUDE_DIR=/usr/include/nspr USE_SYSTEM_ZLIB=1 ZLIB_LIBS=-lz NSS_ENABLE_WERROR=0 NSS_USE_SYSTEM_SQLITE=1 {opt:gtests} $([ $(uname -m) = x86_64 ] && echo USE_64=1)",
         "root: cd ../dist",
         "root: install -v -m755 Linux*/lib/*.so  /usr/lib",
         "root: install -v -m644 Linux*/lib/*.chk /usr/lib",

@@ -27,6 +27,9 @@
                 "doxygen",
                 "libxslt"
             ]
+        },
+        "book_differences": {
+            "version": "2.15.4: sa-13.1-013 (CVE-2026-86138, heap buffer overflow in xmlDictAddQString), not in the book yet"
         }
     },
     "installation": [

@@ -27,6 +27,9 @@
         },
         "dependency_notes": {
             "nghttp2": "required to use the system cURL in Rustc"
+        },
+        "book_differences": {
+            "version": "8.23.0: sa-13.1-070 (21 fixes, including a use-after-free in HTTP/2 uploads; also sa-13.1-011), not in the book yet"
         }
     },
     "installation": [

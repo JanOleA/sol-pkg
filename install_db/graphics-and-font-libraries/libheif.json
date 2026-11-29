@@ -41,6 +41,9 @@
                 "vvenc",
                 "rav1e"
             ]
+        },
+        "book_differences": {
+            "version": "1.23.7: sa-13.1-095 (sixteen fixes for crafted HEIF/AVIF images; also sa-13.1-004, -018, -034 and -056), not in the book yet"
         }
     },
     "installation": [

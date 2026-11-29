@@ -25,6 +25,9 @@
         },
         "dependency_notes": {
             "gnupg": "as per upstream recommendation"
+        },
+        "book_differences": {
+            "version": "2.3.1: sa-13.1-134 (CVE-2026-129975, double free on a crafted long user ID), not in the book yet"
         }
     },
     "installation": [
