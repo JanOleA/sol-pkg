@@ -1,0 +1,51 @@
+# Build choices for this system: which optional dependencies to pull in, which
+# recommended ones to leave out, which package options to set, and whether to
+# run [test] steps. An example: copy it to /etc/sol-pkg/system.toml.
+# The package files stay as the book has them; what this system wants differs
+# from the book here, with the reason, so it can be checked later.
+#
+#   sol-pkg choices PKG     what there is to choose for PKG (with the book's remarks)
+#   sol-pkg choices         what this file sets, checked against install_db
+#
+# deps/install --no-config ignore this file; see `sol-pkg help choices`.
+
+[defaults]
+# with = []          # optional dependencies to pull in wherever a package lists them,
+#                    # and which to pick among alternatives ("gtk3 or gtk4": one_of)
+# without = []       # recommended dependencies never to pull in
+# options = { docs = false }  # package options everywhere (docs, tests, or any NAME)
+# skip_tests = false # leave out [test] steps everywhere
+
+# Examples:
+#
+# [packages.ffmpeg]
+# with = ["zimg"]
+# reason = "zscale filter for HDR screenshots"
+#
+# [packages.gdk-pixbuf]
+# with = ["librsvg"]
+# reason = "..."
+#
+# [packages.adwaita-icon-theme]
+# with = ["gtk4"]   # it needs GTK-3 or GTK-4: use GTK-4
+#
+# [packages.qt6]
+# skip_tests = true
+# reason = "the test suite takes hours"
+#
+# Several options: an inline table, comma-separated, all on one line (TOML
+# doesn't allow an inline table to span lines), and true/false unquoted:
+#
+# [packages.poppler]
+# options = { qt = false, boost = false, docs = true }
+# reason = "..."
+#
+# or, for many options, a sub-table with one per line (the same thing):
+#
+# [packages.poppler.options]
+# qt = false
+# boost = false
+# docs = true
+#
+# (a [packages.X.options] table must come after the other keys of
+# [packages.X], since a new [table] header ends the one before it)

@@ -22,7 +22,8 @@ validate_db.py              check every package                  (-v, --strict, 
 runner.py                   build and install one package        (see --help)
 installed_db.py             list, info, files, owner, add, forget, available
 system_config.py            the system's build choices in system.toml (sol-pkg choices)
-system.toml                 those choices: optional deps wanted, recommended ones left out, options, ...
+system.toml.example         those choices (optional deps wanted, recommended ones left out, options, ...);
+lfs.toml.example            the real ones go in /etc/sol-pkg/
 options.py                  package options: the book's choices for one package (see "Options")
 deps.py                     dependencies of packages, in build order (sol-pkg deps)
 blfs_import.py              draft a package from a BLFS or SLFS book page (see below)
@@ -192,7 +193,8 @@ The dependencies:
 ### Choices: system.toml
 
 What this system wants differently from the book is kept in one file,
-[system.toml](system.toml), with the reason for each choice, instead of in the
+`/etc/sol-pkg/system.toml` (start from [system.toml.example](system.toml.example);
+`system.toml` next to sol-pkg is read when /etc has none), with the reason for each choice, instead of in the
 package files (which stay as the book has them) or in command-line options that
 are forgotten after the install:
 
@@ -712,13 +714,15 @@ sol-pkg --db lfs_db bookdiff             # compare with the book
 - The book's choices are options (GRUB's `bios`/`efi64`/`efi32`, glibc's
   `all-locales`, shadow's `no-mail-spool`, ...), and what it leaves to you is a
   setting: `{setting:timezone}`, `{setting:extra_locales}`, `{setting:paper}`.
-  `lfs.toml` sets them for this system.
+  `lfs.toml` sets them for this system (in `/etc/sol-pkg/`, from
+  [lfs.toml.example](lfs.toml.example)).
 
 To build chapter 8 with it, in the chroot after chapter 7 (its Python runs the
 tools; the runner manages without the ssl, zlib, bz2 and lzma modules):
 
 ```
-# the sources from chapter 3 in /sources; this directory copied into the chroot
+# the sources from chapter 3 in /sources; this directory copied into the chroot;
+# lfs.toml.example copied to /etc/sol-pkg/lfs.toml, with [settings] filled in
 mkdir -p /var/lib/lfs-installer
 echo '{"installed_groups": [], "installed_packages": {}}' > /var/lib/lfs-installer/installed.json
 ./sol-pkg --db lfs_db install e2fsprogs --with-deps --yes --no-download

@@ -1,0 +1,18 @@
+# Choices for LFS chapter 8 (lfs_db: sol-pkg --db lfs_db ...), an example:
+# copy it to /etc/sol-pkg/lfs.toml in the chroot and fill in [settings]. The
+# package files stay as the book has them; see system.toml.example for the format.
+#
+#   sol-pkg --db lfs_db choices glibc     what there is to choose for glibc
+
+[defaults]
+# options = { docs = true }   # the book's documentation steps (HTML manuals and the like)
+
+[settings]
+# The book leaves these to you; a step that uses one stops with an error until it's set.
+# timezone = "Europe/London"         # glibc: /etc/localtime (a name under /usr/share/zoneinfo)
+# paper = "A4"                       # groff: the default paper size (A4 or letter)
+# extra_locales = ["de_DE.UTF-8"]    # glibc: besides the book's minimal set (NAME.CHARSET)
+
+# [packages.grub]
+# options = { bios = false, efi64 = true }
+# reason = "boots with 64-bit UEFI"
