@@ -38,7 +38,7 @@
     "installation": [
         "user: patch -Np1 -i ../nss-standalone-1.patch",
         "user: cd nss",
-        "user: make BUILD_OPT=1 NSPR_INCLUDE_DIR=/usr/include/nspr USE_SYSTEM_ZLIB=1 ZLIB_LIBS=-lz NSS_ENABLE_WERROR=0 NSS_USE_SYSTEM_SQLITE=1 $([ $(uname -m) = x86_64 ] && echo USE_64=1)",
+        "user: make BUILD_OPT=1 NSPR_INCLUDE_DIR=/usr/include/nspr USE_SYSTEM_ZLIB=1 ZLIB_LIBS=-lz NSS_ENABLE_WERROR=0 NSS_USE_SYSTEM_SQLITE=1 NSS_DISABLE_GTESTS=1 $([ $(uname -m) = x86_64 ] && echo USE_64=1)",
         "root: cd ../dist",
         "root: install -v -m755 Linux*/lib/*.so  /usr/lib",
         "root: install -v -m644 Linux*/lib/*.chk /usr/lib",

@@ -88,6 +88,7 @@ class Plan:
     rebuilds: dict[str, list[str]] = field(default_factory=dict)  # pkg -> packages rebuilt right after it
     marks: dict[str, list[str]] = field(default_factory=dict)   # pkg -> installed packages only marked
     sbu: dict[str, tuple[float | None, float | None]] = field(default_factory=dict)  # pkg -> (build, tests)
+    no_tests: set[str] = field(default_factory=set)  # no test step runs: no [test] step, or all are opt: tagged and off
     left_out: dict[str, list[str]] = field(default_factory=dict)  # pkg -> recommended deps left out (--without, system.toml)
     # pkg -> (one_of group, the alternatives pulled in, why those)
     alternatives: dict[str, list[tuple[list[str], list[str], str]]] = field(default_factory=dict)
@@ -196,9 +197,9 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
             data = load_json(DB_ROOT / index[name])
             metas[name] = data["meta"]
             odefs[name] = package_options.definitions(data)
-            sbus[name] = (data.get("sbu"), data.get("sbu_tests"))
+            sbus[name] = (data.get("sbu"), data.get("sbu_tests"), test_gates(data))
         plan.versions[name] = metas[name]["version"]
-        plan.sbu[name] = sbus[name]
+        plan.sbu[name] = sbus[name][:2]
         return metas[name]
 
     def wanted(name: str) -> list[tuple[str, str, bool]]:
@@ -218,6 +219,10 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
         defs = odefs.get(name, {})
         decided = package_options.explicit(defs, name, config, cli_options if name in targets else None,
                                            all_options and name in targets, required.get(name))
+        # the book's test time only where a test step runs (svt-av1's are [opt:tests], off)
+        on = lambda o: decided[o][0] if o in decided else defs.get(o, {}).get("default", bool(defs.get(o, {}).get("needs")))
+        if not any(all(on(o) == want for want, o in gate) for gate in sbus[name][2]):
+            plan.no_tests.add(name)
         # PKG:OPTION needs of the options switched on: that option on for PKG too
         for o, (on, _) in decided.items():
             for n in defs[o].get("needs", []) if on else []:
@@ -372,11 +377,24 @@ def format_minutes(minutes: float) -> str:
     return f"{m}m" if m < 60 else f"{m // 60}h{m % 60:02d}m"
 
 
+def test_gates(data: dict) -> list[list[tuple[bool, str]]]:
+    """For each [test] step, the opt:/opt-not: tags it runs under: [(want on, option)]."""
+    from validate_db import parse_step
+    gates = []
+    for cmd in data.get("installation", []):
+        step = parse_step(cmd) if isinstance(cmd, str) else None
+        if step and "test" in step[1]:
+            gates.append([ot for t in step[1] if (ot := package_options.option_tag(t))])
+    return gates
+
+
 def _sbu_of(plan: Plan, name: str) -> tuple[float | None, float | None]:
     if name not in plan.sbu:
         index = load_index()
         data = load_json(DB_ROOT / index[name]) if name in index else {}
         plan.sbu[name] = (data.get("sbu"), data.get("sbu_tests"))
+        if not test_gates(data):
+            plan.no_tests.add(name)
     return plan.sbu[name]
 
 
@@ -398,7 +416,7 @@ def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False) -> None
             if build is None:
                 unknown.append(name)
                 return "?"
-            tests = 0 if skip_tests or tests is None else tests
+            tests = 0 if skip_tests or tests is None or name in plan.no_tests else tests
             total += build + tests
             tests_total += tests
             return format_minutes((build + tests) * SBU_MINUTES)

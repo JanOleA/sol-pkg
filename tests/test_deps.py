@@ -97,6 +97,23 @@ class Order(unittest.TestCase):
         self.assertEqual(plan.order, ["a", "b"])
 
 
+class Estimate(unittest.TestCase):
+    def test_test_time_only_where_a_test_step_runs(self):
+        # svt-av1: 31 SBU for tests behind [opt:tests], which is off by default
+        def with_tests(steps):
+            return {**pkg(), "sbu_tests": 10, "installation": ["user: make", *steps]}
+        db = {"a": pkg(required=["gated", "plain", "none"]),
+              "gated": with_tests(["user[opt:tests,test]: make check"]),
+              "plain": with_tests(["user[test]: make check"]),
+              "none": with_tests([])}
+        plan = plan_for(db, ["a"])
+        self.assertEqual(plan.no_tests, {"a", "gated", "none"})
+        plan = plan_for(db, ["a"], options={"tests": True})  # --opt is for the targets only
+        self.assertIn("gated", plan.no_tests)
+        plan = plan_for(db, ["gated"], options={"tests": True})
+        self.assertNotIn("gated", plan.no_tests)
+
+
 class Alternatives(unittest.TestCase):
     """one_of: "GTK-3 or GTK-4" -- one of the group is pulled in, not all."""
     DB = {"icons": pkg(required=["gtk3", "gtk4", "rsvg"], one_of=[["gtk3", "gtk4"]]),
