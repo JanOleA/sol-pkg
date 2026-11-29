@@ -19,24 +19,20 @@ file yet) are printed but only fail validation with --strict.
                     read installed packages from FILE instead of
                     installed.json in the state directory, e.g. a test copy
 """
-import json
-import os
-import posixpath
 import sys
 import re
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import urlsplit
 
-from generate_index import (DB_NAME, DB_ROOT, DB_SETTINGS, SETTINGS_KEYS, build_index, how_to_run,  # noqa: F401
-                            load_index, package_files_dir)
 from options import NAME_RE as OPTION_NAME_RE, option_tag
+from packages import (PACKAGE_NAME_RE, VERSION_FIELDS, JSONLoadError, build_index, download_filename,  # noqa: F401
+                      expand_version, group_of, load_index, load_installed_names, load_json, one_of_groups,
+                      package_files_dir)
+from settings import (DB_NAME, DB_ROOT, DB_SETTINGS, INSTALLED_PATH, ROOT, STATE_DIR, how_to_run)  # noqa: F401
+from steps import (CONFIG_FILE_RE, KNOWN_TAGS, PLACEHOLDER_NAME_RE, conditional_tag,  # noqa: F401
+                   parse_config_file_args, parse_step)
 
-ROOT = Path(__file__).resolve().parent
 GROUPS_PATH = DB_ROOT / "groups.json"
-# What is installed on this system: kept outside the repo, with the system it describes.
-# LFS_INSTALLER_STATE points elsewhere, e.g. /mnt/lfs/var/lib/lfs-installer from the host.
-STATE_DIR = Path(os.environ.get("LFS_INSTALLER_STATE", "/var/lib/lfs-installer"))
-INSTALLED_PATH = STATE_DIR / "installed.json"
 EXAMPLE_PATH = DB_ROOT / "item_example.json"
 
 REQUIRED_TOP_KEYS = {
@@ -90,55 +86,16 @@ REQUIRED_DEPS_KEYS = {
 }
 
 
-def one_of_groups(deps) -> list[list[str]]:
-    """meta.dependencies.one_of: groups of alternatives, any one of which will do
-    ("GTK-3 or GTK-4"). Each group's names are also in one of the kind lists."""
-    groups = deps.get("one_of") if isinstance(deps, dict) else None
-    if not isinstance(groups, list):
-        return []
-    return [[d for d in g if isinstance(d, str)] for g in groups if isinstance(g, list)]
-
-
-def group_of(deps) -> dict[str, list[str]]:
-    """dependency -> the one_of group it is in."""
-    return {d: g for g in one_of_groups(deps) for d in g}
-
 CHECKSUM_KEYS = ("md5sum", "sha256sum")
 
-# role[tag,tag]: command   (tags optional; DOTALL: a command may span several lines, e.g. a heredoc)
-STEP_RE = re.compile(r"^(user|root)(?:\[([^\]]*)\])?:\s*(.*)$", re.IGNORECASE | re.DOTALL)
-# optional: only with --optional; test: skipped with --skip-tests; may-fail: failure is
-# logged but the install continues; if:PKG / if-not:PKG (not listed here): only when
-# PKG is / is not installed; graphical: only in a graphical session; session-bus: run
-# under dbus-run-session
-KNOWN_TAGS = {"test", "may-fail", "graphical", "session-bus"}
 TRAILING_AND_RE = re.compile(r"\s&&\s*$")
-# (?<!\$) so shell variables like ${foo} are not mistaken for placeholders
-PLACEHOLDER_NAME_RE = re.compile(r"(?<!\$)\{([a-z_][a-z0-9_]*)\}")
 ALLOWED_PLACEHOLDERS = {"nproc", "mem_gb", "build_jobs", "version"}
 # Fields outside the steps that may use {version} (and nothing else)
 # An absolute path, or one under an environment variable the book uses for a
 # prefix, e.g. $XORG_PREFIX/share/util-macros or ${QT6DIR}/bin
 ABS_DIR_RE = re.compile(r"^(/|\$[A-Za-z_]\w*/|\$\{[A-Za-z_]\w*\}/)")
-VERSION_FIELDS = ("installed_programs", "installed_libraries", "installed_directories")
-# {config-file:SRC[,DEST[,MODE]]}; must be the whole command. SRC is relative to the
-# package's files directory (security/linux-pam/ for security/linux-pam.json)
-CONFIG_FILE_RE = re.compile(r"\{config-file:([^}]*)\}")
-# Package names are file names in install_db/, so no spaces or slashes
-PACKAGE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
 # max_build_jobs as a string: placeholders, numbers and simple arithmetic only
 BUILD_JOBS_EXPR_RE = re.compile(r"^[\s\d+\-*/()]*$")
-
-
-class JSONLoadError(Exception):
-    pass
-
-
-def load_json(path: Path):
-    try:
-        return json.loads(path.read_text())
-    except json.JSONDecodeError as e:
-        raise JSONLoadError(f"JSON parse error in {path}: {e}")
 
 
 def type_name(t) -> str:
@@ -154,29 +111,10 @@ def is_type(value, t) -> bool:
     return isinstance(value, t)
 
 
-def download_filename(url: str) -> str:
-    """The local file name for a download URL (last path component, without ?query)."""
-    return posixpath.basename(unquote(urlsplit(url).path))
-
-
 def _check_version_only(where: str, text: str, errors: list[str]) -> None:
     for pm in PLACEHOLDER_NAME_RE.finditer(text):
         if pm.group(1) != "version":
             errors.append(f"{where}: only {{version}} can be used here, not '{{{pm.group(1)}}}'")
-
-
-def expand_version(data: dict) -> dict:
-    """A copy of a package with {version} filled in everywhere outside the steps
-    (download URLs, installed_* lists). Steps and notes are filled by the runner
-    along with the other placeholders."""
-    version = data["meta"]["version"]
-    fill = lambda t: PLACEHOLDER_NAME_RE.sub(lambda m: version if m.group(1) == "version" else m.group(0), t)
-    out = dict(data)
-    out["download"] = [dict(item, urls=[fill(u) for u in item["urls"]]) for item in data["download"]]
-    for k in VERSION_FIELDS:
-        if k in data:
-            out[k] = [fill(x) for x in data[k]]
-    return out
 
 
 def _warn_literal_version(name: str, data: dict, warnings: list[str]) -> None:
@@ -261,24 +199,6 @@ def _check_optional_downloads(name: str, data: dict, warnings: list[str]) -> Non
                                 f"with option {item['option']}; tag the step [opt:{item['option']}]")
 
 
-def parse_step(cmd: str) -> tuple[str, list[str], str] | None:
-    """'user[optional,test]: make check' -> ('user', ['optional', 'test'], 'make check')."""
-    m = STEP_RE.match(cmd)
-    if not m:
-        return None
-    tags = [t.strip() for t in m.group(2).split(",")] if m.group(2) is not None else []
-    return m.group(1).lower(), tags, m.group(3)
-
-
-def conditional_tag(tag: str) -> tuple[bool, str] | None:
-    """'if:PKG' -> (True, PKG), 'if-not:PKG' -> (False, PKG), anything else -> None."""
-    if tag.startswith("if:"):
-        return True, tag[3:]
-    if tag.startswith("if-not:"):
-        return False, tag[7:]
-    return None
-
-
 def _check_tags(where: str, tags: list[str], is_config_file: bool, known_packages: set[str],
                 errors: list[str], warnings: list[str]) -> None:
     seen = set()
@@ -311,29 +231,6 @@ def _check_tags(where: str, tags: list[str], is_config_file: bool, known_package
             errors.append(f"{where}: '{tag}' and 'if-not:{tag[3:]}' together: the step can never run")
     if is_config_file and "may-fail" in seen:
         errors.append(f"{where}: 'may-fail' makes no sense on a {{config-file:...}} step")
-
-
-def parse_config_file_args(args: str) -> tuple[str, str, int]:
-    """'SRC[,DEST[,MODE]]' from {config-file:...} -> (src, dest, mode).
-
-    SRC is a path inside the package's files directory, DEST defaults to /SRC,
-    MODE is octal and defaults to 644. Raises ValueError if malformed."""
-    parts = [a.strip() for a in args.split(",")]
-    if not 1 <= len(parts) <= 3 or not all(parts):
-        raise ValueError("expected {config-file:SRC}, {config-file:SRC,DEST} or {config-file:SRC,DEST,MODE}")
-    src = parts[0]
-    src_parts = src.split("/")
-    if src.startswith("/") or ".." in src_parts or "" in src_parts or "." in src_parts:
-        raise ValueError(f"config file '{src}' must be a plain relative path inside the package's files directory")
-    dest = parts[1] if len(parts) > 1 else "/" + src
-    if not dest.startswith("/") or dest.endswith("/"):
-        raise ValueError(f"config file destination '{dest}' must be an absolute file path")
-    mode = 0o644
-    if len(parts) == 3:
-        if not re.fullmatch(r"[0-7]{3,4}", parts[2]):
-            raise ValueError(f"config file mode '{parts[2]}' must be octal, e.g. 644 or 0600")
-        mode = int(parts[2], 8)
-    return src, dest, mode
 
 
 def package_file_listing(files_dir: Path) -> set[str]:
@@ -644,21 +541,6 @@ def find_required_cycles(packages: dict[str, dict]) -> list[list[str]]:
         if n not in state:
             visit(n)
     return cycles
-
-
-def load_installed_names(errors: list[str], path: Path = INSTALLED_PATH) -> set[str]:
-    if not path.exists():
-        return set()
-    try:
-        installed = load_json(path)
-    except JSONLoadError as e:
-        errors.append(f"[installed] {e}")
-        return set()
-    pkgs = installed.get("installed_packages") if isinstance(installed, dict) else None
-    if not isinstance(pkgs, dict):
-        errors.append(f"[installed] {path.name}: 'installed_packages' must be an object")
-        return set()
-    return set(pkgs)
 
 
 def validate_groups(known_packages: set[str], errors: list[str], warnings: list[str]) -> None:

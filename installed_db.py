@@ -45,7 +45,7 @@ Usage:
                                        installed packages from FILE instead
                                        of installed.json, e.g. a test copy
 
-LFS_INSTALLER_STATE=DIR uses DIR instead of /var/lib/lfs-installer, e.g. to
+LFS_INSTALLER_STATE=DIR (or state_dir in /etc/sol-pkg/sol-pkg.toml) uses DIR instead of /var/lib/lfs-installer, e.g. to
 look at an LFS system from the host: /mnt/lfs/var/lib/lfs-installer.
 """
 import fnmatch
@@ -55,7 +55,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from validate_db import DB_ROOT, INSTALLED_PATH, STATE_DIR, load_index, load_json, one_of_groups
+from packages import load_index, load_json, one_of_groups
+from settings import DB_ROOT, INSTALLED_PATH, STATE_DIR
 
 FILES_DIR = STATE_DIR / "files"
 

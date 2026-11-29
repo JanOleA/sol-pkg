@@ -121,32 +121,16 @@ import installed_db
 import system_config
 import options as package_options
 from deps import parse_opt_arg
-from validate_db import (
-    CONFIG_FILE_RE,
-    DB_ROOT,
-    DB_SETTINGS,
-    conditional_tag,
-    download_filename,
-    how_to_run,
-    ROOT,
-    package_files_dir,
-    parse_config_file_args,
-    load_index,
-    PLACEHOLDER_NAME_RE,
-    load_installed_names,
-    expand_version,
-    load_json,
-    parse_step,
-    validate_item,
-)
+from packages import download_filename, expand_version, load_index, load_installed_names, load_json, package_files_dir
+from settings import (BUILD_USER, DB_ROOT, LOGS_DIR, PARALLEL_MAKE, ROOT, SETTINGS, SOURCES_DIR, how_to_run)
+from steps import CONFIG_FILE_RE, PLACEHOLDER_NAME_RE, conditional_tag, parse_config_file_args, parse_step
+from validate_db import validate_item  # each package is checked before it's built
 
-# where sources are kept and built; lfs_db's settings.json says /sources (LFS's chroot)
-SOURCES_DIR = Path(DB_SETTINGS.get("sources_dir", "/blfs_sources"))
 # one lock for every database: they share installed.json and the files they track
 LOCK_PATH = installed_db.STATE_DIR / "runner.lock"
 STATE_ROOT = SOURCES_DIR / ".state"
-LOGS_ROOT = SOURCES_DIR / ".logs"
-DEFAULT_BUILD_USER = DB_SETTINGS.get("build_user", "builder")  # LFS chapter 8: root
+LOGS_ROOT = LOGS_DIR
+DEFAULT_BUILD_USER = BUILD_USER  # LFS chapter 8: root
 DOWNLOAD_TIMEOUT = 60  # seconds without data before a mirror is given up on
 USER_AGENT = "blfs-package-runner/1"
 BASE_PATH = "/usr/bin:/usr/sbin"  # until /etc/profile sets its own
@@ -154,11 +138,10 @@ BASE_PATH = "/usr/bin:/usr/sbin"  # until /etc/profile sets its own
 # login shell: BLFS's /etc/profile and /etc/profile.d/*.sh (e.g. /opt/rustc/bin
 # in PATH from rustc.sh, XORG_PREFIX, JAVA_HOME).
 PROFILE_PATH = "/etc/profile"
-# settings.json "parallel_make": true (lfs_db) gives every step these, set to
+# parallel_make = true (lfs_db's settings.json) gives every step these, set to
 # -j{build_jobs}, as LFS's chroot command does: its make check and autotest
 # suites then run in parallel too. A -j1 on a command line still wins.
 JOB_VARS = ("MAKEFLAGS", "TESTSUITEFLAGS")
-PARALLEL_MAKE = bool(DB_SETTINGS.get("parallel_make"))
 
 # Run before every step's command.
 #  - /etc/profile may fail harmlessly (a last `[ ... ] && ...`), so it's sourced
@@ -879,7 +862,7 @@ def finish_install(name: str, data: dict, start_ns: int | None, opts: dict, may_
     else:
         print("\nScanning for installed files ...", flush=True)
         files = installed_db.scan_changed_since(
-            start_ns, {str(SOURCES_DIR), str(ROOT), str(installed_db.STATE_DIR)})
+            start_ns, {str(SOURCES_DIR), str(LOGS_ROOT), str(ROOT), str(SETTINGS.db_dir), str(installed_db.STATE_DIR)})
         # Files from an earlier install that this one didn't touch are still on disk
         # and still came from this package, so they stay in its list.
         old_path = installed_db.list_path(name)

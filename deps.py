@@ -69,10 +69,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import options as package_options
-from validate_db import DB_ROOT, load_index, load_json, one_of_groups
+from packages import load_index, load_json, one_of_groups
+from settings import DB_ROOT, SBU_MINUTES as _SBU_MINUTES
+from steps import parse_step
 
 KINDS = ("required", "recommended", "optional")
-SBU_MINUTES = 3  # what one SBU (the book's build time unit) takes on this machine: 2.96 on the Ryzen 3 3200G (93 recorded builds)
+SBU_MINUTES = _SBU_MINUTES  # what one SBU (the book's build time unit) takes on this machine: sbu_minutes in sol-pkg.toml
 
 
 @dataclass
@@ -379,7 +381,6 @@ def format_minutes(minutes: float) -> str:
 
 def test_gates(data: dict) -> list[list[tuple[bool, str]]]:
     """For each [test] step, the opt:/opt-not: tags it runs under: [(want on, option)]."""
-    from validate_db import parse_step
     gates = []
     for cmd in data.get("installation", []):
         step = parse_step(cmd) if isinstance(cmd, str) else None

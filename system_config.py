@@ -34,7 +34,6 @@ Usage:
     system_config.py [--installed FILE]
         what system.toml sets, checked against install_db
 """
-import os
 import sys
 import tomllib
 from dataclasses import dataclass, field
@@ -42,11 +41,9 @@ from pathlib import Path
 
 import options as package_options
 from options import NAME_RE as OPTION_NAME_RE
-from validate_db import (DB_ROOT, DB_SETTINGS, INSTALLED_PATH, PACKAGE_NAME_RE, JSONLoadError, conditional_tag,
-                         group_of, load_index, load_json, one_of_groups, parse_step)
-
-ROOT = Path(__file__).resolve().parent
-CONFIG_PATH = Path(os.environ.get("SOL_PKG_CONFIG") or ROOT / DB_SETTINGS.get("config", "system.toml"))
+from packages import PACKAGE_NAME_RE, JSONLoadError, group_of, load_index, load_json, one_of_groups
+from settings import CONFIG_PATH, DB_ROOT, INSTALLED_PATH
+from steps import conditional_tag, parse_step
 
 # key: (type, applies to [defaults], applies to [packages.X])
 KEYS = {

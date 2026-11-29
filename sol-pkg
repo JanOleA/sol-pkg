@@ -50,6 +50,8 @@ Package database:
   bookdiff [PKG...] [-v] [-a] how install_db differs from the books: versions, dependency
            [--strict]         kinds, build switches, book choices that aren't options
                               (bookdiff.py); meta.book_differences accepts one, with a reason
+  settings                    the settings in effect (paths, build user, database, SBU
+                              minutes) and where each comes from (settings.py)
   test [-v] [PATTERN]         run the tools' own tests (tests/; unittest, no root needed);
                               PATTERN: e.g. 'test_deps*.py'
 
@@ -57,6 +59,10 @@ Package database:
 
 `sol-pkg --db lfs_db COMMAND ...` uses another package database: lfs_db holds LFS
 chapter 8, built in the chroot (its settings.json: the LFS book, /sources, root).
+
+Settings for this machine go in /etc/sol-pkg/sol-pkg.toml (see `sol-pkg help
+settings`); package choices in /etc/sol-pkg/system.toml, or system.toml next to
+sol-pkg.
 
 This file may be symlinked anywhere, e.g. ln -s $PWD/sol-pkg /usr/local/bin/
 """
@@ -86,6 +92,7 @@ COMMANDS = {
     "index":    ("generate_index.py", []),
     "import":   ("blfs_import.py", []),
     "bookdiff": ("bookdiff.py", []),
+    "settings": ("settings.py", []),
 }
 
 
@@ -98,9 +105,13 @@ def run(script: str, args: list[str]) -> None:
 
 
 def main(argv: list[str]) -> int:
-    if argv[:1] == ["--db"]:  # another package database next to install_db, e.g. lfs_db
-        if len(argv) < 2 or not (HERE / argv[1]).is_dir():
-            print(f"sol-pkg: --db needs a database directory next to sol-pkg (e.g. lfs_db)", file=sys.stderr)
+    if argv[:1] == ["--db"]:  # another package database, e.g. lfs_db
+        sys.path.insert(0, str(HERE))
+        import settings
+        where = settings.SETTINGS.db_dir
+        if len(argv) < 2 or not settings.db_path(argv[1], where).is_dir():
+            print(f"sol-pkg: --db needs a database: a directory in {where} (e.g. lfs_db) or a path",
+                  file=sys.stderr)
             return 2
         os.environ["SOL_PKG_DB"] = argv[1]
         argv = argv[2:]

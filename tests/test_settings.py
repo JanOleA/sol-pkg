@@ -1,0 +1,88 @@
+"""settings.py: where each setting comes from (environment, /etc/sol-pkg/sol-pkg.toml,
+the database's settings.json, defaults) and the checks on those files."""
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+import settings as st  # noqa: E402
+
+
+class Lookup(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        for db in ("install_db", "lfs_db"):
+            (self.dir / db).mkdir()
+        (self.dir / "lfs_db" / "settings.json").write_text(
+            '{"book": "lfs", "sources_dir": "/sources", "build_user": "root", "parallel_make": true}')
+        self.toml = self.dir / "sol-pkg.toml"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def load(self, toml: str = "", **env) -> st.Settings:
+        self.toml.write_text(f'db_dir = "{self.dir}"\n' + toml)
+        return st.load(env, self.toml)
+
+    def test_defaults(self):
+        s = st.load({}, self.dir / "none.toml")
+        self.assertEqual((s.db_name, s.sources_dir, s.build_user, s.state_dir, s.sbu_minutes),
+                         ("install_db", Path("/blfs_sources"), "builder", Path("/var/lib/lfs-installer"), 3))
+        self.assertEqual(s.logs_dir, Path("/blfs_sources/.logs"))
+        self.assertEqual(s.db_root, st.ROOT / "install_db")
+
+    def test_machine_file(self):
+        s = self.load('sources_dir = "/var/cache/src"\nlogs_dir = "/var/log/sol-pkg"\nsbu_minutes = 5\n'
+                      'state_dir = "/var/lib/sol-pkg"\n')
+        self.assertEqual((s.sources_dir, s.logs_dir, s.sbu_minutes, s.state_dir),
+                         (Path("/var/cache/src"), Path("/var/log/sol-pkg"), 5, Path("/var/lib/sol-pkg")))
+        self.assertEqual(s.db_root, self.dir / "install_db")
+        self.assertEqual(s.origin["sources_dir"], str(self.toml))
+
+    def test_database_settings_beat_the_top_level(self):
+        s = self.load('sources_dir = "/var/cache/src"\nbuild_user = "builder"\n', SOL_PKG_DB="lfs_db")
+        self.assertEqual((s.sources_dir, s.build_user, s.parallel_make), (Path("/sources"), "root", True))
+        self.assertTrue(s.origin["sources_dir"].endswith("settings.json"))
+
+    def test_db_table_beats_the_database(self):
+        s = self.load('default_db = "lfs_db"\n[db.lfs_db]\nsources_dir = "/mnt/sources"\n')
+        self.assertEqual((s.db_name, s.sources_dir, s.build_user), ("lfs_db", Path("/mnt/sources"), "root"))
+        self.assertEqual(s.origin["sources_dir"], f"{self.toml} [db.lfs_db]")
+
+    def test_environment_wins(self):
+        s = self.load('default_db = "lfs_db"\nstate_dir = "/a"\nconfig = "/etc/x.toml"\n',
+                      SOL_PKG_DB="install_db", LFS_INSTALLER_STATE="/mnt/lfs/state", SOL_PKG_CONFIG="/tmp/c.toml")
+        self.assertEqual((s.db_name, s.state_dir, s.config_path),
+                         ("install_db", Path("/mnt/lfs/state"), Path("/tmp/c.toml")))
+
+    def test_config_name(self):
+        self.assertEqual(st.config_path("/abs/x.toml"), Path("/abs/x.toml"))
+        expected = st.ETC_DIR / "no-such.toml" if (st.ETC_DIR / "no-such.toml").is_file() else st.ROOT / "no-such.toml"
+        self.assertEqual(st.config_path("no-such.toml"), expected)
+
+    def test_bad_files(self):
+        for toml, msg in (('sbu_minutes = "five"\n', "'sbu_minutes' must be"),
+                          ('build_user = true\n', "'build_user' must be"),
+                          ('sources = "/x"\n', "unknown setting 'sources'"),
+                          ('[db.lfs_db]\nbook = "lfs"\n', "unknown setting 'book'"),
+                          ('db = "lfs_db"\n', "default_db"),
+                          ('x = [\n', "")):
+            with self.subTest(toml=toml), self.assertRaises(st.SettingsError) as cm:
+                self.load(toml)
+            self.assertIn(msg, str(cm.exception))
+        (self.dir / "install_db" / "settings.json").write_text('{"sources": "/x"}')
+        with self.assertRaises(st.SettingsError):
+            self.load()
+
+    def test_rows(self):
+        rows = {k: (v, o) for k, v, o in self.load('sbu_minutes = 4.5\n').rows()}
+        self.assertEqual(rows["sbu_minutes"], ("4.5", str(self.toml)))
+        self.assertEqual(rows["build_user"], ("builder", "default"))
+
+
+if __name__ == "__main__":
+    unittest.main()

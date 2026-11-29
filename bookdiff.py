@@ -54,8 +54,8 @@ from pathlib import Path
 
 import blfs_import as b
 import components
-from validate_db import one_of_groups
-from generate_index import DB_ROOT, load_index
+from packages import load_index, one_of_groups
+from settings import DB_ROOT
 
 KINDS = ("required", "recommended", "optional")
 OPT_PLACEHOLDER_RE = re.compile(r"\{opt:[^}]*\}")

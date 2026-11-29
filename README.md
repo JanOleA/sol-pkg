@@ -14,7 +14,10 @@ install_db/
     <category>/<pkg>/       the package's config files (optional), e.g.
                             security/linux-pam/etc/pam.d/system-auth
 sol-pkg                     runs all of the scripts below; see "The sol-pkg command"
-generate_index.py           list every package and its file      (the tools build this index on demand)
+settings.py                 paths and machine settings: /etc/sol-pkg/sol-pkg.toml (sol-pkg settings)
+steps.py                    the step syntax: role[tags]: command
+packages.py                 reading package files and the index  (the tools build this index on demand)
+generate_index.py           list every package and its file
 validate_db.py              check every package                  (-v, --strict, --no-optional, --summary, --installed)
 runner.py                   build and install one package        (see --help)
 installed_db.py             list, info, files, owner, add, forget, available
@@ -27,14 +30,38 @@ drafts/                     the drafts it writes (not in git)
 tests/                      the tools' own tests (sol-pkg test)
 ```
 
-The runner keeps its working files in `/blfs_sources`, which also holds the
+### Settings for this machine
+
+Every path below can be changed in `/etc/sol-pkg/sol-pkg.toml` (`sol-pkg help
+settings` lists the keys; `SOL_PKG_SETTINGS=FILE` reads another file).
+`sol-pkg settings` shows each setting in effect and where it comes from. A
+setting is taken from the first of:
+
+1. the environment: `SOL_PKG_DB` (or `--db`), `SOL_PKG_CONFIG`, `LFS_INSTALLER_STATE`;
+2. a `[db.NAME]` table in sol-pkg.toml, for that database only;
+3. the database's own `settings.json` (lfs_db's `/sources` and root);
+4. the top level of sol-pkg.toml, for every database;
+5. the defaults: the paths below, `builder`, 3 minutes per SBU.
+
+```toml
+# /etc/sol-pkg/sol-pkg.toml on a slower machine, logs kept apart from the sources
+sbu_minutes = 5
+logs_dir = "/var/log/sol-pkg"
+```
+
+A config file given by name (`system.toml`, `lfs.toml`) is read from
+`/etc/sol-pkg/` when it's there, and otherwise from next to sol-pkg.
+
+### Where things are
+
+The runner keeps its working files in `/blfs_sources` (`sources_dir`), which also holds the
 source tarballs:
 
 ```
 /blfs_sources/<tarballs, patches>   downloaded by the runner, or by hand
 /blfs_sources/<pkg>-<ver>/          unpacked source tree (removed after install unless --keep)
 /blfs_sources/.state/<pkg>-<ver>/   progress for --resume
-/blfs_sources/.logs/<pkg>-<ver>/    one log per step: NN-user.log / NN-root.log
+/blfs_sources/.logs/<pkg>-<ver>/    one log per step: NN-user.log / NN-root.log (logs_dir)
 ```
 
 Only one install runs at a time, whichever database it is from: the lock is
@@ -54,7 +81,7 @@ mkdir -p /var/lib/lfs-installer
 echo '{"installed_groups": [], "installed_packages": {}}' > /var/lib/lfs-installer/installed.json
 ```
 
-`LFS_INSTALLER_STATE=DIR` makes every script use DIR instead, e.g. to look at
+`state_dir` in sol-pkg.toml, or `LFS_INSTALLER_STATE=DIR`, makes every script use DIR instead, e.g. to look at
 the LFS system from the host: `LFS_INSTALLER_STATE=/mnt/lfs/var/lib/lfs-installer`.
 
 `sol-pkg deps`, `sol-pkg validate` and `sol-pkg available` also take `--installed FILE`, which reads
@@ -115,7 +142,7 @@ takes the same arguments.
 
 `sol-pkg deps PKG` (deps.py) lists what installing PKG takes, in the order to
 install it, why each package is there, and roughly how long each takes to
-build (from its `sbu`; one SBU is taken as `SBU_MINUTES` minutes, 3 here, and `--skip-tests`
+build (from its `sbu`; one SBU is taken as `sbu_minutes` minutes from sol-pkg.toml, 3 if unset, and `--skip-tests`
 leaves the time for tests out). `sol-pkg install --with-deps` shows the same list.
 The dependencies:
 
@@ -302,7 +329,7 @@ uses every feature.
 |---|---|---|
 | `download` | yes | list of `{"urls": [...], "sums": {...}, "option": NAME}`; the first entry is the source tarball. May be `[]` for a package that only runs steps, e.g. one that installs config files |
 | `dl_size`, `inst_size` | yes | sizes in MB, from the book |
-| `sbu`, `sbu_tests` | no | the book's estimated build time in SBU, and the extra time for its tests when the book gives that separately ("add 4.1 SBU for tests"); the install plan shows them in minutes, at `SBU_MINUTES` (3) in deps.py, and leaves `sbu_tests` out with `--skip-tests` |
+| `sbu`, `sbu_tests` | no | the book's estimated build time in SBU, and the extra time for its tests when the book gives that separately ("add 4.1 SBU for tests"); the install plan shows them in minutes, at `sbu_minutes` (3 unless sol-pkg.toml says otherwise), and leaves `sbu_tests` out with `--skip-tests` |
 | `meta.version` | yes | the package version; everywhere else, write `{version}` |
 | `meta.dependencies` | yes | `required`, `recommended`, `optional`: lists of package names; optionally `runtime`: which of those are only needed to run the package, not to build it, or that the book says to install after it (cups's "Required (Postinstall)" cups-filters); these are installed after the package; optionally `one_of`: groups of alternatives, any one of which will do, e.g. `[["gtk3", "gtk4"]]` (the names are also in one of the kind lists, all in the same one; see [Dependencies](#dependencies)) |
 | `meta.license` | no | |
@@ -726,6 +753,8 @@ runs one file.
   few real pages;
 - `test_components.py`: loop pages: the format, its checks, how the runner
   expands and unpacks components, the importer on the real pages, and bookdiff;
+- `test_settings.py`: where each setting comes from, and the checks on sol-pkg.toml
+  and settings.json (the tests themselves ignore this machine's sol-pkg.toml);
 - `test_lfs.py`: LFS chapter 8: settings, a database's settings.json, the runner
   without compression modules, the importer on the LFS book, bookdiff's chain.
 

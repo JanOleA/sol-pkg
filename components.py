@@ -39,6 +39,8 @@ name; the other placeholders and tags work as in "installation".
 import re
 from dataclasses import dataclass, field
 
+from steps import parse_step
+
 MARKER = "{components}"
 DEFAULT_FILE = "{name}-{version}.tar.xz"
 SET_KEYS = {"url": str, "file": str, "steps": list, "list": list}
@@ -137,7 +139,6 @@ def expand(steps: list[tuple[str, list[str], str]], data: dict) -> list[tuple[st
         if not is_marker(body):
             out.append((role, tags, body, ""))
             continue
-        from validate_db import parse_step
         for c in built(data):
             extra = [f"opt:{c.option}"] if c.option else []
             out.append(("root", list(extra), f"{{component-start:{c.name}}}", c.name))

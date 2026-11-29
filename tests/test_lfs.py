@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT))
 
 import blfs_import as b  # noqa: E402
 import bookdiff as bd  # noqa: E402
-import generate_index  # noqa: E402
+import settings  # noqa: E402
 import runner  # noqa: E402
 import system_config as sc  # noqa: E402
 from tests.test_import import book  # noqa: E402
@@ -53,9 +53,9 @@ class Settings(unittest.TestCase):
 
     def test_database_settings(self):
         with tempfile.TemporaryDirectory() as d:
-            self.assertEqual(generate_index.db_settings(Path(d)), {})
+            self.assertEqual(settings.db_settings(Path(d)), {})
             Path(d, "settings.json").write_text('{"book": "lfs", "sources_dir": "/sources"}')
-            self.assertEqual(generate_index.db_settings(Path(d))["sources_dir"], "/sources")
+            self.assertEqual(settings.db_settings(Path(d))["sources_dir"], "/sources")
 
     def test_parallel_make(self):
         import pwd

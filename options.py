@@ -40,6 +40,9 @@ leaves its recommended and optional needs out of the plan.
 """
 import re
 
+from packages import group_of
+from steps import parse_step
+
 STANDARD = {
     "docs": "build and install extra documentation",
     "tests": "extra test suites: very long, or fetching test data or modules from the network",
@@ -91,7 +94,6 @@ def definitions(data: dict) -> dict[str, dict]:
 
 def used_names(data: dict) -> set[str]:
     """Option names the steps (tags, placeholders) and downloads refer to."""
-    from validate_db import parse_step  # here: validate_db imports this module
     import components
     names = components.option_names(data)
     for cmd in components.step_strings(data):
@@ -160,7 +162,6 @@ def fill(body: str, values: dict[str, tuple[bool, str]], defs: dict) -> str:
 
 def check(pkg: str, data: dict, errors: list[str], warnings: list[str]) -> None:
     """The validator's checks of a package's options and of the steps using them."""
-    from validate_db import group_of, parse_step
     raw = data.get("options")
     if raw is not None and not isinstance(raw, dict):
         errors.append(f"[{pkg}] options must be an object")
