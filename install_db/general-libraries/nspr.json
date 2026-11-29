@@ -4,18 +4,21 @@
             "urls": [
                 "https://archive.mozilla.org/pub/nspr/releases/v{version}/src/nspr-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "0c3c871158cc9af694f1f7d2b799ffd8"}
+            "sums": {"md5sum": "d270d4d7ba2e10728d577f6fc42f27aa"}
         }
     ],
     "dl_size": 1.0,
     "inst_size": 11.0,
     "sbu": 0.1,
     "meta": {
-        "version": "4.40",
+        "version": "4.41",
         "dependencies": {
             "required": [],
             "recommended": [],
             "optional": []
+        },
+        "book_differences": {
+            "version": "4.41: nss 3.134 (sa-13.1-078) needs nspr >= 4.41; not in the book yet"
         }
     },
     "installation": [
