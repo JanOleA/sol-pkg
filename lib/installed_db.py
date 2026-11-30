@@ -412,6 +412,8 @@ def cmd_info(names: list[str]) -> int:
             same = len(set(comps.values())) == 1
             listed = ", ".join(comps) if same else ", ".join(f"{c}-{v}" for c, v in comps.items())
             print(f"  components:   {len(comps)}{f' ({next(iter(comps.values()))})' if same else ''}: {listed}")
+        for comp, date in (rec.get("components_rebuilt") or {}).items():  # install PKG --only COMPONENT
+            print(f"  rebuilt:      {comp}, {date.replace('T', ' ')} (--only)")
         if rec.get("config"):
             cfg = rec["config"]
             parts = [f"{k} {', '.join(v)}" if isinstance(v, list) else k for k, v in cfg.items()

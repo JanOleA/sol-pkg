@@ -282,6 +282,32 @@ cairo after HarfBuzz. The triggering package lists them in `meta.rebuilds`
   recommends cairo, but since harfbuzz rebuilds cairo, the plan is cairo
   (built without harfbuzz), harfbuzz, cairo again.
 
+### Rebuilding some components of a loop page
+
+A loop page (x7lib, frameworks6, plasma-all; see
+[packages.md](packages.md#loop-pages)) is one package, but a component of it
+can be built again on its own, e.g. Discover after installing flatpak, which
+it only uses if flatpak was there when it was built:
+
+```
+sol-pkg steps plasma-all --only discover          # what would run
+sol-pkg install plasma-all --only discover        # as root
+sol-pkg install plasma-all --only discover,flatpak-kcm
+```
+
+- The package has to be installed already, at the version in install_db:
+  `--only` adds to that install, it doesn't upgrade it.
+- Only the named components are unpacked and built, and only their sources are
+  needed. The package's own steps before and after the loop (plasma-all's
+  symlinks and PAM files, frameworks6's moving of `/opt/kf6`) don't run.
+- Naming a component that has an option (discover, flatpak-kcm) switches that
+  option on; `--opt` can still switch it off.
+- The install record keeps its date, reason, options and build time. It gets the
+  new files added to the file list, the components' versions, their options on,
+  and `components_rebuilt` with the date of each (`sol-pkg info` shows them).
+  Other packages' `meta.rebuilds` marks are not set, and its own stay.
+- `--resume` continues such a run, also without `--only`.
+
 ## Install records
 
 `sol-pkg owner /usr/bin/zsh` shows which package lists a file.

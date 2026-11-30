@@ -99,6 +99,25 @@ def built(data: dict) -> list[Component]:
     return [c for c in components(data) if not c.skip]
 
 
+def only(pkg: str, data: dict, names: list[str]) -> dict:
+    """`install PKG --only NAME,...`: the package narrowed to those components, in
+    list order, with {components} its only step (plasma-all's symlinks and PAM
+    files are not redone). Raises ValueError for a name it doesn't build."""
+    every = {c.name: c for c in components(data)}
+    if not every:
+        raise ValueError(f"{pkg} has no components; --only is for loop pages (x7lib, frameworks6, plasma-all)")
+    for n in names:
+        if n not in every:
+            raise ValueError(f"{pkg} has no component '{n}' (its components: {', '.join(every)})")
+        if every[n].skip:
+            raise ValueError(f"{pkg} doesn't build {n}: {every[n].skip}")
+    out = dict(data)
+    out["components"] = dict(data["components"])
+    out["components"]["list"] = [i for i in data["components"]["list"] if i["name"] in names]
+    out["installation"] = [s for s in data["installation"] if is_marker(parse_step(s)[2])]
+    return out
+
+
 def downloads(data: dict) -> list[dict]:
     """A download item for each component built, like those in "download"."""
     return [{"urls": [c.url], "sums": c.sums, **({"option": c.option} if c.option else {})}

@@ -120,6 +120,82 @@ class RunnerSteps(unittest.TestCase):
                 self.assertEqual((state / "cwd").read_text(), f"{sources / 'pkg'}\n")
 
 
+class Only(unittest.TestCase):
+    """install PKG --only COMPONENT,...: rebuild some components of an installed loop page."""
+
+    def test_narrowed_to_the_components(self):
+        data = components.only("pkg", loop_package(), ["libC", "libA"])
+        self.assertEqual([c.name for c in components.built(data)], ["libA", "libC"])  # list order
+        self.assertEqual(data["installation"], ["root: {components}"])  # not the package's own steps
+        self.assertEqual(len(components.built(loop_package())), 4)  # the original is left alone
+        self.assertEqual([Path(i["urls"][0]).name for i in runner.needed_downloads(data, {})],
+                         ["libA-1.0.tar.xz", "libC-2.0.tar.xz"])
+
+    def test_names_it_does_not_build(self):
+        for names, expect in ((["nope"], "no component 'nope'"), (["icons"], "a package of its own")):
+            with self.assertRaises(ValueError) as e:
+                components.only("pkg", loop_package(), names)
+            self.assertIn(expect, str(e.exception))
+        with self.assertRaises(ValueError):
+            components.only("pkg", package(), ["libA"])
+
+    def test_arguments(self):
+        self.assertEqual(runner.parse_args(["pkg", "--only", "libA,libC", "--only", "libA"])["only"],
+                         ["libA", "libC"])
+        for args in (["pkg", "--only", "libA", "--with-deps"], ["pkg", "other", "--only", "libA"]):
+            with self.assertRaises(SystemExit), mock.patch("sys.stderr", io.StringIO()):
+                runner.parse_args(args)
+
+    def test_component_option_switched_on(self):
+        opts = {"only": ["extra"], "opt": {}}
+        runner.narrow_to_components("pkg", loop_package(), opts)
+        self.assertEqual(opts["opt"], {"extra": True})
+        opts = {"only": ["extra"], "opt": {"extra": False}}  # --opt still decides
+        runner.narrow_to_components("pkg", loop_package(), opts)
+        self.assertEqual(opts["opt"], {"extra": False})
+
+    def installed(self, entry: dict | None):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "installed.json"
+        path.write_text(json.dumps({"installed_groups": [], "installed_packages": {"pkg": entry} if entry else {}}))
+        patch = mock.patch.object(runner.installed_db, "INSTALLED_PATH", path)
+        patch.start()
+        self.addCleanup(patch.stop)
+        return path
+
+    def test_needs_the_same_version_installed(self):
+        self.installed(None)
+        with self.assertRaisesRegex(runner.RunnerError, "not installed"):
+            runner.check_installed_version("pkg", "1.2.3")
+        self.installed({"version": "1.2.2", "installed": {}})
+        with self.assertRaisesRegex(runner.RunnerError, "1.2.2 is installed"):
+            runner.check_installed_version("pkg", "1.2.3")
+        self.installed({"version": "1.2.3", "installed": {}})
+        runner.check_installed_version("pkg", "1.2.3")
+
+    def test_record_updated_not_replaced(self):
+        old = {"date": "2026-11-01T10:00:00", "reason": "requested", "options": {"extra": False},
+               "build_seconds": 3600, "components": {"libA": "1.0", "libB": "1.2.3"},
+               "files": "files/pkg.list", "file_count": 10}
+        path = self.installed({"version": "1.2.3", "needs_rebuild": ["libfoo"], "installed": old})
+        data = components.only("pkg", loop_package(), ["extra"])
+        opts = {"only": ["extra"], "values": {"extra": (True, "command line")}, "skip_tests": False,
+                "reason": "requested"}
+        with mock.patch("sys.stdout", io.StringIO()), \
+                mock.patch.object(runner.installed_db, "mark_rebuilds") as marks:
+            runner.finish_install("pkg", data, None, opts, [], [], 60)  # no start time: no file scan
+        marks.assert_not_called()
+        entry = json.loads(path.read_text())["installed_packages"]["pkg"]
+        rec = entry["installed"]
+        self.assertEqual(entry["needs_rebuild"], ["libfoo"])
+        for key in ("date", "build_seconds", "files", "file_count"):
+            self.assertEqual(rec[key], old[key])
+        self.assertEqual(rec["components"], {"libA": "1.0", "libB": "1.2.3", "extra": "1.2.3"})
+        self.assertEqual(rec["options"], {"extra": True})
+        self.assertEqual(list(rec["components_rebuilt"]), ["extra"])
+
+
 class Importer(unittest.TestCase):
     def test_x7lib(self):
         draft = import_page("x7lib")["x7lib"][0]

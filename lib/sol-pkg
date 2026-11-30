@@ -10,7 +10,8 @@ Installing (runner.py; run as root):
                               --resume, --step, --keep, --show-output, --with-deps (--yes,
                               --no-recommended, --with PKG,..., --without PKG,...,
                               --rebuilds), --no-download, --insecure-tls, --user NAME,
-                              --no-config
+                              --no-config, --only COMPONENT,... (a loop page: just
+                              those components again)
   steps PKG... [OPTIONS]      show which steps would run and which sources are present
   download PKG [--optional]   only download PKG's sources (no root needed)
 

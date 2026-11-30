@@ -3,7 +3,7 @@
 
 Usage:
     runner.py PACKAGE... [--opt NAME[=off],...] [--optional] [--skip-tests] [--resume] [--step] [--keep] [--dry-run]
-                      [--show-output]
+                      [--show-output] [--only COMPONENT,...]
                       [--user NAME] [--download-only | --no-download] [--insecure-tls]
                       [--with-deps [--yes] [--no-recommended] [--with PKG,...] [--without PKG,...]
                                    [--rebuilds]] [--no-config]
@@ -24,6 +24,12 @@ Usage:
     --step       ask before every step: run it, skip it, run the rest without
                  asking, or stop (continue later with --resume)
     --keep       keep the unpacked source tree after a successful install
+    --only COMPONENT,...
+                 a loop page (x7lib, frameworks6, plasma-all): build only these
+                 components again, e.g. discover after installing flatpak. The
+                 package must be installed at the version in install_db; its
+                 record keeps its date, options and build time, and gets the
+                 new files and the components' versions
     --show-output  show the steps' output in the terminal as it comes; by default it
                  only goes to the logs, and the terminal shows a status line (time,
                  lines so far, the latest line) and, if a step fails, the last
@@ -62,6 +68,8 @@ Loop pages (x7lib, frameworks6, plasma-all; see components.py): the
 unpacks the component's tarball in SOURCES_DIR and makes it the working
 directory; the tree is removed again after its last step (unless --keep).
 --resume and --step work per step as usual, inside the components too.
+--only builds just the named components: only their sources are needed, and
+the package's other steps don't run.
 
 How steps run:
   * Every step is a separate `bash -eo pipefail` process with stdin from
@@ -730,7 +738,7 @@ def parse_args(argv: list[str]) -> dict:
             "download_only": False, "no_download": False, "insecure_tls": False,
             "user": DEFAULT_BUILD_USER, "package": None, "packages": [],
             "with_deps": False, "yes": False, "no_recommended": False, "with": set(), "rebuilds": False,
-            "without": set(), "no_config": False, "config": {},
+            "without": set(), "no_config": False, "config": {}, "only": [],
             "reason": "requested"}
     it = iter(argv)
     for a in it:
@@ -780,6 +788,9 @@ def parse_args(argv: list[str]) -> dict:
             opts["without"] |= {v.strip() for v in value.split(",") if v.strip()}
         elif a == "--no-config":
             opts["no_config"] = True
+        elif a == "--only":
+            value = next(it, None) or sys.exit("--only needs component names, e.g. --only discover")
+            opts["only"] += [v.strip() for v in value.split(",") if v.strip() and v.strip() not in opts["only"]]
         elif a == "--reason":  # set by --with-deps for each dependency it installs
             opts["reason"] = next(it, None) or sys.exit("--reason needs a text")
         elif a.startswith("-"):
@@ -793,6 +804,8 @@ def parse_args(argv: list[str]) -> dict:
         sys.exit("--download-only and --no-download contradict each other")
     if not opts["with_deps"] and (opts["no_recommended"] or opts["with"] or opts["rebuilds"]):
         sys.exit("--no-recommended, --with and --rebuilds only work with --with-deps")
+    if opts["only"] and (opts["with_deps"] or len(opts["packages"]) > 1):
+        sys.exit("--only builds components of one package; it doesn't work with --with-deps or several packages")
     if opts["yes"] and not (opts["with_deps"] or len(opts["packages"]) > 1):
         sys.exit("--yes only works with --with-deps or several packages")
     return opts
@@ -880,12 +893,33 @@ def finish_install(name: str, data: dict, start_ns: int | None, opts: dict, may_
         for other, shared in installed_db.other_owners(name, files).items():
             print(f"note: {len(shared)} of these files are also listed by {other} "
                   f"(overwritten or modified), e.g. {shared[0]}")
+    if opts.get("only"):
+        record_components(name, installed, built)
+        return
     installed_db.record_install(name, data["meta"], installed)
     print(f"Recorded {name}-{data['meta']['version']} in {installed_db.INSTALLED_PATH}")
     marked = installed_db.mark_rebuilds(name, data["meta"].get("rebuilds", []))
     if marked and not os.environ.get("__RUNNER_PARENT_LOCK"):  # --with-deps reports these itself
         print(f"note: {', '.join(marked)} should be rebuilt now that {name} is installed; "
               f"'{how_to_run('sol-pkg list --needs-rebuild', 'installed_db.py list --needs-rebuild')}' lists them")
+
+
+def record_components(name: str, new: dict, built: list) -> None:
+    """--only: add what this build did to the package's install record, which keeps
+    its date, reason, options and build time: the file list (new holds the old
+    files plus this build's), the components' versions, their options on, and
+    when each was rebuilt."""
+    entry = installed_db.load_db()["installed_packages"][name]
+    rec = dict(entry.get("installed") or {})
+    rec["components"] = {**rec.get("components", {}), **{c.name: c.version for c in built}}
+    rec["components_rebuilt"] = {**rec.get("components_rebuilt", {}), **{c.name: new["date"] for c in built}}
+    if "options" in rec:  # a record without options counts as built with all of them
+        rec["options"] = {**rec["options"], **{c.option: True for c in built if c.option}}
+    for key in ("files", "file_count"):
+        if new.get(key) is not None:
+            rec[key] = new[key]
+    installed_db.record_install(name, {k: v for k, v in entry.items() if k != "installed"}, rec)
+    print(f"Updated {name}'s record in {installed_db.INSTALLED_PATH}: rebuilt {', '.join(c.full for c in built)}")
 
 
 def fetch_sources(full: str, data: dict, values: dict, insecure_tls: bool) -> None:
@@ -897,6 +931,30 @@ def fetch_sources(full: str, data: dict, values: dict, insecure_tls: bool) -> No
             download(item, insecure_tls)
     check_sources(data, values, fetch=False, insecure_tls=False)
     print(f"All sources for {full} are in {SOURCES_DIR}")
+
+
+def narrow_to_components(name: str, data: dict, opts: dict) -> dict:
+    """--only: the package with just those components. Naming one that has an
+    option switches the option on (unless --opt says otherwise)."""
+    try:
+        data = components.only(name, data, opts["only"])
+    except ValueError as e:
+        raise RunnerError(str(e))
+    for c in components.built(data):
+        if c.option:
+            opts["opt"].setdefault(c.option, True)
+    return data
+
+
+def check_installed_version(name: str, version: str) -> None:
+    """--only adds to an install, so that install has to be of this version."""
+    entry = installed_db.load_db().get("installed_packages", {}).get(name)
+    if not entry:
+        raise RunnerError(f"--only rebuilds components of an installed {name}, and {name} is not installed; "
+                          f"install all of it first")
+    if entry.get("version") != version:
+        raise RunnerError(f"{name} {entry.get('version')} is installed and install_db has {version}; "
+                          f"--only would mix the two, so install all of {name} instead")
 
 
 def check_can_install(opts: dict, name: str) -> None:
@@ -1207,6 +1265,14 @@ def main() -> int:
     version = data["meta"]["version"]
     full = f"{name}-{version}"
     installed = load_installed_names([])
+    if opts["resume"] and (STATE_ROOT / full / "progress.json").exists():
+        saved_only = json.loads((STATE_ROOT / full / "progress.json").read_text()).get("only", [])
+        if saved_only != opts["only"]:
+            print(f"note: resuming the original run, which built "
+                  f"{'only ' + ', '.join(saved_only) if saved_only else 'every component'}")
+        opts["only"] = saved_only
+    if opts["only"]:
+        data = narrow_to_components(name, data, opts)
     cfg = load_config(opts)
     option_values, shown = apply_config(opts, cfg, name, data, installed)
     opts["values"] = option_values
@@ -1250,6 +1316,8 @@ def main() -> int:
         return 0
 
     check_can_install(opts, name)
+    if opts["only"]:
+        check_installed_version(name, version)
     # with --with-deps, the parent runner holds the lock for the whole run
     lock = None if os.environ.get("__RUNNER_PARENT_LOCK") else take_lock()  # noqa: F841
     try:
@@ -1337,6 +1405,7 @@ def main() -> int:
             "options": {o: v[0] for o, v in option_values.items()},
             "skip_tests": opts["skip_tests"], "may_failed": may_failed,
             "skipped": skipped, "start_ns": start_ns, "build_seconds": build_seconds,
+            "only": opts["only"],
         }))
 
     asking = opts["step"]

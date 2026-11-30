@@ -260,6 +260,8 @@ whose `components` say what to download and build; a `{components}` step in
   one line, and the components that aren't built.
 - The install record lists the components built, with their versions
   (`sol-pkg info`). The file list covers the whole set.
+- `sol-pkg install PKG --only COMPONENT,...` builds some of them again on
+  their own (see [using.md](using.md#rebuilding-some-components-of-a-loop-page)).
 - The BLFS KF6 and Plasma pages run plain `make`, so `parallel_make` (see
   [lfs.md](lfs.md)) or `MAKEFLAGS=-j<cores>` has to be set for them.
 - `sol-pkg bookdiff` compares the list with the book's (`component:` keys; see

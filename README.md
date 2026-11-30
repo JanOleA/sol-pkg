@@ -61,6 +61,7 @@ sol-pkg install zsh [--skip-tests ...]   build and install
 sol-pkg install curl nss brotli          several: just these (installed ones again, e.g. updates), in
                                          the order they need each other, with one plan and summary
 sol-pkg install git --with-deps          git's missing dependencies first, then git
+sol-pkg install plasma-all --only discover  one component of a loop page again
 sol-pkg steps zsh                        what would run, with placeholders filled in
 sol-pkg download zsh                     only fetch the sources (no root needed)
 
