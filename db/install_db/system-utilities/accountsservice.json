@@ -14,6 +14,7 @@
         "version": "26.27.3",
         "dependencies": {
             "required": [
+                "json-c",
                 "polkit"
             ],
             "recommended": [
@@ -33,6 +34,9 @@
         },
         "dependency_notes": {
             "glib2": "with GObject Introspection"
+        },
+        "book_differences": {
+            "dep:json-c": "meson.build requires json-c (\"Dependency json-c not found\" without it); the book doesn't list it"
         }
     },
     "options": {
