@@ -32,6 +32,7 @@ Installed packages (installed_db.py):
   add PKG[=VERSION]...        record packages installed by hand
   forget PKG... [--force]     drop install records (files are left alone); --force for
                               packages the runner installed (removes their file list)
+  unmark PKG...               drop rebuild marks without rebuilding (list --needs-rebuild)
 
 Choices (system.toml; system_config.py):
   choices PKG...              what there is to choose for PKG: its dependencies with the
@@ -91,6 +92,7 @@ COMMANDS = {
     "owner":    ("lib/installed_db.py", ["owner"]),
     "add":      ("lib/installed_db.py", ["add"]),
     "forget":   ("lib/installed_db.py", ["forget"]),
+    "unmark":   ("lib/installed_db.py", ["unmark"]),
     "deps":     ("lib/deps.py", []),
     "choices":  ("lib/system_config.py", []),
     "validate": ("lib/validate_db.py", []),

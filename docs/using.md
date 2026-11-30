@@ -287,6 +287,9 @@ cairo after HarfBuzz. The triggering package lists them in `meta.rebuilds`
 - After an install, the runner marks the listed packages that are installed
   as needing a rebuild (`"needs_rebuild": ["linux-pam"]` in installed.json).
   `sol-pkg list --needs-rebuild` shows them; reinstalling one clears its mark.
+  When this system doesn't need the rebuild (the feature it would add isn't one
+  you use), `sol-pkg unmark PKG` clears the mark without rebuilding, so plans
+  stop rebuilding it. Installing the triggering package again marks it again.
 - `--with-deps` rebuilds a marked package right after the package that
   marked it, if it is part of the plan or one of the installed packages the
   plan depends on, so the rebuilt version is there for what comes next.
@@ -344,6 +347,7 @@ sol-pkg add flit-core=3.12.0 pip=25.2    # not in install_db: give the version
 
 `sol-pkg forget PKG` drops a record (a mistaken or duplicate `add`); the files
 are left alone, and `--force` is needed for a package the runner installed.
+`sol-pkg unmark PKG` drops a rebuild mark (see [Rebuilds](#rebuilds)).
 
 ## Upgrading from lfs-installer
 

@@ -65,7 +65,8 @@ Which dependencies are pulled in:
     placed earlier in the plan.
   * An installed package the plan needs that is already marked as needing a
     rebuild (`sol-pkg list --needs-rebuild`: an earlier run only marked it, or
-    its rebuild failed) is rebuilt before the first package that needs it.
+    its rebuild failed) is rebuilt before the first package that needs it;
+    `sol-pkg unmark PKG` drops a mark that isn't wanted.
 
 Exit status: 0 if everything can be planned, 1 if a package is missing from
 install_db, or a cycle was found.

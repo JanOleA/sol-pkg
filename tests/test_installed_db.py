@@ -96,6 +96,27 @@ class InstalledDB(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("still required by installed app", r.stdout)
 
+    def test_unmark_drops_the_mark_and_keeps_the_record(self):
+        self.write({"gdk-pixbuf": {"version": "2", "needs_rebuild": ["glycin"]},
+                    "glycin": {"version": "1"}})
+        r = self.run_db("unmark", "gdk-pixbuf")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("after glycin", r.stdout)
+        self.assertEqual(self.read()["gdk-pixbuf"], {"version": "2"})
+        self.assertEqual(self.run_db("list", "--needs-rebuild").returncode, 1)  # nothing marked
+
+    def test_unmark_without_a_mark(self):
+        self.write({"a": {"version": "1"}})
+        r = self.run_db("unmark", "a")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("no rebuild mark", r.stdout)
+
+    def test_unmark_is_all_or_nothing(self):
+        self.write({"a": {"version": "1", "needs_rebuild": ["b"]}})
+        r = self.run_db("unmark", "a", "missing")
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(self.read()["a"]["needs_rebuild"], ["b"])
+
 
 if __name__ == "__main__":
     unittest.main()

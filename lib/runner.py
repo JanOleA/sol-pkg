@@ -902,7 +902,8 @@ def finish_install(name: str, data: dict, start_ns: int | None, opts: dict, may_
     marked = installed_db.mark_rebuilds(name, data["meta"].get("rebuilds", []))
     if marked and not os.environ.get("__RUNNER_PARENT_LOCK"):  # --with-deps reports these itself
         print(f"note: {', '.join(marked)} should be rebuilt now that {name} is installed; "
-              f"'{how_to_run('sol-pkg list --needs-rebuild', 'installed_db.py list --needs-rebuild')}' lists them")
+              f"'{how_to_run('sol-pkg list --needs-rebuild', 'installed_db.py list --needs-rebuild')}' lists them, "
+              f"'{how_to_run('sol-pkg unmark PKG', 'installed_db.py unmark PKG')}' drops a mark you don't need")
 
 
 def record_components(name: str, new: dict, built: list) -> None:
@@ -1259,7 +1260,8 @@ def install_with_deps(opts: dict) -> int:
         left = [p for p, e in now.items() if n in e.get("needs_rebuild", []) and p not in triggered]
         if left:
             print(f"note: {', '.join(left)} marked as needing a rebuild now that {n} is installed "
-                  f"('{how_to_run('sol-pkg list --needs-rebuild', 'installed_db.py list --needs-rebuild')}')")
+                  f"('{how_to_run('sol-pkg list --needs-rebuild', 'installed_db.py list --needs-rebuild')}'; "
+                  f"'{how_to_run('sol-pkg unmark PKG', 'installed_db.py unmark PKG')}' drops a mark you don't need)")
         installed = now
     print_summary(runs, [], time.monotonic() - start, opts["skip_tests"])
     count = f"{len(done)} package{'' if len(done) == 1 else 's'}"

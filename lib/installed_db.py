@@ -31,6 +31,12 @@ Usage:
                                        A package with a file list (installed by
                                        the runner) needs --force, and its list
                                        is removed too
+    installed_db.py unmark PKG...      drop packages' rebuild marks without
+                                       rebuilding them (a rebuild the book asks
+                                       for that this system doesn't need), so
+                                       plans stop rebuilding them; installing
+                                       the triggering package again marks them
+                                       again
     installed_db.py owner PATH...      which package lists contain PATH
     installed_db.py list [PATTERN...] [--outdated | --needs-rebuild]
                                        installed packages; a PATTERN is a glob
@@ -285,6 +291,32 @@ def cmd_forget(args: list[str]) -> int:
     return 0
 
 
+def cmd_unmark(names: list[str]) -> int:
+    """unmark PKG...: drop the rebuild marks (needs_rebuild) without rebuilding.
+    All names are checked first; a package without a mark is only mentioned."""
+    db = _require_db()
+    if db is None:
+        return 1
+    pkgs = db["installed_packages"]
+    for name in names:
+        if name not in pkgs:
+            close = [k for k in pkgs if k.lower() == name.lower()]
+            hint = f" (installed: {', '.join(close)})" if close else ""
+            print(f"error: {name} is not installed{hint}", file=sys.stderr)
+            return 1
+    changed = False
+    for name in names:
+        after = pkgs[name].pop("needs_rebuild", None)
+        if after:
+            changed = True
+            print(f"Unmarked {name} (marked for a rebuild after {', '.join(after)})")
+        else:
+            print(f"{name} has no rebuild mark")
+    if changed:
+        save_db(db)
+    return 0
+
+
 def cmd_owner(paths: list[str]) -> int:
     lists = {p.stem: set(read_list(p)) for p in sorted(FILES_DIR.glob("*.list"))} if FILES_DIR.is_dir() else {}
     status = 0
@@ -495,6 +527,8 @@ def main(argv: list[str]) -> int:
         return cmd_add(argv[1:])
     if len(argv) >= 2 and argv[0] == "forget":
         return cmd_forget(argv[1:])
+    if len(argv) >= 2 and argv[0] == "unmark":
+        return cmd_unmark(argv[1:])
     if len(argv) >= 2 and argv[0] == "owner":
         return cmd_owner(argv[1:])
     if argv and argv[0] == "list":
