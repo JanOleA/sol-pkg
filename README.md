@@ -101,6 +101,8 @@ sol-pkg --db lfs_db deps e2fsprogs       any command on another package database
   not safe to use for uninstalling.
 
 ## AI usage disclaimer
-Claude has been of immense help in producing this project, with multiple back-and-forths, extensive testing, running the whole install from scratch on my own hardware, etc.
+Claude has been of immense help in producing this project.
+
+I have had multiple back-and-forths with it, tested the project extensively myself, investigated the the AI-written code thoroughly, and have ran the whole install from scratch on my own hardware.
 
 Could I have coded it all myself? Yes, but it would have taken way longer, and probably been a lot less documented.
