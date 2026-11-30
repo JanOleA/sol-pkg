@@ -70,6 +70,7 @@ sol-pkg list py 'lib*'                   ... matching part of the name or a glob
 sol-pkg list --outdated                  ... whose version differs from install_db
 sol-pkg list --needs-rebuild             ... to rebuild since a package listing them in
                                          meta.rebuilds was installed
+sol-pkg list --options-changed           ... that a build today would give other options
 sol-pkg info zsh wget                    version, dependencies, install date, options, build time
 sol-pkg files zsh                        the files zsh installed
 sol-pkg owner /usr/bin/zsh               which package installed a file
@@ -94,6 +95,8 @@ sol-pkg import wget                      draft a package from the book (dev/)
 sol-pkg bookdiff [PKG...]                how install_db differs from the books (dev/)
 sol-pkg logcheck LOGS --files DIR --installed FILE
                                          what a machine's builds didn't find (dev/)
+sol-pkg logcheck --rebuilds              on a build machine: what to rebuild for dependencies
+                                         installed after it (--with-dev)
 sol-pkg test                             the tools' own tests (tests/)
 sol-pkg --db lfs_db deps e2fsprogs       any command on another package database (LFS chapter 8)
 ```

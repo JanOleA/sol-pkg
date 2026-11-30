@@ -1,8 +1,10 @@
 """dev/logcheck.py: configure output read from build logs, providers from file
 lists, and the categories it reports. Uses a small temporary database, logs,
 file lists and installed.json."""
+import io
 import json
 import sys
+from contextlib import redirect_stdout
 import tempfile
 import unittest
 from pathlib import Path
@@ -121,6 +123,21 @@ class Report(unittest.TestCase):
         # not reported: lua (lua-5.4 missing, lua found), glib (base LFS), nm (a program),
         # "late", whose list has hidden.pc only because it was installed later, and big
         # for kio (it provides kio's acts)
+
+    def test_rebuilds_from_this_machines_own_files(self):
+        """With no paths given, the machine's own logs, file lists and records
+        (settings); --rebuilds lists categories 1-3 by the package to rebuild."""
+        root = self.root
+        out = io.StringIO()
+        with mock.patch.object(logcheck, "LOGS_DIR", root / "logs"), \
+                mock.patch.object(logcheck, "STATE_DIR", root), \
+                mock.patch.object(logcheck, "INSTALLED_PATH", root / "installed.json"), \
+                redirect_stdout(out):
+            status = logcheck.main(["--rebuilds"])
+        self.assertEqual(status, 0)
+        lines = out.getvalue().splitlines()
+        self.assertEqual(lines[:2], ["app: needed, opt, other", "loop/comp: needed, opt, other"])
+        self.assertIn("2 to rebuild", out.getvalue())
 
     def test_only_some_packages(self):
         root = self.root

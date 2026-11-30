@@ -290,6 +290,19 @@ cairo after HarfBuzz. The triggering package lists them in `meta.rebuilds`
   When this system doesn't need the rebuild (the feature it would add isn't one
   you use), `sol-pkg unmark PKG` clears the mark without rebuilding, so plans
   stop rebuilding it. Installing the triggering package again marks it again.
+- Marks only cover what the book says to rebuild. Two checks find more:
+  - `sol-pkg list --options-changed`: installed packages that a build today
+    would give other options than their record has. Usually a dependency an
+    option needs was installed after it (libcanberra's `gtk3`), or system.toml
+    or the package file changed. A rebuild (`sol-pkg install PKG`) builds them
+    with today's options. Records from before options were recorded are left
+    out.
+  - `sol-pkg logcheck --rebuilds` (sol-pkg installed with `--with-dev`): what
+    the configure steps in the build logs didn't find, and that is installed
+    now, by the package to rebuild. That covers features a package picks up on
+    its own, without an option, like Discover's flatpak backend. Documentation
+    tools (doxygen, gi-docgen) show up too; those only matter with `docs`. See
+    [maintaining.md](maintaining.md#checking-a-machines-build-logs).
 - `--with-deps` rebuilds a marked package right after the package that
   marked it, if it is part of the plan or one of the installed packages the
   plan depends on, so the rebuilt version is there for what comes next.

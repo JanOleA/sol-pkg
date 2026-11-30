@@ -19,6 +19,8 @@ Installed packages (installed_db.py):
   list [PATTERN...]           installed packages; PATTERN: a glob (py*) or part of a name
   list --outdated             installed packages whose version differs from install_db
   list --needs-rebuild        installed packages marked for a rebuild (meta.rebuilds)
+  list --options-changed      installed packages a build today would give other options
+                              (a dependency an option needs installed since, system.toml)
   info PKG...                 details of installed packages
   files PKG                   the files PKG installed
   owner PATH...               which package installed PATH
@@ -52,9 +54,11 @@ Package database:
   bookdiff [PKG...] [-v] [-a] how install_db differs from the books: versions, dependency
            [--strict]         kinds, build switches, book choices that aren't options
                               (bookdiff.py); meta.book_differences accepts one, with a reason
-  logcheck LOGS --files DIR   what a machine's configure steps didn't find (or found without
-           --installed FILE   it being a dependency), against install_db and that machine's
-           [PKG...] [-v]      file lists and install dates: build order gaps (logcheck.py)
+  logcheck [LOGS --files DIR  what a machine's configure steps didn't find (or found without
+           --installed FILE]  it being a dependency), against install_db and that machine's
+           [PKG...] [-v]      file lists and install dates: build order gaps (logcheck.py);
+                              without paths, this machine's own
+  logcheck --rebuilds         ... only the packages a rebuild would give what they didn't find
   settings                    the settings in effect (paths, build user, database, SBU
                               minutes) and where each comes from (settings.py)
   test [-v] [PATTERN]         run the tools' own tests (tests/; unittest, no root needed);

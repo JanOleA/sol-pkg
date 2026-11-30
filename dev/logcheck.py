@@ -2,13 +2,23 @@
 """logcheck: what the configure steps of a machine's builds looked for, checked
 against the package database and what is installed there now.
 
-Usage: logcheck.py LOGS_DIR --files DIR --installed FILE [PKG...] [-v]
+Usage: logcheck.py [LOGS_DIR] [--files DIR] [--installed FILE] [PKG...] [--rebuilds] [-v]
 
-    LOGS_DIR         a copy of the machine's logs_dir (<pkg>-<ver>/NN-role.log)
-    --files DIR      a copy of its /var/lib/sol-pkg/files (<pkg>.list)
-    --installed FILE a copy of its installed.json (for the install dates)
-    PKG...           only these packages' logs
+    LOGS_DIR         a copy of the machine's logs_dir (<pkg>-<ver>/NN-role.log);
+                     default: this machine's own (sol-pkg settings: logs_dir)
+    --files DIR      a copy of its /var/lib/sol-pkg/files (<pkg>.list);
+                     default: this machine's
+    --installed FILE a copy of its installed.json (for the install dates);
+                     default: this machine's
+    PKG...           only these packages' logs (with no LOGS_DIR, a first
+                     argument that is a directory is taken as LOGS_DIR)
+    --rebuilds       only what a rebuild would change (categories 1-3: not found
+                     when built, installed now), by the package to rebuild
     -v               also list where each name was looked for
+
+On a build machine, `sol-pkg logcheck --rebuilds` (sol-pkg installed with
+--with-dev) lists the packages that a rebuild would give a feature they were
+built without, because what it needs was installed after them.
 
 It reads what meson (`Dependency X found: NO`, `Program X found: YES`), CMake
 (`Could NOT find X`, pkg_check_modules, KDE's feature summary) and pkg-config
@@ -37,7 +47,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))  # the runtime modules
 import components  # noqa: E402
 from packages import load_index, load_json  # noqa: E402
-from settings import DB_ROOT  # noqa: E402
+from settings import DB_ROOT, INSTALLED_PATH, LOGS_DIR, STATE_DIR  # noqa: E402
 
 KINDS = ("required", "recommended", "optional")
 
@@ -157,7 +167,7 @@ def closure(pkg: str, metas: dict[str, dict], kinds=KINDS) -> set[str]:
 
 
 def main(argv: list[str]) -> int:
-    args, files_dir, installed_path, verbose = [], None, None, False
+    args, files_dir, installed_path, verbose, rebuilds = [], None, None, False, False
     it = iter(argv)
     for a in it:
         if a in ("-h", "--help"):
@@ -169,16 +179,22 @@ def main(argv: list[str]) -> int:
             installed_path = Path(next(it, "") or sys.exit("--installed needs a file"))
         elif a == "-v":
             verbose = True
+        elif a == "--rebuilds":
+            rebuilds = True
         elif a.startswith("-"):
             sys.exit(f"unknown option {a}")
         else:
             args.append(a)
-    if not args or files_dir is None or installed_path is None:
-        sys.exit(__doc__)
-    for path in (Path(args[0]), files_dir, installed_path):
+    # this machine's own logs, file lists and records, unless copies are named
+    logs_dir = Path(args.pop(0)) if args and Path(args[0]).is_dir() else LOGS_DIR
+    files_dir = files_dir or STATE_DIR / "files"
+    installed_path = installed_path or INSTALLED_PATH
+    for path in (logs_dir, files_dir, installed_path):
         if not path.exists():
             sys.exit(f"error: {path} does not exist")
-    report = check(Path(args[0]), files_dir, installed_path, set(args[1:]))
+    report = check(logs_dir, files_dir, installed_path, set(args))
+    if rebuilds:
+        return print_rebuilds(report, verbose)
     if not report:
         print("Nothing to report.")
     for cat in sorted(TITLES):
@@ -192,6 +208,28 @@ def main(argv: list[str]) -> int:
             if verbose:
                 for w, name, how in sorted(set(uses)):
                     print(f"      {w}: {name} ({how})")
+    return 0
+
+
+def print_rebuilds(report: dict, verbose: bool = False) -> int:
+    """Categories 1-3 by the package to rebuild: what it didn't find when it was
+    built, and that is installed now (so a rebuild would find it)."""
+    by_pkg: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
+    for (cat, provider), uses in report.items():
+        if cat in (1, 2, 3):
+            for where, name, _ in uses:
+                by_pkg[where][provider].add(name)
+    if not by_pkg:
+        print("Nothing to rebuild: every dependency a build didn't find is still missing, or was found.")
+        return 1
+    for where in sorted(by_pkg):
+        provs = by_pkg[where]
+        print(f"{where}: {', '.join(sorted(provs))}")
+        if verbose:
+            for p in sorted(provs):
+                print(f"    {p}: looked for {', '.join(sorted(provs[p]))}")
+    print(f"\n{len(by_pkg)} to rebuild for what was installed after them "
+          "(sol-pkg install PKG; for a loop page's component: sol-pkg install PKG --only COMPONENT).")
     return 0
 
 

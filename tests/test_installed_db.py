@@ -7,8 +7,14 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "lib"))
+
+import installed_db  # noqa: E402
+import system_config  # noqa: E402
+from tests.test_deps import pkg  # noqa: E402
 
 
 class InstalledDB(unittest.TestCase):
@@ -116,6 +122,40 @@ class InstalledDB(unittest.TestCase):
         r = self.run_db("unmark", "a", "missing")
         self.assertEqual(r.returncode, 1)
         self.assertEqual(self.read()["a"]["needs_rebuild"], ["b"])
+
+
+class OptionsChanged(unittest.TestCase):
+    """list --options-changed: the recorded options against what a build would
+    choose today, in a small temporary database."""
+    def test_options_changed(self):
+        db = {"canberra": pkg(optional=["gtk3"]), "gtk3": pkg(), "old": pkg(optional=["gtk3"]),
+              "same": pkg(optional=["gtk3"]), "acct": pkg(), "notify": pkg(required=["acct"]),
+              "fetch": pkg()}
+        auto = {"description": "d", "needs": ["gtk3"], "off": "--disable-gtk3"}
+        for n in ("canberra", "old", "same"):
+            db[n]["options"] = {"gtk3": dict(auto)}
+        db["acct"]["options"] = {"docbook": {"description": "d", "on": "-x", "default": False}}
+        db["notify"]["meta"]["dependency_options"] = {"acct": ["docbook"]}
+        db["fetch"]["options"] = {"config": {"description": "d", "default": True}}
+        rec = lambda opts, date="2026-01-01": {"version": "1.0", "installed": {"date": date, **(
+            {"options": opts} if opts is not None else {})}}
+        installed = {"canberra": rec({"gtk3": False}),     # gtk3 installed since: on today
+                     "gtk3": rec({}, "2026-02-01"),
+                     "old": rec(None),                     # no options recorded: left out
+                     "same": rec({"gtk3": True}),          # as today
+                     "acct": rec({"docbook": True}),       # off by default, but notify needs it on
+                     "notify": rec({}),
+                     "fetch": rec({})}                     # config added to the package since
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "cat").mkdir()
+            for n, data in db.items():
+                (root / "cat" / f"{n}.json").write_text(json.dumps(data))
+            index = {n: f"cat/{n}.json" for n in db}
+            with mock.patch.object(installed_db, "DB_ROOT", root):
+                changed = installed_db.options_changed(installed, index, system_config.SystemConfig())
+        self.assertEqual(changed, {"canberra": [("gtk3", False, True, "gtk3 installed")],
+                                   "fetch": [("config", None, True, "default")]})
 
 
 if __name__ == "__main__":

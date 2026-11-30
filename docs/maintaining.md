@@ -211,11 +211,15 @@ finds flatpak only if it is installed first. `sol-pkg logcheck` reads what the
 configure steps of a machine's builds reported (meson's `Dependency X found:
 NO`, CMake's `Could NOT find X` and feature summary, pkg-config's misses), finds
 which package provides each name on that machine now, and compares that with
-the package files. It needs copies of the machine's logs, file lists and
-installed.json:
+the package files. On the machine itself (sol-pkg installed with `--with-dev`)
+it reads that machine's logs, file lists and installed.json; elsewhere it needs
+copies of them:
 
 ```
-# on the machine
+sol-pkg logcheck                         # on the machine
+sol-pkg logcheck --rebuilds              # only what a rebuild would change, by package
+
+# on the machine, to check elsewhere
 tar czf logs.tgz -C /blfs_sources .logs
 tar czf files.tgz -C /var/lib/sol-pkg files
 
@@ -237,6 +241,10 @@ It reports, by the package that provides the name:
    guess by name)
 6. found, but not a dependency, directly or through what it builds on: a plan on
    another machine may build it later
+
+`--rebuilds` shows only categories 1 to 3, by the package (or a loop page's
+component) to rebuild: what it didn't find when it was built and is installed
+now, so a rebuild would find it.
 
 `-v` lists the names looked for. Packages of the base LFS system are never
 reported. A file in several file lists counts for the package installed first:

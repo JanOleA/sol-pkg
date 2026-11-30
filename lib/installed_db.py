@@ -38,13 +38,19 @@ Usage:
                                        the triggering package again marks them
                                        again
     installed_db.py owner PATH...      which package lists contain PATH
-    installed_db.py list [PATTERN...] [--outdated | --needs-rebuild]
+    installed_db.py list [PATTERN...] [--outdated | --needs-rebuild | --options-changed]
                                        installed packages; a PATTERN is a glob
                                        (py*) or part of a name, in any case;
                                        --outdated: only those whose version
                                        differs from install_db; --needs-rebuild:
                                        only those to rebuild because a package
-                                       that lists them in "rebuilds" was installed
+                                       that lists them in "rebuilds" was installed;
+                                       --options-changed: those a build today
+                                       would give other options than their
+                                       record has (a dependency an option needs
+                                       installed since, system.toml or the
+                                       package file changed), so a rebuild would
+                                       change them
     installed_db.py info PKG...        details of installed packages (exit 1 if
                                        one is not installed)
     installed_db.py files PKG          the package's file list
@@ -357,13 +363,91 @@ def _matches(name: str, patterns: list[str]) -> bool:
     return False
 
 
+def options_changed(pkgs: dict, index: dict[str, str], cfg) -> dict[str, list[tuple[str, bool | None, bool, str]]]:
+    """Installed packages whose recorded options differ from what a build would
+    choose today: name -> [(option, recorded (None: not in the record, the option
+    is newer than the build), today, why)]. Records without options (built before
+    they were recorded) are left out. An option another installed package needs
+    on (its meta.dependency_options, or an option need like "appstream:qt" of an
+    option it was built with) counts as on."""
+    import options
+    meta_of = {}
+
+    def data_of(name):
+        if name not in meta_of:
+            meta_of[name] = load_json(DB_ROOT / index[name])
+        return meta_of[name]
+
+    needed: dict[str, dict[str, str]] = {}  # package -> option -> who needs it on
+    for q, entry in pkgs.items():
+        if q not in index:
+            continue
+        data = data_of(q)
+        for dep, opts in (data["meta"].get("dependency_options") or {}).items():
+            for o in opts:
+                needed.setdefault(dep, {}).setdefault(o, q)
+        built = (entry.get("installed") or {}).get("options") or {}
+        for o, d in (data.get("options") or {}).items():
+            if built.get(o):
+                for n in d.get("needs", []):
+                    dep, _, dep_opt = n.partition(":")
+                    if dep_opt:
+                        needed.setdefault(dep, {}).setdefault(dep_opt, q)
+
+    out = {}
+    for name, entry in pkgs.items():
+        built = (entry.get("installed") or {}).get("options")
+        if built is None or name not in index:
+            continue
+        now = options.decide(data_of(name), name, pkgs, cfg)
+        for o, q in needed.get(name, {}).items():
+            if o in now:
+                now[o] = (True, f"needed by {q}")
+        changes = [(o, built.get(o), on, why) for o, (on, why) in sorted(now.items())
+                   if (o in built and built[o] != on) or (o not in built and on)]
+        if changes:
+            out[name] = changes
+    return out
+
+
+def _options_changed_list(patterns: list[str]) -> int:
+    import system_config
+    db = _require_db()
+    if db is None:
+        return 1
+    try:
+        cfg = system_config.load()
+    except system_config.ConfigError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    pkgs = {n: e for n, e in db["installed_packages"].items()}
+    changed = options_changed(pkgs, load_index(), cfg)
+    rows = [(n, pkgs[n]["version"], c) for n, c in sorted(changed.items()) if _matches(n, patterns)]
+    if not rows:
+        print("no matching packages" if patterns else "every recorded build has the options a build would choose today")
+        return 1
+    for name, version, changes in rows:
+        print(f"{name}-{version}")
+        for o, was, on, why in changes:
+            state = "on" if on else "off"
+            what = (f"{o}: {state} today, not in the build's record (an option added since)" if was is None
+                    else f"{o}: {'on' if was else 'off'} in the build, {state} today")
+            print(f"  {what} ({why})")
+    print(f"\n{len(rows)} package{'' if len(rows) == 1 else 's'}; a rebuild (sol-pkg install PKG) "
+          "builds them with today's options.")
+    return 0
+
+
 def cmd_list(args: list[str]) -> int:
+    flags = ("--outdated", "--needs-rebuild", "--options-changed")
     outdated = "--outdated" in args
     rebuild = "--needs-rebuild" in args
-    patterns = [a for a in args if a not in ("--outdated", "--needs-rebuild")]
-    if outdated and rebuild:
-        print("error: --outdated and --needs-rebuild can't be combined", file=sys.stderr)
+    patterns = [a for a in args if a not in flags]
+    if sum(f in args for f in flags) > 1:
+        print("error: --outdated, --needs-rebuild and --options-changed can't be combined", file=sys.stderr)
         return 2
+    if "--options-changed" in args:
+        return _options_changed_list(patterns)
     db = _require_db()
     if db is None:
         return 1
