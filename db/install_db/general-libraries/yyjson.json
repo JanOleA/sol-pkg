@@ -1,0 +1,47 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/ibireme/yyjson/archive/{version}/yyjson-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "a0a4fe2ae717277125fdebc60630ddf1"}
+        }
+    ],
+    "dl_size": 1.6,
+    "inst_size": 22.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "0.12.0",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [],
+            "optional": [
+                "doxygen"
+            ]
+        }
+    },
+    "options": {
+        "test-suite": {
+            "description": "build the test suite (to run it with ninja test); the book builds it, and says to remove the switch if you don't want to run it",
+            "on": "-D YYJSON_BUILD_TESTS=ON",
+            "default": true
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D BUILD_SHARED_LIBS=ON {opt:test-suite} -G Ninja ..",
+        "user: ninja",
+        "user[opt:test-suite,test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libyyjson.so"
+    ],
+    "installed_directories": [
+        "/usr/include/yyjson",
+        "/usr/lib/cmake/yyjson"
+    ]
+}
