@@ -20,6 +20,26 @@ def steps(*cmds: str) -> list[runner.Step]:
     return runner.parse_steps({"installation": list(cmds)})
 
 
+class OldLogs(unittest.TestCase):
+    """A package built again keeps the logs of the builds before it."""
+
+    def test_kept_and_rotated(self):
+        with tempfile.TemporaryDirectory() as d:
+            logs = Path(d) / "zsh-5.9"
+            for build in range(1, 6):  # five builds, each with one log naming it
+                runner.keep_old_logs(logs, keep=3)
+                logs.mkdir()
+                (logs / "02-user.log").write_text(f"build {build}\n")
+            got = {p.name: (p / "02-user.log").read_text() for p in Path(d).iterdir()}
+        self.assertEqual(got, {"zsh-5.9": "build 5\n", "zsh-5.9.prev-1": "build 4\n",
+                               "zsh-5.9.prev-2": "build 3\n", "zsh-5.9.prev-3": "build 2\n"})
+
+    def test_nothing_to_keep(self):
+        with tempfile.TemporaryDirectory() as d:
+            runner.keep_old_logs(Path(d) / "zsh-5.9")
+            self.assertEqual(list(Path(d).iterdir()), [])
+
+
 class StepSelection(unittest.TestCase):
     STEPS = steps("user: ./configure",
                   "user[opt:docs]: make docs",

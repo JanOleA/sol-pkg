@@ -81,6 +81,8 @@ class Report(unittest.TestCase):
         (logs / "kio-1.0").mkdir()
         (logs / "kio-1.0" / "02-user.log").write_text("Run-time dependency big found: YES 1.0\n")
         (logs / "loop-1.0").mkdir()
+        (logs / "app-1.0.prev-1").mkdir()  # an earlier build's logs: not checked
+        (logs / "app-1.0.prev-1" / "02-user.log").write_text("Dependency hidden2 found: YES\n")
         (logs / "loop-1.0" / "09-user.log").write_text(CMAKE_LOG)
         files = root / "files"
         files.mkdir()

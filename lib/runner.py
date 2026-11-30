@@ -95,7 +95,8 @@ How steps run:
     copies SRC from the package's files directory (security/linux-pam/ for
     security/linux-pam.json) to DEST (default /SRC) with MODE (default 644).
   * After each root step the source tree is chowned back to the build user.
-  * Each step's output is shown and logged to LOGS_DIR/<pkg>-<ver>/.
+  * Each step's output is shown and logged to LOGS_DIR/<pkg>-<ver>/; the logs of
+    the 3 builds before are kept in <pkg>-<ver>.prev-1 (the last) to .prev-3.
   * After the last step, every file whose ctime changed since the build started
     is written to /var/lib/sol-pkg/files/<pkg>.list, and the package is
     recorded in /var/lib/sol-pkg/installed.json (see installed_db.py).
@@ -957,6 +958,25 @@ def check_installed_version(name: str, version: str) -> None:
                           f"--only would mix the two, so install all of {name} instead")
 
 
+OLD_LOGS = 3  # earlier builds' logs kept: <pkg>-<ver>.prev-1 (the last one) to .prev-3
+
+
+def keep_old_logs(log_dir: Path, keep: int = OLD_LOGS) -> None:
+    """A build starting over: the last build's logs become <pkg>-<ver>.prev-1, the
+    one before .prev-2, ..., up to keep; older ones are removed. (A rebuild with
+    --only, or of a package that failed, no longer loses the logs of the build
+    that came before.)"""
+    if not log_dir.exists():
+        return
+    old = lambda n: log_dir.with_name(f"{log_dir.name}.prev-{n}")  # noqa: E731
+    if old(keep).exists():
+        shutil.rmtree(old(keep))
+    for n in range(keep - 1, 0, -1):
+        if old(n).exists():
+            old(n).rename(old(n + 1))
+    log_dir.rename(old(1))
+
+
 def check_can_install(opts: dict, name: str) -> None:
     if opts["step"] and not sys.stdin.isatty():
         raise RunnerError("--step asks before each step, so it needs a terminal")
@@ -1385,8 +1405,7 @@ def main() -> int:
         (state_dir / "cwd").write_text(f"{src_dir}\n")
         (state_dir / "vars.sh").write_text("")
         write_baseline(state_dir, user)
-        if log_dir.exists():
-            shutil.rmtree(log_dir)
+        keep_old_logs(log_dir)
         # 1 s of slack: file ctimes come from the kernel's coarse clock
         start_ns = time.time_ns() - 1_000_000_000
         build_seconds = 0.0

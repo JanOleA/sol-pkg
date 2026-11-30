@@ -58,6 +58,8 @@ holds the source tarballs:
 /blfs_sources/<pkg>-<ver>/          unpacked source tree (removed after install unless --keep)
 /blfs_sources/.state/<pkg>-<ver>/   progress for --resume
 /blfs_sources/.logs/<pkg>-<ver>/    one log per step: NN-user.log / NN-root.log (logs_dir)
+/blfs_sources/.logs/<pkg>-<ver>.prev-1/  the build before (a rebuild, --only, a failed
+                                    build started over); .prev-2 and .prev-3 before that
 ```
 
 What is installed is recorded on the system itself (`state_dir`), not in the repo:
@@ -247,7 +249,9 @@ are in `/blfs_sources`, unpacks the source and runs the steps.
   The terminal shows one status line per running step, redrawn in place: elapsed
   time, lines so far and the latest line (only on a terminal; piped, nothing until
   the step ends), then `done in ...`. `--show-output` shows the output as it comes
-  instead.
+  instead. When a package is built again (a rebuild, `--only`, or starting over
+  after a failure), the earlier logs move to `<pkg>-<ver>.prev-1`; the logs of
+  the last 3 builds are kept. `--resume` adds to the current logs.
 - **If a step fails,** the runner stops and prints the log's last 30 lines and its
   path. You can edit the step in the JSON, then `--resume` continues from that
   step with the original options and `--skip-tests` choice. Editing steps is

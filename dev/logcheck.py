@@ -234,7 +234,8 @@ def check(logs_dir: Path, files_dir: Path, installed_path: Path,
 
     # (category, provider or db package) -> [(where, name, how)]
     report: dict[tuple[int, str], list[tuple[str, str, str]]] = defaultdict(list)
-    for d in sorted(p for p in logs_dir.iterdir() if p.is_dir()):
+    # <pkg>-<ver>.prev-N: earlier builds' logs; only the last build is checked
+    for d in sorted(p for p in logs_dir.iterdir() if p.is_dir() and not re.search(r"\.prev-\d+$", p.name)):
         pkg, _ = split_dir(d.name)
         if pkg not in index or (only and pkg not in only):
             continue

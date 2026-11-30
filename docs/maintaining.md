@@ -241,7 +241,8 @@ It reports, by the package that provides the name:
 `-v` lists the names looked for. Packages of the base LFS system are never
 reported. A file in several file lists counts for the package installed first:
 a build stopped and resumed later also lists what was installed in between.
-A rebuild replaces a package's logs, so only its last build is checked.
+Only a package's last build is checked; the runner keeps the logs of the builds
+before it in `<pkg>-<ver>.prev-1` to `.prev-3`, which logcheck skips.
 
 ## Tests
 
