@@ -11,6 +11,16 @@
             "optional": []
         }
     },
+    "options": {
+        "skel": {
+            "description": "the book's per-user files (~/.bash_profile, ~/.profile, ~/.bashrc, ~/.bash_logout) in /etc/skel, which useradd -m copies into new users' home directories",
+            "default": true
+        },
+        "root-files": {
+            "description": "copy them into /root as well (with skel): .bashrc and .bash_logout each if root doesn't have it yet; .bash_profile and .profile only if root has none of .bash_profile, .bash_login and .profile, since a login shell reads only the first of those it finds",
+            "default": true
+        }
+    },
     "installation": [
         "root: {config-file:etc/profile}",
         "root: install --directory --mode=0755 --owner=root --group=root /etc/profile.d",
@@ -19,9 +29,16 @@
         "root: {config-file:etc/profile.d/umask.sh}",
         "root: {config-file:etc/profile.d/i18n.sh}",
         "root: {config-file:etc/bashrc}",
-        "root: dircolors -p > /etc/dircolors"
+        "root: dircolors -p > /etc/dircolors",
+        "root[opt:skel]: install --directory --mode=0755 --owner=root --group=root /etc/skel",
+        "root[opt:skel]: {config-file:etc/skel/.bash_profile}",
+        "root[opt:skel]: {config-file:etc/skel/.profile}",
+        "root[opt:skel]: {config-file:etc/skel/.bashrc}",
+        "root[opt:skel]: {config-file:etc/skel/.bash_logout}",
+        "root[opt:skel,opt:root-files]: for f in .bashrc .bash_logout; do [ -e /root/$f ] || install --mode=0644 /etc/skel/$f /root/$f; done",
+        "root[opt:skel,opt:root-files]: [ -e /root/.bash_profile ] || [ -e /root/.bash_login ] || [ -e /root/.profile ] || install --mode=0644 --target-directory=/root /etc/skel/.bash_profile /etc/skel/.profile"
     ],
     "notes": [
-        "/etc/profile now defines pathappend/pathremove and sources /etc/profile.d/*.sh (xorg.sh, qt6.sh, kf6.sh, rustc.sh, ...), which builds started from now on get; log in again for your own shell. The per-user files (~/.bash_profile, ~/.bashrc, ...) are not installed: see the book's page if you use bash."
+        "/etc/profile now defines pathappend/pathremove and sources /etc/profile.d/*.sh (xorg.sh, qt6.sh, kf6.sh, rustc.sh, ...), which builds started from now on get; log in again for your own shell. The per-user files (~/.bash_profile, ~/.profile, ~/.bashrc, ~/.bash_logout) go to /etc/skel (the skel option), so users created with `useradd -m` from now on get them. Existing users don't (root does, with the root-files option, where it doesn't have them yet): copy them yourself, e.g. `cp -i /etc/skel/.bash* /etc/skel/.profile ~`, and give them to the user (chown) when root copies them into another home directory."
     ]
 }
