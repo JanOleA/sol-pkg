@@ -36,6 +36,7 @@ db/                         the package databases (db_dir)
 dev/                        for maintaining the databases; not installed (install.sh --with-dev: the scripts)
     blfs_import.py          draft a package from a BLFS, SLFS or LFS book page (sol-pkg import)
     bookdiff.py             compare the databases with the books (sol-pkg bookdiff)
+    logcheck.py             check a machine's build logs against the database (sol-pkg logcheck)
     books/                  the books (not in git)
     .book-cache/            unpacked and rendered books (not in git)
     drafts/                 the drafts blfs_import.py writes (not in git)
@@ -201,6 +202,46 @@ A difference that is on purpose goes into the package file, with the reason:
 It is then only shown with `-a` (`--accepted`). An entry that no longer matches a
 difference (the book caught up, or the package changed) is reported, so it can
 be removed.
+
+## Checking a machine's build logs
+
+The book doesn't always list what a package looks for while it is configured:
+plasma-desktop needs the Xorg libinput driver, accountsservice json-c, Discover
+finds flatpak only if it is installed first. `sol-pkg logcheck` reads what the
+configure steps of a machine's builds reported (meson's `Dependency X found:
+NO`, CMake's `Could NOT find X` and feature summary, pkg-config's misses), finds
+which package provides each name on that machine now, and compares that with
+the package files. It needs copies of the machine's logs, file lists and
+installed.json:
+
+```
+# on the machine
+tar czf logs.tgz -C /blfs_sources .logs
+tar czf files.tgz -C /var/lib/sol-pkg files
+
+sol-pkg logcheck logs/ --files files/ --installed installed.json
+sol-pkg logcheck logs/ --files files/ --installed installed.json plasma-all -v
+```
+
+It reports, by the package that provides the name:
+
+1. not found when built, installed later, though the package needs it (a
+   required or recommended dependency, or through those): a build order problem
+2. not found when built, installed later, and not a dependency at all: one the
+   package file may be missing (or an optional one the book lists and the file
+   leaves out; `sol-pkg bookdiff -v` shows those)
+3. not found when built: an optional dependency, installed later; the feature
+   is missing until the package is rebuilt
+4. not found, though installed before: a version, prefix or detection problem
+5. not found, not installed, but a package of that name is in install_db (a
+   guess by name)
+6. found, but not a dependency, directly or through what it builds on: a plan on
+   another machine may build it later
+
+`-v` lists the names looked for. Packages of the base LFS system are never
+reported. A file in several file lists counts for the package installed first:
+a build stopped and resumed later also lists what was installed in between.
+A rebuild replaces a package's logs, so only its last build is checked.
 
 ## Tests
 

@@ -50,7 +50,7 @@ CMAKE_PC_FOUND = re.compile(r"^--\s+Found (\S+), version")
 CMAKE_NOT_FOUND = re.compile(r"^-- Could NOT find (\S+?)(?:\s|$)")
 CMAKE_FOUND = re.compile(r"^-- Found (\S+?): ")
 SUMMARY_HEAD = re.compile(r"^-- The following (?:\w+ )?packages have (not )?been found:")
-SUMMARY_ITEM = re.compile(r"^\s+\* (\S+)")
+SUMMARY_ITEM = re.compile(r"^\s+\* ([^\s,]+)")
 SOURCE_DIR = re.compile(r"/blfs_sources/([^/\s'\"]+)/")
 
 
@@ -175,9 +175,42 @@ def main(argv: list[str]) -> int:
             args.append(a)
     if not args or files_dir is None or installed_path is None:
         sys.exit(__doc__)
-    logs_dir, only = Path(args[0]), set(args[1:])
+    for path in (Path(args[0]), files_dir, installed_path):
+        if not path.exists():
+            sys.exit(f"error: {path} does not exist")
+    report = check(Path(args[0]), files_dir, installed_path, set(args[1:]))
+    if not report:
+        print("Nothing to report.")
+    for cat in sorted(TITLES):
+        items = sorted((p, v) for (c, p), v in report.items() if c == cat)
+        if not items:
+            continue
+        print(f"\n{cat}. {TITLES[cat]} ({len(items)}):")
+        for p, uses in items:
+            wheres = sorted({w for w, _, _ in uses})
+            print(f"  {p}: {', '.join(wheres)}")
+            if verbose:
+                for w, name, how in sorted(set(uses)):
+                    print(f"      {w}: {name} ({how})")
+    return 0
 
-    index = load_index()
+
+TITLES = {1: "Not found when built, installed later, though the package needs it (required or "
+             "recommended, or through those): a build order problem",
+          2: "Not found when built, installed later, and not a dependency: one the package file "
+             "may be missing",
+          3: "Not found when built: an optional dependency, installed later (rebuild for the feature)",
+          4: "Not found when built, though installed before: a version, prefix or detection problem",
+          5: "Not found, not installed, but in install_db (matched by name: check)",
+          6: "Found, but not among the package's dependencies (or what they build on): another "
+             "machine's plan may build it later"}
+
+
+def check(logs_dir: Path, files_dir: Path, installed_path: Path,
+          only: set[str] = frozenset()) -> dict[tuple[int, str], list[tuple[str, str, str]]]:
+    """(category (see TITLES), provider or install_db package) -> [(package or
+    package/component, the name looked for, how)]."""
+    index = load_index(DB_ROOT)
     base = set(load_index(DB_ROOT.parent / "lfs_db"))
     datas = {n: load_json(DB_ROOT / p) for n, p in index.items()}
     metas = {n: d["meta"] for n, d in datas.items()}
@@ -207,6 +240,10 @@ def main(argv: list[str]) -> int:
             continue
         known = closure(pkg, metas) | {pkg}
         needed = closure(pkg, metas, ("required", "recommended"))
+        # a package that builds a dependency too (meta.provides: plasma-all builds
+        # plasma-activities, which kio-extras requires) is as good as that dependency
+        for deps in (known, needed):
+            deps |= {n for n, m in metas.items() if set(m.get("provides") or []) & deps}
         direct = {d: k for k in reversed(KINDS) for d in metas[pkg]["dependencies"].get(k, [])}
         per_where: dict[str, dict[str, tuple[str, bool]]] = defaultdict(dict)
         for log in sorted(d.glob("*.log")):
@@ -244,28 +281,7 @@ def main(argv: list[str]) -> int:
                 guess = next((db_by_key[k] for k in keys(name) if k in db_by_key), None)
                 if guess and guess not in records and guess != pkg:
                     report[(5, guess)].append((where, name, how))
-
-    titles = {1: "Not found when built, installed later, though the package needs it (required or "
-                 "recommended, or through those): a build order problem",
-              2: "Not found when built, installed later, and not a dependency: one the package file "
-                 "may be missing",
-              3: "Not found when built: an optional dependency, installed later (rebuild for the feature)",
-              4: "Not found when built, though installed before: a version, prefix or detection problem",
-              5: "Not found, not installed, but in install_db (matched by name: check)",
-              6: "Found, but not among the package's dependencies (or what they build on): another "
-                 "machine's plan may build it later"}
-    for cat in sorted(titles):
-        items = sorted((p, v) for (c, p), v in report.items() if c == cat)
-        if not items:
-            continue
-        print(f"\n{cat}. {titles[cat]} ({len(items)}):")
-        for p, uses in items:
-            wheres = sorted({w for w, _, _ in uses})
-            print(f"  {p}: {', '.join(wheres)}")
-            if verbose:
-                for w, name, how in sorted(set(uses)):
-                    print(f"      {w}: {name} ({how})")
-    return 0
+    return dict(report)
 
 
 if __name__ == "__main__":

@@ -51,6 +51,9 @@ Package database:
   bookdiff [PKG...] [-v] [-a] how install_db differs from the books: versions, dependency
            [--strict]         kinds, build switches, book choices that aren't options
                               (bookdiff.py); meta.book_differences accepts one, with a reason
+  logcheck LOGS --files DIR   what a machine's configure steps didn't find (or found without
+           --installed FILE   it being a dependency), against install_db and that machine's
+           [PKG...] [-v]      file lists and install dates: build order gaps (logcheck.py)
   settings                    the settings in effect (paths, build user, database, SBU
                               minutes) and where each comes from (settings.py)
   test [-v] [PATTERN]         run the tools' own tests (tests/; unittest, no root needed);
@@ -94,6 +97,7 @@ COMMANDS = {
     "index":    ("lib/generate_index.py", []),
     "import":   ("dev/blfs_import.py", []),
     "bookdiff": ("dev/bookdiff.py", []),
+    "logcheck": ("dev/logcheck.py", []),
     "settings": ("lib/settings.py", []),
 }
 

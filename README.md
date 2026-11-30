@@ -91,6 +91,8 @@ sol-pkg validate [--summary]             check the database (warnings grouped wi
 sol-pkg index                            list every package file
 sol-pkg import wget                      draft a package from the book (dev/)
 sol-pkg bookdiff [PKG...]                how install_db differs from the books (dev/)
+sol-pkg logcheck LOGS --files DIR --installed FILE
+                                         what a machine's builds didn't find (dev/)
 sol-pkg test                             the tools' own tests (tests/)
 sol-pkg --db lfs_db deps e2fsprogs       any command on another package database (LFS chapter 8)
 ```
