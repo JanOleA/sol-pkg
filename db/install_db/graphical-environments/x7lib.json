@@ -29,7 +29,13 @@
         "dependency_notes": {
             "ncompress": "for some tests",
             "w3m": "to generate additional PDF or text documentation for the libXfont package"
-        }
+        },
+        "rebuilds": [
+            "dbus"
+        ],
+        "rebuilds_always": [
+            "dbus"
+        ]
     },
     "components": {
         "url": "https://www.x.org/pub/individual/lib/{file}",
