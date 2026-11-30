@@ -26,7 +26,8 @@
                 "pulseaudio",
                 "swayidle",
                 "zsh",
-                "bat"
+                "bat",
+                "inotify-tools"
             ],
             "recommended": [
                 "dolphin",
