@@ -278,6 +278,11 @@ cairo after HarfBuzz. The triggering package lists them in `meta.rebuilds`
   `meta.rebuilds_always` lists them: linux-pam's shadow and systemd, which
   only use PAM once rebuilt, are rebuilt whenever they are installed.
   `sol-pkg deps` shows the rebuilds and marks it expects.
+- A plan also rebuilds the installed packages it needs that are already
+  marked, before the first package that uses them: one an earlier run only
+  marked, or whose rebuild failed (gdk-pixbuf, marked by glycin, loads no
+  images until it is rebuilt). `sol-pkg deps` shows them as
+  `rebuilt, marked since ... was installed`.
 - The same entries break cycles: cairo recommends harfbuzz and harfbuzz
   recommends cairo, but since harfbuzz rebuilds cairo, the plan is cairo
   (built without harfbuzz), harfbuzz, cairo again.

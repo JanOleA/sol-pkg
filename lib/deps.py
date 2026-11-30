@@ -60,6 +60,9 @@ Which dependencies are pulled in:
     dependencies), that package is rebuilt right after it. Other installed
     packages it lists are only marked, unless --rebuilds or the package's
     meta.rebuilds_always lists them (linux-pam: shadow and systemd).
+  * An installed package the plan needs that is already marked as needing a
+    rebuild (`sol-pkg list --needs-rebuild`: an earlier run only marked it, or
+    its rebuild failed) is rebuilt before the first package that needs it.
 
 Exit status: 0 if everything can be planned, 1 if a package is missing from
 install_db, or a cycle was found.
@@ -320,11 +323,21 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
         built = (installed[name].get("installed") or {}).get("options")
         return [] if built is None else [o for o in required.get(name, {}) if not built.get(o)]
 
+    def marked(name: str) -> list[str]:
+        """What installed name is marked to be rebuilt after (meta.rebuilds of a package
+        installed since, whose own run didn't rebuild it, or failed to)."""
+        return list(installed[name].get("needs_rebuild") or [])
+
     def visit(name: str, why: str, runtime_only: bool = False) -> None:
         if name in installed and name in index and built_without(name):
             missing = built_without(name)
             why = (f"{why}; rebuilt with {', '.join(missing)} on, for "
                    f"{', '.join(sorted({required[name][o] for o in missing}))}")
+        elif name in installed and name in index and marked(name):
+            # rebuilt before anything in the plan uses it (gdk-pixbuf, marked by glycin
+            # when its rebuild failed: built without glycin, it loads no images)
+            by = marked(name)
+            why = f"{why}; rebuilt, marked since {', '.join(by)} {'was' if len(by) == 1 else 'were'} installed"
         elif name in installed:
             plan.installed.setdefault(name, why)
             if name not in index or state.get(name):

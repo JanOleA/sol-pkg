@@ -254,6 +254,37 @@ class Cycles(unittest.TestCase):
         self.assertEqual(plan.rebuilds, {"linux-pam": ["shadow"]})
 
 
+class MarkedRebuilds(unittest.TestCase):
+    """An installed dependency already marked as needing a rebuild (an earlier run
+    only marked it, or its rebuild failed) is rebuilt before what needs it."""
+    DB = {"appstream-glib": pkg(required=["gdk-pixbuf"]),
+          "gdk-pixbuf": pkg(required=["glib2"], recommended=["glycin"]),
+          "glycin": pkg(required=["bubblewrap"], rebuilds=["gdk-pixbuf"]),
+          "glib2": pkg(), "bubblewrap": pkg()}
+
+    def installed(self, **marks) -> dict:
+        return {n: {"version": "1.0", "dependencies": self.DB[n]["meta"]["dependencies"],
+                    **({"needs_rebuild": marks[n]} if n in marks else {})}
+                for n in ("gdk-pixbuf", "glycin", "glib2", "bubblewrap")}
+
+    def test_marked_dependency_rebuilt_first(self):
+        plan = plan_for(self.DB, ["appstream-glib"], self.installed(**{"gdk-pixbuf": ["glycin"]}))
+        self.assertTrue(plan.ok)
+        self.assertEqual(plan.order, ["gdk-pixbuf", "appstream-glib"])
+        self.assertIn("rebuilt, marked since glycin was installed", plan.reason["gdk-pixbuf"])
+        self.assertNotIn("gdk-pixbuf", plan.installed)
+
+    def test_unmarked_dependency_left_alone(self):
+        plan = plan_for(self.DB, ["appstream-glib"], self.installed())
+        self.assertEqual(plan.order, ["appstream-glib"])
+        self.assertIn("gdk-pixbuf", plan.installed)
+
+    def test_marked_package_the_plan_does_not_need(self):
+        db = {**self.DB, "other": pkg(required=["glib2"])}
+        plan = plan_for(db, ["other"], self.installed(**{"gdk-pixbuf": ["glycin"]}))
+        self.assertEqual(plan.order, ["other"])
+
+
 class RealDatabase(unittest.TestCase):
     def test_gdk_pixbuf_gets_glycin_and_a_rebuild(self):
         """Regression: glycin must be pulled in for gdk-pixbuf, which loads no
