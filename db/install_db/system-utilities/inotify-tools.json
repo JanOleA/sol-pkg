@@ -1,0 +1,57 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/inotify-tools/inotify-tools/archive/{version}/inotify-tools-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "73d4fb2efd8842a2c21cc3d90b295635"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 7.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "4.25.9.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "doxygen"
+            ]
+        }
+    },
+    "options": {
+        "docs": {
+            "description": "build the libinotifytools API documentation with Doxygen (installed in /usr/share/doc/libinotifytools)",
+            "on": "--enable-doxygen",
+            "off": "--disable-doxygen",
+            "needs": ["doxygen"]
+        }
+    },
+    "installation": [
+        "user: ./autogen.sh",
+        "user: ./configure --prefix=/usr --disable-static {opt:docs}",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "fsnotifywait",
+        "fsnotifywatch",
+        "inotifywait",
+        "inotifywatch"
+    ],
+    "installed_libraries": [
+        "libinotifytools.so"
+    ],
+    "installed_directories": [
+        "/usr/include/inotifytools"
+    ],
+    "notes": [
+        "Not in BLFS or SLFS. Command-line tools on top of the kernel's inotify and fanotify interfaces: inotifywait waits for changes to files and prints them (what scripts and shell plugins use), inotifywatch counts them. fsnotifywait and fsnotifywatch are the same programs using fanotify, which mostly needs root.",
+        "4.25.9.0 (September 2025) is the last release in C. From 4.26 upstream is a Rust rewrite, built with cargo and a plain Makefile, released almost daily since November 2026; it installs the same programs, library and headers.",
+        "The GitHub tarball is the repository as it is, without configure: autogen.sh runs autoreconf, so it needs autoconf, automake and libtool (all in LFS). configure.ac still says 4.23.9.0, so the man pages show that version.",
+        "configure turns the API documentation on by itself when it finds doxygen, so the docs option switches it on or off explicitly.",
+        "The build uses -Werror; it built cleanly with GCC 16.2. make check runs a short unit test of the library."
+    ]
+}
