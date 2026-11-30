@@ -77,6 +77,10 @@
             "description": "QuickJS for format strings; -D ENABLE_QUICKJS=OFF disables it when QuickJS is installed",
             "needs": ["quickjs"],
             "off": "-D ENABLE_QUICKJS=OFF"
+        },
+        "config": {
+            "description": "a system-wide configuration (/etc/xdg/fastfetch/config.jsonc) with a cat logo: the truecolor one, or the 16-color one on the Linux console",
+            "default": true
         }
     },
     "installation": [
@@ -84,7 +88,11 @@
         "user: cd    build",
         "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release {opt:flashfetch} {opt:system-yyjson} -D PACKAGES_REMOVE_DISABLED=ON {opt:non-linux-package-managers} {opt:lua} {opt:quickjs} ..",
         "user: make -j{build_jobs}",
-        "root: make install"
+        "root: make install",
+        "root[opt:config]: {config-file:etc/xdg/fastfetch/config.jsonc}",
+        "root[opt:config]: {config-file:usr/share/fastfetch/logos/cat.txt}",
+        "root[opt:config]: {config-file:usr/share/fastfetch/logos/cat-16.txt}",
+        "root[opt:config]: {config-file:usr/share/fastfetch/logos/cat-logo.sh,/usr/share/fastfetch/logos/cat-logo.sh,755}"
     ],
     "installed_programs": [
         "fastfetch"
