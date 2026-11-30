@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -231,6 +232,29 @@ class Summary(unittest.TestCase):
         self.assertLess(text.index("Required/recommended"), text.index("if:/if-not:"))
         self.assertLess(text.index("if:/if-not:"), text.index("Other warnings"))
         self.assertLess(text.index("Other warnings"), text.index("Optional dependencies"))
+
+
+class Groups(unittest.TestCase):
+    def test_members_in_other_databases(self):
+        """A group member counts as known when another database next to this one
+        has it (base-lfs's members are lfs_db's), not only this one's or the
+        installed packages."""
+        with tempfile.TemporaryDirectory() as d:
+            db_dir = Path(d)
+            for db, names in (("install_db", ["here"]), ("lfs_db", ["there"])):
+                (db_dir / db / "cat").mkdir(parents=True)
+                for n in names:
+                    (db_dir / db / "cat" / f"{n}.json").write_text("{}")
+            groups = db_dir / "install_db" / "groups.json"
+            groups.write_text(json.dumps({"base": {"name": "B", "description": "b",
+                                                   "members": ["here", "there", "installed", "nowhere"]}}))
+            other = v.other_database_packages(db_dir, db_dir / "install_db")
+            self.assertEqual(other, {"there"})
+            errors, warnings = [], []
+            with mock.patch.object(v, "GROUPS_PATH", groups):
+                v.validate_groups({"here", "installed"}, errors, warnings, other)
+        self.assertEqual(errors, [])
+        self.assertEqual(warnings, ["[groups] base: 'nowhere' is not in any database or installed packages"])
 
 
 class WholeDatabase(unittest.TestCase):

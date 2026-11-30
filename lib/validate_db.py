@@ -28,7 +28,7 @@ from options import NAME_RE as OPTION_NAME_RE, option_tag
 from packages import (PACKAGE_NAME_RE, VERSION_FIELDS, JSONLoadError, build_index, download_filename,  # noqa: F401
                       expand_version, group_of, load_index, load_installed_names, load_json, one_of_groups,
                       package_files_dir)
-from settings import (DB_NAME, DB_ROOT, DB_SETTINGS, INSTALLED_PATH, ROOT, STATE_DIR, how_to_run)  # noqa: F401
+from settings import (DB_NAME, DB_ROOT, DB_SETTINGS, INSTALLED_PATH, ROOT, SETTINGS, STATE_DIR, how_to_run)  # noqa: F401
 from steps import (CONFIG_FILE_RE, KNOWN_TAGS, PLACEHOLDER_NAME_RE, conditional_tag,  # noqa: F401
                    parse_config_file_args, parse_step)
 
@@ -600,7 +600,22 @@ def validate_named_options(packages: dict[str, dict], errors: list[str]) -> None
                     check(f"[{name}] meta.dependency_options.{pkg}", pkg, opt)
 
 
-def validate_groups(known_packages: set[str], errors: list[str], warnings: list[str]) -> None:
+def other_database_packages(db_dir: Path, db_root: Path) -> set[str]:
+    """The packages in the other databases in db_dir (lfs_db's, when checking
+    install_db): base-lfs lists them as its members."""
+    if not db_dir.is_dir():
+        return set()
+    out: set[str] = set()
+    for d in sorted(db_dir.iterdir()):
+        if d.is_dir() and d.resolve() != db_root.resolve():
+            out |= set(build_index(d)[0])
+    return out
+
+
+def validate_groups(known_packages: set[str], errors: list[str], warnings: list[str],
+                    other_packages: set[str] = frozenset()) -> None:
+    """groups.json. A member may be in this database, in another one next to it
+    (other_packages: base-lfs's members are lfs_db's), or only installed."""
     if not GROUPS_PATH.exists():
         return
     try:
@@ -628,8 +643,8 @@ def validate_groups(known_packages: set[str], errors: list[str], warnings: list[
                 seen.add(m)
                 if not isinstance(m, str) or not PACKAGE_NAME_RE.match(m):
                     errors.append(f"{where}: '{m}' is not a valid package name")
-                elif m not in known_packages:
-                    warnings.append(f"{where}: '{m}' is not in the database or installed packages")
+                elif m not in known_packages and m not in other_packages:
+                    warnings.append(f"{where}: '{m}' is not in any database or installed packages")
 
 
 # "[pkg] meta.dependencies.optional: 'x' is not in the database or installed packages"
@@ -734,7 +749,7 @@ def main() -> int:
 
     validate_named_options(packages, errors)
 
-    validate_groups(known_packages, errors, warnings)
+    validate_groups(known_packages, errors, warnings, other_database_packages(SETTINGS.db_dir, DB_ROOT))
 
     import system_config  # here: it imports this module
     try:
