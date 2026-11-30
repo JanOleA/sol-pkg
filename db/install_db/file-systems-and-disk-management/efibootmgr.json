@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/rhboot/efibootmgr/archive/{version}/efibootmgr-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "e170147da25e1d5f72721ffc46fe4e06"}
+        }
+    ],
+    "dl_size": 0.05,
+    "inst_size": 1.1,
+    "sbu": 0.1,
+    "meta": {
+        "version": "18",
+        "dependencies": {
+            "required": [
+                "efivar",
+                "popt"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: make -j{build_jobs} EFIDIR=SolLinux EFI_LOADER=grubx64.efi",
+        "root: make install EFIDIR=SolLinux"
+    ],
+    "installed_programs": [
+        "efibootdump",
+        "efibootmgr"
+    ],
+    "notes": [
+        "EFIDIR=SolLinux: the distro's folder on the EFI System Partition (/boot/efi/EFI/SolLinux), where grub-install --bootloader-id=SolLinux puts GRUB; efibootmgr's default loader is \\EFI\\SolLinux\\grubx64.efi. The book uses LFS.",
+        "With efibootmgr installed, grub-install no longer needs --removable: grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=SolLinux installs GRUB in /boot/efi/EFI/SolLinux and adds a SolLinux boot entry to the firmware, first in the boot order. That matters on firmware that only offers its stored boot entries and never the EFI/BOOT/BOOTX64.EFI fallback.",
+        "efibootmgr needs the EFI variable file system; systemd mounts it at boot. In a chroot that hasn't been rebooted: mountpoint /sys/firmware/efi/efivars || mount -v -t efivarfs efivarfs /sys/firmware/efi/efivars",
+        "efibootmgr on its own lists the boot entries and the BootOrder; efibootmgr -o XXXX,YYYY sets the order."
+    ]
+}

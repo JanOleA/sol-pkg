@@ -1,0 +1,63 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/rhboot/efivar/archive/{version}/efivar-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "a8fc3e79336cd6e738ab44f9bc96a5aa"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/efivar-{version}-upstream_fixes-1.patch"
+            ],
+            "sums": {"md5sum": "231bf2f0502aa256de91cae7d921c2a5"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 21.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "39",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "mandoc"
+            ]
+        },
+        "dependency_notes": {
+            "mandoc": "for the man page of efisecdb"
+        }
+    },
+    "options": {
+        "mandoc": {
+            "description": "build the man pages with mandoc (ENABLE_DOCS=1); without it the book uses ENABLE_DOCS=0 and installs the man pages that don't need mandoc by hand, leaving out efisecdb's",
+            "needs": ["mandoc"],
+            "on": "ENABLE_DOCS=1",
+            "off": "ENABLE_DOCS=0"
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../efivar-{version}-upstream_fixes-1.patch",
+        "user: make -j{build_jobs} {opt:mandoc}",
+        "root: make install {opt:mandoc} LIBDIR=/usr/lib",
+        "root[opt-not:mandoc]: install -vm644 docs/efivar.1 /usr/share/man/man1",
+        "root[opt-not:mandoc]: install -vm644 docs/*.3      /usr/share/man/man3"
+    ],
+    "installed_programs": [
+        "efisecdb",
+        "efivar"
+    ],
+    "installed_libraries": [
+        "libefiboot.so",
+        "libefisec.so",
+        "libefivar.so"
+    ],
+    "installed_directories": [
+        "/usr/include/efivar"
+    ],
+    "notes": [
+        "Don't install this package (or efibootmgr) on a 32-bit system unless it really has a 32-bit UEFI implementation, which is very rare: it doesn't work properly on a 32-bit system with 64-bit UEFI.",
+        "The test suite is left out, as the book says: it may trigger firmware bugs and leave the machine unusable."
+    ]
+}
