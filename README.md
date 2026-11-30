@@ -103,6 +103,13 @@ sol-pkg --db lfs_db deps e2fsprogs       any command on another package database
 - File lists do not tell created files apart from modified ones, so they are
   not safe to use for uninstalling.
 
+## Thanks
+
+The people people behind [LFS and BLFS](https://www.linuxfromscratch.org/) and [SLFS](https://glfs-book.github.io/slfs/) deserve the greatest thanks for their amazing work.
+Pretty much every build step in this repo comes straight from their books. sol-pkg just helps me automate the installation, resolve dependecies, and track changes.
+The effort the book teams put in, release after release, is a lot of work, and the books are all extremely good.
+I've learned more about how a Linux system fits together from them, than from anything else. Thanks!
+
 ## AI usage disclaimer
 Claude has been of immense help in producing this project.
 
