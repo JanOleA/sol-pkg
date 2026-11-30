@@ -61,7 +61,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from packages import load_index, load_json, one_of_groups
+from packages import load_index, load_json, one_of_groups, provided, provides_map
 from settings import DB_ROOT, INSTALLED_PATH, STATE_DIR
 
 FILES_DIR = STATE_DIR / "files"
@@ -449,6 +449,7 @@ def cmd_available(args: list[str]) -> int:
     db = load_json(path)
     installed = set(db["installed_packages"])
     index = load_index()
+    installed |= set(provided(installed, provides_map(index)))  # plasma-all: plasma-activities
     rows = []
     for name, rel in sorted(index.items()):
         if name in installed or not _matches(name, patterns):

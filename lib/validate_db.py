@@ -69,6 +69,10 @@ OPTIONAL_META_KEYS = {
     # of those, the ones --with-deps rebuilds even when they're outside the plan
     # (linux-pam: shadow and systemd, which only use PAM once rebuilt)
     "rebuilds_always": list,
+    # packages this one builds too, which then count as installed with it:
+    # plasma-all's loop builds plasma-activities, which okular and kio-extras
+    # require ("normally built with Plasma")
+    "provides": list,
     # the book's remark on a dependency, by name: {"libavif": "runtime, deprecated"}
     # (shown by `sol-pkg choices`)
     "dependency_notes": dict,
@@ -412,6 +416,17 @@ def validate_item(name: str, path: Path, known_packages: set[str],
                 elif r not in known_packages:
                     warnings.append(f"[{name}] meta.rebuilds: '{r}' is not in the database or installed packages")
                 seen_rebuilds.add(r)
+
+        if isinstance(meta.get("provides"), list):
+            for i, p in enumerate(meta["provides"]):
+                if not isinstance(p, str) or not PACKAGE_NAME_RE.match(p):
+                    errors.append(f"[{name}] meta.provides: '{p}' is not a valid package name")
+                elif p == name:
+                    errors.append(f"[{name}] meta.provides: a package cannot provide itself")
+                elif p in meta["provides"][:i]:
+                    errors.append(f"[{name}] meta.provides: '{p}' is listed twice")
+                elif p not in known_packages:
+                    warnings.append(f"[{name}] meta.provides: '{p}' is not in the database or installed packages")
 
         deps = meta.get("dependencies")
         if isinstance(meta.get("dependency_notes"), dict) and isinstance(deps, dict):

@@ -285,6 +285,34 @@ class MarkedRebuilds(unittest.TestCase):
         self.assertEqual(plan.order, ["other"])
 
 
+class Provides(unittest.TestCase):
+    """meta.provides: plasma-all's loop builds plasma-activities, which kio-extras
+    requires; with plasma-all installed or planned first, it isn't built again."""
+    DB = {"plasma-all": pkg(required=["frameworks6"]), "frameworks6": pkg(),
+          "plasma-activities": pkg(required=["frameworks6"]),
+          "kio-extras": pkg(required=["plasma-activities", "frameworks6"])}
+    DB["plasma-all"]["meta"]["provides"] = ["plasma-activities"]
+
+    def installed(self, *names) -> dict:
+        return {n: {"version": "1.0", "dependencies": self.DB[n]["meta"]["dependencies"]} for n in names}
+
+    def test_provider_installed(self):
+        plan = plan_for(self.DB, ["kio-extras"], self.installed("frameworks6", "plasma-all"))
+        self.assertEqual(plan.order, ["kio-extras"])
+        self.assertEqual(plan.provided, {"plasma-activities": "plasma-all"})
+        self.assertIn("plasma-activities", plan.installed)
+
+    def test_provider_earlier_in_the_plan(self):
+        plan = plan_for(self.DB, ["plasma-all", "kio-extras"], self.installed("frameworks6"))
+        self.assertEqual(plan.order, ["plasma-all", "kio-extras"])
+        self.assertEqual(plan.provided, {"plasma-activities": "plasma-all (earlier in this plan)"})
+
+    def test_without_the_provider_it_is_built(self):
+        plan = plan_for(self.DB, ["kio-extras"], self.installed("frameworks6"))
+        self.assertEqual(plan.order, ["plasma-activities", "kio-extras"])
+        self.assertEqual(plan.provided, {})
+
+
 class RealDatabase(unittest.TestCase):
     def test_gdk_pixbuf_gets_glycin_and_a_rebuild(self):
         """Regression: glycin must be pulled in for gdk-pixbuf, which loads no

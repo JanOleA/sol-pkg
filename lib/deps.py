@@ -60,6 +60,9 @@ Which dependencies are pulled in:
     dependencies), that package is rebuilt right after it. Other installed
     packages it lists are only marked, unless --rebuilds or the package's
     meta.rebuilds_always lists them (linux-pam: shadow and systemd).
+  * A package that another one builds too (its meta.provides: plasma-all builds
+    plasma-activities) counts as installed when that one is installed, or
+    placed earlier in the plan.
   * An installed package the plan needs that is already marked as needing a
     rebuild (`sol-pkg list --needs-rebuild`: an earlier run only marked it, or
     its rebuild failed) is rebuilt before the first package that needs it.
@@ -72,7 +75,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import options as package_options
-from packages import load_index, load_json, one_of_groups
+from packages import load_index, load_json, one_of_groups, provided, provides_map
 from settings import DB_ROOT, SBU_MINUTES as _SBU_MINUTES
 from steps import parse_step
 
@@ -103,6 +106,9 @@ class Plan:
     restart: bool = False  # internal: a required option turned up for a package already placed
     # internal: (A, B): B is runtime-only for A, but placed before A, as A lists meta.rebuilds
     promoted: set[tuple[str, str]] = field(default_factory=set)
+    # pkg -> the package whose meta.provides covers it, installed or earlier in this
+    # plan (plasma-activities: plasma-all); such a pkg counts as installed
+    provided: dict[str, str] = field(default_factory=dict)
 
     @property
     def walk(self) -> set[str]:
@@ -132,6 +138,10 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
     (--opt, --optional) are for the targets: an option switched on pulls in what
     it needs, one switched off leaves that out."""
     index = load_index()
+    # what installed packages provide counts as installed (meta.provides)
+    pmap = provides_map(index, DB_ROOT)
+    installed = {**installed, **{p: {"version": installed[n].get("version"), "provided_by": n}
+                                 for p, n in provided(installed, pmap).items()}}
     metas: dict[str, dict] = {}
     odefs: dict[str, dict] = {}
     sbus: dict[str, tuple] = {}
@@ -142,7 +152,7 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
     while True:
         plan = _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred, sbus,
                              without, config, odefs, options or {}, all_options, required, prefer,
-                             keep_runtime)
+                             keep_runtime, pmap)
         if plan.restart:
             continue  # again, now knowing the option before the package is placed
         if plan.cycle is None:
@@ -189,7 +199,8 @@ def _predict_rebuilds(plan: Plan, installed: dict[str, dict], metas: dict[str, d
 
 def _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred,
                   sbus=None, without=frozenset(), config=None, odefs=None, cli_options=None,
-                  all_options=False, required=None, prefer=frozenset(), keep_runtime=frozenset()) -> Plan:
+                  all_options=False, required=None, prefer=frozenset(), keep_runtime=frozenset(),
+                  pmap=None) -> Plan:
     sbus = {} if sbus is None else sbus
     odefs = {} if odefs is None else odefs
     required = {} if required is None else required
@@ -340,6 +351,8 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
             why = f"{why}; rebuilt, marked since {', '.join(by)} {'was' if len(by) == 1 else 'were'} installed"
         elif name in installed:
             plan.installed.setdefault(name, why)
+            if installed[name].get("provided_by"):
+                plan.provided[name] = installed[name]["provided_by"]
             if name not in index or state.get(name):
                 return
             state[name] = "done"
@@ -355,6 +368,12 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
             plan.missing.setdefault(name, []).append(why)
             return
         if state.get(name) == "done":
+            return
+        by = next((p for p in (pmap or {}).get(name, []) if p in plan.order), None)
+        if by:  # placed earlier in this plan, and it builds name too
+            plan.installed.setdefault(name, why)
+            plan.provided[name] = f"{by} (earlier in this plan)"
+            state[name] = "done"
             return
         if state.get(name) == "visiting":
             if runtime_only:  # an ancestor still being placed: it is installed soon after
@@ -475,6 +494,8 @@ def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False) -> None
             if n in plan.order:
                 for o, who in opts_.items():
                     print(f"note: {n} is built with its option {o} on: {who} needs it")
+        for n, by in sorted(plan.provided.items()):
+            print(f"note: {n} is not built on its own: {by} builds it too (meta.provides)")
         for n, rs in plan.marks.items():
             print(f"note: {n} lists {', '.join(rs)} in meta.rebuilds; {'it is' if len(rs) == 1 else 'they are'} "
                   "installed and will be marked as needing a rebuild (--rebuilds: rebuild in this run)")

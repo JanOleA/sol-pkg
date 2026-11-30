@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+"""logcheck: what the configure steps of a machine's builds looked for, checked
+against the package database and what is installed there now.
+
+Usage: logcheck.py LOGS_DIR --files DIR --installed FILE [PKG...] [-v]
+
+    LOGS_DIR         a copy of the machine's logs_dir (<pkg>-<ver>/NN-role.log)
+    --files DIR      a copy of its /var/lib/sol-pkg/files (<pkg>.list)
+    --installed FILE a copy of its installed.json (for the install dates)
+    PKG...           only these packages' logs
+    -v               also list where each name was looked for
+
+It reads what meson (`Dependency X found: NO`, `Program X found: YES`), CMake
+(`Could NOT find X`, pkg_check_modules, KDE's feature summary) and pkg-config
+report, finds the installed package that provides each name today (its .pc
+file, CMake config directory, program or library in the file lists), and
+reports:
+
+  1-3. not found, but installed now, after the package: one it needs (a build
+       order problem), one that isn't a dependency at all (missing from the
+       package file?), or an optional one (the feature is missing until a rebuild)
+  4. not found, though installed before it (a version, prefix or detection problem)
+  5. not found, not installed, but in install_db: a feature left out (by name;
+     a guess, so check it)
+  6. found, but not a dependency of the package, directly or through its
+     required and recommended dependencies: on another machine the plan may
+     build it later, and the package then quietly goes without
+
+Packages of the base LFS system (lfs_db) are never reported as providers.
+"""
+import json
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))  # the runtime modules
+import components  # noqa: E402
+from packages import load_index, load_json  # noqa: E402
+from settings import DB_ROOT  # noqa: E402
+
+KINDS = ("required", "recommended", "optional")
+
+# what a configure step reports: (regex, how it was looked for, group of the name, found?)
+MESON = re.compile(r"^(Run-time dependency|Build-time dependency|Dependency|Program|Library) "
+                   r"(\S+)(?: for \S+ machine)? found: (YES|NO)")
+CMAKE_PC_MISSING = re.compile(r"^--\s+(?:Package '([^']+)' not found|No package '([^']+)' found)")
+CMAKE_PC_CHECK = re.compile(r"^-- Checking for module '([^']+)'")
+CMAKE_PC_FOUND = re.compile(r"^--\s+Found (\S+), version")
+CMAKE_NOT_FOUND = re.compile(r"^-- Could NOT find (\S+?)(?:\s|$)")
+CMAKE_FOUND = re.compile(r"^-- Found (\S+?): ")
+SUMMARY_HEAD = re.compile(r"^-- The following (?:\w+ )?packages have (not )?been found:")
+SUMMARY_ITEM = re.compile(r"^\s+\* (\S+)")
+SOURCE_DIR = re.compile(r"/blfs_sources/([^/\s'\"]+)/")
+
+
+def split_dir(name: str) -> tuple[str, str]:
+    """'gst10-plugins-good-1.28.1' -> ('gst10-plugins-good', '1.28.1')."""
+    m = re.match(r"^(.*?)-(\d[^-]*)$", name)
+    return (m.group(1), m.group(2)) if m else (name, "")
+
+
+def keys(name: str) -> list[str]:
+    """The names a provider may be filed under: 'gudev-1.0' -> gudev-1.0, gudev;
+    'LibEdit' -> libedit, edit."""
+    n = name.lower().split(">")[0].split("=")[0].split("<")[0].strip()
+    out = [n]
+    short = re.sub(r"[-_.]?\d+(\.\d+)*$", "", n)
+    out.append(short)
+    for k in list(out):
+        out.append(k[3:] if k.startswith("lib") else "lib" + k)
+    return [k for i, k in enumerate(out) if k and k not in out[:i]]
+
+
+def providers_from_lists(files_dir: Path, date: dict[str, str]) -> dict[str, set[str]]:
+    """name (lower case) -> the packages whose file list provides it. A file in
+    several lists goes to the package installed first: a list holds every file
+    changed while its build ran, so a build stopped and resumed days later also
+    lists what was installed in between (plasma-all: Lua, Qt6, gdk-pixbuf)."""
+    owners: dict[str, list[str]] = defaultdict(list)
+    for lst in files_dir.glob("*.list"):
+        for line in lst.read_text(errors="replace").splitlines():
+            owners[line].append(lst.stem)
+    prov: dict[str, set[str]] = defaultdict(set)
+    pats = [re.compile(r"/pkgconfig/([^/]+)\.pc$"),
+            re.compile(r"/(?:lib|lib64|share)/cmake/([^/]+)/"),
+            re.compile(r"/cmake/[^/]+/([A-Za-z0-9_.+-]+?)(?:Config|-config)\.cmake$"),
+            re.compile(r"/lib(?:64)?/(lib[^/]+?)\.so$")]
+    program = re.compile(r"/s?bin/([^/]+)$")
+    for line, pkgs in owners.items():
+        first = min(pkgs, key=lambda n: date.get(n) or "~")
+        for p in pats:
+            m = p.search(line)
+            if m:
+                prov[m.group(1).lower()].add(first)
+        m = program.search(line)
+        if m:  # matched only by its exact name (libssh is not ssh)
+            prov["bin:" + m.group(1).lower()].add(first)
+    return prov
+
+
+def scan_log(path: Path) -> tuple[str | None, list[tuple[str, str, bool]]]:
+    """(the source tree's directory name, [(name, how, found)]) of one step's log."""
+    found: list[tuple[str, str, bool]] = []
+    tree = None
+    checking: str | None = None
+    summary: bool | None = None
+    for line in path.read_text(errors="replace").splitlines():
+        if tree is None:
+            m = SOURCE_DIR.search(line)
+            if m:
+                tree = m.group(1)
+        if summary is not None:
+            m = SUMMARY_ITEM.match(line)
+            if m:
+                found.append((m.group(1), "cmake summary", summary))
+                continue
+            if line.strip() and not line.startswith("   "):
+                summary = None
+        if m := SUMMARY_HEAD.match(line):
+            summary = m.group(1) is None
+        elif m := MESON.match(line):
+            how = "meson program" if m.group(1) == "Program" else "meson"
+            found.append((m.group(2), how, m.group(3) == "YES"))
+        elif m := CMAKE_PC_CHECK.match(line):
+            checking = m.group(1)
+        elif m := CMAKE_PC_MISSING.match(line):
+            found.append((m.group(1) or m.group(2), "pkg-config", False))
+            checking = None
+        elif checking and (m := CMAKE_PC_FOUND.match(line)):
+            found.append((checking.split(">")[0].split("=")[0].strip(), "pkg-config", True))
+            checking = None
+        elif m := CMAKE_NOT_FOUND.match(line):
+            found.append((m.group(1), "cmake", False))
+        elif m := CMAKE_FOUND.match(line):
+            found.append((m.group(1), "cmake", True))
+    return tree, found
+
+
+def closure(pkg: str, metas: dict[str, dict], kinds=KINDS) -> set[str]:
+    """pkg's dependencies of these kinds, and what those need (required,
+    recommended) to build, transitively: what a plan builds before pkg (kinds
+    required and recommended), or at least knows of (any kind)."""
+    deps = metas.get(pkg, {}).get("dependencies", {})
+    runtime = set(deps.get("runtime", []))
+    seen = {d for k in kinds for d in deps.get(k, []) if d not in runtime or len(kinds) == 3}
+    todo = list(seen)
+    while todo:
+        d = metas.get(todo.pop(), {}).get("dependencies", {})
+        runtime = set(d.get("runtime", []))
+        for k in ("required", "recommended"):
+            for x in d.get(k, []):
+                if x not in seen and x not in runtime:
+                    seen.add(x)
+                    todo.append(x)
+    return seen
+
+
+def main(argv: list[str]) -> int:
+    args, files_dir, installed_path, verbose = [], None, None, False
+    it = iter(argv)
+    for a in it:
+        if a in ("-h", "--help"):
+            print(__doc__)
+            return 0
+        elif a == "--files":
+            files_dir = Path(next(it, "") or sys.exit("--files needs a directory"))
+        elif a == "--installed":
+            installed_path = Path(next(it, "") or sys.exit("--installed needs a file"))
+        elif a == "-v":
+            verbose = True
+        elif a.startswith("-"):
+            sys.exit(f"unknown option {a}")
+        else:
+            args.append(a)
+    if not args or files_dir is None or installed_path is None:
+        sys.exit(__doc__)
+    logs_dir, only = Path(args[0]), set(args[1:])
+
+    index = load_index()
+    base = set(load_index(DB_ROOT.parent / "lfs_db"))
+    datas = {n: load_json(DB_ROOT / p) for n, p in index.items()}
+    metas = {n: d["meta"] for n, d in datas.items()}
+    comp_names = {n: {c.name for c in components.components(d)} for n, d in datas.items()}
+    records = load_json(installed_path)["installed_packages"]
+    date = {n: (e.get("installed") or {}).get("date", "") for n, e in records.items()}
+    prov = providers_from_lists(files_dir, date)
+
+    def provider(name: str, how: str = "") -> set[str]:
+        if how == "meson program":  # nm is binutils' program, not NetworkManager's libnm
+            return prov.get("bin:" + name.lower(), set())
+        for k in keys(name):
+            if k in prov:
+                return prov[k]
+        return prov.get("bin:" + name.lower(), set())
+
+    db_by_key: dict[str, str] = {}
+    for n in index:
+        for k in keys(n):
+            db_by_key.setdefault(k, n)
+
+    # (category, provider or db package) -> [(where, name, how)]
+    report: dict[tuple[int, str], list[tuple[str, str, str]]] = defaultdict(list)
+    for d in sorted(p for p in logs_dir.iterdir() if p.is_dir()):
+        pkg, _ = split_dir(d.name)
+        if pkg not in index or (only and pkg not in only):
+            continue
+        known = closure(pkg, metas) | {pkg}
+        needed = closure(pkg, metas, ("required", "recommended"))
+        direct = {d: k for k in reversed(KINDS) for d in metas[pkg]["dependencies"].get(k, [])}
+        per_where: dict[str, dict[str, tuple[str, bool]]] = defaultdict(dict)
+        for log in sorted(d.glob("*.log")):
+            tree, found = scan_log(log)
+            comp = split_dir(tree)[0] if tree else ""
+            where = f"{pkg}/{comp}" if comp in comp_names[pkg] else pkg
+            for name, how, ok in found:
+                # a name found once counts as found (meson tries lua-5.4, then lua)
+                prev = per_where[where].get(name)
+                if not prev or (ok and not prev[1]):
+                    per_where[where][name] = (how, ok)
+        for where, names in per_where.items():
+            found_provs = {p for n, (h, ok) in names.items() if ok for p in provider(n, h)}
+            for name, (how, ok) in sorted(names.items()):
+                provs = provider(name, how) - {pkg} - base
+                if ok:
+                    for p in sorted(provs - known):
+                        if p in index:
+                            report[(6, p)].append((where, name, how))
+                    continue
+                if provs:
+                    if provs & found_provs:
+                        continue  # found under another name (an alternative)
+                    for p in sorted(provs):
+                        if date.get(p, "") <= date.get(pkg, ""):
+                            cat = 4  # there, and still not found
+                        elif p in needed:
+                            cat = 1  # the plan should have built it first
+                        elif p in direct:
+                            cat = 3  # an optional dependency, built later
+                        else:
+                            cat = 2  # not a dependency at all
+                        report[(cat, p)].append((where, name, how))
+                    continue
+                guess = next((db_by_key[k] for k in keys(name) if k in db_by_key), None)
+                if guess and guess not in records and guess != pkg:
+                    report[(5, guess)].append((where, name, how))
+
+    titles = {1: "Not found when built, installed later, though the package needs it (required or "
+                 "recommended, or through those): a build order problem",
+              2: "Not found when built, installed later, and not a dependency: one the package file "
+                 "may be missing",
+              3: "Not found when built: an optional dependency, installed later (rebuild for the feature)",
+              4: "Not found when built, though installed before: a version, prefix or detection problem",
+              5: "Not found, not installed, but in install_db (matched by name: check)",
+              6: "Found, but not among the package's dependencies (or what they build on): another "
+                 "machine's plan may build it later"}
+    for cat in sorted(titles):
+        items = sorted((p, v) for (c, p), v in report.items() if c == cat)
+        if not items:
+            continue
+        print(f"\n{cat}. {titles[cat]} ({len(items)}):")
+        for p, uses in items:
+            wheres = sorted({w for w, _, _ in uses})
+            print(f"  {p}: {', '.join(wheres)}")
+            if verbose:
+                for w, name, how in sorted(set(uses)):
+                    print(f"      {w}: {name} ({how})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -185,6 +185,10 @@ out). `sol-pkg install PKG --with-deps` shows the same list. The dependencies:
   into, but their runtime dependencies are: a missing one is installed (e.g.
   cups-filters, when an earlier run stopped right after cups); a version that
   differs from install_db is reported;
+- a package another one builds too counts as installed when that one is
+  installed, or placed earlier in the plan (plasma-all's `meta.provides`:
+  plasma-activities and plasma-activities-stats, which kio-extras requires);
+  `sol-pkg available` counts it too;
 - a dependency also listed under `runtime` is placed after the package that
   needs it, which also resolves the usual runtime cycles. Not for a package
   with `meta.rebuilds`: the rebuild right after it uses it at once, so its

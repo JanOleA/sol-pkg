@@ -29,6 +29,7 @@ feature, and `sol-pkg validate` checks all of this.
 | `meta.dependency_notes` | no | the book's remark on a dependency, by name: `{"libavif": "runtime, deprecated"}`; the importer fills it in, `sol-pkg choices` shows it |
 | `meta.dependency_options` | no | dependencies that must be built with some of their options on, by name: `{"libcanberra": ["gtk3"]}` for the book's "libcanberra (built with GTK-3 support)" (see [Options](#options)) |
 | `meta.book_differences` | no | differences from the book that are on purpose, with the reason, by the key `sol-pkg bookdiff` prints: `{"version": "10.6p2 fixes CVE-...", "dep:linux-pam": "..."}` (see [maintaining.md](maintaining.md#comparing-with-the-books)) |
+| `meta.provides` | no | packages this one builds too, which then count as installed when it is (or when a plan places it first): `["plasma-activities", "plasma-activities-stats"]` for plasma-all, whose loop builds them; okular and kio-extras require them, and the book has them on pages of their own for when Plasma isn't built yet |
 | `meta.rebuilds`, `meta.rebuilds_always` | no | installed packages to rebuild once this one is installed, e.g. `["shadow", "systemd"]` for linux-pam (see [Rebuilds](#rebuilds)) |
 | `installation` | yes | the build steps, in order (see [Steps](#steps)) |
 | `max_build_jobs` | no | number, or an expression like `"{mem_gb} / 2"`; default and upper limit is nproc + 1 |

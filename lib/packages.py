@@ -84,6 +84,28 @@ def load_installed_names(errors: list[str], path: Path = INSTALLED_PATH) -> set[
     return set(pkgs)
 
 
+def provides_map(index: dict[str, str], db_root: Path = DB_ROOT) -> dict[str, list[str]]:
+    """meta.provides, the other way round: package -> the packages that build it
+    too (plasma-activities -> [plasma-all], whose loop builds it). Reads every
+    package file."""
+    out: dict[str, list[str]] = {}
+    for name, rel in sorted(index.items()):
+        try:
+            provides = load_json(db_root / rel).get("meta", {}).get("provides") or []
+        except (JSONLoadError, OSError, AttributeError):
+            continue
+        for p in provides if isinstance(provides, list) else []:
+            out.setdefault(p, []).append(name)
+    return out
+
+
+def provided(installed, pmap: dict[str, list[str]]) -> dict[str, str]:
+    """The packages that count as installed because an installed package provides
+    them: name -> its provider (the first one installed, by name)."""
+    return {p: next(n for n in provs if n in installed) for p, provs in pmap.items()
+            if p not in installed and any(n in installed for n in provs)}
+
+
 def package_files_dir(package_json: Path) -> Path:
     """security/linux-pam.json -> security/linux-pam/ (the package's config files)."""
     return package_json.with_suffix("")

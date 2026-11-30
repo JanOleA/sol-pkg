@@ -163,6 +163,17 @@ class ValidateItem(unittest.TestCase):
         errors, _ = self.check(data, known={"libcanberra"})
         self.assertIn("[foo] meta.dependency_options.libcanberra must be a non-empty list of option names", errors)
 
+    def test_provides(self):
+        data = package()
+        data["meta"]["provides"] = ["libfoo-stats"]
+        self.assertEqual(self.check(data, known={"libfoo-stats"}), ([], []))
+        data["meta"]["provides"] = ["foo", "bar", "bar", "not a name"]
+        errors, warnings = self.check(data)
+        self.assertIn("[foo] meta.provides: a package cannot provide itself", errors)
+        self.assertIn("[foo] meta.provides: 'bar' is listed twice", errors)
+        self.assertIn("[foo] meta.provides: 'not a name' is not a valid package name", errors)
+        self.assertIn("[foo] meta.provides: 'bar' is not in the database or installed packages", warnings)
+
     def test_named_options_exist_on_the_other_package(self):
         canberra = package(options={"gtk3": {"description": "g", "needs": [], "off": "--disable-gtk3"}},
                            installation=["user: ./configure {opt:gtk3}"])
