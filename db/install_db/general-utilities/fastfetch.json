@@ -17,23 +17,80 @@
                 "cmake"
             ],
             "recommended": [
-                "pkgconf"
+                "yyjson"
             ],
-            "optional": []
+            "optional": [
+                "vulkan-loader",
+                "vulkan-headers",
+                "libxcb",
+                "x7lib",
+                "wayland",
+                "glib2",
+                "imagemagick",
+                "chafa",
+                "dbus",
+                "lua",
+                "libva",
+                "libdrm",
+                "dconf",
+                "opencl-sdk",
+                "xfconf",
+                "pulseaudio",
+                "ddcutil",
+                "directx-headers",
+                "efl",
+                "libvdpau",
+                "quickjs"
+            ]
+        },
+        "dependency_notes": {
+            "yyjson": "or a vendored copy is used"
+        },
+        "book_differences": {
+            "version": "2.71.0, db entry was made before downloading the SLFS book. No reason to bump version down now."
+        }
+    },
+    "options": {
+        "flashfetch": {
+            "description": "the historical flashfetch binary, which the book leaves out",
+            "on": "-D BUILD_FLASHFETCH=ON",
+            "off": "-D BUILD_FLASHFETCH=OFF",
+            "default": false
+        },
+        "system-yyjson": {
+            "description": "link against the system yyjson instead of the vendored copy",
+            "needs": ["yyjson"],
+            "on": "-D ENABLE_SYSTEM_YYJSON=ON",
+            "off": "-D ENABLE_SYSTEM_YYJSON=OFF"
+        },
+        "non-linux-package-managers": {
+            "description": "package count detection for package managers that don't support Linux (Chocolatey, MacPorts, Scoop, winget), which the book disables",
+            "off": "-D PACKAGES_DISABLE_CHOCO=ON -D PACKAGES_DISABLE_MACPORTS=ON -D PACKAGES_DISABLE_SCOOP=ON -D PACKAGES_DISABLE_WINGET=ON",
+            "default": false
+        },
+        "lua": {
+            "description": "Lua for format strings; -D ENABLE_LUA=OFF disables it when Lua is installed",
+            "needs": ["lua"],
+            "off": "-D ENABLE_LUA=OFF"
+        },
+        "quickjs": {
+            "description": "QuickJS for format strings; -D ENABLE_QUICKJS=OFF disables it when QuickJS is installed",
+            "needs": ["quickjs"],
+            "off": "-D ENABLE_QUICKJS=OFF"
         }
     },
     "installation": [
-        "user: mkdir -p build",
-        "user: cd build",
-        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
-        "user: cmake --build . -j{build_jobs}",
-        "root: cmake --install ."
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release {opt:flashfetch} {opt:system-yyjson} -D PACKAGES_REMOVE_DISABLED=ON {opt:non-linux-package-managers} {opt:lua} {opt:quickjs} ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
     ],
     "installed_programs": [
-        "fastfetch",
-        "flashfetch"
+        "fastfetch"
     ],
-    "notes": [
-        "The build time (sbu) is an estimate; the book gives none."
+    "installed_directories": [
+        "/usr/share/fastfetch",
+        "/usr/share/licenses/fastfetch"
     ]
 }
