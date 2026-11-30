@@ -34,7 +34,8 @@
                 "taglib",
                 "tesseract",
                 "xdotool",
-                "xorg-evdev-driver"
+                "xorg-evdev-driver",
+                "xorg-libinput-driver"
             ],
             "recommended": [
                 "bolt",
@@ -82,6 +83,9 @@
             "urllib3": "if they are not installed, they will be downloaded and installed by the drkonqi build procedure",
             "appstream": "build with -qt=true",
             "socat": "for pam_kwallet"
+        },
+        "book_differences": {
+            "dep:xorg-libinput-driver": "plasma-desktop's kcm_mouse needs the Xorg libinput driver (xorg-libinput.pc) to build its X11 part; the book only lists it as xorg-server's runtime dependency, so a plan built plasma-all before it"
         }
     },
     "options": {
