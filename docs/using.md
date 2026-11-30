@@ -31,10 +31,18 @@ setting is taken from the first of:
 # /etc/sol-pkg/sol-pkg.toml on a slower machine, logs kept apart from the sources
 sbu_minutes = 5
 logs_dir = "/var/log/sol-pkg"
+parallel_make = true
 ```
 
 `sbu_minutes` is how long one SBU takes on this machine. Plans use it to turn
 each package's `sbu` (and `sbu_tests`, unless `--skip-tests`) into minutes.
+
+`parallel_make = true` sets `MAKEFLAGS` and `TESTSUITEFLAGS` to
+`-j{build_jobs}` for every step, as the book assumes (its "Using Multiple
+Processors"). Most package files already run `make -j{build_jobs}`, but some
+steps still run a plain `make`, and each step starts with a fresh environment,
+so a `MAKEFLAGS` set in your shell doesn't reach them. `max_build_jobs` still
+caps the number of jobs, and a step's own `make -j1` wins.
 
 A config file given by name (`system.toml`, `lfs.toml`) is read from
 `/etc/sol-pkg/` when it's there, and otherwise from the sol-pkg directory (above

@@ -262,7 +262,8 @@ whose `components` say what to download and build; a `{components}` step in
   (`sol-pkg info`). The file list covers the whole set.
 - `sol-pkg install PKG --only COMPONENT,...` builds some of them again on
   their own (see [using.md](using.md#rebuilding-some-components-of-a-loop-page)).
-- The BLFS KF6 and Plasma pages run plain `make`, so `parallel_make` (see
-  [lfs.md](lfs.md)) or `MAKEFLAGS=-j<cores>` has to be set for them.
+- The BLFS KF6 and Plasma pages run plain `make`; their package files run
+  `make -j{build_jobs}` instead (as the importer writes any plain `make`), so
+  they build in parallel without `parallel_make`.
 - `sol-pkg bookdiff` compares the list with the book's (`component:` keys; see
   [maintaining.md](maintaining.md#comparing-with-the-books)).

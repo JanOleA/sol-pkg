@@ -62,8 +62,10 @@ tools, add a test that fails without the fix.
   the database. The user uses them as a to-do list.
 - For packages BLFS doesn't have, check SLFS (`dev/books/slfs-*`) for
   dependencies and build steps.
-- The BLFS KF6/Plasma loop pages run plain `make`, so `MAKEFLAGS=-j<cores>` has to
-  be set before them (the runner's `parallel_make` setting does this).
+- The book's plain `make` becomes `make -j{build_jobs}` in package files (the
+  importer does this; the KF6/Plasma loop pages have it too). The runner gives each
+  step a fresh environment, so a plain `make` left in a step only builds in parallel
+  with the `parallel_make` setting.
 
 ## Where things are outside this repo
 
