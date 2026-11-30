@@ -108,14 +108,14 @@ sol-pkg --db lfs_db deps e2fsprogs       any command on another package database
 
 ## Thanks
 
-The people people behind [LFS and BLFS](https://www.linuxfromscratch.org/) and [SLFS](https://glfs-book.github.io/slfs/) deserve the greatest thanks for their amazing work.
-Pretty much every build step in this repo comes straight from their books. sol-pkg just helps me automate the installation, resolve dependecies, and track changes.
+The people behind [LFS and BLFS](https://www.linuxfromscratch.org/) and [SLFS](https://glfs-book.github.io/slfs/) deserve the greatest thanks for their amazing work.
+Pretty much every build step in this repo comes straight from their books. sol-pkg just helps me automate the installation, resolve dependencies, and track changes.
 The effort the book teams put in, release after release, is a lot of work, and the books are all extremely good.
 I've learned more about how a Linux system fits together from them, than from anything else. Thanks!
 
 ## AI usage disclaimer
 Claude has been of immense help in producing this project.
 
-I have had multiple back-and-forths with it, tested the project extensively myself, investigated the the AI-written code thoroughly, and have ran the whole install from scratch on my own hardware.
+I have had multiple back-and-forths with it, tested the project extensively myself, investigated the AI-written code thoroughly, and have run the whole install from scratch on my own hardware.
 
 Could I have coded it all myself? Yes, but it would have taken way longer, and probably been a lot less documented.
