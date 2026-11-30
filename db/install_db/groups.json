@@ -87,7 +87,8 @@
             "Python",
             "binutils",
             "openssl",
-            "gcc"
+            "gcc",
+            "sollinux-release"
         ]
     }
 }
