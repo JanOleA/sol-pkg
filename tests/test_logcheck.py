@@ -139,6 +139,14 @@ class Report(unittest.TestCase):
         self.assertEqual(lines[:2], ["app: needed, opt, other", "loop/comp: needed, opt, other"])
         self.assertIn("2 to rebuild", out.getvalue())
 
+    def test_known_non_findings_left_out(self):
+        root = self.root
+        with mock.patch.dict(logcheck.IGNORE, {("app", "other"): "checked", ("loop/comp", "opt"): "checked"}):
+            report = logcheck.check(root / "logs", root / "files", root / "installed.json")
+        self.assertEqual(sorted(w for w, _, _ in report[(2, "other")]), ["loop/comp"])  # not app's
+        self.assertNotIn((2, "opt"), report)  # by component
+        self.assertIn((3, "opt"), report)     # app's opt still
+
     def test_only_some_packages(self):
         root = self.root
         report = logcheck.check(root / "logs", root / "files", root / "installed.json", {"loop"})

@@ -36,7 +36,8 @@ reports:
      required and recommended dependencies: on another machine the plan may
      build it later, and the package then quietly goes without
 
-Packages of the base LFS system (lfs_db) are never reported as providers.
+Packages of the base LFS system (lfs_db) are never reported as providers, and
+the names in IGNORE (known non-findings, with the reason) are never reported.
 """
 import json
 import re
@@ -50,6 +51,15 @@ from packages import load_index, load_json  # noqa: E402
 from settings import DB_ROOT, INSTALLED_PATH, LOGS_DIR, STATE_DIR  # noqa: E402
 
 KINDS = ("required", "recommended", "optional")
+
+# Known non-findings: (package, or package/component of a loop page; the name
+# looked for) -> why it doesn't matter. Each was checked against a build log;
+# they are left out of every category.
+IGNORE = {
+    ("systemd", "polkit-gobject-1"):
+        "only looked for to install the old .pkla rules (polkit <= 0.105); polkit support is "
+        "built in without it (the summary lists polkit as enabled, the .policy files are installed)",
+}
 
 # what a configure step reports: (regex, how it was looked for, group of the name, found?)
 MESON = re.compile(r"^(Run-time dependency|Build-time dependency|Dependency|Program|Library) "
@@ -297,6 +307,8 @@ def check(logs_dir: Path, files_dir: Path, installed_path: Path,
         for where, names in per_where.items():
             found_provs = {p for n, (h, ok) in names.items() if ok for p in provider(n, h)}
             for name, (how, ok) in sorted(names.items()):
+                if (pkg, name) in IGNORE or (where, name) in IGNORE:
+                    continue
                 provs = provider(name, how) - {pkg} - base
                 if ok:
                     for p in sorted(provs - known):

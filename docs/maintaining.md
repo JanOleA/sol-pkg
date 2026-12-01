@@ -227,6 +227,12 @@ sol-pkg logcheck logs/ --files files/ --installed installed.json
 sol-pkg logcheck logs/ --files files/ --installed installed.json plasma-all -v
 ```
 
+Not every miss matters: systemd looks for `polkit-gobject-1` only to install
+the rules files of old polkit versions, and has polkit support without it.
+Such names, once checked against a build log, go in `IGNORE` in
+`dev/logcheck.py` (the package, or `package/component`, and the name), with the
+reason, and are left out of the report.
+
 It reports, by the package that provides the name:
 
 1. not found when built, installed later, though the package needs it (a
