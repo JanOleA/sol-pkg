@@ -97,9 +97,11 @@ How steps run:
   * After each root step the source tree is chowned back to the build user.
   * Each step's output is shown and logged to LOGS_DIR/<pkg>-<ver>/; the logs of
     the 3 builds before are kept in <pkg>-<ver>.prev-1 (the last) to .prev-3.
-  * After the last step, every file whose ctime changed since the build started
-    is written to /var/lib/sol-pkg/files/<pkg>.list, and the package is
-    recorded in /var/lib/sol-pkg/installed.json (see installed_db.py).
+  * After the last step, every file whose ctime changed while the steps ran (not
+    while a failed build waited for --resume) is written to
+    /var/lib/sol-pkg/files/<pkg>.list, those of them that were there before the
+    build (from a snapshot taken when it started) to <pkg>.modified, and the
+    package is recorded in /var/lib/sol-pkg/installed.json (see installed_db.py).
 """
 import ast
 import codecs
@@ -856,9 +858,38 @@ def load_package(name: str) -> tuple[dict, Path]:
     return expand_version(data), package_files_dir(path)
 
 
-def finish_install(name: str, data: dict, start_ns: int | None, opts: dict, may_failed: list[int],
-                   skipped: list[int], build_seconds: float) -> None:
-    """Write the package's file list and record it in the installed-packages database."""
+def scan_excludes() -> set[str]:
+    """Not scanned besides installed_db.SCAN_EXCLUDE: the build area, logs, this tool."""
+    return {str(SOURCES_DIR), str(LOGS_ROOT), str(ROOT), str(SETTINGS.db_dir), str(installed_db.STATE_DIR)}
+
+
+def split_modified(name: str, files: list[str], existing: set[str] | None) -> tuple[list[str], list[str] | None]:
+    """(the file list, the files in it the package modified rather than created)
+    from this build's changed files and the snapshot of what existed before it.
+
+    Files of the previous list that this build didn't touch and are still on disk
+    stay in it. A file that existed before counts as modified, unless the previous
+    install created it (a reinstall rewrites its own files). The modified ones are
+    None when the snapshot or the previous split isn't known."""
+    old_path = installed_db.list_path(name)
+    old = set(installed_db.read_list(old_path)) if old_path.exists() else set()
+    old_mod = installed_db.read_modified(name) if old else set()
+    kept = {f for f in old - set(files) if os.path.lexists(f)}
+    all_files = sorted(set(files) | kept)
+    if existing is None:
+        return all_files, None
+    if old_mod is None:  # the previous list doesn't say: count its files as created, as they were taken to be
+        old_mod = set()
+    old_created = old - old_mod
+    modified = {f for f in files if f in existing and f not in old_created} | (old_mod & kept)
+    return all_files, sorted(modified)
+
+
+def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_failed: list[int],
+                   skipped: list[int], build_seconds: float, existing: set[str] | None = None) -> None:
+    """Write the package's file list and record it in the installed-packages database.
+    windows: when the steps ran ([start_ns, end_ns] pairs); existing: the files there
+    before the build, or None if there was no snapshot (a build started by an older runner)."""
     installed = {
         "date": datetime.now().isoformat(timespec="seconds"),
         "options": {o: v[0] for o, v in sorted(opts.get("values", {}).items())},
@@ -872,25 +903,26 @@ def finish_install(name: str, data: dict, start_ns: int | None, opts: dict, may_
     built = [c for c in components.built(data) if not c.option or option_on(opts.get("values", {}), c.option)]
     if built:
         installed["components"] = {c.name: c.version for c in built}
-    if start_ns is None:
+    if windows is None:
         print("warning: this build was started by an older runner without a start time; no file list written")
     else:
         print("\nScanning for installed files ...", flush=True)
-        files = installed_db.scan_changed_since(
-            start_ns, {str(SOURCES_DIR), str(LOGS_ROOT), str(ROOT), str(SETTINGS.db_dir), str(installed_db.STATE_DIR)})
-        # Files from an earlier install that this one didn't touch are still on disk
-        # and still came from this package, so they stay in its list.
-        old_path = installed_db.list_path(name)
-        old = set(installed_db.read_list(old_path)) if old_path.exists() else set()
-        kept = sorted(f for f in old - set(files) if os.path.lexists(f))
+        changed = installed_db.scan_changed_during(windows, scan_excludes())
+        files, modified = split_modified(name, changed, existing)
+        kept = sorted(set(files) - set(changed))
         if kept:
             print(f"note: {len(kept)} files from the previous install were not reinstalled; they stay "
                   f"on disk and in the list, e.g. {kept[0]}")
-        files = sorted(set(files) | set(kept))
         path = installed_db.write_list(name, files)
+        installed_db.write_modified(name, modified)
         installed["files"] = str(path.relative_to(installed_db.STATE_DIR))  # files/<pkg>.list
         installed["file_count"] = len(files)
-        print(f"{len(files)} files recorded in {path}")
+        if modified is not None:
+            installed["modified_count"] = len(modified)
+        print(f"{len(files)} files recorded in {path}"
+              + (f", {len(modified)} of them there before (modified, not created)" if modified
+                 else "" if modified is not None else " (no snapshot from before the build: created and modified "
+                 "files aren't told apart)"))
         for other, shared in installed_db.other_owners(name, files).items():
             print(f"note: {len(shared)} of these files are also listed by {other} "
                   f"(overwritten or modified), e.g. {shared[0]}")
@@ -917,9 +949,12 @@ def record_components(name: str, new: dict, built: list) -> None:
     rec["components_rebuilt"] = {**rec.get("components_rebuilt", {}), **{c.name: new["date"] for c in built}}
     if "options" in rec:  # a record without options counts as built with all of them
         rec["options"] = {**rec["options"], **{c.option: True for c in built if c.option}}
-    for key in ("files", "file_count"):
-        if new.get(key) is not None:
-            rec[key] = new[key]
+    if new.get("files") is not None:
+        for key in ("files", "file_count", "modified_count"):
+            if key in new:
+                rec[key] = new[key]
+            else:
+                rec.pop(key, None)
     installed_db.record_install(name, {k: v for k, v in entry.items() if k != "installed"}, rec)
     print(f"Updated {name}'s record in {installed_db.INSTALLED_PATH}: rebuilt {', '.join(c.full for c in built)}")
 
@@ -1350,6 +1385,7 @@ def main() -> int:
     state_dir = STATE_ROOT / full
     log_dir = LOGS_ROOT / full
     progress_path = state_dir / "progress.json"
+    existing_path = state_dir / "existing"  # the snapshot of the files there before the build
 
     if opts["resume"]:
         if not progress_path.exists():
@@ -1371,8 +1407,19 @@ def main() -> int:
         pos = progress["pos"]
         may_failed = progress.get("may_failed", [])
         skipped = progress.get("skipped", [])
-        start_ns = progress.get("start_ns")
+        # older runners saved only the start: everything since counts
+        windows = progress.get("windows") or ([[progress["start_ns"], None]] if progress.get("start_ns") else None)
         build_seconds = progress.get("build_seconds", 0.0)
+        if windows and windows[-1][1] is not None:
+            # Files changed while the build waited (e.g. a dependency installed to fix it)
+            # aren't this build's, but they were there before it touched them.
+            paused = windows[-1][1] + 1
+            if existing_path.exists():
+                print("Noting the files changed while the build was paused ...", flush=True)
+                gap = installed_db.scan_changed_during([[paused, None]], scan_excludes())
+                with existing_path.open("a") as f:
+                    f.write("".join(p + "\n" for p in gap))
+            windows.append([time.time_ns() - 1_000_000_000, None])
         if pos < len(selected):
             print(f"Resuming {full} at step {selected[pos]}")
         else:
@@ -1408,8 +1455,10 @@ def main() -> int:
         (state_dir / "vars.sh").write_text("")
         write_baseline(state_dir, user)
         keep_old_logs(log_dir)
+        print("Noting the files already installed ...", flush=True)
+        existing_path.write_text("".join(p + "\n" for p in installed_db.scan_existing(scan_excludes())))
         # 1 s of slack: file ctimes come from the kernel's coarse clock
-        start_ns = time.time_ns() - 1_000_000_000
+        windows = [[time.time_ns() - 1_000_000_000, None]]
         build_seconds = 0.0
 
     log_dir.mkdir(parents=True, exist_ok=True)
@@ -1419,13 +1468,18 @@ def main() -> int:
     # the tree of the component being built (chowned back after root steps like src_dir)
     comp_dir = Path(progress["component_dir"]) if opts["resume"] and progress.get("component_dir") else None
 
-    def save_progress(pos: int) -> None:
+    def save_progress(pos: int, running: bool = False) -> None:
+        """running: a step is about to run, so the current window stays open; if the
+        runner is killed during it, its files still count (they are rewritten when
+        the step runs again on --resume). Otherwise the window ends now."""
+        if windows:
+            windows[-1][1] = None if running else time.time_ns()
         progress_path.write_text(json.dumps({
             "src_dir": str(src_dir), "total_steps": len(steps), "selected": selected, "pos": pos,
             "component_dir": str(comp_dir) if comp_dir else None,
             "options": {o: v[0] for o, v in option_values.items()},
             "skip_tests": opts["skip_tests"], "may_failed": may_failed,
-            "skipped": skipped, "start_ns": start_ns, "build_seconds": build_seconds,
+            "skipped": skipped, "windows": windows, "build_seconds": build_seconds,
             "only": opts["only"],
         }))
 
@@ -1448,6 +1502,7 @@ def main() -> int:
                 continue
             if answer == "rest":
                 asking = False
+        save_progress(pos, running=True)
         if CONFIG_FILE_RE.fullmatch(step.body.strip()):
             install_config_file(step.body, files_dir, step.role, user)
             continue
@@ -1482,7 +1537,8 @@ def main() -> int:
             return 1
 
     save_progress(len(selected))  # a --resume from here only redoes the bookkeeping below
-    finish_install(name, data, start_ns, opts, may_failed, skipped, build_seconds)
+    existing = set(installed_db.read_list(existing_path)) if existing_path.exists() else None
+    finish_install(name, data, windows, opts, may_failed, skipped, build_seconds, existing)
 
     shutil.rmtree(state_dir)
     if not opts["keep"]:

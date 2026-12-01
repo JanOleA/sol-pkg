@@ -16,8 +16,12 @@ directory. Older records give its full path, e.g.
 the state directory, so the directory can be moved.
 
 The file list holds every non-directory path (files and symlinks) whose ctime
-changed while the package was being installed. It also includes files the
-package modified rather than created (e.g. /etc/shells for zsh).
+changed while the package's steps ran (for a resumed build, not while it was
+paused). It also includes files the package modified rather than created (e.g.
+/etc/shells for zsh); since the runner takes a snapshot of the existing files
+before each build, those are also in files/<pkg>.modified, and the record has
+"modified_count". A list without one is from before this, and doesn't tell them
+apart.
 
 Usage:
     installed_db.py add PKG[=VERSION]...
@@ -53,7 +57,10 @@ Usage:
                                        change them
     installed_db.py info PKG...        details of installed packages (exit 1 if
                                        one is not installed)
-    installed_db.py files PKG          the package's file list
+    installed_db.py files PKG [--created | --modified]
+                                       the package's file list; --created: only
+                                       the files that weren't there before it,
+                                       --modified: only those that were
     installed_db.py available [PATTERN...] [--ready] [--installed FILE]
                                        packages in install_db that are not
                                        installed, with their missing required
@@ -158,14 +165,8 @@ def mark_rebuilds(name: str, targets: list[str]) -> list[str]:
 
 # ---------------------------------------------------------------- file lists
 
-def scan_changed_since(since_ns: int, extra_exclude: set[str] = frozenset(), top: str = "/") -> list[str]:
-    """Every non-directory path under / whose ctime is >= since_ns.
-
-    ctime rather than mtime: tar -x, cp -p and install -p keep old mtimes, but
-    nothing can set a ctime back, and creating or rewriting a file updates it.
-    """
-    exclude = SCAN_EXCLUDE | extra_exclude
-    found = []
+def _walk(top: str, exclude: set[str]):
+    """(path, DirEntry) of every non-directory under top, outside exclude."""
     stack = [top]
     while stack:
         try:
@@ -179,12 +180,43 @@ def scan_changed_since(since_ns: int, extra_exclude: set[str] = frozenset(), top
                         if e.path not in exclude:
                             stack.append(e.path)
                         continue
-                    st = e.stat(follow_symlinks=False)
                 except OSError:
                     continue
-                if st.st_ctime_ns >= since_ns and e.path not in SHARED_FILES:
-                    found.append(e.path)
+                yield e.path, e
+
+
+def scan_changed_during(windows: list, extra_exclude: set[str] = frozenset(), top: str = "/") -> list[str]:
+    """Every non-directory path under / whose ctime falls in one of windows,
+    [start_ns, end_ns] pairs (end None: until now), the times the build's steps
+    ran. A file changed between them, while a resumed build was paused (e.g. by
+    a dependency installed to fix the failure), isn't the build's.
+
+    ctime rather than mtime: tar -x, cp -p and install -p keep old mtimes, but
+    nothing can set a ctime back, and creating or rewriting a file updates it.
+    """
+    exclude = SCAN_EXCLUDE | extra_exclude
+    found = []
+    for path, e in _walk(top, exclude):
+        if path in SHARED_FILES:
+            continue
+        try:
+            ct = e.stat(follow_symlinks=False).st_ctime_ns
+        except OSError:
+            continue
+        if any(start <= ct and (end is None or ct <= end) for start, end in windows):
+            found.append(path)
     return sorted(found)
+
+
+def scan_changed_since(since_ns: int, extra_exclude: set[str] = frozenset(), top: str = "/") -> list[str]:
+    """Every non-directory path under / whose ctime is >= since_ns."""
+    return scan_changed_during([(since_ns, None)], extra_exclude, top)
+
+
+def scan_existing(extra_exclude: set[str] = frozenset(), top: str = "/") -> list[str]:
+    """Every non-directory path the scans look at, as it is now: taken before a
+    build, so its file list can tell the files it created from those it modified."""
+    return sorted(path for path, _ in _walk(top, SCAN_EXCLUDE | extra_exclude))
 
 
 def list_path(name: str) -> Path:
@@ -200,6 +232,28 @@ def write_list(name: str, files: list[str]) -> Path:
     path = list_path(name)
     _write_keeping_owner(path, "".join(f + "\n" for f in files))
     return path
+
+
+def modified_path(name: str) -> Path:
+    """files/<pkg>.modified: the files of <pkg>.list that were there before the
+    package first wrote them, so it modified them rather than created them."""
+    return FILES_DIR / f"{name}.modified"
+
+
+def read_modified(name: str) -> set[str] | None:
+    """The package's modified files, or None if its list doesn't say (an install
+    from before this was recorded)."""
+    path = modified_path(name)
+    return set(read_list(path)) if path.exists() else None
+
+
+def write_modified(name: str, files: list[str] | None) -> None:
+    """None (not known) removes the file, so an old one isn't trusted."""
+    if files is None:
+        modified_path(name).unlink(missing_ok=True)
+        return
+    FILES_DIR.mkdir(parents=True, exist_ok=True)
+    _write_keeping_owner(modified_path(name), "".join(f + "\n" for f in files))
 
 
 def other_owners(name: str, files: list[str]) -> dict[str, list[str]]:
@@ -291,6 +345,7 @@ def cmd_forget(args: list[str]) -> int:
         files = (pkgs.pop(name).get("installed") or {}).get("files")
         if files:
             list_path(name).unlink(missing_ok=True)
+            modified_path(name).unlink(missing_ok=True)
         print(f"Forgot {name}" + (f" and removed {list_path(name)}" if files else "")
               + (f"; still required by installed {', '.join(users)}" if users else ""))
     save_db(db)
@@ -328,7 +383,8 @@ def cmd_owner(paths: list[str]) -> int:
     status = 0
     for raw in paths:
         path = os.path.abspath(raw)
-        owners = [n for n, files in lists.items() if path in files]
+        owners = [n + (" (modified)" if path in (read_modified(n) or ()) else "")
+                  for n, files in lists.items() if path in files]
         if owners:
             print(f"{path}: {', '.join(owners)}")
         else:
@@ -542,7 +598,9 @@ def cmd_info(names: list[str]) -> int:
         if rec.get("build_seconds") is not None:
             print(f"  build time:   {_duration(rec['build_seconds'])}")
         if rec.get("files"):
-            print(f"  files:        {rec.get('file_count', '?')}, in {list_path(name)}")
+            mod = rec.get("modified_count")
+            print(f"  files:        {rec.get('file_count', '?')}, in {list_path(name)}"
+                  + (f"; {mod} of them modified, not created (files {name} --modified)" if mod else ""))
         else:
             print("  files:        no list (recorded with 'add')" if "skip_tests" not in rec else "  files:        no list")
     return status
@@ -597,12 +655,29 @@ def cmd_available(args: list[str]) -> int:
     return 0
 
 
-def cmd_files(name: str) -> int:
+def cmd_files(args: list[str]) -> int:
+    """files PKG [--created | --modified]"""
+    kinds = [a for a in args if a in ("--created", "--modified")]
+    names = [a for a in args if a not in kinds]
+    if len(names) != 1 or len(kinds) > 1:
+        print("usage: installed_db.py files PKG [--created | --modified]", file=sys.stderr)
+        return 2
+    name = names[0]
     path = list_path(name)
     if not path.exists():
         print(f"error: no file list for '{name}' ({path})", file=sys.stderr)
         return 1
-    sys.stdout.write(path.read_text())
+    if not kinds:
+        sys.stdout.write(path.read_text())
+        return 0
+    modified = read_modified(name)
+    if modified is None:
+        print(f"error: {name}'s file list doesn't tell created files from modified ones "
+              "(installed before this was recorded; reinstalling it records it)", file=sys.stderr)
+        return 1
+    files = read_list(path)
+    keep = (lambda f: f in modified) if kinds[0] == "--modified" else (lambda f: f not in modified)
+    sys.stdout.write("".join(f + "\n" for f in files if keep(f)))
     return 0
 
 
@@ -621,8 +696,8 @@ def main(argv: list[str]) -> int:
         return cmd_info(argv[1:])
     if argv and argv[0] == "available":
         return cmd_available(argv[1:])
-    if len(argv) == 2 and argv[0] == "files":
-        return cmd_files(argv[1])
+    if len(argv) >= 2 and argv[0] == "files":
+        return cmd_files(argv[1:])
     print(__doc__)
     return 2
 

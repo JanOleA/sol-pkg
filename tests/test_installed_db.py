@@ -123,6 +123,25 @@ class InstalledDB(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertEqual(self.read()["a"]["needs_rebuild"], ["b"])
 
+    def test_created_and_modified(self):
+        (self.state / "files" / "zsh.list").write_text("/etc/shells\n/usr/bin/zsh\n")
+        (self.state / "files" / "zsh.modified").write_text("/etc/shells\n")
+        self.write({"zsh": {"version": "5", "installed": {"date": "2026-12-01T10:00:00", "files": "files/zsh.list",
+                                                         "file_count": 2, "modified_count": 1}}})
+        self.assertEqual(self.run_db("files", "zsh", "--created").stdout, "/usr/bin/zsh\n")
+        self.assertEqual(self.run_db("files", "zsh", "--modified").stdout, "/etc/shells\n")
+        self.assertEqual(self.run_db("files", "zsh").stdout, "/etc/shells\n/usr/bin/zsh\n")
+        self.assertIn("/etc/shells: zsh (modified)", self.run_db("owner", "/etc/shells").stdout)
+        self.assertIn("1 of them modified", self.run_db("info", "zsh").stdout)
+        self.assertEqual(self.run_db("forget", "zsh", "--force").returncode, 0)
+        self.assertFalse((self.state / "files" / "zsh.modified").exists())
+
+    def test_created_unknown_for_older_lists(self):
+        (self.state / "files" / "zsh.list").write_text("/usr/bin/zsh\n")
+        r = self.run_db("files", "zsh", "--created")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("doesn't tell", r.stderr)
+
 
 class OptionsChanged(unittest.TestCase):
     """list --options-changed: the recorded options against what a build would

@@ -23,6 +23,7 @@ Installed packages (installed_db.py):
                               (a dependency an option needs installed since, system.toml)
   info PKG...                 details of installed packages
   files PKG                   the files PKG installed
+  files PKG --created         ... only those it created (--modified: those there before it)
   owner PATH...               which package installed PATH
   available [PATTERN...]      packages in install_db that are not installed, with
                               their missing required dependencies

@@ -1,10 +1,12 @@
 """runner.py: which steps run, build jobs, placeholders and where a source
 archive unpacks. Nothing here builds anything or needs root."""
 import io
+import os
 import shutil
 import sys
 import tarfile
 import tempfile
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -282,6 +284,59 @@ class SeveralPackages(unittest.TestCase):
             self.assertEqual(runner.order_targets(["curl", "lib", "brotli"]), ["brotli", "curl", "lib"])
             # a runtime dependency doesn't need to be built first
             self.assertEqual(runner.order_targets(["app", "curl"]), ["app", "curl"])
+
+
+class FileLists(unittest.TestCase):
+    """What goes in a package's file list, and which of its files it modified."""
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        (self.root / "files").mkdir()
+        patch = mock.patch.object(runner.installed_db, "FILES_DIR", self.root / "files")
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def touch(self, name: str) -> str:
+        path = self.root / name
+        path.write_text(name)
+        time.sleep(0.05)  # a tick of the coarse clock file ctimes come from
+        return str(path)
+
+    def test_not_what_changed_while_paused(self):
+        # the build ran (a), failed; a dependency was installed (b); --resume ran (c)
+        a, b, c = self.touch("a"), self.touch("b"), self.touch("c")
+        ct = {p: os.lstat(p).st_ctime_ns for p in (a, b, c)}
+        windows = [[ct[a], ct[a]], [ct[c], None]]
+        self.assertEqual(runner.installed_db.scan_changed_during(windows, top=str(self.root)), [a, c])
+        self.assertEqual(runner.installed_db.scan_changed_since(ct[a], top=str(self.root)), [a, b, c])
+
+    def test_snapshot(self):
+        a = self.touch("a")
+        self.assertEqual(runner.installed_db.scan_existing({str(self.root / "files")}, top=str(self.root)), [a])
+
+    def test_split_modified(self):
+        own, mod, kept, kept_mod, shells, new = (self.touch(n) for n in (
+            "own", "mod", "kept", "kept-mod", "shells", "new"))
+        gone = str(self.root / "gone")
+        runner.installed_db.write_list("pkg", sorted([own, mod, kept, kept_mod, gone]))
+        runner.installed_db.write_modified("pkg", [mod, kept_mod])
+        existing = {own, mod, kept, kept_mod, shells}
+        changed = [own, mod, shells, new]
+        files, modified = runner.split_modified("pkg", changed, existing)
+        self.assertEqual(files, sorted([own, mod, kept, kept_mod, shells, new]))
+        # own: the previous install created it; shells: there before, not this package's
+        self.assertEqual(modified, sorted([mod, kept_mod, shells]))
+        # no snapshot (a build started by an older runner): not known
+        self.assertEqual(runner.split_modified("pkg", changed, None), (files, None))
+        # a list from before .modified: its files count as created
+        runner.installed_db.write_modified("pkg", None)
+        self.assertEqual(runner.split_modified("pkg", changed, existing)[1], [shells])
+
+    def test_first_install(self):
+        shells, new = self.touch("shells"), self.touch("new")
+        self.assertEqual(runner.split_modified("other", [shells, new], {shells}),
+                         (sorted([new, shells]), [shells]))
 
 
 if __name__ == "__main__":

@@ -73,6 +73,8 @@ sol-pkg list --needs-rebuild             ... to rebuild since a package listing 
 sol-pkg list --options-changed           ... that a build today would give other options
 sol-pkg info zsh wget                    version, dependencies, install date, options, build time
 sol-pkg files zsh                        the files zsh installed
+sol-pkg files zsh --modified             ... only those that were there before it (--created:
+                                         the others)
 sol-pkg owner /usr/bin/zsh               which package installed a file
 sol-pkg available                        packages in install_db not installed yet, with
                                          their missing required dependencies
@@ -103,8 +105,8 @@ sol-pkg --db lfs_db deps e2fsprogs       any command on another package database
 
 ## Not done yet
 
-- File lists do not tell created files apart from modified ones, so they are
-  not safe to use for uninstalling.
+- There is no uninstall yet. File lists tell created files apart from modified
+  ones only for packages installed since that was added.
 
 ## Thanks
 

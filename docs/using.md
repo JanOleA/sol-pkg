@@ -266,12 +266,20 @@ are in `/blfs_sources`, unpacks the source and runs the steps.
   `xhost +SI:localuser:builder`. From a text console it's skipped, with a note.
 - **After the last step,** the runner:
   - writes `/var/lib/sol-pkg/files/<pkg>.list`: every file or symlink whose ctime changed
-    during the build. It skips `/proc`, `/sys`, `/dev`, `/run`, `/tmp`, `/var/tmp`,
+    while the build's steps ran. For a resumed build, the time it waited doesn't
+    count, so a dependency you installed to fix the failure stays out of the
+    list. It skips `/proc`, `/sys`, `/dev`, `/run`, `/tmp`, `/var/tmp`,
     `/var/log`, `/var/cache`, `/home`, `/root`, `/mnt`, `/media`, `/blfs_sources`,
     `/var/lib/sol-pkg` and the sol-pkg directory. It also leaves out a few shared
     files such as `/etc/ld.so.cache` and the info `dir`. Files the package only
     modified (e.g. `/etc/shells`) are listed too. On a reinstall, files from the
     previous list that are still on disk stay in it.
+  - writes `/var/lib/sol-pkg/files/<pkg>.modified`: the files in the list that were
+    there before the build. Before the first step, the runner takes a snapshot of
+    the files that exist, which takes a few seconds. A file that a previous install
+    of the same package created still counts as created. Lists from before
+    this was added have no `.modified` file and don't tell the two apart; a
+    reinstall adds it.
   - records the package in `installed.json`: its `meta` plus date,
     flags, failed `may-fail` steps, build time (time spent in steps, including
     failed attempts) and the file list.
@@ -347,7 +355,10 @@ sol-pkg install plasma-all --only discover,flatpak-kcm
 
 ## Install records
 
-`sol-pkg owner /usr/bin/zsh` shows which package lists a file.
+`sol-pkg owner /usr/bin/zsh` shows which package lists a file, with
+`(modified)` after a package that modified it rather than created it.
+`sol-pkg files PKG --created` lists only the files the package created, and
+`--modified` only the ones that were there before it.
 
 `sol-pkg add` records packages you installed some other way, e.g. by following
 the book by hand. They get no file list, but they count as installed for
