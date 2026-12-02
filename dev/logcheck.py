@@ -67,6 +67,14 @@ IGNORE = {
     ("systemd", "polkit-gobject-1"):
         "only looked for to install the old .pkla rules (polkit <= 0.105); polkit support is "
         "built in without it (the summary lists polkit as enabled, the .policy files are installed)",
+    ("systemd", "git"): "only for the version string, from a git checkout",
+    ("systemd", "rsync"): "only a build helper",
+    ("systemd", "pwquality"): "password checks for homectl and systemd-firstboot, both disabled here (-D homed=disabled, "
+                              "-D firstboot=false)",
+    ("systemd", "glib-2.0"): "tests only",
+    ("systemd", "gobject-2.0"): "tests only",
+    ("systemd", "gio-2.0"): "tests only",
+    ("systemd", "xsltproc"): "the man pages (-D man=auto)",
     # cairo: only its test suite (test/, boilerplate/) uses these, to render and
     # compare its PostScript, PDF and SVG output; libcairo is the same without them
     ("cairo", "gs"): "test suite only (renders the PostScript output)",
@@ -103,6 +111,17 @@ IGNORE = {
     ("linux-pam", "xmllint"): "the book: to build the documentation and man pages",
     ("linux-pam", "libtirpc"): "NIS for pam_unix, which also needs libnsl; NIS isn't used",
     ("llvm", "Git"): "only for the revision in the version string, from a git checkout; a tarball has none",
+    **{("mesa", n): "only the freedreno (Adreno) tools use Lua, and they aren't built here"
+       for n in ("lua54", "lua5.4", "lua-5.4", "lua53", "lua5.3", "lua-5.3", "lua")},
+    ("pipewire", "sdl2"): "the book: for some examples",
+    ("pixman", "gtk+-3.0"): "the book: for tests and demos",
+    ("poppler", "gtk+-3.0"): "only the poppler-glib demo, which isn't installed",
+    ("pulseaudio", "gtk+-3.0"): "only a test program; and only the client libraries are built here (-D daemon=false)",
+    ("xdg-desktop-portal", "flatpak"): "the book: for building the documentation",
+    ("xorg-server", "nettle"): "one of the SHA1 implementations it chooses from; without it another is used (OpenSSL's)",
+    ("xorg-server", "libgcrypt"): "one of the SHA1 implementations it chooses from; without it another is used (OpenSSL's)",
+    ("xwayland", "nettle"): "one of the SHA1 implementations it chooses from; without it another is used (OpenSSL's)",
+    ("xwayland", "libgcrypt"): "one of the SHA1 implementations it chooses from; without it another is used (OpenSSL's)",
 }
 
 # what a configure step reports: (regex, how it was looked for, group of the name, found?)

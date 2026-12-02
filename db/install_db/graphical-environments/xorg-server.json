@@ -31,7 +31,18 @@
                 "libtirpc",
                 "xorg-libinput-driver"
             ],
-            "optional": [],
+            "optional": [
+                "acpid",
+                "doxygen",
+                "fop",
+                "libunwind",
+                "nettle",
+                "libgcrypt",
+                "xcb-utilities",
+                "xmlto",
+                "rendercheck",
+                "xorg-sgml-doctools"
+            ],
             "runtime": [
                 "xorg-libinput-driver"
             ]
