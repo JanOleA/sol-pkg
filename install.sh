@@ -10,6 +10,10 @@
 #   --with-dev              also the maintainer tools (import, bookdiff) and the tests;
 #                           the books are not copied (put them in dev/books/ there)
 #
+# Shell completion: /etc/bash_completion.d/sol-pkg (bash; sourced by
+# bash-startup-files' /etc/bashrc with its completions option) and
+# $PREFIX/share/zsh/site-functions/_sol-pkg (zsh, after compinit).
+#
 # Run it again to update: lib/ and db/ are replaced, so files removed here go
 # there too. Settings and package choices live in /etc/sol-pkg/ and are left
 # alone; the examples are copied to $PREFIX/lib/sol-pkg/.
@@ -52,6 +56,12 @@ else
 fi
 
 ln -sfn ../lib/sol-pkg/lib/sol-pkg "$bin/sol-pkg"  # relative: also right under DESTDIR
+
+bash_comp="${DESTDIR:-}/etc/bash_completion.d"
+zsh_comp="${DESTDIR:-}$prefix/share/zsh/site-functions"
+mkdir -p "$bash_comp" "$zsh_comp"
+cp "$src/lib/completion/sol-pkg.bash" "$bash_comp/sol-pkg"
+cp "$src/lib/completion/_sol-pkg" "$zsh_comp/_sol-pkg"
 
 echo "Installed sol-pkg in $dest ($bin/sol-pkg)."
 [ -e "${DESTDIR:-}/etc/sol-pkg/system.toml" ] ||

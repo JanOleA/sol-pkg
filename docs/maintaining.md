@@ -25,6 +25,8 @@ lib/                        the tool: what install.sh installs, with db/
     options.py              package options: the book's choices for one package
     components.py           loop pages: several tarballs built in one package
     deps.py                 dependencies of packages, in build order (sol-pkg deps)
+    completion.py           what shell completion offers: every command's flags and arguments
+    completion/             the bash and zsh scripts, which ask sol-pkg __complete
 db/                         the package databases (db_dir)
     install_db/             BLFS and the rest, on top of a finished LFS
         groups.json             named groups of packages (e.g. base-lfs)

@@ -1,0 +1,17 @@
+#compdef sol-pkg
+# zsh completion for sol-pkg. sol-pkg itself says what to offer
+# (sol-pkg __complete, lib/completion.py); this only hands it the words.
+#
+# Installed by install.sh in $PREFIX/share/zsh/site-functions, which zsh
+# searches (fpath) once compinit has run in ~/.zshrc. For a git checkout:
+# fpath=(/path/to/sol-pkg/lib/completion $fpath) before compinit.
+
+local -a out
+out=("${(@f)$(command sol-pkg __complete --zsh "${(@Q)words[2,CURRENT]}" 2>/dev/null)}") || return 1
+case $out[1] in
+    files) _files ;;
+    dirs)  _files -/ ;;
+    users) _users ;;
+    described) shift out; _describe -t commands 'sol-pkg command' out ;;
+    *) shift out; (( $#out )) && compadd -- "${out[@]}" ;;
+esac

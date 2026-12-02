@@ -20,6 +20,10 @@
             "description": "copy them into /root as well (with skel): .bashrc and .bash_logout each if root doesn't have it yet; .bash_profile and .profile only if root has none of .bash_profile, .bash_login and .profile, since a login shell reads only the first of those it finds",
             "default": true
         },
+        "completions": {
+            "description": "load the bash completions in /etc/bash_completion.d (sol-pkg's, and other programs' that put them there) in every interactive shell, from /etc/bashrc; the bash-completion package, which would do it, isn't in the books",
+            "default": true
+        },
         "root-history": {
             "description": "keep root's shell history (/etc/profile.d/root-history.sh): the book's /etc/profile unsets HISTFILE for root, so a root login shell, e.g. over ssh, neither loads nor saves ~/.bash_history; this sets it again, with 10000 lines and histappend",
             "default": true
@@ -35,6 +39,7 @@
         "root[opt:root-history]: {config-file:etc/profile.d/root-history.sh}",
         "root[opt-not:root-history]: rm -fv /etc/profile.d/root-history.sh",
         "root: {config-file:etc/bashrc}",
+        "root[opt:completions]: grep -q 'Begin completions' /etc/bashrc ||\ncat >> /etc/bashrc << \"EOF\"\n\n# Begin completions (not from the book: the completions option of sol-pkg's\n# bash-startup-files). Load what programs put in /etc/bash_completion.d,\n# unless the bash-completion package is there to do it.\nif [[ $- == *i* && -z $BASH_COMPLETION_VERSINFO && -d /etc/bash_completion.d ]] ; then\n  for f in /etc/bash_completion.d/* ; do\n    [ -r \"$f\" ] && . \"$f\"\n  done\n  unset f\nfi\n# End completions\nEOF",
         "root: dircolors -p > /etc/dircolors",
         "root[opt:skel]: install --directory --mode=0755 --owner=root --group=root /etc/skel",
         "root[opt:skel]: {config-file:etc/skel/.bash_profile}",

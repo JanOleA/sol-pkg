@@ -373,6 +373,28 @@ sol-pkg add flit-core=3.12.0 pip=25.2    # not in install_db: give the version
 are left alone, and `--force` is needed for a package the runner installed.
 `sol-pkg unmark PKG` drops a rebuild mark (see [Rebuilds](#rebuilds)).
 
+## Shell completion
+
+Tab completes sol-pkg's commands, their flags, package names (installed ones for
+`info`, `files`, `forget`, `unmark` and `list`), a package's options after
+`--opt` (`NAME` and `NAME=off`, also in a comma list), a loop page's components
+after `--only`, and the databases after `--db`. sol-pkg itself works out what to
+offer (`sol-pkg __complete`, in `lib/completion.py`); the shell scripts in
+`lib/completion/` only ask it.
+
+`install.sh` puts them in place:
+
+- bash: `/etc/bash_completion.d/sol-pkg`. Without the bash-completion package
+  (not in the books), bash doesn't read that directory by itself:
+  bash-startup-files' `completions` option (on by default) adds the lines to
+  `/etc/bashrc` that source it. Open a new shell after installing.
+- zsh: `$PREFIX/share/zsh/site-functions/_sol-pkg`, which zsh finds once
+  `compinit` runs in `~/.zshrc`.
+
+In a git checkout used as it is, source `lib/completion/sol-pkg.bash` from
+`~/.bashrc`, or for zsh put `fpath=(/path/to/sol-pkg/lib/completion $fpath)`
+before `compinit`.
+
 ## Upgrading from lfs-installer
 
 Before sol-pkg had its own name, the install records were in

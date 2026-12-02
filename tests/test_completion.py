@@ -1,0 +1,99 @@
+"""completion.py: what sol-pkg's shell completion offers, and that it knows every
+command and every flag the scripts' usage texts name."""
+import ast
+import json
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "lib"))
+
+import completion  # noqa: E402
+import settings  # noqa: E402
+
+# words in usage texts that look like flags but aren't flags of that script
+NOT_FLAGS = {
+    "lib/runner.py": {"--download-only", "--dry-run", "-eo"},  # set by sol-pkg download/steps; set -eo
+    "lib/deps.py": {"--needs-rebuild"},                       # names `list --needs-rebuild`
+    "lib/system_config.py": {"--no-config", "--no-recommended", "--opt", "--optional", "--skip-tests",
+                             "--with", "--without"},           # describes install's and deps' flags
+    "dev/bookdiff.py": {"--enable-NAME", "--with-NAME", "-D"},  # configure switches it compares
+    "dev/blfs_import.py": {"-C"},                              # make -C in a step
+    "dev/logcheck.py": {"--with-dev"},                         # install.sh --with-dev
+    "lib/settings.py": {"--db"},                               # sol-pkg --db
+}
+
+
+def sol_pkg_commands() -> dict[str, tuple[str, list[str]]]:
+    tree = ast.parse((ROOT / "lib" / "sol-pkg").read_text())
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == "COMMANDS":
+            return ast.literal_eval(node.value)
+    raise AssertionError("no COMMANDS in lib/sol-pkg")
+
+
+class Table(unittest.TestCase):
+    def test_every_command(self):
+        # sync, test and help are handled by sol-pkg itself
+        self.assertEqual(set(completion.COMMANDS), set(sol_pkg_commands()) | {"sync", "test", "help"})
+
+    def test_every_flag_of_the_usage_texts(self):
+        by_script: dict[str, set[str]] = {}
+        for cmd, (script, _) in sol_pkg_commands().items():
+            by_script.setdefault(script, set()).update(completion.COMMANDS[cmd][1])
+        for script, flags in by_script.items():
+            doc = ast.get_docstring(ast.parse((ROOT / script).read_text())) or ""
+            named = set(re.findall(r"(?<![\w-])(--?[a-zA-Z][\w-]*)", doc)) - NOT_FLAGS.get(script, set())
+            self.assertEqual(named - flags, set(), f"{script}: flags its usage names, missing in completion.py")
+
+
+class Candidates(unittest.TestCase):
+    def words(self, line: str) -> list[str]:
+        return completion.candidates(completion._split(line))[1]
+
+    def test_commands_and_flags(self):
+        self.assertEqual(completion.candidates(["ins"]), ("described", ["install\tbuild and install packages"]))
+        self.assertEqual(self.words("files zsh --"), ["--created", "--modified"])
+        self.assertEqual(self.words("help se"), ["settings"])
+
+    def test_packages_and_options(self):
+        self.assertIn("fastfetch", self.words("install fastf"))
+        self.assertEqual(self.words("install fastfetch --opt con"), ["config", "config=off"])
+        # a list: the names before the last comma stay, and aren't offered again
+        found = self.words("install fastfetch --opt config=off,")
+        self.assertIn("config=off,lua", found)
+        self.assertFalse(any(f.endswith((",config", ",config=off")) for f in found))
+        self.assertEqual(self.words("install plasma-all --only disc"), ["discover"])
+        self.assertIn("gtk3,gtk-doc", self.words("deps git --with gtk3,gtk"))
+
+    def test_paths_and_users_left_to_the_shell(self):
+        self.assertEqual(completion.candidates(["owner", "/us"]), ("files", []))
+        self.assertEqual(completion.candidates(["install", "zsh", "--user", ""]), ("users", []))
+        self.assertEqual(completion.candidates(["logcheck", "--files", ""]), ("dirs", []))
+
+    def test_installed(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "installed.json"
+            path.write_text(json.dumps({"installed_groups": [], "installed_packages": {"zsh": {}, "zlib": {}}}))
+            with mock.patch.object(settings, "INSTALLED_PATH", path):
+                self.assertEqual(self.words("unmark z"), ["zlib", "zsh"])
+
+    def test_other_database(self):
+        self.assertIn("lfs_db", self.words("--db "))
+        self.assertIn("glibc", self.words("--db lfs_db install gl"))
+
+    def test_bash_cuts_at_its_word_breaks(self):
+        import io
+        from contextlib import redirect_stdout
+        out = io.StringIO()
+        with redirect_stdout(out):
+            completion.main(["--bash", "sol-pkg install fastfetch --opt lua,config=o"])
+        self.assertEqual(out.getvalue().split(), ["words", "off"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -124,6 +124,10 @@ def run(script: str, args: list[str]) -> None:
 
 
 def main(argv: list[str]) -> int:
+    if argv[:1] == ["__complete"]:  # for the shell completion scripts (lib/completion/)
+        sys.path.insert(0, str(HERE))
+        import completion
+        return completion.main(argv[1:])
     if argv[:1] == ["--db"]:  # another package database, e.g. lfs_db
         sys.path.insert(0, str(HERE))
         import settings

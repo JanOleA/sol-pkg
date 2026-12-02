@@ -24,7 +24,8 @@ documentation to `/usr/lib/sol-pkg/`, about 3 MB, with `/usr/bin/sol-pkg`
 linked to it; run it again to update. `PREFIX=/usr/local` installs elsewhere,
 `DESTDIR=/mnt/lfs` under another root, and `--with-dev` adds the maintainer
 scripts and the tests (not the books). Settings and choices live in
-`/etc/sol-pkg/` and are left alone.
+`/etc/sol-pkg/` and are left alone. It also installs bash and zsh completion
+(see [docs/using.md](docs/using.md#shell-completion)).
 
 ```
 ./install.sh                     # as root, from a checkout
