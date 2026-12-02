@@ -273,7 +273,10 @@ are in `/blfs_sources`, unpacks the source and runs the steps.
     `/var/lib/sol-pkg` and the sol-pkg directory. It also leaves out a few shared
     files such as `/etc/ld.so.cache` and the info `dir`. Files the package only
     modified (e.g. `/etc/shells`) are listed too. On a reinstall, files from the
-    previous list that are still on disk stay in it.
+    previous list that are still on disk stay in it, unless a package installed
+    since lists them as its own (created, not modified). Lists of builds resumed
+    before resumes were handled can hold other packages' files; a reinstall
+    drops those, and says so.
   - writes `/var/lib/sol-pkg/files/<pkg>.modified`: the files in the list that were
     there before the build. Before the first step, the runner takes a snapshot of
     the files that exist, which takes a few seconds. A file that a previous install

@@ -863,18 +863,20 @@ def scan_excludes() -> set[str]:
     return {str(SOURCES_DIR), str(LOGS_ROOT), str(ROOT), str(SETTINGS.db_dir), str(installed_db.STATE_DIR)}
 
 
-def split_modified(name: str, files: list[str], existing: set[str] | None) -> tuple[list[str], list[str] | None]:
+def split_modified(name: str, files: list[str], existing: set[str] | None,
+                   taken: set[str] = frozenset()) -> tuple[list[str], list[str] | None]:
     """(the file list, the files in it the package modified rather than created)
     from this build's changed files and the snapshot of what existed before it.
 
     Files of the previous list that this build didn't touch and are still on disk
-    stay in it. A file that existed before counts as modified, unless the previous
+    stay in it, unless they are in taken: another package's since (see
+    installed_db.taken_by_later). A file that existed before counts as modified, unless the previous
     install created it (a reinstall rewrites its own files). The modified ones are
     None when the snapshot or the previous split isn't known."""
     old_path = installed_db.list_path(name)
     old = set(installed_db.read_list(old_path)) if old_path.exists() else set()
     old_mod = installed_db.read_modified(name) if old else set()
-    kept = {f for f in old - set(files) if os.path.lexists(f)}
+    kept = {f for f in old - set(files) - set(taken) if os.path.lexists(f)}
     all_files = sorted(set(files) | kept)
     if existing is None:
         return all_files, None
@@ -908,7 +910,17 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
     else:
         print("\nScanning for installed files ...", flush=True)
         changed = installed_db.scan_changed_during(windows, scan_excludes())
-        files, modified = split_modified(name, changed, existing)
+        taken = {}
+        old_date = ((installed_db.load_db()["installed_packages"].get(name) or {}).get("installed") or {}).get("date") \
+            if installed_db.INSTALLED_PATH.exists() else None
+        if old_date and installed_db.list_path(name).exists():
+            old = set(installed_db.read_list(installed_db.list_path(name)))
+            taken = installed_db.taken_by_later(name, old - set(changed), old_date)
+        if taken:
+            others = sorted(set(taken.values()))
+            print(f"note: {len(taken)} files of the previous list belong to {', '.join(others)}, installed "
+                  f"after it; dropped from the list, e.g. {min(taken)} ({taken[min(taken)]})")
+        files, modified = split_modified(name, changed, existing, set(taken))
         kept = sorted(set(files) - set(changed))
         if kept:
             print(f"note: {len(kept)} files from the previous install were not reinstalled; they stay "

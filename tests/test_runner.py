@@ -1,6 +1,7 @@
 """runner.py: which steps run, build jobs, placeholders and where a source
 archive unpacks. Nothing here builds anything or needs root."""
 import io
+import json
 import os
 import shutil
 import sys
@@ -332,6 +333,29 @@ class FileLists(unittest.TestCase):
         # a list from before .modified: its files count as created
         runner.installed_db.write_modified("pkg", None)
         self.assertEqual(runner.split_modified("pkg", changed, existing)[1], [shells])
+
+    def test_previous_list_of_a_resumed_build(self):
+        # appstream-glib's old list also holds libheif.pc, from libheif installed while
+        # its build waited; a.pc is appstream-glib's own; shells another package only modified
+        heif, a, shells = self.touch("libheif.pc"), self.touch("a.pc"), self.touch("shells")
+        idb = runner.installed_db
+        idb.write_list("appstream-glib", [a, heif, shells])
+        idb.write_list("libheif", [heif])
+        idb.write_list("zsh", [shells])
+        idb.write_modified("zsh", [shells])
+        idb.write_list("older", [a])
+        records = {"appstream-glib": "2026-11-20T18:17:16", "libheif": "2026-11-24T21:10:42",
+                   "zsh": "2026-11-25T10:00:00", "older": "2026-11-01T10:00:00"}
+        path = self.root / "installed.json"
+        path.write_text(json.dumps({"installed_groups": [], "installed_packages": {
+            n: {"version": "1", "installed": {"date": d}} for n, d in records.items()}}))
+        with mock.patch.object(idb, "INSTALLED_PATH", path):
+            taken = idb.taken_by_later("appstream-glib", [a, heif, shells], records["appstream-glib"])
+            self.assertEqual(taken, {heif: "libheif"})  # not zsh's modified file, not older's
+            # the other way round, libheif's reinstall keeps its own file
+            self.assertEqual(idb.taken_by_later("libheif", [heif], records["libheif"]), {})
+        files, _ = runner.split_modified("appstream-glib", [], set(), set(taken))
+        self.assertEqual(files, sorted([a, shells]))
 
     def test_first_install(self):
         shells, new = self.touch("shells"), self.touch("new")

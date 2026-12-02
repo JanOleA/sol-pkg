@@ -256,6 +256,26 @@ def write_modified(name: str, files: list[str] | None) -> None:
     _write_keeping_owner(modified_path(name), "".join(f + "\n" for f in files))
 
 
+def taken_by_later(name: str, files, since: str) -> dict[str, str]:
+    """{file: package} for those of files that a package installed after since
+    (an ISO date) lists as its own: created by it, not recorded as modified.
+    A list from before resumed builds were handled holds every file changed
+    while its build waited, so another package's files can be in it; on a
+    reinstall those are dropped."""
+    if not FILES_DIR.is_dir() or not INSTALLED_PATH.exists():
+        return {}
+    dates = {n: (e.get("installed") or {}).get("date", "") for n, e in load_db()["installed_packages"].items()}
+    ours, taken = set(files), {}
+    for lst in sorted(FILES_DIR.glob("*.list")):
+        other = lst.stem
+        if other == name or dates.get(other, "") <= since:
+            continue
+        mine = ours.intersection(read_list(lst)) - (read_modified(other) or set())
+        for f in mine:
+            taken.setdefault(f, other)
+    return taken
+
+
 def other_owners(name: str, files: list[str]) -> dict[str, list[str]]:
     """{other package: [files of ours it also lists]}."""
     ours = set(files)
