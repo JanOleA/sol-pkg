@@ -28,6 +28,7 @@
                 "appstream-glib",
                 "avahi",
                 "bubblewrap",
+                "polkit",
                 "curl",
                 "libarchive",
                 "libseccomp",
@@ -62,7 +63,11 @@
                 ]
             ]
         },
+        "book_differences": {
+            "dep:polkit": "without polkit-gobject-1 no flatpak-system-helper is built, so a regular user can't add remotes or install system-wide; the book's configuration counts on it (\"polkit will ask for authentication\") without listing it"
+        },
         "dependency_notes": {
+            "polkit": "for flatpak-system-helper: system-wide installs by regular users",
             "ostree": "with cURL and gpgme",
             "xdg-desktop-portal": "with libportal",
             "dconf": "wanted if using a GNOME app via Flatpak",

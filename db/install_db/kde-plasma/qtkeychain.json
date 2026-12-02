@@ -17,7 +17,12 @@
                 "qt6"
             ],
             "recommended": [],
-            "optional": []
+            "optional": [
+                "libsecret"
+            ]
+        },
+        "book_differences": {
+            "dep:libsecret": "its CMake uses libsecret when found (LIBSECRET_SUPPORT is on by default), for the Secret Service backend; the book lists only Qt"
         }
     },
     "installation": [
