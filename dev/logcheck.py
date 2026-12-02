@@ -90,6 +90,19 @@ IGNORE = {
                                           "1394 and matches libraw",
     ("gstreamer10", "gtk+-3.0"): "the book: for examples",
     ("gtk3", "sassc"): "only regenerates the Adwaita CSS, which the release tarball already has",
+    ("libdisplay-info", "edid-decode"): "the test suite compares its output with v4l-utils' edid-decode",
+    ("libdrm", "cairo"): "the book: for tests",
+    ("libgudev", "vala"): "only the Vala bindings (gudev-1.0.vapi), for building Vala programs against it; "
+                          "not in the book",
+    ("libgudev", "vapigen"): "only the Vala bindings (gudev-1.0.vapi)",
+    ("libxkbcommon", "xkeyboard-config"): "only asked for its xkb_base; without it the default is the same "
+                                          "/usr/share/X11/xkb",
+    ("libxkbcommon", "Xvfb"): "the book: for the tests",
+    # Linux-PAM: the book installs the prebuilt documentation instead
+    ("linux-pam", "xsltproc"): "the book: to build the documentation and man pages",
+    ("linux-pam", "xmllint"): "the book: to build the documentation and man pages",
+    ("linux-pam", "libtirpc"): "NIS for pam_unix, which also needs libnsl; NIS isn't used",
+    ("llvm", "Git"): "only for the revision in the version string, from a git checkout; a tarball has none",
 }
 
 # what a configure step reports: (regex, how it was looked for, group of the name, found?)

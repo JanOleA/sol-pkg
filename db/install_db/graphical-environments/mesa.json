@@ -37,7 +37,16 @@
                 "make-ca",
                 "rust-bindgen"
             ],
-            "optional": []
+            "optional": [
+                "libdisplay-info",
+                "libunwind",
+                "lm-sensors",
+                "valgrind",
+                "mesa-demos",
+                "libglvnd",
+                "mesa-libclc",
+                "opencl-icd-loader"
+            ]
         },
         "dependency_notes": {
             "glslang": "required for Vulkan support",
