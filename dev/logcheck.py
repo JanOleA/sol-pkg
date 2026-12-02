@@ -117,6 +117,13 @@ IGNORE = {
     ("pixman", "gtk+-3.0"): "the book: for tests and demos",
     ("poppler", "gtk+-3.0"): "only the poppler-glib demo, which isn't installed",
     ("pulseaudio", "gtk+-3.0"): "only a test program; and only the client libraries are built here (-D daemon=false)",
+    ("bolt", "git"): "only for the version string, from a git checkout",
+    ("swayfx", "git"): "only for the version string, from a git checkout",
+    ("wlroots", "cairo"): "the examples, which aren't installed",
+    ("xkeyboard-config", "xsltproc"): "the man page",
+    ("xorg-server", "xsltproc"): "the documentation",
+    **{(p, n): "meson's test setups (valgrind runs of the tests)"
+       for p in ("colord", "glib2", "libxkbcommon", "pipewire", "wireplumber") for n in ("valgrind",)},
     ("xdg-desktop-portal", "flatpak"): "the book: for building the documentation",
     ("xorg-server", "nettle"): "one of the SHA1 implementations it chooses from; without it another is used (OpenSSL's)",
     ("xorg-server", "libgcrypt"): "one of the SHA1 implementations it chooses from; without it another is used (OpenSSL's)",
