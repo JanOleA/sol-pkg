@@ -27,10 +27,18 @@
             ]
         }
     },
+    "options": {
+        "docs": {
+            "description": "the man pages, converted with scdoc",
+            "needs": ["scdoc"],
+            "on": "-D man-pages=enabled",
+            "off": "-D man-pages=disabled"
+        }
+    },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:docs} ..",
         "user: ninja",
         "root: ninja install"
     ],

@@ -59,6 +59,17 @@ IGNORE = {
     ("systemd", "polkit-gobject-1"):
         "only looked for to install the old .pkla rules (polkit <= 0.105); polkit support is "
         "built in without it (the summary lists polkit as enabled, the .policy files are installed)",
+    # cairo: only its test suite (test/, boilerplate/) uses these, to render and
+    # compare its PostScript, PDF and SVG output; libcairo is the same without them
+    ("cairo", "gs"): "test suite only (renders the PostScript output)",
+    ("cairo", "poppler-glib"): "test suite only (renders the PDF output)",
+    ("cairo", "librsvg-2.0"): "test suite only (renders the SVG output)",
+    # the book: "Cairo (for some GObject Introspection tests)"; the cairo-1.0
+    # gir and typelib are installed either way
+    ("glib2", "cairo"): "GObject Introspection's tests only",
+    ("glib2", "cairo-gobject"): "GObject Introspection's tests only",
+    ("graphviz", "GLUT"): "only for smyrna, which also needs GtkGLExt and libGTS",
+    ("graphviz", "Lua"): "the language bindings are built only with SWIG",
 }
 
 # what a configure step reports: (regex, how it was looked for, group of the name, found?)

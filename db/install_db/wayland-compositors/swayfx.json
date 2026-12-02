@@ -38,10 +38,18 @@
             ]
         }
     },
+    "options": {
+        "docs": {
+            "description": "the man pages, converted with scdoc",
+            "needs": ["scdoc"],
+            "on": "-D man-pages=enabled",
+            "off": "-D man-pages=disabled"
+        }
+    },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup .. --prefix=/usr --buildtype=release --wrap-mode=nofallback -D werror=false",
+        "user: meson setup .. --prefix=/usr --buildtype=release {opt:docs} --wrap-mode=nofallback -D werror=false",
         "user: ninja",
         "root: ninja install",
         "root: {config-file:usr/share/xdg-desktop-portal/sway-portals.conf}"

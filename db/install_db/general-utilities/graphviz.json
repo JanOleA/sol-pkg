@@ -23,7 +23,46 @@
                 "fontconfig",
                 "libpng"
             ],
-            "optional": []
+            "optional": [
+                "aalib",
+                "cups",
+                "qt6",
+                "webkitgtk",
+                "gtk",
+                "libjpeg",
+                "gtk3",
+                "gd-library",
+                "libwebp",
+                "devil",
+                "liblasi",
+                "glitz",
+                "gs",
+                "librsvg",
+                "poppler",
+                "libann",
+                "freeglut",
+                "swig",
+                "gcc",
+                "guile",
+                "openjdk",
+                "lua",
+                "php",
+                "ruby",
+                "tk",
+                "r",
+                "criterion",
+                "electric-fence"
+            ]
+        },
+        "dependency_notes": {
+            "gtk": "with libjpeg: JPEG, BMP, TIF and ICO output, and a GTK+ window",
+            "gtk3": "gdk-3.0 with gdk-pixbuf: the gdk plugin",
+            "freeglut": "with GtkGLExt and libGTS, for the smyrna viewer",
+            "swig": "needed for any of the language bindings"
+        },
+        "book_differences": {
+            "dep:gegl": "not a dependency: the book says graphviz's PNG output is needed to build gegl, which bookdiff reads as one",
+            "dep:gtk3": "the CMake build looks for gdk-3.0 and gdk-pixbuf-2.0 for its gdk plugin (seen in a build log); the book only names GTK+-2"
         }
     },
     "installation": [
