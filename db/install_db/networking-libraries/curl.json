@@ -20,13 +20,37 @@
                 "nghttp2",
                 "make-ca"
             ],
-            "optional": [],
+            "optional": [
+                "brotli",
+                "c-ares",
+                "gnutls",
+                "libidn2",
+                "libssh2",
+                "mitkrb",
+                "openldap",
+                "samba",
+                "gsasl",
+                "impacket",
+                "libmetalink",
+                "librtmp",
+                "ngtcp2",
+                "quiche",
+                "spnego",
+                "apache",
+                "stunnel",
+                "openssh",
+                "valgrind"
+            ],
             "runtime": [
-                "make-ca"
+                "make-ca",
+                "samba"
             ]
         },
         "dependency_notes": {
-            "nghttp2": "required to use the system cURL in Rustc"
+            "nghttp2": "required to use the system cURL in Rustc",
+            "samba": "runtime, for NTLM authentication",
+            "stunnel": "for the HTTPS and FTPS tests",
+            "valgrind": "this will slow the tests down and may cause failures"
         },
         "book_differences": {
             "version": "8.23.0: sa-13.1-070 (21 fixes, including a use-after-free in HTTP/2 uploads; also sa-13.1-011), not in the book yet"

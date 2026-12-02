@@ -41,7 +41,10 @@
         },
         "rebuilds": [
             "harfbuzz"
-        ]
+        ],
+        "book_differences": {
+            "dep:harfbuzz": "The book is unclear about the order here, but the order should be harfbuzz without cairo, then cairo with harfbuzz, then harfbuzz again"
+        }
     },
     "installation": [
         "user: mkdir build",
