@@ -19,6 +19,10 @@
         "root-files": {
             "description": "copy them into /root as well (with skel): .bashrc and .bash_logout each if root doesn't have it yet; .bash_profile and .profile only if root has none of .bash_profile, .bash_login and .profile, since a login shell reads only the first of those it finds",
             "default": true
+        },
+        "root-history": {
+            "description": "keep root's shell history (/etc/profile.d/root-history.sh): the book's /etc/profile unsets HISTFILE for root, so a root login shell, e.g. over ssh, neither loads nor saves ~/.bash_history; this sets it again, with 10000 lines and histappend",
+            "default": true
         }
     },
     "installation": [
@@ -28,6 +32,8 @@
         "root: {config-file:etc/profile.d/readline.sh}",
         "root: {config-file:etc/profile.d/umask.sh}",
         "root: {config-file:etc/profile.d/i18n.sh}",
+        "root[opt:root-history]: {config-file:etc/profile.d/root-history.sh}",
+        "root[opt-not:root-history]: rm -fv /etc/profile.d/root-history.sh",
         "root: {config-file:etc/bashrc}",
         "root: dircolors -p > /etc/dircolors",
         "root[opt:skel]: install --directory --mode=0755 --owner=root --group=root /etc/skel",
