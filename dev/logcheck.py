@@ -2,7 +2,7 @@
 """logcheck: what the configure steps of a machine's builds looked for, checked
 against the package database and what is installed there now.
 
-Usage: logcheck.py [LOGS_DIR] [--files DIR] [--installed FILE] [PKG...] [--rebuilds] [-v]
+Usage: logcheck.py [LOGS_DIR] [--files DIR] [--installed FILE] [PKG...] [--rebuilds] [--docs] [-v]
 
     LOGS_DIR         a copy of the machine's logs_dir (<pkg>-<ver>/NN-role.log);
                      default: this machine's own (sol-pkg settings: logs_dir)
@@ -14,6 +14,8 @@ Usage: logcheck.py [LOGS_DIR] [--files DIR] [--installed FILE] [PKG...] [--rebui
                      argument that is a directory is taken as LOGS_DIR)
     --rebuilds       only what a rebuild would change (categories 1-3: not found
                      when built, installed now), by the package to rebuild
+    --docs           also documentation tools (gi-docgen, doxygen, xmlto, scdoc,
+                     ...: DOC_TOOLS), which are left out by default
     -v               also list where each name was looked for
 
 On a build machine, `sol-pkg logcheck --rebuilds` (sol-pkg installed with
@@ -52,6 +54,12 @@ from settings import DB_ROOT, INSTALLED_PATH, LOGS_DIR, STATE_DIR  # noqa: E402
 
 KINDS = ("required", "recommended", "optional")
 
+# Documentation tools: a build that didn't find one only lacks documentation
+# (API references, man pages), which the packages' docs/man options decide and
+# `sol-pkg list --options-changed` follows. Left out of the report unless --docs.
+DOC_TOOLS = {"gi-docgen", "doxygen", "xmlto", "gtk-doc", "sphinx", "docutils", "scdoc", "hotdoc",
+             "asciidoc", "texlive"}
+
 # Known non-findings: (package, or package/component of a loop page; the name
 # looked for) -> why it doesn't matter. Each was checked against a build log;
 # they are left out of every category.
@@ -70,6 +78,18 @@ IGNORE = {
     ("glib2", "cairo-gobject"): "GObject Introspection's tests only",
     ("graphviz", "GLUT"): "only for smyrna, which also needs GtkGLExt and libGTS",
     ("graphviz", "Lua"): "the language bindings are built only with SWIG",
+    ("gst10-plugins-bad", "gtk+-3.0"): "the book: for examples",
+    ("gst10-plugins-bad", "gtk+-wayland-3.0"): "the waylandsink example only",
+    ("gst10-plugins-bad", "libexif"): "the book: for one test",
+    ("gst10-plugins-base", "gtk+-3.0"): "the book: for examples",
+    ("gst10-plugins-base", "gtk+-x11-3.0"): "examples only",
+    ("gst10-plugins-base", "gtk+-wayland-3.0"): "examples only",
+    ("gst10-plugins-base", "gdk-pixbuf-2.0"): "examples only",
+    ("gst10-plugins-base", "sdl2"): "the GL examples only (tests/examples/gl/sdl)",
+    ("gst10-plugins-good", "libraw1394"): "FireWire (the dv1394 plugin), not libraw: logcheck strips the "
+                                          "1394 and matches libraw",
+    ("gstreamer10", "gtk+-3.0"): "the book: for examples",
+    ("gtk3", "sassc"): "only regenerates the Adwaita CSS, which the release tarball already has",
 }
 
 # what a configure step reports: (regex, how it was looked for, group of the name, found?)
@@ -188,7 +208,7 @@ def closure(pkg: str, metas: dict[str, dict], kinds=KINDS) -> set[str]:
 
 
 def main(argv: list[str]) -> int:
-    args, files_dir, installed_path, verbose, rebuilds = [], None, None, False, False
+    args, files_dir, installed_path, verbose, rebuilds, docs = [], None, None, False, False, False
     it = iter(argv)
     for a in it:
         if a in ("-h", "--help"):
@@ -202,6 +222,8 @@ def main(argv: list[str]) -> int:
             verbose = True
         elif a == "--rebuilds":
             rebuilds = True
+        elif a == "--docs":
+            docs = True
         elif a.startswith("-"):
             sys.exit(f"unknown option {a}")
         else:
@@ -214,8 +236,18 @@ def main(argv: list[str]) -> int:
         if not path.exists():
             sys.exit(f"error: {path} does not exist")
     report = check(logs_dir, files_dir, installed_path, set(args))
+    hidden = 0
+    if not docs:
+        doc_keys = [k for k in report if k[1] in DOC_TOOLS and (not rebuilds or k[0] in (1, 2, 3))]
+        hidden = sum(len({w for w, _, _ in report[k]}) for k in doc_keys)
+        report = {k: v for k, v in report.items() if k[1] not in DOC_TOOLS}
+    note = (f"\n{hidden} hits on documentation tools left out ({', '.join(sorted(DOC_TOOLS))}); "
+            "--docs shows them.") if hidden else ""
     if rebuilds:
-        return print_rebuilds(report, verbose)
+        status = print_rebuilds(report, verbose)
+        if note:
+            print(note)
+        return status
     if not report:
         print("Nothing to report.")
     for cat in sorted(TITLES):
@@ -229,6 +261,8 @@ def main(argv: list[str]) -> int:
             if verbose:
                 for w, name, how in sorted(set(uses)):
                     print(f"      {w}: {name} ({how})")
+    if note:
+        print(note)
     return 0
 
 

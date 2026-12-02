@@ -49,12 +49,23 @@
             "samba": "ntlm_auth is required to run the test suite"
         }
     },
+    "options": {
+        "docs": {
+            "description": "the API documentation, with gi-docgen (the book: built whenever gi-docgen is installed; -D docs=enabled makes it required)",
+            "needs": [
+                "gi-docgen"
+            ],
+            "on": "-D docs=enabled",
+            "off": "-D docs=disabled",
+            "default": false
+        }
+    },
     "installation": [
         "user: patch -Np1 -i ../libsoup-{version}-upstream_fixes-1.patch",
         "user: sed 's/apiversion/soup_version/' -i docs/reference/meson.build",
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release --wrap-mode=nofallback ..",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:docs} --wrap-mode=nofallback ..",
         "user: ninja",
         "user[test]: ninja test",
         "root: ninja install"

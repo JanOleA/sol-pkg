@@ -37,11 +37,22 @@
             "gi-docgen": "for documentation"
         }
     },
+    "options": {
+        "docs": {
+            "description": "the API documentation, with gi-docgen (built whenever gi-docgen is installed, unless this is off)",
+            "needs": [
+                "gi-docgen"
+            ],
+            "on": "-D docs=enabled",
+            "off": "-D docs=disabled",
+            "default": false
+        }
+    },
     "installation": [
         "user: sed -e \"/OUTDIR/s|,| / 'librsvg-{version}', '--no-namespace-dir',|\" -e '/output/s|Rsvg-2.0|librsvg-{version}|' -i doc/meson.build",
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:docs} ..",
         "user: ninja",
         "user[test,may-fail]: meson test -v",
         "root: ninja install"

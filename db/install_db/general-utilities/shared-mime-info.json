@@ -27,10 +27,19 @@
             "git": "for tests"
         }
     },
+    "options": {
+        "docs": {
+            "description": "the HTML specification (shared-mime-info-spec-html), with xmlto; the book passes -D build-spec=false unless xmlto is installed",
+            "needs": ["xmlto"],
+            "on": "-D build-spec=true",
+            "off": "-D build-spec=false",
+            "default": false
+        }
+    },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release -D update-mimedb=true -D build-tests=false -D build-spec=false ..",
+        "user: meson setup --prefix=/usr --buildtype=release -D update-mimedb=true -D build-tests=false {opt:docs} ..",
         "user: ninja",
         "root: ninja install",
         "user[test]: meson configure -D build-tests=true",

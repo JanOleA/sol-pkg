@@ -37,9 +37,20 @@
             "intel-media-driver": "for Intel GPUs provided with Broadwell CPUs or later and Intel Arc GPUs"
         }
     },
+    "options": {
+        "docs": {
+            "description": "the API documentation, with Doxygen",
+            "needs": [
+                "doxygen"
+            ],
+            "on": "-D enable_docs=true",
+            "off": "-D enable_docs=false",
+            "default": false
+        }
+    },
     "installation": [
         "user: cd build",
-        "user: meson setup --prefix=$XORG_PREFIX --buildtype=release",
+        "user: meson setup --prefix=$XORG_PREFIX --buildtype=release {opt:docs}",
         "user: ninja",
         "root: ninja install"
     ],

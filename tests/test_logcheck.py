@@ -147,6 +147,25 @@ class Report(unittest.TestCase):
         self.assertNotIn((2, "opt"), report)  # by component
         self.assertIn((3, "opt"), report)     # app's opt still
 
+    def test_documentation_tools_left_out(self):
+        with mock.patch.object(logcheck, "DOC_TOOLS", {"opt"}):
+            status, out = self._main(["--rebuilds"])
+            self.assertEqual(out.splitlines()[:2], ["app: needed, other", "loop/comp: needed, other"])
+            self.assertIn("2 hits on documentation tools left out (opt); --docs shows them.", out)
+            status, out = self._main(["--rebuilds", "--docs"])
+            self.assertEqual(out.splitlines()[0], "app: needed, opt, other")
+            self.assertNotIn("left out", out)
+
+    def _main(self, argv):
+        root = self.root
+        out = io.StringIO()
+        with mock.patch.object(logcheck, "LOGS_DIR", root / "logs"), \
+                mock.patch.object(logcheck, "STATE_DIR", root), \
+                mock.patch.object(logcheck, "INSTALLED_PATH", root / "installed.json"), \
+                redirect_stdout(out):
+            status = logcheck.main(argv)
+        return status, out.getvalue()
+
     def test_only_some_packages(self):
         root = self.root
         report = logcheck.check(root / "logs", root / "files", root / "installed.json", {"loop"})

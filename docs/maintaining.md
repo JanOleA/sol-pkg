@@ -233,6 +233,12 @@ Such names, once checked against a build log, go in `IGNORE` in
 `dev/logcheck.py` (the package, or `package/component`, and the name), with the
 reason, and are left out of the report.
 
+Documentation tools (gi-docgen, doxygen, xmlto, scdoc, gtk-doc, docutils and a
+few more: `DOC_TOOLS`) are left out too, with a count at the end: a build that
+didn't find one only lacks documentation, which the package's `docs` (or
+`man`) option decides, and `sol-pkg list --options-changed` follows. `--docs`
+shows them.
+
 It reports, by the package that provides the name:
 
 1. not found when built, installed later, though the package needs it (a

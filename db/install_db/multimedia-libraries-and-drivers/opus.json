@@ -24,10 +24,21 @@
             "texlive": "or install-tl-unx"
         }
     },
+    "options": {
+        "docs": {
+            "description": "the API documentation, with Doxygen (built whenever Doxygen is installed, unless this is off)",
+            "needs": [
+                "doxygen"
+            ],
+            "on": "-D docs=enabled",
+            "off": "-D docs=disabled",
+            "default": false
+        }
+    },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release -D docdir=/usr/share/doc/opus-{version}",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:docs} -D docdir=/usr/share/doc/opus-{version}",
         "user: ninja",
         "user[test]: ninja test",
         "root: ninja install"

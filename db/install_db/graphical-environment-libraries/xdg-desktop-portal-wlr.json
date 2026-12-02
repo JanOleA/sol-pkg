@@ -34,7 +34,7 @@
         }
     },
     "options": {
-        "docs": {
+        "man": {
             "description": "the man pages, converted with scdoc",
             "needs": ["scdoc"],
             "on": "-D man-pages=enabled",
@@ -44,7 +44,7 @@
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release {opt:docs} ..",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:man} ..",
         "user: ninja",
         "root: ninja install",
         "root: {config-file:usr/share/xdg-desktop-portal/wlr-portals.conf}"

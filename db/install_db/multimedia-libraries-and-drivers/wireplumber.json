@@ -29,10 +29,22 @@
             ]
         }
     },
+    "options": {
+        "docs": {
+            "description": "the documentation, with Doxygen, Sphinx, sphinx_rtd_theme, Breathe and lxml (built when all are installed, unless this is off)",
+            "needs": [
+                "doxygen",
+                "lxml"
+            ],
+            "on": "-D doc=enabled",
+            "off": "-D doc=disabled",
+            "default": false
+        }
+    },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release -D system-lua=true ..",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:docs} -D system-lua=true ..",
         "user: ninja",
         "user[test]: ninja test",
         "root: ninja install",

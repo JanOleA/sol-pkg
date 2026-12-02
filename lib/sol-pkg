@@ -60,6 +60,8 @@ Package database:
            [PKG...] [-v]      file lists and install dates: build order gaps (logcheck.py);
                               without paths, this machine's own
   logcheck --rebuilds         ... only the packages a rebuild would give what they didn't find
+  logcheck --docs             ... also documentation tools (gi-docgen, doxygen, ...), left out
+                              by default
   settings                    the settings in effect (paths, build user, database, SBU
                               minutes) and where each comes from (settings.py)
   test [-v] [PATTERN]         run the tools' own tests (tests/; unittest, no root needed);

@@ -26,10 +26,20 @@
             "glib2": "GObject Introspection required if building GNOME"
         }
     },
+    "options": {
+        "docs": {
+            "description": "the API documentation, with gi-docgen (the book's extra steps); off, it is disabled outright, so an installed gi-docgen isn't picked up",
+            "needs": [
+                "gi-docgen"
+            ],
+            "off": "-D documentation=disabled",
+            "default": false
+        }
+    },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:docs} ..",
         "user: ninja",
         "user[if:docutils]: meson configure -D man=true",
         "user[if:docutils]: ninja",
