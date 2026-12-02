@@ -26,8 +26,12 @@
                 "libxml2",
                 "llvm",
                 "texlive",
+                "tl-installer",
                 "xapian",
                 "javacc"
+            ],
+            "one_of": [
+                ["texlive", "tl-installer"]
             ]
         },
         "dependency_notes": {

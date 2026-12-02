@@ -54,6 +54,7 @@
                 "samba",
                 "speex",
                 "texlive",
+                "tl-installer",
                 "v4l-utils",
                 "vulkan-loader",
                 "xvid",
@@ -90,6 +91,10 @@
                 [
                     "intel-mediasdk",
                     "intel-onevpl"
+                ],
+                [
+                    "texlive",
+                    "tl-installer"
                 ]
             ]
         },
@@ -104,6 +109,9 @@
             "libvpl": "for non-vaapi QuickSync",
             "intel-mediasdk": "Haswell/4000 series or below",
             "intel-onevpl": "Broadwell/5000+"
+        },
+        "book_differences": {
+            "dep:zimg": "SolLinux addition. Required for the zimg option for HDR conversion of screenshots."
         }
     },
     "installation": [

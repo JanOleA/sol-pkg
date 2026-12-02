@@ -22,7 +22,8 @@
                 "json-glib",
                 "ostree",
                 "p11-kit",
-                "pyparsing"
+                "pyparsing",
+                "systemd"
             ],
             "recommended": [
                 "appstream-glib",

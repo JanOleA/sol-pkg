@@ -25,7 +25,11 @@
                 "doxygen",
                 "xmlto",
                 "ducktype",
-                "yelp-tools"
+                "yelp-tools",
+                "systemd"
+            ],
+            "runtime": [
+                "systemd"
             ]
         },
         "dependency_notes": {
