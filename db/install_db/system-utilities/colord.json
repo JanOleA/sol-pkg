@@ -22,7 +22,8 @@
                 "polkit"
             ],
             "recommended": [
-                "vala"
+                "vala",
+                "systemd"
             ],
             "optional": [
                 "gnome-desktop",
@@ -34,6 +35,9 @@
                 "sane",
                 "argyllcms",
                 "bash-completion"
+            ],
+            "runtime": [
+                "systemd"
             ]
         },
         "dependency_notes": {
