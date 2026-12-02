@@ -147,6 +147,23 @@ class Report(unittest.TestCase):
         self.assertNotIn((2, "opt"), report)  # by component
         self.assertIn((3, "opt"), report)     # app's opt still
 
+    def test_a_file_in_several_lists(self):
+        with tempfile.TemporaryDirectory() as d:
+            files = Path(d)
+            # an old list of a resumed build also holds what was installed meanwhile
+            (files / "appstream-glib.list").write_text("/usr/lib/pkgconfig/libheif.pc\n/usr/lib/pkgconfig/x.pc\n")
+            (files / "libheif.list").write_text("/usr/lib/pkgconfig/libheif.pc\n")
+            (files / "other.list").write_text("/usr/lib/pkgconfig/x.pc\n/usr/lib/pkgconfig/y.pc\n")
+            # recorded as modified: not the one providing it
+            (files / "early.list").write_text("/usr/lib/pkgconfig/y.pc\n")
+            (files / "early.modified").write_text("/usr/lib/pkgconfig/y.pc\n")
+            dates = {"appstream-glib": "2026-11-20", "libheif": "2026-11-24", "other": "2026-11-21",
+                     "early": "2026-11-01"}
+            prov = logcheck.providers_from_lists(files, dates)
+        self.assertEqual(prov["libheif"], {"libheif"})  # named after it, though installed later
+        self.assertEqual(prov["x"], {"appstream-glib"})  # no name to go by: the first installed
+        self.assertEqual(prov["y"], {"other"})
+
     def test_documentation_tools_left_out(self):
         with mock.patch.object(logcheck, "DOC_TOOLS", {"opt"}):
             status, out = self._main(["--rebuilds"])

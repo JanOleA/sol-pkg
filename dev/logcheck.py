@@ -103,8 +103,9 @@ IGNORE = {
     ("libgudev", "vala"): "only the Vala bindings (gudev-1.0.vapi), for building Vala programs against it; "
                           "not in the book",
     ("libgudev", "vapigen"): "only the Vala bindings (gudev-1.0.vapi)",
-    ("libxkbcommon", "xkeyboard-config"): "only asked for its xkb_base; without it the default is the same "
-                                          "/usr/share/X11/xkb",
+    # it tries xkeyboard-config-12 down to -2, then xkeyboard-config
+    **{("libxkbcommon", n): "only asked for its xkb_base; without it the default is the same /usr/share/X11/xkb"
+       for n in ["xkeyboard-config"] + [f"xkeyboard-config-{v}" for v in range(2, 13)]},
     ("libxkbcommon", "Xvfb"): "the book: for the tests",
     # Linux-PAM: the book installs the prebuilt documentation instead
     ("linux-pam", "xsltproc"): "the book: to build the documentation and man pages",
@@ -122,6 +123,8 @@ IGNORE = {
     ("wlroots", "cairo"): "the examples, which aren't installed",
     ("xkeyboard-config", "xsltproc"): "the man page",
     ("xorg-server", "xsltproc"): "the documentation",
+    ("linux-pam", "xmlcatalog"): "the book: to build the documentation and man pages",
+    ("pipewire", "gstack"): "gdb's gstack, for the test setups",
     **{(p, n): "meson's test setups (valgrind runs of the tests)"
        for p in ("colord", "glib2", "libxkbcommon", "pipewire", "wireplumber") for n in ("valgrind",)},
     ("xdg-desktop-portal", "flatpak"): "the book: for building the documentation",
@@ -163,14 +166,21 @@ def keys(name: str) -> list[str]:
 
 
 def providers_from_lists(files_dir: Path, date: dict[str, str]) -> dict[str, set[str]]:
-    """name (lower case) -> the packages whose file list provides it. A file in
-    several lists goes to the package installed first: a list holds every file
-    changed while its build ran, so a build stopped and resumed days later also
-    lists what was installed in between (plasma-all: Lua, Qt6, gdk-pixbuf)."""
+    """name (lower case) -> the packages whose file list provides it.
+
+    A file can be in several lists: one package modified another's file, or an
+    older list holds every file changed while its build ran, so a build stopped
+    and resumed days later also lists what was installed in between (plasma-all:
+    Lua, Qt6, gdk-pixbuf). Then a package that recorded it as modified
+    (<pkg>.modified) doesn't count, a package the name points to wins (libheif.pc:
+    libheif), and otherwise the package installed first."""
     owners: dict[str, list[str]] = defaultdict(list)
     for lst in files_dir.glob("*.list"):
+        mod = lst.with_suffix(".modified")
+        modified = set(mod.read_text(errors="replace").splitlines()) if mod.exists() else set()
         for line in lst.read_text(errors="replace").splitlines():
-            owners[line].append(lst.stem)
+            if line not in modified:
+                owners[line].append(lst.stem)
     prov: dict[str, set[str]] = defaultdict(set)
     pats = [re.compile(r"/pkgconfig/([^/]+)\.pc$"),
             re.compile(r"/(?:lib|lib64|share)/cmake/([^/]+)/"),
@@ -182,7 +192,8 @@ def providers_from_lists(files_dir: Path, date: dict[str, str]) -> dict[str, set
         for p in pats:
             m = p.search(line)
             if m:
-                prov[m.group(1).lower()].add(first)
+                named = [n for n in pkgs if n.lower() in keys(m.group(1))] if len(pkgs) > 1 else []
+                prov[m.group(1).lower()].add(named[0] if len(named) == 1 else first)
         m = program.search(line)
         if m:  # matched only by its exact name (libssh is not ssh)
             prov["bin:" + m.group(1).lower()].add(first)
