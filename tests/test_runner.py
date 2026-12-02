@@ -363,5 +363,20 @@ class FileLists(unittest.TestCase):
                          (sorted([new, shells]), [shells]))
 
 
+class DownloadOnly(unittest.TestCase):
+    def test_several_without_root_or_install_records(self):
+        """sol-pkg download A B on a machine without installed.json (a dev machine,
+        filling a sources copy) fetches, without asking for root."""
+        opts = runner.parse_args(["--download-only", "zsh", "tree"])
+        fetched = []
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(runner.installed_db, "INSTALLED_PATH", Path(d) / "none.json"), \
+                mock.patch.object(runner.os, "geteuid", return_value=1000), \
+                mock.patch.object(runner, "fetch_sources", lambda full, *a: fetched.append(full)), \
+                mock.patch("sys.stdout", io.StringIO()):
+            self.assertEqual(runner.install_with_deps(opts), 0)
+        self.assertEqual(sorted(f.rsplit("-", 1)[0] for f in fetched), ["tree", "zsh"])
+
+
 if __name__ == "__main__":
     unittest.main()

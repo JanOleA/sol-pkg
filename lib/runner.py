@@ -1164,9 +1164,12 @@ def install_with_deps(opts: dict) -> int:
     installed one again), in the order their dependencies on each other need."""
     targets = opts["packages"]
     name = " ".join(targets)  # for messages
-    if not installed_db.INSTALLED_PATH.exists():
+    if installed_db.INSTALLED_PATH.exists():
+        installed = installed_db.load_db()["installed_packages"]
+    elif opts["download_only"]:  # fetching needs neither root nor install records
+        installed = {}
+    else:
         check_can_install(opts, targets[0])  # explains how to create it
-    installed = installed_db.load_db()["installed_packages"]
     unknown = [t for t in targets if t not in load_index()]
     if unknown:
         raise RunnerError(f"not in {DB_ROOT.name}: {', '.join(unknown)}")
