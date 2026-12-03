@@ -35,6 +35,19 @@ class Version(unittest.TestCase):
         (self.root / "lib" / "VERSION").write_text("0.1.0 (git c0e7c05)\n")
         self.assertEqual(version.version(self.root), "0.1.0 (git c0e7c05)")
 
+    def test_release_tarball(self):
+        # no .git: git archive wrote the commit into VERSION.git (export-subst)
+        (self.root / "lib" / "VERSION.git").write_text("5ff08c3\n")
+        self.assertEqual(version.version(self.root), "0.1.0 (git 5ff08c3)")
+        version.version.cache_clear()
+        (self.root / "lib" / "VERSION.git").write_text("$Format:%h$\n")  # not filled in: a plain copy
+        self.assertEqual(version.version(self.root), "0.1.0")
+
+    def test_archive_fills_in_the_commit(self):
+        # .gitattributes: lib/VERSION.git export-subst, and the repo's copy is the placeholder
+        self.assertIn("lib/VERSION.git export-subst", (ROOT / ".gitattributes").read_text().splitlines())
+        self.assertEqual((ROOT / "lib" / "VERSION.git").read_text().strip(), "$Format:%h$")
+
     def test_checkout_without_git(self):
         # the LFS chroot has no git: the commit from .git itself
         git = self.root / ".git"

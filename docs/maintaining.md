@@ -25,6 +25,8 @@ lib/                        the tool: what install.sh installs, with db/
     options.py              package options: the book's choices for one package
     components.py           loop pages: several tarballs built in one package
     deps.py                 dependencies of packages, in build order (sol-pkg deps)
+    status.py               the install running now, or the last one (sol-pkg status)
+    version.py              the version: VERSION, plus the commit (git, or VERSION.git in a tarball)
     completion.py           what shell completion offers: every command's flags and arguments
     completion/             the bash and zsh scripts, which ask sol-pkg __complete
 db/                         the package databases (db_dir)
@@ -39,6 +41,7 @@ dev/                        for maintaining the databases; not installed (instal
     blfs_import.py          draft a package from a BLFS, SLFS or LFS book page (sol-pkg import)
     bookdiff.py             compare the databases with the books (sol-pkg bookdiff)
     logcheck.py             check a machine's build logs against the database (sol-pkg logcheck)
+    release.sh              tag a version and make its tarball in dist/ (see Versions)
     books/                  the books (not in git)
     .book-cache/            unpacked and rendered books (not in git)
     drafts/                 the drafts blfs_import.py writes (not in git)
@@ -269,9 +272,22 @@ before it in `<pkg>-<ver>.prev-1` to `.prev-3`, which logcheck skips.
 ## Versions
 
 `lib/VERSION` holds the version (`0.1.0`); `lib/version.py` adds the git commit,
-and install records and `run.json` keep it. Raise it, tag the commit (`v0.2.0`)
-and note the changes when a release is worth marking, e.g. after a whole system
-built from scratch with it.
+and install records and `run.json` keep it. Make a release when one is worth
+marking, e.g. after a whole system built from scratch with it:
+
+1. Set `lib/VERSION` to the new version and commit it.
+2. `dev/release.sh 0.2.0`: checks that nothing is uncommitted and that the tests
+   and validate pass, tags HEAD `v0.2.0`, and writes `dist/sol-pkg-0.2.0.tar.xz`
+   (unpacks into `sol-pkg-0.2.0/`) with its `.sha256` and `.md5`.
+3. Push the tag and publish the tarball; the script prints the commands
+   (`git push origin v0.2.0`, `gh release create ...`).
+
+The tarball is `git archive` of the tag, so it holds what git holds there.
+`.gitattributes` leaves out the repo-only files (`CLAUDE.md`, `.gitignore`,
+`.gitattributes`) and has git archive write the commit into `lib/VERSION.git`
+(`$Format:%h$` in the repo), so the unpacked copy, which has no `.git`, still
+reports `0.2.0 (git COMMIT)`; the script checks that it does. `dist/` is not in
+git.
 
 ## Tests
 

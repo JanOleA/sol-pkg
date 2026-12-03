@@ -26,6 +26,7 @@ package or the tools.
 - `dev/`: the maintainer tools. It isn't installed by default.
   - `blfs_import.py` drafts packages from the books.
   - `bookdiff.py` compares the databases with the books.
+  - `release.sh VERSION` tags a release and makes `dist/sol-pkg-VERSION.tar.xz`.
   - `books/`, `.book-cache/` and `drafts/` are not in git.
 - `docs/`: the documentation (README.md only gives an overview).
 - `tests/`: unittest, standard library only.

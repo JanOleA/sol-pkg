@@ -1,0 +1,5 @@
+# git archive (dev/release.sh): fill in the commit, and leave out what only the repo needs
+lib/VERSION.git export-subst
+.gitattributes export-ignore
+.gitignore export-ignore
+CLAUDE.md export-ignore

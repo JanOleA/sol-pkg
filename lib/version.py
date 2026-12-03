@@ -4,8 +4,11 @@
     0.1.0 (git c0e7c05)             a checkout at that commit
     0.1.0 (git c0e7c05, modified)   ... with uncommitted changes (needs git to tell)
 
-install.sh writes the full version into the installed copy's lib/VERSION, so a
-copy without .git still says which commit it came from. Install records and
+A release tarball (dev/release.sh) has no .git: git archive writes the commit
+into lib/VERSION.git instead (export-subst in .gitattributes; in the repo it
+holds the placeholder $Format:%h$). install.sh writes the full version into the
+installed copy's lib/VERSION, so a copy without either still says which commit
+it came from. Install records and
 run.json keep the version that built a package (sol-pkg info PKG shows it).
 
 Usage:
@@ -19,14 +22,25 @@ from pathlib import Path
 LIB_DIR = Path(__file__).resolve().parent
 ROOT = LIB_DIR.parent
 VERSION_PATH = LIB_DIR / "VERSION"
+PLACEHOLDER = "$Format:"  # VERSION.git before git archive fills it in
+
+
+def _archive_commit(root: Path) -> str | None:
+    """The commit git archive wrote into lib/VERSION.git, in a release tarball."""
+    try:
+        commit = (root / "lib" / "VERSION.git").read_text().strip()
+    except OSError:
+        return None
+    return commit if commit and not commit.startswith(PLACEHOLDER) else None
 
 
 def _git_commit(root: Path) -> str | None:
     """'c0e7c05' or 'c0e7c05, modified'; from .git itself where git isn't
-    installed (the LFS chroot), without the modified check."""
+    installed (the LFS chroot), without the modified check; in a release
+    tarball, from lib/VERSION.git."""
     git_dir = root / ".git"
     if not git_dir.exists():
-        return None
+        return _archive_commit(root)
     try:
         out = subprocess.run(["git", "-C", str(root), "describe", "--always", "--dirty=, modified",
                               "--abbrev=7", "--exclude=*"], capture_output=True, text=True, timeout=10)
