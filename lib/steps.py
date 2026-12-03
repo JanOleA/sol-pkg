@@ -3,7 +3,7 @@ validator and the other tools all read.
 
     role[tag,tag]: command      role is user or root; tags are optional
 
-Tags: test, may-fail, graphical, session-bus (KNOWN_TAGS), if:PKG / if-not:PKG
+Tags: test, may-fail, graphical, session-bus, matches-fail (KNOWN_TAGS), if:PKG / if-not:PKG
 (conditional_tag), opt:NAME / opt-not:NAME (options.py). A command may hold
 placeholders ({nproc}, {version}, ...) and be a whole {config-file:...}.
 """
@@ -15,8 +15,9 @@ STEP_RE = re.compile(r"^(user|root)(?:\[([^\]]*)\])?:\s*(.*)$", re.IGNORECASE | 
 # optional: only with --optional; test: skipped with --skip-tests; may-fail: failure is
 # logged but the install continues; if:PKG / if-not:PKG (not listed here): only when
 # PKG is / is not installed; graphical: only in a graphical session; session-bus: run
-# under dbus-run-session
-KNOWN_TAGS = {"test", "may-fail", "graphical", "session-bus"}
+# under dbus-run-session; matches-fail: a check such as grep, where finding something (exit
+# 0) is the failure and finding nothing (exit 1) is a pass
+KNOWN_TAGS = {"test", "may-fail", "graphical", "session-bus", "matches-fail"}
 
 # (?<!\$) so shell variables like ${foo} are not mistaken for placeholders
 PLACEHOLDER_NAME_RE = re.compile(r"(?<!\$)\{([a-z_][a-z0-9_]*)\}")

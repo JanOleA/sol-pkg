@@ -98,6 +98,12 @@ Each step is one string, `role[tags]: command`:
 | `if-not:PKG` | runs only if PKG is not in `installed.json` |
 | `graphical` | runs only in a graphical session (`DISPLAY` or `WAYLAND_DISPLAY` set when sol-pkg starts), with `DISPLAY`, `WAYLAND_DISPLAY`, `XAUTHORITY` and `XDG_RUNTIME_DIR` passed on; from a text console it's skipped, with a note |
 | `session-bus` | runs under `dbus-run-session`, with a D-Bus session bus of its own (the build user can't use the desktop's) |
+| `matches-fail` | for a check such as the book's `grep "Timed out" ...`: finding nothing (exit 1) counts as a pass and finding something (exit 0) as a failure, so with `may-fail` the summary lists it only when there was something to find |
+
+A `test` or `may-fail` step that writes its output to a file instead of the
+log (vim's `make test &> vim-test.log`, `| tee check.log`) gets that file copied
+next to the step's log as `NN-NAME`, since the source tree is removed after the
+install.
 
 Tags combine, e.g. `user[test,may-fail]: make check`. A step runs only if
 all of its tags allow it, so `[if:doxygen,if:graphviz]` needs both packages.

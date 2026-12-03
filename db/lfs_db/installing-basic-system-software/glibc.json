@@ -46,7 +46,7 @@
         "root: ../configure --prefix=/usr --disable-werror --disable-nscd libc_cv_slibdir=/usr/lib --enable-stack-protector=strong --enable-kernel=5.10",
         "root: make -j{build_jobs}",
         "root[may-fail]: make check",
-        "root[test,may-fail]: grep \"Timed out\" $(find -name \\*.out)",
+        "root[test,may-fail,matches-fail]: grep \"Timed out\" $(find -name \\*.out)",
         "root: touch /etc/ld.so.conf",
         "root: sed '/test-installation/s@$(PERL)@echo not running@' -i ../Makefile",
         "root[opt:running-system]: make DESTDIR=$PWD/dest install",

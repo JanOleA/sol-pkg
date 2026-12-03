@@ -90,11 +90,17 @@ How steps run:
                  XDG_RUNTIME_DIR, which the build user must be able to use
       session-bus
                  run under dbus-run-session, with a D-Bus session bus of its own
+      matches-fail
+                 a check like grep "Timed out" ...: finding nothing (exit 1) passes,
+                 finding something (exit 0) fails
     A step runs only if all of its tags allow it.
   * {config-file:SRC[,DEST[,MODE]]} steps are done by the runner itself: it
     copies SRC from the package's files directory (security/linux-pam/ for
     security/linux-pam.json) to DEST (default /SRC) with MODE (default 644).
   * After each root step the source tree is chowned back to the build user.
+  * A [test] or [may-fail] step that writes its output to a file (`&> vim-test.log`,
+    `| tee check.log`) gets that file copied next to its log as NN-NAME, since
+    the source tree is removed after the install.
   * Each step's output is shown and logged to LOGS_DIR/<pkg>-<ver>/; the logs of
     the 3 builds before are kept in <pkg>-<ver>.prev-1 (the last) to .prev-3.
   * After the last step, every file whose ctime changed while the steps ran (not
@@ -597,6 +603,28 @@ def log_tail(log_path: Path, n: int) -> list[str]:
     return lines[-n:]
 
 
+# a file a step writes its output to, given as a relative path: `&> vim-test.log`,
+# `> out`, `>> out`, `| tee [-a] check.log` (not 2>&1, /dev/null or $VAR)
+OUTPUT_FILE_RE = re.compile(r"(?:&>>?|>>?|\btee(?:\s+-a)?\s)\s*([\w.+-]+(?:/[\w.+-]+)*)(?=[\s;|&)]|$)")
+
+
+def keep_output_files(body: str, cwd: Path | None, log_path: Path, log) -> list[Path]:
+    """Copy the files a test step wrote its output to (vim: make test &> vim-test.log)
+    next to the step's log as NN-NAME, since the source tree is removed after the
+    install. Relative to the directory the step started in; returns the copies."""
+    kept = []
+    if cwd is None:
+        return kept
+    for name in dict.fromkeys(OUTPUT_FILE_RE.findall(body)):
+        src = cwd / name
+        dest = log_path.with_name(f"{log_path.name.split('-', 1)[0]}-{Path(name).name}")
+        if src.is_file() and dest != log_path:
+            shutil.copyfile(src, dest)
+            log.write(f"# {name} kept as {dest}\n")
+            kept.append(dest)
+    return kept
+
+
 def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
                    state_dir: Path, log_path: Path, jobs: int | None = None,
                    show_output: bool = False, tags: list[str] | tuple = ()) -> int:
@@ -605,6 +633,10 @@ def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
     tags: [graphical] passes the session's display variables on, [session-bus]
     runs the step under dbus-run-session."""
     script = state_dir / "step.sh"
+    try:
+        start_cwd = Path((state_dir / "cwd").read_text().strip())
+    except OSError:
+        start_cwd = None
     script.write_text(f"{STEP_PROLOGUE}\n{body}\n{STEP_EPILOGUE}")
     script.chmod(0o644)
     kwargs = {}
@@ -651,6 +683,12 @@ def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
             proc.stdout.close()  # our end of the pipe; left open, it lingers until garbage collection
             if progress is not None:
                 progress.clear()
+        if "matches-fail" in tags and status in (0, 1):
+            # a check like grep "Timed out" ...: finding nothing (1) is the good outcome
+            log.write(f"\n# [matches-fail]: {'matches found, a failure' if status == 0 else 'no matches, passed'}\n")
+            status = 1 - status
+        if "test" in tags or "may-fail" in tags:
+            keep_output_files(body, start_cwd, log_path, log)
     if progress is not None:
         took = format_duration(time.monotonic() - progress.start)
         print(f"   {'done' if status == 0 else 'failed'} in {took} ({plural(progress.lines, 'line')}; log: {log_path.name})")
@@ -1539,7 +1577,8 @@ def main() -> int:
             if comp_dir and comp_dir.exists():
                 chown_tree(comp_dir, user)
         if status != 0 and "may-fail" in step.tags:
-            print(f"\n!! step {step.idx} failed with exit status {status} (may-fail, continuing)", file=sys.stderr)
+            how = "found matches" if "matches-fail" in step.tags and status == 1 else f"exit status {status}"
+            print(f"\n!! step {step.idx} failed with {how} (may-fail, continuing)", file=sys.stderr)
             may_failed.append(step.idx)
         elif status != 0:
             print(f"\n!! step {step.idx} failed with exit status {status}", file=sys.stderr)

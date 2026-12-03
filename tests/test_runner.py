@@ -252,6 +252,43 @@ class StepOutput(unittest.TestCase):
         self.assertRegex(log, r"bus=unix:")
         self.assertIn("bus=none", self.run_step('echo "bus=${DBUS_SESSION_BUS_ADDRESS:-none}"')[2])
 
+    def test_matches_fail(self):
+        # glibc: grep "Timed out" $(find -name \*.out) finding nothing is the good outcome
+        tags = ["test", "may-fail", "matches-fail"]
+        self.assertEqual(self.run_step("echo ok | grep 'Timed out'", tags=tags)[0], 0)
+        status, _, log = self.run_step("echo 'Timed out' | grep 'Timed out'", tags=tags)
+        self.assertEqual(status, 1)
+        self.assertIn("matches found", log)
+        self.assertEqual(self.run_step("grep x /no/such/file", tags=tags)[0], 2)  # an error stays one
+        self.assertEqual(self.run_step("echo ok | grep 'Timed out'", tags=["may-fail"])[0], 1)
+
+    def test_output_file_kept(self):
+        # vim: make test &> vim-test.log, in a source tree removed after the install
+        import os
+        import pwd
+        with tempfile.TemporaryDirectory() as d:
+            state, logs = Path(d) / "state", Path(d) / "logs"
+            state.mkdir(), logs.mkdir()
+            (state / "cwd").write_text(f"{d}\n")
+            (state / "vars.sh").write_text("")
+            (state / "baseline").write_text("")
+            body = "mkdir -p sub; echo 'FAILED: 2' &> vim-test.log; echo x 2>&1 | tee sub/check.log >/dev/null"
+            for tags, kept in (([], set()), (["test", "may-fail"], {"05-root.log", "05-vim-test.log", "05-check.log"})):
+                for f in logs.iterdir():
+                    f.unlink()
+                with mock.patch.object(sys, "stdout", io.TextIOWrapper(io.BytesIO(), write_through=True)):
+                    runner.run_shell_step(5, "root", body, pwd.getpwuid(os.getuid()), state, logs / "05-root.log",
+                                          tags=tags)
+                self.assertEqual({f.name for f in logs.iterdir()}, kept or {"05-root.log"})
+            self.assertEqual((logs / "05-vim-test.log").read_text(), "FAILED: 2\n")
+
+    def test_output_file_names(self):
+        names = lambda body: runner.OUTPUT_FILE_RE.findall(body)  # noqa: E731
+        self.assertEqual(names('su tester -c "make -j1 test" &> vim-test.log'), ["vim-test.log"])
+        self.assertEqual(names("make check 2>&1 | tee ../check.log"), ["../check.log"])
+        self.assertEqual(names("echo x > /etc/os-release; make >/dev/null 2>&1; echo >&2 y"), [])
+        self.assertEqual(names("make -j$(($(nproc)>4?$(nproc):4)) check"), [])
+
     def test_show_output(self):
         status, shown, log = self.run_step("echo hello", show_output=True)
         self.assertEqual((status, shown), (0, "hello\n"))

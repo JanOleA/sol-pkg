@@ -26,7 +26,7 @@
         "root: ../configure --prefix=/usr --sysconfdir=/etc --enable-ld=default --enable-plugins --enable-shared --disable-werror --enable-64-bit-bfd --enable-new-dtags --with-system-zlib --with-lib-path=/usr/lib --enable-default-hash-style=gnu",
         "root: make tooldir=/usr",
         "root[may-fail]: make -k check",
-        "root[test,may-fail]: grep '^FAIL:' $(find -name '*.log')",
+        "root[test,may-fail,matches-fail]: grep '^FAIL:' $(find -name '*.log')",
         "root: make tooldir=/usr install",
         "root: rm -rfv /usr/lib/lib{bfd,ctf,ctf-nobfd,gprofng,opcodes,sframe}.a /usr/share/doc/gprofng/"
     ],
