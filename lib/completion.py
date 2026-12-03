@@ -73,7 +73,7 @@ COMMANDS = {
     "test": ("the tools' own tests", {"-v": None}, NONE),
     "help": ("the full help of a command", {}, COMMAND),
 }
-GLOBAL_FLAGS = {"--db": DB, "--help": None}
+GLOBAL_FLAGS = {"--db": DB, "--help": None, "--version": None}
 BOOKS = ("blfs", "slfs", "lfs")
 CUT = "=:"  # bash's word breaks that can occur in a candidate
 

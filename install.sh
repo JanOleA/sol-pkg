@@ -46,6 +46,8 @@ chmod 755 "$dest/lib/sol-pkg"
 copy_dir "$src/db" "$dest/db"
 copy_dir "$src/docs" "$dest/docs"
 cp "$src/system.toml.example" "$src/lfs.toml.example" "$src/README.md" "$dest/"
+# the version with the commit it came from, since the copy has no .git
+python3 "$src/lib/version.py" > "$dest/lib/VERSION"
 
 if [ "$with_dev" = yes ]; then
     mkdir -p "$dest/dev"
@@ -63,6 +65,6 @@ mkdir -p "$bash_comp" "$zsh_comp"
 cp "$src/lib/completion/sol-pkg.bash" "$bash_comp/sol-pkg"
 cp "$src/lib/completion/_sol-pkg" "$zsh_comp/_sol-pkg"
 
-echo "Installed sol-pkg in $dest ($bin/sol-pkg)."
+echo "Installed sol-pkg $(cat "$dest/lib/VERSION") in $dest ($bin/sol-pkg)."
 [ -e "${DESTDIR:-}/etc/sol-pkg/system.toml" ] ||
     echo "No /etc/sol-pkg/system.toml yet: start from $prefix/lib/sol-pkg/system.toml.example."

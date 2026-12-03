@@ -71,6 +71,7 @@ Package database:
                               PATTERN: e.g. 'test_deps*.py'
 
 `sol-pkg help COMMAND` shows the full help of the script behind COMMAND.
+`sol-pkg --version` shows the version (lib/VERSION, with the git commit).
 
 `sol-pkg --db lfs_db COMMAND ...` uses another package database: lfs_db holds LFS
 chapter 8, built in the chroot (its settings.json: the LFS book, /sources, root).
@@ -142,6 +143,11 @@ def main(argv: list[str]) -> int:
             return 2
         os.environ["SOL_PKG_DB"] = argv[1]
         argv = argv[2:]
+    if argv[:1] == ["--version"]:
+        sys.path.insert(0, str(HERE))
+        import version
+        print(f"sol-pkg {version.version()}")
+        return 0
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__.rstrip())
         return 0 if argv else 2

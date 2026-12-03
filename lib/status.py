@@ -101,7 +101,8 @@ def main(argv: list[str]) -> int:
     else:
         state, took = "stopped (interrupted, or failed)", None
     done = [p for p in pkgs if p["state"] == "done"]
-    print(run.get("command", "?") + (f"  (--db {run['db']})" if run.get("db") != "install_db" else ""))
+    print(run.get("command", "?") + (f"  (--db {run['db']})" if run.get("db") != "install_db" else "")
+          + (f"  [sol-pkg {run['sol_pkg']}]" if run.get("sol_pkg") else ""))
     print(f"{state}; started {when(run['started'])}"
           + (f", {runner.format_duration(took)}" if took is not None else "")
           + f"; {len(done)} of {len(pkgs)} done")

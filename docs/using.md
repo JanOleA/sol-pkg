@@ -373,6 +373,13 @@ sol-pkg install plasma-all --only discover,flatpak-kcm
 
 ## Install records
 
+Each install record keeps the sol-pkg version that built the package, with its
+git commit (`sol_pkg`; `sol-pkg info PKG` shows it as "built by"), so a package
+can be traced to the tool and package file that built it. `sol-pkg --version`
+shows the version in use: `lib/VERSION`, plus the commit in a git checkout
+(`, modified` with uncommitted changes); `install.sh` writes the full version
+into the installed copy, which has no `.git`.
+
 `sol-pkg owner /usr/bin/zsh` shows which package lists a file, with
 `(modified)` after a package that modified it rather than created it.
 `sol-pkg files PKG --created` lists only the files the package created, and

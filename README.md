@@ -66,6 +66,7 @@ sol-pkg install plasma-all --only discover  one component of a loop page again
 sol-pkg steps zsh                        what would run, with placeholders filled in
 sol-pkg download zsh                     only fetch the sources (no root needed)
 sol-pkg status                           the install running now, e.g. from another terminal
+sol-pkg --version                        the version, with the git commit
 
 sol-pkg list                             installed packages
 sol-pkg list py 'lib*'                   ... matching part of the name or a glob, any case

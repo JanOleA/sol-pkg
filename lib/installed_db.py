@@ -617,6 +617,8 @@ def cmd_info(names: list[str]) -> int:
             print(f"  failed steps: {', '.join(map(str, rec['may_failed']))} (may-fail)")
         if rec.get("build_seconds") is not None:
             print(f"  build time:   {_duration(rec['build_seconds'])}")
+        if rec.get("sol_pkg"):
+            print(f"  built by:     sol-pkg {rec['sol_pkg']}")
         if rec.get("files"):
             mod = rec.get("modified_count")
             print(f"  files:        {rec.get('file_count', '?')}, in {list_path(name)}"

@@ -266,6 +266,13 @@ a build stopped and resumed later also lists what was installed in between.
 Only a package's last build is checked; the runner keeps the logs of the builds
 before it in `<pkg>-<ver>.prev-1` to `.prev-3`, which logcheck skips.
 
+## Versions
+
+`lib/VERSION` holds the version (`0.1.0`); `lib/version.py` adds the git commit,
+and install records and `run.json` keep it. Raise it, tag the commit (`v0.2.0`)
+and note the changes when a release is worth marking, e.g. after a whole system
+built from scratch with it.
+
 ## Tests
 
 `sol-pkg test` (or `python3 -m unittest discover -s tests -t .` here) runs the

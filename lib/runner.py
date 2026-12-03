@@ -136,6 +136,7 @@ import components
 import deps
 import installed_db
 import system_config
+import version
 import options as package_options
 from deps import parse_opt_arg
 from packages import download_filename, expand_version, load_index, load_installed_names, load_json, package_files_dir
@@ -850,6 +851,7 @@ class RunRecord:
     def __init__(self, entries: list[dict], skip_tests: bool):
         how = "sol-pkg install" if os.environ.get("SOL_PKG") else "runner.py"
         self.data = {"pid": os.getpid(), "command": " ".join([how, *sys.argv[1:]]), "db": DB_ROOT.name,
+                     "sol_pkg": version.version(),
                      "started": time.time(), "skip_tests": skip_tests, "phase": "starting",
                      "finished": None, "status": None, "packages": entries}
         self.save()
@@ -1084,6 +1086,7 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
         "reason": opts["reason"],
         **({"config": opts["config"]} if opts.get("config") else {}),
         "build_seconds": int(round(build_seconds)),
+        "sol_pkg": version.version(),  # the tool and database that built it
         "files": None,
     }
     built = [c for c in components.built(data) if not c.option or option_on(opts.get("values", {}), c.option)]

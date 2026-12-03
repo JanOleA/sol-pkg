@@ -241,6 +241,8 @@ def main() -> int:
     if sys.argv[1:]:
         print(__doc__.rstrip())
         return 0 if sys.argv[1] in ("-h", "--help") else 2
+    import version
+    print(f"sol-pkg {version.version()} in {ROOT}")
     print(f"settings file: {SETTINGS_PATH}" + ("" if SETTINGS_PATH.is_file() else " (none)"))
     rows = SETTINGS.rows()
     w1 = max(len(r[0]) for r in rows)
