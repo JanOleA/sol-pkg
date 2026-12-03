@@ -44,6 +44,7 @@ COMMANDS = {
     "steps": ("what would run, with placeholders filled in", _RUNNER, PACKAGE),
     "download": ("only fetch the sources", {"--optional": None, "--opt": OPTIONS, "--insecure-tls": None},
                  PACKAGE),
+    "status": ("the install running now, or the last one", {"-a": None, "--all": None}, NONE),
     "list": ("installed packages", {"--outdated": None, "--needs-rebuild": None, "--options-changed": None},
              INSTALLED),
     "info": ("details of installed packages", {}, INSTALLED),

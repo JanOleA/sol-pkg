@@ -14,6 +14,9 @@ Installing (runner.py; run as root):
                               those components again)
   steps PKG... [OPTIONS]      show which steps would run and which sources are present
   download PKG [--optional]   only download PKG's sources (no root needed)
+  status [--all]              the install running now (or the last one), e.g. from
+                              another terminal: its plan, what's done, the step
+                              running now with the time left, what's still to come
 
 Installed packages (installed_db.py):
   list [PATTERN...]           installed packages; PATTERN: a glob (py*) or part of a name
@@ -100,6 +103,7 @@ COMMANDS = {
     "add":      ("lib/installed_db.py", ["add"]),
     "forget":   ("lib/installed_db.py", ["forget"]),
     "unmark":   ("lib/installed_db.py", ["unmark"]),
+    "status":   ("lib/status.py", []),
     "deps":     ("lib/deps.py", []),
     "choices":  ("lib/system_config.py", []),
     "validate": ("lib/validate_db.py", []),

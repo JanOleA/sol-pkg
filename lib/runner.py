@@ -146,6 +146,8 @@ from validate_db import validate_item  # each package is checked before it's bui
 # one lock for every database: they share installed.json and the files they track
 LOCK_PATH = installed_db.STATE_DIR / "runner.lock"
 STATE_ROOT = SOURCES_DIR / ".state"
+# the plan of the install running now, or the last one, and how far it is (sol-pkg status)
+RUN_PATH = installed_db.STATE_DIR / "run.json"
 LOGS_ROOT = LOGS_DIR
 DEFAULT_BUILD_USER = BUILD_USER  # LFS chapter 8: root
 DOWNLOAD_TIMEOUT = 60  # seconds without data before a mirror is given up on
@@ -558,6 +560,7 @@ PROGRESS_RES = (
     re.compile(r"\[(\d+)/(\d+)(?:/\d+)?\]"),           # Python's test suite: 0:02:10 load avg: 4.17 [347/538/2]
     re.compile(r"\b(\d+) out of (\d+)\b"),             # ... 12 out of 345
 )
+STATUS_SECONDS = 2     # how often a running step's status file is rewritten
 ESTIMATE_AFTER = 0.02  # a remaining-time estimate once a counter has moved this far ...
 ESTIMATE_SECONDS = 10  # ... and for this long
 COUNTER_LINES = 3      # lines with the same counter before it counts as one (gcc's
@@ -584,10 +587,15 @@ class StepProgress:
     and an estimate of the time left, from how fast the counter has moved since it
     first showed up (a new counter, e.g. the tests' after the build's, starts over)."""
 
-    def __init__(self, clock=time.monotonic):
+    def __init__(self, clock=time.monotonic, status_path: Path | None = None, step: int | None = None,
+                 label: str = ""):
         self.clock = clock
         self.tty = sys.stdout.isatty()
         self.start = clock()
+        # for sol-pkg status: the same, in a file of the build's state directory
+        self.status_path, self.step, self.label = status_path, step, label
+        self.wall_start = time.time()
+        self.saved = 0.0
         self.lines = 0
         self.last = ""
         self.partial = ""
@@ -634,6 +642,17 @@ class StepProgress:
         if moved < ESTIMATE_AFTER or took < ESTIMATE_SECONDS:
             return pct
         return f"{pct}, ~{format_duration(took * (1 - self.share) / moved)} left"
+
+    def save(self, force: bool = False, ended: bool = False) -> None:
+        """Write the status to status_path (step.json), at most every STATUS_SECONDS."""
+        now = time.monotonic()
+        if self.status_path is None or (not force and now - self.saved < STATUS_SECONDS):
+            return
+        self.saved = now
+        write_json_atomic(self.status_path, {
+            "step": self.step, "label": self.label, "started": self.wall_start, "lines": self.lines,
+            "last": self.last, "estimate": self.estimate(), "updated": time.time(),
+            "ended": time.time() if ended else None})
 
     def draw(self, force: bool = False) -> None:
         now = time.monotonic()
@@ -707,7 +726,9 @@ def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
     if role == "user":
         kwargs = {"user": user.pw_uid, "group": user.pw_gid, "extra_groups": []}
     decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
-    progress = None if show_output else StepProgress()
+    progress = StepProgress(status_path=state_dir / "step.json", step=idx, label=body.strip().splitlines()[0]
+                            if body.strip() else "")
+    quiet = not show_output  # the status line instead of the output
     with log_path.open("w") as log:
         log.write(f"# step {idx} ({role}): {body}\n")
         log.flush()
@@ -734,18 +755,19 @@ def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
                         break
                     text = decoder.decode(chunk)
                     log.write(text)
-                    if progress is None:
+                    progress.feed(text)
+                    if not quiet:
                         sys.stdout.buffer.write(chunk)
                         sys.stdout.flush()
-                    else:
-                        progress.feed(text)
-                if progress is not None:
+                if quiet:
                     progress.draw()
+                progress.save()
             log.write(decoder.decode(b"", final=True))
             status = proc.wait()
         finally:
             proc.stdout.close()  # our end of the pipe; left open, it lingers until garbage collection
-            if progress is not None:
+            progress.save(force=True, ended=True)
+            if quiet:
                 progress.clear()
         if "matches-fail" in tags and status in (0, 1):
             # a check like grep "Timed out" ...: finding nothing (1) is the good outcome
@@ -753,7 +775,7 @@ def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
             status = 1 - status
         if "test" in tags or "may-fail" in tags:
             keep_output_files(body, start_cwd, log_path, log)
-    if progress is not None:
+    if quiet:
         took = format_duration(time.monotonic() - progress.start)
         print(f"   {'done' if status == 0 else 'failed'} in {took} ({plural(progress.lines, 'line')}; log: {log_path.name})")
         if status != 0:
@@ -806,6 +828,66 @@ def take_lock():
     f.write(f"pid {os.getpid()}: {' '.join(sys.argv[1:])}\n")
     f.flush()
     return f
+
+
+def write_json_atomic(path: Path, data) -> None:
+    """For files another process reads at any moment (sol-pkg status): never half
+    written. Only informational, so a failure to write is ignored."""
+    try:
+        tmp = path.with_name(f".{path.name}.tmp")
+        tmp.write_text(json.dumps(data))
+        tmp.chmod(0o644)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+class RunRecord:
+    """RUN_PATH: what an install runs, in order, and how far it is, for sol-pkg
+    status. packages: {"name", "full", "reason", "rebuild", "minutes" (the book's
+    estimate), "state": waiting/running/done/failed, "started", "seconds"}."""
+
+    def __init__(self, entries: list[dict], skip_tests: bool):
+        how = "sol-pkg install" if os.environ.get("SOL_PKG") else "runner.py"
+        self.data = {"pid": os.getpid(), "command": " ".join([how, *sys.argv[1:]]), "db": DB_ROOT.name,
+                     "started": time.time(), "skip_tests": skip_tests, "phase": "starting",
+                     "finished": None, "status": None, "packages": entries}
+        self.save()
+
+    @staticmethod
+    def entry(name: str, full: str, reason: str, rebuild: bool, minutes: float | None) -> dict:
+        return {"name": name, "full": full, "reason": reason, "rebuild": rebuild, "minutes": minutes,
+                "state": "waiting", "started": None, "seconds": None}
+
+    def save(self) -> None:
+        write_json_atomic(RUN_PATH, self.data)
+
+    def phase(self, what: str) -> None:
+        self.data["phase"] = what
+        self.save()
+
+    def start(self, entry: dict) -> None:
+        entry.update(state="running", started=time.time())
+        self.data["phase"] = "building"
+        self.save()
+
+    def end(self, entry: dict, ok: bool, seconds: float | None) -> None:
+        entry.update(state="done" if ok else "failed",
+                     seconds=seconds if seconds is not None else time.time() - entry["started"])
+        self.save()
+
+    def finish(self, status: str) -> None:
+        self.data.update(finished=time.time(), status=status, phase="finished")
+        self.save()
+
+
+def book_minutes(data: dict, skip_tests: bool) -> float | None:
+    """The book's build time of a package in minutes on this machine (sbu_minutes),
+    with its tests unless skip_tests; None if the package has no SBU figure."""
+    if data.get("sbu") is None:
+        return None
+    tests = 0 if skip_tests or not deps.test_gates(data) else (data.get("sbu_tests") or 0)
+    return (data["sbu"] + tests) * deps.SBU_MINUTES
 
 
 def format_duration(seconds: float) -> str:
@@ -1345,7 +1427,10 @@ def install_with_deps(opts: dict) -> int:
             return 1
 
     lock = take_lock()  # noqa: F841 (held until exit; the runs below skip taking it)
+    record = RunRecord([RunRecord.entry(n, full[n], plan.reason[n], False, book_minutes(packages[n], opts["skip_tests"]))
+                        for n in plan.order], opts["skip_tests"])
     if not opts["no_download"]:
+        record.phase("fetching sources")
         print("\nFetching sources ...")
         for n in plan.order:
             fetch_sources(full[n], packages[n], wants_optional[n], opts["insecure_tls"])
@@ -1361,12 +1446,12 @@ def install_with_deps(opts: dict) -> int:
     # (package, the package that triggered it): each rebuild runs at most once per
     # trigger, so two packages that list each other in meta.rebuilds can't loop
     rebuilt: set[tuple[str, str]] = set()
-    queue = [(n, plan.reason[n], False) for n in plan.order]
+    queue = [(n, plan.reason[n], False, e) for n, e in zip(plan.order, record.data["packages"])]
     done: list[str] = []
     runs: list[dict] = []
     start = time.monotonic()
     while queue:
-        n, why, is_rebuild = queue.pop(0)
+        n, why, is_rebuild, entry = queue.pop(0)
         label = "rebuild" if is_rebuild else f"{plan.order.index(n) + 1}/{len(plan.order)}"
         print(f"\n{'=' * 70}\n[{label}] {n}  ({why})\n{'=' * 70}", flush=True)
         args = [sys.executable, str(Path(__file__).resolve()), n, *common, "--reason",
@@ -1383,10 +1468,13 @@ def install_with_deps(opts: dict) -> int:
         if opts["resume"] and n in resumable and not is_rebuild:
             args.append("--resume")
             resumable.remove(n)
+        record.start(entry)
         status = subprocess.run(args, env=env).returncode
         run = {"name": n, "rebuild": why if is_rebuild else None, "record": None}
         runs.append(run)
         if status != 0:
+            record.end(entry, False, None)
+            record.finish("failed")
             print_summary(runs, [q[0] + (" (rebuild)" if q[2] else "") for q in queue],
                           time.monotonic() - start, opts["skip_tests"])
             print(f"\n!! {n} did not {'rebuild' if is_rebuild else 'install'} "
@@ -1402,19 +1490,29 @@ def install_with_deps(opts: dict) -> int:
         # that might need the rebuilt version
         now = installed_db.load_db()["installed_packages"]
         run["record"] = now.get(n, {}).get("installed", {})
+        record.end(entry, True, run["record"].get("build_seconds"))
         always = (packages[n] if n in packages else load_package(n)[0])["meta"].get("rebuilds_always", [])
         triggered = [p for p, e in now.items()
                      if n in e.get("needs_rebuild", []) and (p, n) not in rebuilt and p in index
                      and (p in walk or opts["rebuilds"] or p in always)]
-        for p in reversed(triggered):
+        new = []
+        for p in triggered:
+            pdata = load_package(p)[0]
+            new.append(RunRecord.entry(p, f"{p}-{pdata['meta']['version']}", f"rebuild after {n}", True,
+                                       book_minutes(pdata, opts["skip_tests"])))
+        at = record.data["packages"].index(entry) + 1
+        record.data["packages"][at:at] = new
+        record.save()
+        for p, e in reversed(list(zip(triggered, new))):
             rebuilt.add((p, n))
-            queue.insert(0, (p, f"rebuild after {n}", True))
+            queue.insert(0, (p, f"rebuild after {n}", True, e))
         left = [p for p, e in now.items() if n in e.get("needs_rebuild", []) and p not in triggered]
         if left:
             print(f"note: {', '.join(left)} marked as needing a rebuild now that {n} is installed "
                   f"('{how_to_run('sol-pkg list --needs-rebuild', 'installed_db.py list --needs-rebuild')}'; "
                   f"'{how_to_run('sol-pkg unmark PKG', 'installed_db.py unmark PKG')}' drops a mark you don't need)")
         installed = now
+    record.finish("done")
     print_summary(runs, [], time.monotonic() - start, opts["skip_tests"])
     count = f"{len(done)} package{'' if len(done) == 1 else 's'}"
     what = f" for {name}" if opts["with_deps"] else ""
@@ -1494,6 +1592,11 @@ def main() -> int:
         check_installed_version(name, version)
     # with --with-deps, the parent runner holds the lock for the whole run
     lock = None if os.environ.get("__RUNNER_PARENT_LOCK") else take_lock()  # noqa: F841
+    # on its own (not one of a --with-deps run's packages): a plan of one
+    record = None if lock is None else RunRecord(
+        [RunRecord.entry(name, full, opts["reason"], False, book_minutes(data, opts["skip_tests"]))], opts["skip_tests"])
+    if record:
+        record.start(record.data["packages"][0])
     try:
         user = pwd.getpwnam(opts["user"])
     except KeyError:
@@ -1648,6 +1751,9 @@ def main() -> int:
             print(f"\n!! step {step.idx} failed with exit status {status}", file=sys.stderr)
             print(f"   log:    {log_path}", file=sys.stderr)
             print(f"   source: {comp_dir or src_dir}", file=sys.stderr)
+            if record:
+                record.end(record.data["packages"][0], False, build_seconds)
+                record.finish("failed")
             if not os.environ.get("__RUNNER_PARENT_LOCK"):  # --with-deps prints its own hint
                 print(f"   fix the problem, then: "
                       f"{how_to_run(f'sol-pkg install {name} --resume', f'runner.py {name} --resume')}",
@@ -1661,6 +1767,9 @@ def main() -> int:
     shutil.rmtree(state_dir)
     if not opts["keep"]:
         shutil.rmtree(src_dir)
+    if record:
+        record.end(record.data["packages"][0], True, build_seconds)
+        record.finish("done")
     print(f"\n{full} installed in {format_duration(build_seconds)}. Logs: {log_dir}")
     for idx in skipped:
         print(f"warning: step {idx} was skipped (--step): {step_label(steps[idx])}")

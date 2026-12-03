@@ -19,7 +19,7 @@ package or the tools.
   - `completion.py` (with `completion/`): shell completion; a test checks it
     knows every flag the scripts' usage texts name
   - `runner.py`, `deps.py`, `options.py`, `components.py`, `installed_db.py`,
-    `system_config.py`, `validate_db.py`
+    `system_config.py`, `validate_db.py`, `status.py`
 - `db/install_db/<category>/<pkg>.json`: one package. `db/install_db/<category>/<pkg>/`
   holds its config files, if it has any. `db/lfs_db/` is LFS chapter 8, built
   in the chroot.
