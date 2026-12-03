@@ -550,29 +550,90 @@ FAILED_TAIL_LINES = 30  # of a failed step's log, shown when its output wasn't
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07|[\x00-\x08\x0b-\x1f\x7f]")
 
 
+# a build's own progress counter in a line of its output, as (done, total)
+PROGRESS_RES = (
+    re.compile(r"^\[\s*(\d+)/(\d+)\]"),                # ninja: [12/345] Compiling ...
+    re.compile(r"^\[\s*(\d+)%\]"),                     # cmake's makefiles: [ 45%] Building ...
+    re.compile(r"^\s*(\d+)/(\d+) "),                   # meson test, ctest: 12/345 name   OK
+    re.compile(r"\[(\d+)/(\d+)(?:/\d+)?\]"),           # Python's test suite: 0:02:10 load avg: 4.17 [347/538/2]
+    re.compile(r"\b(\d+) out of (\d+)\b"),             # ... 12 out of 345
+)
+ESTIMATE_AFTER = 0.02  # a remaining-time estimate once a counter has moved this far ...
+ESTIMATE_SECONDS = 10  # ... and for this long
+COUNTER_LINES = 3      # lines with the same counter before it counts as one (gcc's
+                       # "Shared 89374 out of 157067 states" once is no progress)
+
+
+def parse_progress(line: str) -> tuple[int, int] | None:
+    """(done, total) from a progress counter at a line's start, a percentage as
+    (N, 100); None if there is none (or it makes no sense: done > total)."""
+    for rx in PROGRESS_RES:
+        m = rx.search(line)
+        if m:
+            done, total = (int(m[1]), int(m[2])) if rx.groups == 2 else (int(m[1]), 100)
+            if 0 < total and done <= total:
+                return done, total
+    return None
+
+
 class StepProgress:
     """The one status line shown while a step runs with its output going only to
     the log: elapsed time, lines so far and the latest line, redrawn in place.
-    Only on a terminal; elsewhere (output piped to a file) nothing until the end."""
+    Only on a terminal; elsewhere (output piped to a file) nothing until the end.
+    When the output has a progress counter ([12/345], [ 45%]), also the share done
+    and an estimate of the time left, from how fast the counter has moved since it
+    first showed up (a new counter, e.g. the tests' after the build's, starts over)."""
 
-    def __init__(self):
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
         self.tty = sys.stdout.isatty()
-        self.start = time.monotonic()
+        self.start = clock()
         self.lines = 0
         self.last = ""
         self.partial = ""
         self.drawn = 0.0
+        self.counter: tuple[int, float, float] | None = None  # total, its first share, when
+        self.seen = 0     # lines with the current counter
+        self.share = 0.0  # of the current counter, 0..1
 
     def feed(self, text: str) -> None:
         # \r too: progress meters (wget, curl) redraw their line with it
         parts = re.split(r"\r\n?|\n", self.partial + text)
         self.partial = parts.pop()
         self.lines += text.count("\n")
-        for p in reversed(parts):
+        last = None
+        for p in parts:
             p = ANSI_RE.sub("", p).strip()
             if p:
-                self.last = p
-                break
+                last = p
+                self.note_progress(p)
+        if last is not None:
+            self.last = last
+
+    def note_progress(self, line: str) -> None:
+        found = parse_progress(line)
+        if found is None:
+            return
+        done, total = found
+        share = done / total
+        # another total, or far back (a second ninja run): a new counter. Otherwise
+        # the highest so far, since parallel tests report out of order.
+        if self.counter is None or self.counter[0] != total or share < self.share - 0.5:
+            self.counter = (total, share, self.clock())
+            self.share, self.seen = share, 1
+        else:
+            self.share, self.seen = max(self.share, share), self.seen + 1
+
+    def estimate(self) -> str:
+        """'45%, ~2m 10s left', or '45%' while too early to say; '' without a counter."""
+        if self.counter is None or self.share >= 1 or self.seen < COUNTER_LINES:
+            return ""
+        _, first, since = self.counter
+        pct = f"{int(self.share * 100)}%"
+        moved, took = self.share - first, self.clock() - since
+        if moved < ESTIMATE_AFTER or took < ESTIMATE_SECONDS:
+            return pct
+        return f"{pct}, ~{format_duration(took * (1 - self.share) / moved)} left"
 
     def draw(self, force: bool = False) -> None:
         now = time.monotonic()
@@ -581,6 +642,9 @@ class StepProgress:
         self.drawn = now
         width = shutil.get_terminal_size((80, 24)).columns
         head = f"   {format_duration(now - self.start)} | {plural(self.lines, 'line')}"
+        est = self.estimate()
+        if est:
+            head += f" | {est}"
         line = f"{head} | {self.last}" if self.last else head
         if len(line) >= width:
             line = line[:max(width - 2, 0)] + "…"

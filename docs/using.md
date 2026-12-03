@@ -248,7 +248,12 @@ are in `/blfs_sources`, unpacks the source and runs the steps.
 - **Step output goes to the logs** (`/blfs_sources/.logs/<pkg>-<ver>/NN-role.log`).
   The terminal shows one status line per running step, redrawn in place: elapsed
   time, lines so far and the latest line (only on a terminal; piped, nothing until
-  the step ends), then `done in ...`. `--show-output` shows the output as it comes
+  the step ends), then `done in ...`. When the output has a progress counter
+  (ninja's `[12/345]`, cmake's `[ 45%]`, meson test's and ctest's `12/345`,
+  Python's test suite, `N out of M`), the line also shows the share done and,
+  once the counter has moved for a while, the time left at its pace so far
+  (`45%, ~2m 10s left`). A new counter, such as the tests' after the build's,
+  starts the estimate over. `--show-output` shows the output as it comes
   instead. When a package is built again (a rebuild, `--only`, or starting over
   after a failure), the earlier logs move to `<pkg>-<ver>.prev-1`; the logs of
   the last 3 builds are kept. `--resume` adds to the current logs.

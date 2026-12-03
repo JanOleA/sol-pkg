@@ -289,6 +289,43 @@ class StepOutput(unittest.TestCase):
         self.assertEqual(names("echo x > /etc/os-release; make >/dev/null 2>&1; echo >&2 y"), [])
         self.assertEqual(names("make -j$(($(nproc)>4?$(nproc):4)) check"), [])
 
+    def test_progress_counters(self):
+        p = runner.parse_progress
+        self.assertEqual(p("[12/345] Compiling C object foo.o"), (12, 345))
+        self.assertEqual(p("[ 45%] Building CXX object a.o"), (45, 100))
+        self.assertEqual(p(" 123/1862 systemd:test-foo     OK   0.04s"), (123, 1862))
+        self.assertEqual(p("0:02:10 load avg: 4.17 [347/538/2] test_urllib2 failed"), (347, 538))
+        self.assertEqual(p("Running test 12 out of 345"), (12, 345))
+        self.assertIsNone(p("checking for gcc... gcc"))
+        self.assertIsNone(p("[9/3] nonsense"))
+
+    def test_time_left(self):
+        now = [0.0]
+        p = runner.StepProgress(clock=lambda: now[0])
+        p.feed("checking for gcc... gcc\n")
+        self.assertEqual(p.estimate(), "")
+        p.feed("Shared 89374 out of 157067 states by creating 15335 new states\n")  # gcc: once, no counter
+        self.assertEqual(p.estimate(), "")
+        now[0] = 100.0  # configure took 100 s, then ninja starts: counted from its first line
+        p.feed("[1/1000] Compiling a.o\n")
+        now[0] = 105.0
+        p.feed("[2/1000] Compiling b.o\n")
+        self.assertEqual(p.estimate(), "")  # two lines aren't a counter yet
+        p.feed("[3/1000] Compiling b2.o\n")
+        self.assertEqual(p.estimate(), "0%")  # too early to say
+        now[0] = 150.0
+        p.feed("[251/1000] Compiling c.o\n")  # 25% in 50 s: 150 s for the other 75%
+        self.assertEqual(p.estimate(), f"25%, ~{runner.format_duration(150.0)} left")
+        p.feed("[1000/1000] Linking\n")
+        self.assertEqual(p.estimate(), "")
+        now[0] = 200.0  # the tests: another counter, starting over
+        p.feed("  1/40 test-one   OK\n  2/40 test-two   OK\n  3/40 test-three OK\n")
+        self.assertEqual(p.estimate(), "7%")
+        now[0] = 220.0
+        p.feed(" 10/40 test-ten   OK\n  9/40 test-nine  OK\n")  # out of order: the highest counts
+        # 1/40 to 10/40 in 20 s: 9 tests per 20 s, 30 more to go
+        self.assertEqual(p.estimate(), f"25%, ~{runner.format_duration(20 * 30 / 9)} left")
+
     def test_show_output(self):
         status, shown, log = self.run_step("echo hello", show_output=True)
         self.assertEqual((status, shown), (0, "hello\n"))
