@@ -31,13 +31,13 @@
             "recommended": [
                 "jemalloc"
             ],
-            "optional": [],
-            "runtime": [
-                "mesa",
-                "pipewire",
-                "polkit",
-                "qt6"
-            ]
+            "optional": []
+        },
+        "dependency_notes": {
+            "pipewire": "needed to build: the PipeWire module (on by default) looks up libpipewire-0.3 with pkg_check_modules REQUIRED",
+            "polkit": "needed to build: the Polkit module (the authentication agent, on by default) looks up polkit-agent-1 and polkit-gobject-1 REQUIRED",
+            "qt6": "needed to build (private Qt APIs; rebuilt after every Qt update through qt6's meta.rebuilds)",
+            "mesa": "needed to build: gbm and EGL for screencopy and the Wayland buffers"
         }
     },
     "installation": [
