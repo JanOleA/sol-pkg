@@ -1,10 +1,12 @@
 """deps.py: build order, which dependencies are pulled in, runtime dependencies,
 installed packages, and cycles broken through meta.rebuilds. Uses a small
 temporary install_db, plus one plan against the real one."""
+import io
 import json
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -325,3 +327,26 @@ class RealDatabase(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Downgrades(unittest.TestCase):
+    def test_compare_versions(self):
+        from packages import compare_versions
+        for older, newer in (("6.9.2", "6.10.1"), ("1.7.2", "1.7.10"), ("10.2", "10.2p1"), ("1.0rc1", "1.0"),
+                             ("1.0rc1", "1.0.1"), ("1.0b1", "1.0b2"), ("0.2.0", "0.3.0"), ("3.0.0-beta1", "3.0.0")):
+            self.assertEqual((compare_versions(older, newer), compare_versions(newer, older)), (-1, 1),
+                             f"{older} < {newer}")
+        self.assertEqual(compare_versions("2.44", "2.44"), 0)
+
+    def test_a_rebuild_that_would_downgrade(self):
+        # lib 2.0 is installed (from a newer release than the database knows), install_db has 1.0
+        db = {"app": pkg(rebuilds=["lib"]), "lib": pkg(version="1.0")}
+        plan = plan_for(db, ["app"], {"lib": {"version": "2.0"}}, rebuild_installed=True)
+        self.assertEqual(plan.rebuilds, {"app": ["lib"]})
+        self.assertEqual(plan.downgrades, {"lib": ("2.0", "1.0")})
+        out = io.StringIO()
+        with FakeDB(db), redirect_stdout(out):
+            deps.print_plan(["app"], plan)
+        self.assertIn("DOWNGRADE: lib 2.0 is installed, and install_db has the older 1.0", out.getvalue())
+        # a newer one in install_db is an update, not a downgrade
+        self.assertEqual(plan_for(db, ["app"], {"lib": {"version": "0.9"}}, rebuild_installed=True).downgrades, {})

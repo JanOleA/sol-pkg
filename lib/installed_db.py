@@ -80,7 +80,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from packages import load_index, load_json, one_of_groups, provided, provides_map
+from packages import compare_versions, load_index, load_json, one_of_groups, provided, provides_map
 from settings import DB_ROOT, INSTALLED_PATH, STATE_DIR
 
 FILES_DIR = STATE_DIR / "files"
@@ -540,6 +540,8 @@ def cmd_list(args: list[str]) -> int:
             continue
         date = rec["date"].replace("T", " ")[:16] if rec else "-"
         files = str(rec.get("file_count", "-")) if rec and rec.get("files") else "-"
+        if outdated and compare_versions(new, entry["version"]) < 0:
+            new += " (older)"
         third = new if outdated else ", ".join(entry["needs_rebuild"]) if rebuild else date
         rows.append((name, entry["version"], third, files))
     if not rows:

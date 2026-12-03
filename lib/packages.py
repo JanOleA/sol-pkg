@@ -29,6 +29,36 @@ class JSONLoadError(Exception):
     pass
 
 
+# a word after the numbers that marks a version before the release (1.0rc1 < 1.0);
+# any other word marks one after it (openssh's 10.2p1 > 10.2)
+PRE_RELEASE = {"alpha", "beta", "rc", "pre", "dev", "a", "b"}
+
+
+def compare_versions(a: str, b: str) -> int:
+    """-1, 0 or 1 as version a is older than, the same as, or newer than b: their
+    numbers compared as numbers, part by part (6.10.1 > 6.9.2). Good enough to tell
+    a downgrade, not a full version scheme."""
+    def parts(v: str) -> list:
+        return [int(x) if x.isdigit() else x.lower() for x in re.findall(r"\d+|[A-Za-z]+", v)]
+    pa, pb = parts(a), parts(b)
+    for x, y in zip(pa, pb):
+        if x == y:
+            continue
+        if isinstance(x, int) and isinstance(y, int):
+            return -1 if x < y else 1
+        if isinstance(x, int) != isinstance(y, int):  # a number beats a word: 1.0.1 > 1.0rc1
+            if isinstance(x, int):
+                return -1 if y not in PRE_RELEASE else 1
+            return 1 if x not in PRE_RELEASE else -1
+        return -1 if x < y else 1
+    if len(pa) == len(pb):
+        return 0
+    longer, sign = (pa, 1) if len(pa) > len(pb) else (pb, -1)
+    extra = longer[min(len(pa), len(pb))]
+    newer = not (isinstance(extra, str) and extra in PRE_RELEASE)  # 1.0rc1 < 1.0 < 1.0.1, 1.0p1
+    return sign if newer else -sign
+
+
 def load_json(path: Path):
     try:
         return json.loads(path.read_text())

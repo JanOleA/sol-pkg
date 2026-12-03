@@ -6,7 +6,7 @@ Usage:
                       [--show-output] [--only COMPONENT,...]
                       [--user NAME] [--download-only | --no-download] [--insecure-tls]
                       [--with-deps [--yes] [--no-recommended] [--with PKG,...] [--without PKG,...]
-                                   [--rebuilds]] [--no-config]
+                                   [--rebuilds]] [--no-config] [--downgrade]
 
     PACKAGE...   one package, or several: those are built one after another (an
                  installed one again), in the order their dependencies on each
@@ -24,6 +24,11 @@ Usage:
     --step       ask before every step: run it, skip it, run the rest without
                  asking, or stop (continue later with --resume)
     --keep       keep the unpacked source tree after a successful install
+    --downgrade  install a package although install_db has an older version than
+                 the one installed (e.g. sol-pkg installed from a newer release
+                 tarball than its database knows); without it, such an install
+                 stops before it starts, and a rebuild a package's meta.rebuilds
+                 asks for is left out
     --only COMPONENT,...
                  a loop page (x7lib, frameworks6, plasma-all): build only these
                  components again, e.g. discover after installing flatpak. The
@@ -139,7 +144,7 @@ import system_config
 import version
 import options as package_options
 from deps import parse_opt_arg
-from packages import download_filename, expand_version, load_index, load_installed_names, load_json, package_files_dir
+from packages import compare_versions, download_filename, expand_version, load_index, load_installed_names, load_json, package_files_dir
 from settings import (BUILD_USER, DB_ROOT, LOGS_DIR, PARALLEL_MAKE, ROOT, SETTINGS, SOURCES_DIR, how_to_run)
 from steps import CONFIG_FILE_RE, PLACEHOLDER_NAME_RE, conditional_tag, parse_config_file_args, parse_step
 from validate_db import validate_item  # each package is checked before it's built
@@ -928,7 +933,7 @@ def parse_args(argv: list[str]) -> dict:
             "user": DEFAULT_BUILD_USER, "package": None, "packages": [],
             "with_deps": False, "yes": False, "no_recommended": False, "with": set(), "rebuilds": False,
             "without": set(), "no_config": False, "config": {}, "only": [],
-            "reason": "requested"}
+            "downgrade": False, "reason": "requested"}
     it = iter(argv)
     for a in it:
         if a in ("-h", "--help"):
@@ -947,6 +952,8 @@ def parse_args(argv: list[str]) -> dict:
             opts["resume"] = True
         elif a == "--step":
             opts["step"] = True
+        elif a == "--downgrade":
+            opts["downgrade"] = True
         elif a == "--keep":
             opts["keep"] = True
         elif a == "--show-output":
@@ -1193,6 +1200,16 @@ def check_installed_version(name: str, version: str) -> None:
                           f"--only would mix the two, so install all of {name} instead")
 
 
+def check_downgrade(name: str, version: str, opts: dict) -> None:
+    """An install of an older version than the installed one needs --downgrade."""
+    if opts["downgrade"] or not installed_db.INSTALLED_PATH.exists():
+        return
+    have = installed_db.load_db().get("installed_packages", {}).get(name, {}).get("version")
+    if have and compare_versions(version, have) < 0:
+        raise RunnerError(f"{name} {have} is installed, and install_db has the older {version}; "
+                          f"add --downgrade to install {version} over it")
+
+
 OLD_LOGS = 3  # earlier builds' logs kept: <pkg>-<ver>.prev-1 (the last one) to .prev-3
 
 
@@ -1378,6 +1395,7 @@ def install_with_deps(opts: dict) -> int:
             plan.versions[t] = load_package(t)[0]["meta"]["version"]
             have = installed.get(t, {}).get("version")
             plan.reason[t] = "requested" + (f", replacing {have}" if have else "")
+        deps.find_downgrades(plan, installed)
     deps.print_plan(targets, plan, skip_tests=opts["skip_tests"])
     if not plan.ok:
         print("\nNothing was installed.")
@@ -1407,6 +1425,9 @@ def install_with_deps(opts: dict) -> int:
         return 0
 
     check_can_install(opts, targets[0])
+    if plan.downgrades and not opts["downgrade"]:
+        raise RunnerError(f"the plan would downgrade {', '.join(sorted(plan.downgrades))} (DOWNGRADE above); "
+                          "add --downgrade if that is what you want")
     resumable = [n for n in plan.order if (STATE_ROOT / full[n] / "progress.json").exists()]
     if opts["resume"]:
         if resumable:
@@ -1441,7 +1462,7 @@ def install_with_deps(opts: dict) -> int:
     common = [flag for flag, key in (("--skip-tests", "skip_tests"), ("--step", "step"), ("--keep", "keep"),
                                      ("--show-output", "show_output"),
                                      ("--no-download", "no_download"), ("--insecure-tls", "insecure_tls"),
-                                     ("--no-config", "no_config"))
+                                     ("--no-config", "no_config"), ("--downgrade", "downgrade"))
               if opts[key]] + ["--user", opts["user"]]
     env = dict(os.environ, __RUNNER_PARENT_LOCK=str(os.getpid()))
     index = load_index()
@@ -1498,6 +1519,13 @@ def install_with_deps(opts: dict) -> int:
         triggered = [p for p, e in now.items()
                      if n in e.get("needs_rebuild", []) and (p, n) not in rebuilt and p in index
                      and (p in walk or opts["rebuilds"] or p in always)]
+        older = {p: load_package(p)[0]["meta"]["version"] for p in triggered}
+        older = {p: v for p, v in older.items()
+                 if not opts["downgrade"] and compare_versions(v, now[p].get("version", v)) < 0}
+        for p, v in older.items():
+            print(f"note: {p} is not rebuilt after {n}: {now[p]['version']} is installed and install_db has "
+                  f"the older {v} (--downgrade); it stays marked as needing a rebuild")
+        triggered = [p for p in triggered if p not in older]
         new = []
         for p in triggered:
             pdata = load_package(p)[0]
@@ -1557,6 +1585,11 @@ def main() -> int:
     values, steps = filled_steps(data, option_values, cfg.settings)
 
     if opts["dry_run"]:
+        if not opts["only"]:
+            try:
+                check_downgrade(name, version, opts)
+            except RunnerError as e:
+                print(f"DOWNGRADE: {e}")
         selected = select_steps(steps, option_values, opts["skip_tests"], installed)
         print(f"{full}: {len(selected)} of {len(steps)} steps selected, build_jobs={values['build_jobs']}"
               + (f" (also MAKEFLAGS, TESTSUITEFLAGS=-j{values['build_jobs']})" if PARALLEL_MAKE else ""))
@@ -1593,6 +1626,8 @@ def main() -> int:
     check_can_install(opts, name)
     if opts["only"]:
         check_installed_version(name, version)
+    else:
+        check_downgrade(name, version, opts)
     # with --with-deps, the parent runner holds the lock for the whole run
     lock = None if os.environ.get("__RUNNER_PARENT_LOCK") else take_lock()  # noqa: F841
     # on its own (not one of a --with-deps run's packages): a plan of one

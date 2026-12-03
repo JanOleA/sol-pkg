@@ -361,6 +361,47 @@ class SeveralPackages(unittest.TestCase):
             self.assertEqual(runner.order_targets(["app", "curl"]), ["app", "curl"])
 
 
+class Downgrade(unittest.TestCase):
+    def installed(self, version: str) -> Path:
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        path = Path(d.name) / "installed.json"
+        path.write_text(json.dumps({"installed_groups": [], "installed_packages": {"lib": {"version": version}}}))
+        p = mock.patch.object(runner.installed_db, "INSTALLED_PATH", path)
+        p.start()
+        self.addCleanup(p.stop)
+        return path
+
+    def test_one_package(self):
+        self.installed("2.0")
+        opts = runner.parse_args(["lib"])
+        with self.assertRaisesRegex(runner.RunnerError, "lib 2.0 is installed, and install_db has the older 1.0"):
+            runner.check_downgrade("lib", "1.0", opts)
+        runner.check_downgrade("lib", "1.0", runner.parse_args(["lib", "--downgrade"]))
+        runner.check_downgrade("lib", "2.1", opts)  # an update
+
+    def test_plan_stops_before_it_starts(self):
+        from tests.test_deps import FakeDB, pkg
+        self.installed("2.0")
+        deps_mod = __import__("deps")
+        with FakeDB({"lib": pkg(version="1.0")}), \
+                mock.patch.object(runner, "load_index", lambda: deps_mod.load_index()), \
+                mock.patch.object(runner, "DB_ROOT", deps_mod.DB_ROOT), \
+                mock.patch.object(runner, "check_can_install", lambda *a: None), \
+                mock.patch.object(runner, "take_lock") as lock, \
+                mock.patch("sys.stdout", io.StringIO()) as out:
+            opts = runner.parse_args(["lib"])  # named, installed: built again
+            opts["yes"] = True
+            with self.assertRaisesRegex(runner.RunnerError, "would downgrade lib"):
+                runner.install_with_deps(opts)
+        lock.assert_not_called()  # nothing started
+        self.assertIn("DOWNGRADE: lib 2.0 is installed", out.getvalue())
+
+    def test_flag_passed_on(self):
+        self.assertTrue(runner.parse_args(["lib", "--downgrade"])["downgrade"])
+        self.assertFalse(runner.parse_args(["lib"])["downgrade"])
+
+
 class FileLists(unittest.TestCase):
     """What goes in a package's file list, and which of its files it modified."""
     def setUp(self):

@@ -76,7 +76,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import options as package_options
-from packages import load_index, load_json, one_of_groups, provided, provides_map
+from packages import compare_versions, load_index, load_json, one_of_groups, provided, provides_map
 from settings import DB_ROOT, SBU_MINUTES as _SBU_MINUTES
 from steps import parse_step
 
@@ -97,6 +97,9 @@ class Plan:
     rebuilds: dict[str, list[str]] = field(default_factory=dict)  # pkg -> packages rebuilt right after it
     marks: dict[str, list[str]] = field(default_factory=dict)   # pkg -> installed packages only marked
     sbu: dict[str, tuple[float | None, float | None]] = field(default_factory=dict)  # pkg -> (build, tests)
+    # installed packages the plan builds (or rebuilds) whose install_db version is older
+    # than the installed one: pkg -> (installed, install_db version)
+    downgrades: dict[str, tuple[str, str]] = field(default_factory=dict)
     no_tests: set[str] = field(default_factory=set)  # no test step runs: no [test] step, or all are opt: tagged and off
     left_out: dict[str, list[str]] = field(default_factory=dict)  # pkg -> recommended deps left out (--without, system.toml)
     # pkg -> (one_of group, the alternatives pulled in, why those)
@@ -180,7 +183,22 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
             return plan
         deferred.add(edge)
     _predict_rebuilds(plan, installed, metas, rebuild_installed)
+    find_downgrades(plan, installed)
     return plan
+
+
+def find_downgrades(plan: Plan, installed: dict[str, dict]) -> None:
+    """plan.downgrades: what the plan would build at an older version than the one
+    installed (a database older than the package, e.g. sol-pkg installed from a
+    newer release tarball than its database knows)."""
+    rebuilt = [r for rs in plan.rebuilds.values() for r in rs]
+    for n in [*plan.order, *rebuilt]:
+        have = installed.get(n, {}).get("version")
+        db = plan.versions.get(n)
+        if db is None and n in load_index():
+            db = plan.versions[n] = load_json(DB_ROOT / load_index()[n])["meta"]["version"]
+        if have and db and compare_versions(db, have) < 0:
+            plan.downgrades[n] = (have, db)
 
 
 def _predict_rebuilds(plan: Plan, installed: dict[str, dict], metas: dict[str, dict],
@@ -506,7 +524,11 @@ def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False) -> None
     if names:
         print(f"\nAlready installed ({len(names)}): {', '.join(names)}")
     for n, (have, db) in sorted(plan.outdated.items()):
-        print(f"note: {n} {have} is installed; install_db has {db} (not rebuilt)")
+        older = " (older)" if compare_versions(db, have) < 0 else ""
+        print(f"note: {n} {have} is installed; install_db has {db}{older} (not rebuilt)")
+    for n, (have, db) in sorted(plan.downgrades.items()):
+        print(f"DOWNGRADE: {n} {have} is installed, and install_db has the older {db}: the plan builds "
+              f"{db} over it (install takes it only with --downgrade)")
     if plan.missing:
         print("\nNot in install_db (write a package, or record it with 'sol-pkg add NAME=VERSION'):")
         for n, why in sorted(plan.missing.items()):

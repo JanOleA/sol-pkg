@@ -38,7 +38,7 @@ _RUNNER = {"--opt": OPTIONS, "--optional": None, "--skip-tests": None, "--resume
            "--keep": None, "--show-output": None, "--with-deps": None, "--yes": None,
            "--no-recommended": None, "--with": PACKAGES, "--without": PACKAGES, "--rebuilds": None,
            "--no-download": None, "--insecure-tls": None, "--user": USER, "--no-config": None,
-           "--only": COMPONENTS}
+           "--only": COMPONENTS, "--downgrade": None}
 COMMANDS = {
     "install": ("build and install packages", _RUNNER, PACKAGE),
     "steps": ("what would run, with placeholders filled in", _RUNNER, PACKAGE),

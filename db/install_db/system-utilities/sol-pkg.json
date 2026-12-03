@@ -37,7 +37,8 @@
         "Installs into /usr/lib/sol-pkg, with /usr/bin/sol-pkg and the bash and zsh completions. When the installed copy installs a newer release, the file list holds only the last three: the runner leaves its own directory out of every file list (Python writes caches there during builds).",
         "A system that runs sol-pkg from a git checkout (sol-pkg sync) doesn't need this. With both, the one first in PATH wins (a link in /usr/local/bin comes before /usr/bin).",
         "Install it on its own, not in the middle of a long plan: install.sh replaces the running copy's files.",
-        "git (optional) is for sol-pkg sync in a checkout; an installed copy is updated by installing a newer release."
+        "git (optional) is for sol-pkg sync in a checkout; an installed copy is updated by installing a newer release.",
+        "On a system that gets sol-pkg only from release tarballs (no git checkout), the database comes from the installed release, so it describes the release before it: list --outdated shows sol-pkg with an older version, and installing sol-pkg from it would be a downgrade, which the runner refuses without --downgrade. Update such a system by unpacking the new tarball and running its install.sh, or after getting a newer database."
     ],
     "installed_programs": [
         "sol-pkg"

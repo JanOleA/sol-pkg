@@ -221,7 +221,14 @@ out). `sol-pkg install PKG --with-deps` shows the same list. The dependencies:
   steps skipped with `--step`, and the package's notes. A failed package row
   names the step that failed, and packages that didn't start are listed;
 - each install record says why the package was installed: `"reason":
-  "requested"` or e.g. `"recommended by git"` (`sol-pkg info` shows it).
+  "requested"` or e.g. `"recommended by git"` (`sol-pkg info` shows it);
+- it doesn't downgrade: when install_db has an older version of a package than
+  the one installed (a database older than the package, e.g. sol-pkg installed
+  from a newer release tarball than its database knows), the plan shows it as
+  `DOWNGRADE` and the install stops before it starts, unless `--downgrade` is
+  given. A rebuild that a package's `meta.rebuilds` asks for during the run is
+  left out instead, with a note, and stays marked. `list --outdated` shows such
+  a version as `(older)`.
 
 ## Running an install
 
