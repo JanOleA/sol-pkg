@@ -49,7 +49,9 @@ Choices (system.toml; system_config.py):
                               (install and deps also take --without PKG,... and --no-config)
 
 Package database:
-  sync [GIT OPTIONS]          update this tool and its database: git pull --ff-only
+  sync [GIT OPTIONS]          update this tool and its database: git pull --ff-only in a
+                              git checkout; in an installed copy (install.sh), the latest
+                              release (update.py; --check, --yes, --from FILE)
   validate [-v] [--strict]    check install_db (validate_db.py)
            [--no-optional]    hide warnings about optional deps without a package file
            [--summary]        group the warnings: missing required deps first, optional ones counted
@@ -154,8 +156,10 @@ def main(argv: list[str]) -> int:
         return 0 if argv else 2
     cmd, args = argv[0], argv[1:]
     if cmd == "help":
-        if len(args) == 1 and args[0] in COMMANDS:
-            script, _ = COMMANDS[args[0]]
+        if args == ["sync"]:
+            args = ["update"]
+        if len(args) == 1 and (args[0] in COMMANDS or args[0] == "update"):
+            script, _ = COMMANDS[args[0]] if args[0] in COMMANDS else ("lib/update.py", [])
             if not (TOP / script).is_file():
                 print(f"sol-pkg: {script} is not installed here", file=sys.stderr)
                 return 1
@@ -164,14 +168,11 @@ def main(argv: list[str]) -> int:
             print(__doc__.rstrip())
         return 0
     if cmd == "sync":
+        if not (TOP / ".git").exists():  # an installed copy: the latest release (update.py)
+            run("lib/update.py", args)
         git = shutil.which("git")
         if git is None:
             print("sol-pkg: git is not installed", file=sys.stderr)
-            return 1
-        import subprocess
-        if subprocess.run([git, "-C", str(TOP), "rev-parse", "--git-dir"], capture_output=True).returncode:
-            print(f"sol-pkg: {TOP} is not a git checkout; update it by running install.sh again "
-                  "from an updated checkout", file=sys.stderr)
             return 1
         # --ff-only: if local commits and upstream have diverged, stop and say so
         # rather than making a merge commit

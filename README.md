@@ -21,16 +21,23 @@ chroot, where Python has no ssl, zlib, bz2 or lzma modules.
 
 `install.sh` copies the tool (`lib/`), the databases (`db/`) and the
 documentation to `/usr/lib/sol-pkg/`, about 3 MB, with `/usr/bin/sol-pkg`
-linked to it; run it again to update. `PREFIX=/usr/local` installs elsewhere,
+linked to it. Run it from a checkout or from an unpacked release tarball
+(`sol-pkg-VERSION.tar.xz`, on the GitHub releases page). `PREFIX=/usr/local` installs elsewhere,
 `DESTDIR=/mnt/lfs` under another root, and `--with-dev` adds the maintainer
 scripts and the tests (not the books). Settings and choices live in
 `/etc/sol-pkg/` and are left alone. It also installs bash and zsh completion
 (see [docs/using.md](docs/using.md#shell-completion)).
 
 ```
-./install.sh                     # as root, from a checkout
+./install.sh                     # as root, from a checkout or a release tarball
 sol-pkg settings                 # check where everything is
+sol-pkg sync                     # later: update to the latest release (as root)
 ```
+
+`sol-pkg sync` in an installed copy downloads the latest release, checks its
+sha256 and runs its `install.sh` with the same prefix (`--check` only says
+whether there is one). Where there is no network or ssl, as in the LFS chroot,
+copy the tarball in and use `sol-pkg sync --from sol-pkg-VERSION.tar.xz`.
 
 A git checkout can also be used as it is, with `sol-pkg sync` (git pull) to
 update it: link `lib/sol-pkg` into the `PATH`, e.g.
@@ -93,7 +100,8 @@ sol-pkg forget pyyaml                    drop an install record (a mistaken or d
 sol-pkg unmark gdk-pixbuf                drop a rebuild mark without rebuilding
 sol-pkg settings                         the settings in effect and where each comes from
 
-sol-pkg sync                             git pull --ff-only, in a git checkout
+sol-pkg sync                             git pull --ff-only in a git checkout; the latest
+                                         release in an installed copy
 sol-pkg validate [--summary]             check the database (warnings grouped with --summary)
 sol-pkg index                            list every package file
 sol-pkg import wget                      draft a package from the book (dev/)

@@ -27,6 +27,7 @@ lib/                        the tool: what install.sh installs, with db/
     deps.py                 dependencies of packages, in build order (sol-pkg deps)
     status.py               the install running now, or the last one (sol-pkg status)
     version.py              the version: VERSION, plus the commit (git, or VERSION.git in a tarball)
+    update.py               sol-pkg sync in an installed copy: install the latest release
     completion.py           what shell completion offers: every command's flags and arguments
     completion/             the bash and zsh scripts, which ask sol-pkg __complete
 db/                         the package databases (db_dir)
@@ -281,14 +282,10 @@ marking, e.g. after a whole system built from scratch with it:
    (unpacks into `sol-pkg-0.2.0/`) with its `.sha256` and `.md5`.
 3. Push the tag and publish the tarball; the script prints the commands
    (`git push origin v0.2.0`, `gh release create ...`).
-4. Commit sol-pkg's own package file (`system-utilities/sol-pkg.json`), which the
-   script has set to the new version, checksum and size.
 
-The package file always describes the latest published release: a tarball
-can't hold its own checksum, so it's updated after the release, and a release's
-tarball holds the file for the release before it. A system then installs or
-updates sol-pkg like any other package (`sol-pkg install sol-pkg`, option `dev`
-for `install.sh --with-dev`), also in the chroot, from `/blfs_sources`.
+Installed copies update to the newest release with `sol-pkg sync`
+(`lib/update.py`), which finds it through GitHub's "latest release" and needs
+both the tarball and its `.sha256` uploaded.
 
 The tarball is `git archive` of the tag, so it holds what git holds there.
 `.gitattributes` leaves out the repo-only files (`CLAUDE.md`, `.gitignore`,
