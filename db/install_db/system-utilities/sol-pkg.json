@@ -1,0 +1,48 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/JanOleA/sol-pkg/releases/download/v{version}/sol-pkg-{version}.tar.xz"
+            ],
+            "sums": {
+                "md5sum": "5b0edef965141f233f3f0e2daacc20f6"
+            }
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 4.5,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.1.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "git"
+            ]
+        }
+    },
+    "options": {
+        "dev": {
+            "description": "also the maintainer tools (dev/: import, bookdiff, logcheck) and the tests: install.sh --with-dev",
+            "default": false
+        }
+    },
+    "installation": [
+        "root[opt-not:dev]: ./install.sh",
+        "root[opt:dev]: ./install.sh --with-dev"
+    ],
+    "notes": [
+        "Not in any book: sol-pkg itself, from its release tarball (dev/release.sh). This file describes the latest published release; release.sh fills in the version and checksum after making a tarball, and that change is committed once the release is published, so a release's own tarball holds the file for the release before it.",
+        "Installs into /usr/lib/sol-pkg, with /usr/bin/sol-pkg and the bash and zsh completions. When the installed copy installs a newer release, the file list holds only the last three: the runner leaves its own directory out of every file list (Python writes caches there during builds).",
+        "A system that runs sol-pkg from a git checkout (sol-pkg sync) doesn't need this. With both, the one first in PATH wins (a link in /usr/local/bin comes before /usr/bin).",
+        "Install it on its own, not in the middle of a long plan: install.sh replaces the running copy's files.",
+        "git (optional) is for sol-pkg sync in a checkout; an installed copy is updated by installing a newer release."
+    ],
+    "installed_programs": [
+        "sol-pkg"
+    ],
+    "installed_directories": [
+        "/usr/lib/sol-pkg"
+    ]
+}

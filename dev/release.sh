@@ -12,6 +12,12 @@
 #   dist/sol-pkg-VERSION.tar.xz.sha256
 #   dist/sol-pkg-VERSION.tar.xz.md5      the books' checksum, for a package file
 #
+# Then it updates sol-pkg's own package file (db/install_db/system-utilities/
+# sol-pkg.json) to the new version, checksum and size; commit that once the
+# release is published. (A tarball can't hold its own checksum, so the package
+# file always describes the latest published release, and a release's tarball
+# holds the file for the release before it.)
+#
 # The tarball holds what git holds at the tag (.gitattributes leaves out a few
 # repo-only files and writes the commit into lib/VERSION.git). The script checks
 # that the unpacked copy reports "VERSION (git COMMIT)". It pushes nothing: it
@@ -65,6 +71,20 @@ want="$version (git $(git rev-parse --short=7 "$tag^{commit}"))"
 got=$(python3 "$check/$name/lib/version.py")
 [ "$got" = "$want" ] || die "the unpacked tarball says '$got', not '$want'"
 
+# sol-pkg's own package file: now this release
+package=db/install_db/system-utilities/sol-pkg.json
+python3 - "$package" "$version" "$(cut -d' ' -f1 "dist/$name.tar.xz.md5")" "$tarball" << 'EOF'
+import json, os, sys
+path, version, md5, tarball = sys.argv[1:]
+with open(path) as f:
+    data = json.load(f)
+data["meta"]["version"] = version
+data["download"][0]["sums"] = {"md5sum": md5}
+data["dl_size"] = max(0.1, round(os.path.getsize(tarball) / 1e6, 1))
+with open(path, "w") as f:
+    f.write(json.dumps(data, indent=4, ensure_ascii=False) + "\n")
+EOF
+
 echo
 echo "$tarball ($(du -h "$tarball" | cut -f1)): sol-pkg $got"
 echo "  sha256 $(cut -d' ' -f1 "dist/$name.tar.xz.sha256")"
@@ -73,3 +93,5 @@ echo
 echo "To publish:"
 echo "  git push origin $tag"
 echo "  gh release create $tag $tarball $tarball.sha256 --title 'sol-pkg $version' --notes '...'"
+echo "then commit $package (updated to $version):"
+echo "  git commit -m 'sol-pkg: $version' $package"
