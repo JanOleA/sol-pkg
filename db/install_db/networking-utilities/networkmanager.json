@@ -49,14 +49,13 @@
                 "rp-pppoe"
             ],
             "runtime": [
-                "polkit",
                 "wpa_supplicant"
             ]
         },
         "dependency_notes": {
             "glib2": "with GObject Introspection",
             "newt": "for nmtui",
-            "polkit": "runtime",
+            "polkit": "needed to build, though the book says runtime: meson setup looks up polkit-gobject-1 for polkit's policy directory (the polkit option is on by default)",
             "wpa_supplicant": "runtime, built with D-Bus support",
             "dbus-python": "for the test suite",
             "gnutls": "can be used instead of nss-3.126",
@@ -66,6 +65,9 @@
             "wpa_supplicant": [
                 "dbus"
             ]
+        },
+        "book_differences": {
+            "dep:polkit": "built before NetworkManager, not only at runtime: meson setup fails without polkit-gobject-1, which it looks up for polkit's policy directory while the polkit option is on (its default); a from-scratch plan put polkit after NetworkManager and the build failed"
         }
     },
     "installation": [
