@@ -192,6 +192,14 @@ out). `sol-pkg install PKG --with-deps` shows the same list. The dependencies:
   installed, or placed earlier in the plan (plasma-all's `meta.provides`:
   plasma-activities and plasma-activities-stats, which kio-extras requires);
   `sol-pkg available` counts it too;
+- an optional dependency (or, with `--no-recommended`, a recommended one) that
+  is in the plan anyway, for another package, is placed before the package that
+  can use it: xorg-server before xdotool, whose tests need its Xvfb, so the
+  package is built with it instead of needing a rebuild later (`logcheck
+  --rebuilds`). The plan says so ("required by xorg-evdev-driver; before xdotool,
+  which can use it"). Not documentation tools (doxygen, gi-docgen, ...: the docs
+  options decide those), not dependencies left out with `--without`, and not
+  where it would be a cycle: then it stays after;
 - a dependency also listed under `runtime` is placed after the package that
   needs it, which also resolves the usual runtime cycles. Not for a package
   with `meta.rebuilds`: the rebuild right after it uses it at once, so its

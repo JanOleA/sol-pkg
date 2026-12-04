@@ -24,6 +24,13 @@ PACKAGE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
 
 VERSION_FIELDS = ("installed_programs", "installed_libraries", "installed_directories")
 
+# Documentation tools: a build that didn't find one only lacks documentation
+# (API references, man pages), which the packages' docs/man options decide. Plans
+# don't place one early for a package that can use it (deps.py), and logcheck
+# leaves them out of its report unless --docs.
+DOC_TOOLS = frozenset({"gi-docgen", "doxygen", "xmlto", "gtk-doc", "sphinx", "docutils", "scdoc", "hotdoc",
+                       "asciidoc", "texlive"})
+
 
 class JSONLoadError(Exception):
     pass

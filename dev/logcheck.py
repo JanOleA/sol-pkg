@@ -49,16 +49,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))  # the runtime modules
 import components  # noqa: E402
-from packages import load_index, load_json  # noqa: E402
+from packages import DOC_TOOLS, load_index, load_json  # noqa: E402
 from settings import DB_ROOT, INSTALLED_PATH, LOGS_DIR, STATE_DIR  # noqa: E402
 
 KINDS = ("required", "recommended", "optional")
 
-# Documentation tools: a build that didn't find one only lacks documentation
-# (API references, man pages), which the packages' docs/man options decide and
-# `sol-pkg list --options-changed` follows. Left out of the report unless --docs.
-DOC_TOOLS = {"gi-docgen", "doxygen", "xmlto", "gtk-doc", "sphinx", "docutils", "scdoc", "hotdoc",
-             "asciidoc", "texlive"}
+# Documentation tools (packages.DOC_TOOLS): left out of the report unless --docs.
 
 # Known non-findings: (package, or package/component of a loop page; the name
 # looked for) -> why it doesn't matter. Each was checked against a build log;

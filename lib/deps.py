@@ -76,11 +76,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import options as package_options
-from packages import compare_versions, load_index, load_json, one_of_groups, provided, provides_map
+from packages import DOC_TOOLS, compare_versions, load_index, load_json, one_of_groups, provided, provides_map
 from settings import DB_ROOT, SBU_MINUTES as _SBU_MINUTES
 from steps import parse_step
 
 KINDS = ("required", "recommended", "optional")
+ANYWAY = "(in the plan anyway)"
 SBU_MINUTES = _SBU_MINUTES  # what one SBU (the book's build time unit) takes on this machine: sbu_minutes in sol-pkg.toml
 
 
@@ -110,6 +111,9 @@ class Plan:
     restart: bool = False  # internal: a required option turned up for a package already placed
     # internal: (A, B): B is runtime-only for A, but placed before A, as A lists meta.rebuilds
     promoted: set[tuple[str, str]] = field(default_factory=set)
+    # internal: (A, B): B is an optional (or, with --no-recommended, recommended)
+    # dependency of A that is in the plan anyway, so it is placed before A
+    anyway_edges: set[tuple[str, str]] = field(default_factory=set)
     # pkg -> the package whose meta.provides covers it, installed or earlier in this
     # plan (plasma-activities: plasma-all); such a pkg counts as installed
     provided: dict[str, str] = field(default_factory=dict)
@@ -153,12 +157,21 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
     keep_runtime: set[tuple[str, str]] = set()  # (A, B): B stays after A, though A lists rebuilds
     required: dict[str, dict[str, str]] = {}  # options other packages' options need (grows)
     prefer: set[str] = set()  # alternatives the plan needs anyway (grows)
+    # what the plan builds anyway: an optional dependency among these is placed before
+    # the package that can use it (xorg-server, for xdotool's tests), unless that is a
+    # cycle (those edges: not_before)
+    anyway: set[str] = set()
+    not_before: set[tuple[str, str]] = set()
+    reasons: dict[str, str] = {}  # why each package is in the plan, not counting that
     while True:
         plan = _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred, sbus,
                              without, config, odefs, options or {}, all_options, required, prefer,
-                             keep_runtime, pmap)
+                             keep_runtime, pmap, frozenset(anyway), frozenset(not_before))
         if plan.restart:
             continue  # again, now knowing the option before the package is placed
+        for n, why in plan.reason.items():
+            if ANYWAY not in why:
+                reasons.setdefault(n, why)
         if plan.cycle is None:
             # an alternative picked where another one of its group is in the plan anyway
             # (libjpeg: nasm or yasm, and dav1d needs nasm): plan again, preferring that one
@@ -168,8 +181,18 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
             if better:
                 prefer |= better
                 continue
+            if set(plan.order) - anyway:
+                anyway |= set(plan.order)
+                continue
             break
         cyc = plan.cycle
+        # an optional dependency placed first because it is in the plan anyway closes a
+        # cycle: the cycle's last such edge goes back to placing it as before (that keeps
+        # the edges near the top, e.g. gtk3 -> cups, and gives up ones deep in the chain)
+        soft = [(a, b) for a, b in zip(cyc, cyc[1:]) if (a, b) in plan.anyway_edges]
+        if soft:
+            not_before.add(soft[-1])
+            continue
         # a runtime dependency moved before its package (for a rebuild) that closes a
         # cycle goes back to after it
         back = {(a, b) for a, b in zip(cyc, cyc[1:]) if (a, b) in plan.promoted} - keep_runtime
@@ -182,6 +205,9 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
         if edge is None:
             return plan
         deferred.add(edge)
+    for n, why in plan.reason.items():
+        if ANYWAY in why and n in reasons:  # "required by evdev; before xdotool, which can use it"
+            plan.reason[n] = f"{reasons[n]}; before {why.rsplit(' by ', 1)[1]}, which can use it"
     _predict_rebuilds(plan, installed, metas, rebuild_installed)
     find_downgrades(plan, installed)
     return plan
@@ -219,7 +245,7 @@ def _predict_rebuilds(plan: Plan, installed: dict[str, dict], metas: dict[str, d
 def _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred,
                   sbus=None, without=frozenset(), config=None, odefs=None, cli_options=None,
                   all_options=False, required=None, prefer=frozenset(), keep_runtime=frozenset(),
-                  pmap=None) -> Plan:
+                  pmap=None, anyway=frozenset(), not_before=frozenset()) -> Plan:
     sbus = {} if sbus is None else sbus
     odefs = {} if odefs is None else odefs
     required = {} if required is None else required
@@ -296,6 +322,10 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
                     out.append((d, kind, d in runtime))
                 elif kind == "optional" and d in cfg_with:
                     out.append((d, "optional (system.toml)", d in runtime))
+                elif (d in anyway and d not in leave_out and d not in runtime and d not in DOC_TOOLS
+                      and (name, d) not in not_before):
+                    out.append((d, f"{kind} {ANYWAY}", False))
+                    plan.anyway_edges.add((name, d))
         if promote:
             plan.promoted |= {(name, d) for d, _, _ in out if d in promote}
             out = [(d, f"{k} (runtime; before it for its rebuild of {', '.join(rebuilt)})" if d in promote else k, rt)

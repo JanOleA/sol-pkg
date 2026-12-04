@@ -77,6 +77,42 @@ class Order(unittest.TestCase):
         self.assertEqual(plan_for(db, ["a"]).order, ["a"])
         self.assertEqual(plan_for(db, ["a"], with_optional=frozenset({"c"})).order, ["c", "a"])
 
+    def test_optional_in_the_plan_anyway_comes_first(self):
+        # xdotool's tests want xorg-server's Xvfb; xorg-server is in the plan for
+        # another package, so it is built before xdotool, not after
+        db = {"top": pkg(required=["xdotool", "evdev"]), "xdotool": pkg(optional=["xorg-server"]),
+              "evdev": pkg(required=["xorg-server"]), "xorg-server": pkg()}
+        plan = plan_for(db, ["top"])
+        self.assertEqual(plan.order, ["xorg-server", "xdotool", "evdev", "top"])
+        self.assertEqual(plan.reason["xorg-server"], "required by evdev; before xdotool, which can use it")
+        # --no-recommended: a recommended one in the plan anyway, too
+        db["xdotool"] = pkg(recommended=["xorg-server"])
+        self.assertEqual(plan_for(db, ["top"], recommended=False).order, ["xorg-server", "xdotool", "evdev", "top"])
+        # but not one left out (--without), or that is only needed at runtime
+        db["xdotool"] = pkg(optional=["xorg-server"])
+        self.assertEqual(plan_for(db, ["top"], without=frozenset({"xorg-server"})).order[:2], ["xdotool", "xorg-server"])
+        # nor a documentation tool: the docs option decides whether it is used
+        doc = {"top": pkg(required=["a", "b"]), "a": pkg(optional=["doxygen"]), "b": pkg(required=["doxygen"]),
+               "doxygen": pkg()}
+        self.assertEqual(plan_for(doc, ["top"]).order, ["a", "doxygen", "b", "top"])
+        db["xdotool"] = pkg(optional=["xorg-server"], runtime=["xorg-server"])
+        self.assertEqual(plan_for(db, ["top"]).order[:2], ["xdotool", "xorg-server"])
+
+    def test_optional_in_the_plan_anyway_not_into_a_cycle(self):
+        # b can use a, but a needs b: b stays first, the plan doesn't fail
+        db = {"a": pkg(required=["b"]), "b": pkg(optional=["a"])}
+        plan = plan_for(db, ["a"])
+        self.assertTrue(plan.ok)
+        self.assertEqual(plan.order, ["b", "a"])
+        # a longer cycle: c -> a -> b -> c, through two optional edges
+        db = {"top": pkg(required=["a", "c"]), "a": pkg(required=["b"]), "b": pkg(optional=["c"]),
+              "c": pkg(optional=["a"])}
+        plan = plan_for(db, ["top"])
+        self.assertTrue(plan.ok)
+        self.assertEqual(sorted(plan.order), ["a", "b", "c", "top"])
+        pos = {n: i for i, n in enumerate(plan.order)}
+        self.assertLess(pos["b"], pos["a"])
+
     def test_runtime_dependency_comes_after(self):
         db = {"a": pkg(required=["b"], runtime=["b"]), "b": pkg()}
         self.assertEqual(plan_for(db, ["a"]).order, ["a", "b"])
