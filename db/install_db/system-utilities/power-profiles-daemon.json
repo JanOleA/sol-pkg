@@ -39,8 +39,14 @@
         "user[test]: ninja test",
         "root: ninja install",
         "root: systemctl enable power-profiles-daemon",
-        "root[may-fail]: powerprofilesctl set performance"
+        "root[opt:performance,may-fail]: powerprofilesctl set performance"
     ],
+    "options": {
+        "performance": {
+            "description": "activate the performance profile (the book's example of selecting a power profile; not every machine has it, and the choice is kept in /var/lib/power-profiles-daemon/state.ini)",
+            "default": false
+        }
+    },
     "installed_programs": [
         "powerprofilesctl"
     ]

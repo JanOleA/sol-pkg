@@ -22,7 +22,15 @@
         "dependencies": {
             "required": [],
             "recommended": [],
-            "optional": []
+            "optional": [
+                "net-tools"
+            ]
+        },
+        "dependency_notes": {
+            "net-tools": "netstat, which part of the test suite uses to wait for its listeners"
+        },
+        "book_differences": {
+            "dep:net-tools": "not in SLFS: without netstat many tests can't check their listening ports (test.sh: netstat: command not found)"
         }
     },
     "installation": [

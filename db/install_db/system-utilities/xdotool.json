@@ -27,14 +27,15 @@
             ]
         },
         "dependency_notes": {
-            "xorg-server": "for the Xvfb program"
+            "ruby": "required for the tests",
+            "xorg-server": "for the Xvfb program, required for the tests"
         }
     },
     "installation": [
         "user: make WITHOUT_RPATH_FIX=1",
-        "user[test]: cd t",
-        "user[test,may-fail]: make all-headless",
-        "user[test]: cd ..",
+        "user[test,if:xorg-server,if:ruby]: cd t",
+        "user[test,may-fail,if:xorg-server,if:ruby]: make all-headless",
+        "user[test,if:xorg-server,if:ruby]: cd ..",
         "root: make PREFIX=/usr INSTALLMAN=/usr/share/man install"
     ],
     "installed_programs": [
