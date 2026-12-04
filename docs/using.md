@@ -98,6 +98,9 @@ without = ["sphinx"]        # recommended dependencies never to pull in
 options = { docs = false }  # package options on or off wherever a package has them
 skip_tests = false          # leave out [test] steps
 
+[settings]                  # values the steps use: {setting:NAME}
+desktop_user = "me"
+
 [packages.openssh]          # for one package; overrides [defaults]
 options = { service = true }
 skip_tests = true
@@ -114,6 +117,12 @@ reason = "sshd at boot"
   requested package. `skip_tests` switches on `--skip-tests`. The install record
   keeps what the file decided (`"config"` in installed.json) and every option's
   value (`"options"`); `sol-pkg info` shows both.
+- `[settings]` holds what the book leaves to you, such as a user name. A step
+  uses it as `{setting:NAME}` (a list goes in space-separated). `desktop_user`,
+  the user (or users) of the desktop: networkmanager adds them to the netdev
+  group, and the dotfiles package sets up their home directory. A step that
+  needs a setting the file doesn't have is an error; `install --with-deps`
+  checks the whole plan for that before it starts, and `--dry-run` notes it.
 - `--no-config` (deps, install) ignores the file; `SOL_PKG_CONFIG=FILE` reads
   another one.
 - `sol-pkg choices PKG` shows, before installing, everything there is to decide:

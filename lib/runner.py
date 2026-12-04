@@ -1274,6 +1274,19 @@ def filled_steps(data: dict, options: dict | None = None,
     return values, out
 
 
+def missing_settings(order: list[str], packages: dict[str, dict], values: dict[str, dict],
+                     settings: dict) -> list[str]:
+    """For a plan: "PKG: step N needs a value for 'NAME' ..." for each package with a
+    step to run that uses a setting [settings] doesn't have (values: its options)."""
+    out = []
+    for n in order:
+        try:
+            filled_steps(packages[n], values[n], settings)
+        except RunnerError as e:
+            out.append(f"{n}: {e}")
+    return out
+
+
 def skip_reason_for_settings(step: "Step", options: dict | None) -> str | None:
     """A step that won't run for its option needs no setting (its option is off)."""
     for tag in step.tags:
@@ -1400,7 +1413,7 @@ def install_with_deps(opts: dict) -> int:
     if not plan.ok:
         print("\nNothing was installed.")
         return 1
-    if not plan.order or opts["dry_run"]:
+    if not plan.order:
         return 0
 
     packages = {n: load_package(n)[0] for n in plan.order}
@@ -1418,6 +1431,15 @@ def install_with_deps(opts: dict) -> int:
     wants_optional = {n: package_options.decide(packages[n], n, will_have, cfg, cli_options(n),
                                                 opts["optional"] and n in targets, frozenset(opts["without"]))
                       for n in plan.order}
+    # a step that uses {setting:NAME} without a value would stop the run when that
+    # package's turn comes, maybe hours in: say so before anything starts
+    unset = missing_settings(plan.order, packages, wants_optional, cfg.settings)
+    if opts["dry_run"]:
+        for line in unset:
+            print(f"note: {line}")
+        return 0
+    if unset and not opts["download_only"]:
+        raise RunnerError("a setting the plan needs isn't set:\n  " + "\n  ".join(unset))
 
     if opts["download_only"]:
         for n in plan.order:

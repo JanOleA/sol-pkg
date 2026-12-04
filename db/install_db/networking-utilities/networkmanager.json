@@ -86,7 +86,7 @@
         "root: {config-file:etc/NetworkManager/conf.d/polkit.conf}",
         "root[opt:no-dns-update]: {config-file:etc/NetworkManager/conf.d/no-dns-update.conf}",
         "root: getent group netdev > /dev/null || groupadd -fg 86 netdev",
-        "root: /usr/sbin/usermod -a -G netdev \"$(getent passwd 1000 | cut -d: -f1)\"",
+        "root: for u in {setting:desktop_user}; do /usr/sbin/usermod -a -G netdev \"$u\"; done",
         "root: {config-file:usr/share/polkit-1/rules.d/org.freedesktop.NetworkManager.rules}",
         "root: systemctl enable NetworkManager",
         "root[opt:no-wait-online]: systemctl disable NetworkManager-wait-online"

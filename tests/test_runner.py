@@ -402,6 +402,55 @@ class Downgrade(unittest.TestCase):
         self.assertFalse(runner.parse_args(["lib"])["downgrade"])
 
 
+class SettingsBeforeAPlan(unittest.TestCase):
+    """A step using {setting:NAME} that [settings] doesn't have stops the plan before
+    it starts, not when that package's turn comes (networkmanager's desktop_user)."""
+    def run_plan(self, settings: dict, *args: str) -> tuple[int | None, str, mock.Mock]:
+        from tests.test_deps import FakeDB, pkg
+        deps_mod = __import__("deps")
+        app = pkg(required=["lib"])
+        app["installation"] = ["root: for u in {setting:desktop_user}; do usermod -a -G netdev \"$u\"; done"]
+        lib = pkg()  # an off option's step needs no value
+        lib["options"] = {"tz": {"description": "x", "default": False}}
+        lib["installation"] = ["root[opt:tz]: ln -sfv {setting:timezone} /etc/localtime", "root: true"]
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "installed.json"
+            path.write_text(json.dumps({"installed_groups": [], "installed_packages": {}}))
+            with FakeDB({"app": app, "lib": lib}), \
+                    mock.patch.object(runner.installed_db, "INSTALLED_PATH", path), \
+                    mock.patch.object(runner, "load_index", lambda: deps_mod.load_index()), \
+                    mock.patch.object(runner, "DB_ROOT", deps_mod.DB_ROOT), \
+                    mock.patch.object(runner, "load_config",
+                                      lambda opts: runner.system_config.SystemConfig(settings=settings)), \
+                    mock.patch.object(runner, "check_can_install", lambda *a: None), \
+                    mock.patch.object(runner, "take_lock", side_effect=RuntimeError("started")) as lock, \
+                    mock.patch("sys.stdout", io.StringIO()) as out:
+                opts = runner.parse_args(["app", "--with-deps", "--yes", *args])
+                try:
+                    status = runner.install_with_deps(opts)
+                except (runner.RunnerError, RuntimeError) as e:
+                    status = None
+                    print(e, file=out)
+        return status, out.getvalue(), lock
+
+    def test_stops_before_it_starts(self):
+        status, out, lock = self.run_plan({})
+        self.assertIsNone(status)
+        self.assertIn("a setting the plan needs isn't set:\n  app: step 0 needs a value for 'desktop_user'", out)
+        self.assertNotIn("timezone", out)
+        lock.assert_not_called()
+
+    def test_set(self):
+        status, out, lock = self.run_plan({"desktop_user": "me"})
+        lock.assert_called_once()  # got as far as starting
+        self.assertIn("started", out)
+
+    def test_dry_run_notes_it(self):
+        status, out, _ = self.run_plan({}, "--dry-run")
+        self.assertEqual(status, 0)
+        self.assertIn("note: app: step 0 needs a value for 'desktop_user'", out)
+
+
 class FileLists(unittest.TestCase):
     """What goes in a package's file list, and which of its files it modified."""
     def setUp(self):

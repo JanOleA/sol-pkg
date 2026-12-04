@@ -16,6 +16,12 @@
 # options = { docs = false }  # package options everywhere (docs, tests, or any NAME)
 # skip_tests = false # leave out [test] steps everywhere
 
+[settings]
+# Values the steps use as {setting:NAME}; a step that needs one stops with an
+# error until it's set (install --with-deps checks its whole plan first).
+# desktop_user = "me"   # the desktop's user (or a list): networkmanager adds it to
+#                       # the netdev group; the dotfiles package sets up its home
+
 # Examples:
 #
 # [packages.ffmpeg]
