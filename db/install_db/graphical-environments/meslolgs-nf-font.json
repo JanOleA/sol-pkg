@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/romkatv/powerlevel10k-media/archive/v{version}/powerlevel10k-media-{version}.tar.gz"
+            ],
+            "sums": {
+                "md5sum": "fb9f167abcc1b50c2a5c928ffd64d1cd"
+            }
+        }
+    ],
+    "dl_size": 22.0,
+    "inst_size": 9.5,
+    "sbu": 0,
+    "meta": {
+        "version": "2.3.3",
+        "dependencies": {
+            "required": [
+                "fontconfig"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: install -v -d -m755 /usr/share/fonts/meslolgs-nf",
+        "root: install -v -m644 MesloLGS\\ NF\\ *.ttf /usr/share/fonts/meslolgs-nf",
+        "root: install -v -Dm644 'MesloLGS NF License.txt' /usr/share/doc/meslolgs-nf-font-{version}/LICENSE.txt",
+        "root: fc-cache -v /usr/share/fonts/meslolgs-nf"
+    ],
+    "installed_directories": [
+        "/usr/share/fonts/meslolgs-nf",
+        "/usr/share/doc/meslolgs-nf-font-{version}"
+    ],
+    "notes": [
+        "Not a book page: MesloLGS NF, Meslo patched with the Nerd Font glyphs, as Powerlevel10k recommends for its prompt (the dotfiles' zsh setup). The fonts come from romkatv/powerlevel10k-media, whose tag is the font version; the tarball also holds the project's screenshots and casts (most of its 22 MB), which aren't installed.",
+        "Apache License 2.0 (the license file is installed in the doc directory)."
+    ]
+}

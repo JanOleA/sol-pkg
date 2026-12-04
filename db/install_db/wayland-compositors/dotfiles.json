@@ -1,0 +1,38 @@
+{
+    "download": [],
+    "dl_size": 0,
+    "inst_size": 0,
+    "sbu": 0,
+    "meta": {
+        "version": "1",
+        "dependencies": {
+            "required": [
+                "dotfiles-prep",
+                "git",
+                "stow",
+                "zsh",
+                "meslolgs-nf-font"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: DOTFILES_USER=$(getent passwd 1000 | cut -d: -f1)\nif [ -z \"$DOTFILES_USER\" ] || [ ! -d \"$(getent passwd 1000 | cut -d: -f6)\" ]; then\n    echo 'dotfiles: no user with uid 1000 and a home directory; create the user first' >&2\n    exit 1\nfi\necho \"Setting up the dotfiles for $DOTFILES_USER\"",
+        "root: su \"$DOTFILES_USER\" -s /bin/bash -c '\nset -e\ncd ~\nif [ -d dotfiles/.git ]; then\n    git -C dotfiles pull --ff-only\nelse\n    git clone https://github.com/JanOleA/dotfiles.git dotfiles\n    git -C dotfiles remote set-url --push origin git@github.com:JanOleA/dotfiles.git\nfi'",
+        "root: su \"$DOTFILES_USER\" -s /bin/bash -c '\nset -e\n[ -d ~/.oh-my-zsh ] || git clone --depth=1 https://github.com/ohmyzsh/ohmyzsh.git ~/.oh-my-zsh\np10k=~/.oh-my-zsh/custom/themes/powerlevel10k\n[ -d \"$p10k\" ] || git clone --depth=1 https://github.com/romkatv/powerlevel10k.git \"$p10k\"'",
+        "root: su \"$DOTFILES_USER\" -s /bin/bash -c '\nset -e\ncd ~/dotfiles\npkgs=$(for d in */; do echo \"${d%/}\"; done)\nfind $pkgs \\( -type f -o -type l \\) -print0 | while IFS= read -r -d \"\" f; do\n    t=~/${f#*/}\n    if [ -L \"$t\" ] && [ \"$(readlink -f \"$t\")\" = \"$(readlink -f \"$f\")\" ]; then continue; fi\n    if [ -e \"$t\" ] || [ -L \"$t\" ]; then mv -fv \"$t\" \"$t.pre-dotfiles\"; fi\ndone\nstow -v -R $pkgs\nmkdir -p ~/.config/sway/config.d'",
+        "root: su \"$DOTFILES_USER\" -s /bin/bash -c '\nset -e\nmkdir -p ~/.config/systemd/user/sway-session.target.wants\nln -sfnv /usr/lib/systemd/user/dms.service ~/.config/systemd/user/sway-session.target.wants/dms.service'",
+        "root: if systemctl -q is-active \"user@$(id -u \"$DOTFILES_USER\").service\"; then\n    systemctl --user -M \"$DOTFILES_USER@\" daemon-reload\nfi",
+        "root: [ \"$(getent passwd \"$DOTFILES_USER\" | cut -d: -f7)\" = /bin/zsh ] || chsh -s /bin/zsh \"$DOTFILES_USER\""
+    ],
+    "notes": [
+        "Not a book page: sets up the dotfiles (github.com/JanOleA/dotfiles) for the user with uid 1000, as their README's Deploying steps 1-5 do; dotfiles-prep brings what they need. Each step runs as root and does the user's part with su. Safe to run again: it pulls the repo (fast-forward only) and restows.",
+        "The repo is cloned over https into ~/dotfiles, with an ssh push URL (git@github.com:...), so pulling needs no key and pushing uses yours. A clone that already exists is pulled instead.",
+        "Oh My Zsh is cloned with git instead of running its install script (which, with --unattended --keep-zshrc, does the same clone); Powerlevel10k is cloned into its custom themes. Already there: left alone (Oh My Zsh updates itself). The login shell becomes /bin/zsh. The MesloLGS NF font is the meslolgs-nf-font package.",
+        "Every top-level directory of the repo is stowed (stow -R, so new and removed files are picked up). A file in the way that isn't already a link into the repo (a default ~/.zshrc or ~/.profile) is moved aside to FILE.pre-dotfiles first.",
+        "DMS is attached to sway-session.target with the link systemctl --user add-wants makes, since the user's systemd may not be running during the install; a running one is reloaded.",
+        "Left to do by hand (README step 6): machine-specific Sway settings in ~/.config/sway/config.d/ (created, empty) and environment variables in ~/.profile.local. Then log in to the Sway session and enable the Sway Mode widget in DMS (Settings, Plugins).",
+        "Bump the version when the steps change."
+    ]
+}
