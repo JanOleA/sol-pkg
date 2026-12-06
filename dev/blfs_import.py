@@ -903,6 +903,14 @@ class Converter:
                     # "see https://wiki.linuxfromscratch.org/blfs/wiki/boost": a pointer, not a package
                     self.note(f"{kind} paragraph links {a.text().strip()}; not recorded as a dependency")
                     continue
+                before = after[id(previous[0])] if previous[0] is not None else lead
+                if (re.match(r"\s*(the|an?)\s", a.text(), re.I)
+                        or re.search(r"\bfrom\s*$", before, re.I)):
+                    # "or another theme, for example from the gnome-look website"
+                    # (libcanberra): where to find one, not a package
+                    self.note(f"{kind} paragraph links '{a.text().strip()}' ({a.attrs.get('href')}) "
+                              f"as a place to find something; not recorded as a dependency")
+                    continue
                 name = slug(re.sub(r"-\d[\w.]*$", "", a.text()))
                 if name and PACKAGE_NAME_RE.match(name) and not any(name in v for v in deps.values()):
                     deps[kind].append(name)

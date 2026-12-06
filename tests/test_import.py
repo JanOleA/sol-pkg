@@ -163,6 +163,15 @@ class BLFS(unittest.TestCase):
         deps = [d for k in ("required", "recommended", "optional") for d in draft["meta"]["dependencies"][k]]
         self.assertFalse([d for d in deps if d.startswith(("http", "ftp"))], deps)
 
+    def test_where_to_find_one_is_not_a_dependency(self):
+        # libcanberra: "sound-theme-freedesktop-0.8, or another theme, for example from
+        # the gnome-look website" (an outside link): once recorded as 'the-gnome-look-website'
+        draft, _ = import_page("libcanberra")["libcanberra"]
+        deps = draft["meta"]["dependencies"]
+        self.assertIn("sound-theme-freedesktop", deps["recommended"])
+        self.assertFalse([d for k in ("required", "recommended", "optional") for d in deps[k]
+                          if "gnome-look" in d], deps)
+
     def test_pip_flags_are_not_options(self):
         # the Python module pages explain --upgrade and --force-reinstall for pip, once for all
         self.assertNotIn("options", import_page("Mako")["Mako"][0])
