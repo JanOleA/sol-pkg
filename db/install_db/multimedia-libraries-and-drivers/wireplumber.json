@@ -15,7 +15,8 @@
         "dependencies": {
             "required": [
                 "glib2",
-                "pipewire"
+                "pipewire",
+                "systemd"
             ],
             "recommended": [
                 "lua"
@@ -26,7 +27,13 @@
                 "sphinx",
                 "sphinx_rtd_theme",
                 "breathe"
+            ],
+            "runtime": [
+                "systemd"
             ]
+        },
+        "dependency_notes": {
+            "systemd": "rebuilt with Linux-PAM-1.7.2"
         }
     },
     "options": {

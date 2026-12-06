@@ -21,7 +21,9 @@
                 "pipewire",
                 "dbus",
                 "xdg-desktop-portal-gtk",
-                "xdg-desktop-portal-wlr"
+                "xdg-desktop-portal-wlr",
+                "xdg-desktop-portal-gnome",
+                "xdg-desktop-portal-lxqt"
             ],
             "recommended": [
                 "bubblewrap",
@@ -42,7 +44,17 @@
             "runtime": [
                 "dbus",
                 "xdg-desktop-portal-gtk",
-                "xdg-desktop-portal-wlr"
+                "xdg-desktop-portal-wlr",
+                "xdg-desktop-portal-gnome",
+                "xdg-desktop-portal-lxqt"
+            ],
+            "one_of": [
+                [
+                    "xdg-desktop-portal-gtk",
+                    "xdg-desktop-portal-wlr",
+                    "xdg-desktop-portal-gnome",
+                    "xdg-desktop-portal-lxqt"
+                ]
             ]
         },
         "dependency_notes": {

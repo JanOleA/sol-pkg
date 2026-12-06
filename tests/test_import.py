@@ -172,6 +172,16 @@ class BLFS(unittest.TestCase):
         self.assertFalse([d for k in ("required", "recommended", "optional") for d in deps[k]
                           if "gnome-look" in d], deps)
 
+    def test_runtime_in_the_sentence_before_the_links(self):
+        # xdg-desktop-portal: "dbus-1.16.2 (at runtime). Furthermore, a backend is needed
+        # at runtime for this package to be of any use, such as A, B, C, and/or D"
+        deps = import_page("xdg-desktop-portal")["xdg-desktop-portal"][0]["meta"]["dependencies"]
+        backends = ["xdg-desktop-portal-gtk", "xdg-desktop-portal-wlr",
+                    "xdg-desktop-portal-gnome", "xdg-desktop-portal-lxqt"]
+        self.assertLessEqual(set(backends) | {"dbus"}, set(deps["runtime"]))
+        self.assertNotIn("fuse", deps["runtime"])
+        self.assertIn(backends, deps["one_of"])
+
     def test_pip_flags_are_not_options(self):
         # the Python module pages explain --upgrade and --force-reinstall for pip, once for all
         self.assertNotIn("options", import_page("Mako")["Mako"][0])

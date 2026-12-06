@@ -34,7 +34,12 @@
                 "x7lib",
                 "xwayland"
             ],
-            "optional": []
+            "optional": [
+                "cairo"
+            ]
+        },
+        "dependency_notes": {
+            "cairo": "for examples"
         }
     },
     "installation": [

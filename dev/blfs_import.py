@@ -898,8 +898,19 @@ class Converter:
                 yield a
                 previous[0] = a
 
+        sentence_runtime = False  # "a backend is needed at runtime ..., such as A, B, and/or C"
         for a in links_with_previous(links):
             ctx = after[id(a)]
+            # the text since the link before, without remarks in brackets: a sentence
+            # that starts there and says "runtime" makes the links in it runtime ones
+            lead_in = re.sub(r"\([^()]*\)", "", after[id(previous[0])] if previous[0] is not None else lead)
+            # and a bracket closed or left open across links ("(runtime, built with" libvpx "), ")
+            lead_in = re.sub(r"\([^)]*$", "", lead_in.rpartition(")")[2])
+            sentences = re.split(r"[.;]\s", lead_in)
+            if len(sentences) > 1:
+                sentence_runtime = RUNTIME_RE.search(sentences[-1]) is not None
+            elif RUNTIME_RE.search(lead_in):
+                sentence_runtime = True
             if depth > 0:
                 nested_links.add(id(a))
             # a link inside the parenthesised remark of the previous one ("built after X")
@@ -910,7 +921,7 @@ class Converter:
                 if name:
                     if not any(name in v for v in deps.values()):
                         deps[kind].append(name)
-                        if heading_runtime:
+                        if heading_runtime or sentence_runtime:
                             runtime.append(name)
                     if name not in providers:
                         providers.append(name)
@@ -933,7 +944,7 @@ class Converter:
                     if not any(name in v for v in deps.values()):
                         deps[kind].append(name)
                         self._remark(name, remarks[id(a)])
-                        if heading_runtime or RUNTIME_RE.search(ctx.split(")")[0]):
+                        if heading_runtime or sentence_runtime or RUNTIME_RE.search(ctx.split(")")[0]):
                             runtime.append(name)  # SLFS: "Recommended Runtime" GPU drivers
                     if other != "blfs":
                         self.note(f"{kind} dependency '{a.text()}' is from the {other.upper()} book; "
@@ -959,7 +970,7 @@ class Converter:
                 if name and PACKAGE_NAME_RE.match(name) and not any(name in v for v in deps.values()):
                     deps[kind].append(name)
                     self._remark(name, remarks[id(a)])
-                    if heading_runtime or RUNTIME_RE.search(ctx.split(")")[0]):
+                    if heading_runtime or sentence_runtime or RUNTIME_RE.search(ctx.split(")")[0]):
                         runtime.append(name)
                     self.note(f"{kind} dependency '{a.text()}' is not in the book ({a.attrs.get('href')}); "
                               f"recorded as '{name}'")
@@ -1004,7 +1015,7 @@ class Converter:
                 continue
             deps[kind].append(name)
             self._remark(name, remarks[id(a)])
-            if heading_runtime or RUNTIME_RE.search(ctx.split(")")[0]):
+            if heading_runtime or sentence_runtime or RUNTIME_RE.search(ctx.split(")")[0]):
                 runtime.append(name)
         self._alternatives(lead, [a for a in links if id(a) not in nested_links], links, after, recorded)
 
@@ -1041,9 +1052,17 @@ class Converter:
                 saw_or = False
             group.append(a)
             sep = seps[i]
-            if re.fullmatch(r",? ?or", sep):
+            if re.fullmatch(r",? ?(and/)?or", sep):
                 saw_or = True
                 continue
+            if sep == "," and not listed:
+                # "A, B, C, and/or D": the whole list is one group (after a plain
+                # "or", "A, B or C", only B and C are, as before)
+                j = i
+                while j < len(seps) and seps[j] == ",":
+                    j += 1
+                if j < len(seps) and re.fullmatch(r",? ?and/or", seps[j]):
+                    continue
             if listed and not saw_or and sep == ",":
                 continue
             names = [recorded[id(x)] for x in group if id(x) in recorded]

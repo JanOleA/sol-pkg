@@ -29,7 +29,8 @@
             "recommended": [
                 "libepoxy",
                 "libtirpc",
-                "xorg-libinput-driver"
+                "xorg-libinput-driver",
+                "systemd"
             ],
             "optional": [
                 "acpid",
@@ -44,13 +45,18 @@
                 "xorg-sgml-doctools"
             ],
             "runtime": [
-                "xorg-libinput-driver"
+                "xorg-libinput-driver",
+                "systemd",
+                "acpid"
             ]
         },
         "dependency_notes": {
             "x7font": "only font-util",
             "libepoxy": "needed for glamor",
             "xorg-libinput-driver": "runtime"
+        },
+        "book_differences": {
+            "dep:xkeyboard-config": "the book has it at runtime, but also for tests (under Optional), and runtime dependencies are installed after the package: required before it, so make check has it"
         }
     },
     "installation": [

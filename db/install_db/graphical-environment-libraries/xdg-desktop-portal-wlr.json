@@ -20,7 +20,8 @@
                 "pipewire",
                 "wayland",
                 "wayland-protocols",
-                "xdg-desktop-portal"
+                "xdg-desktop-portal",
+                "systemd"
             ],
             "recommended": [
                 "xdg-desktop-portal-gtk"
