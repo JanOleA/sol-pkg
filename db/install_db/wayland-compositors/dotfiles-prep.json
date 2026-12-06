@@ -10,6 +10,7 @@
                 "stow",
                 "git",
                 "swayfx",
+                "sway",
                 "dms",
                 "swayr",
                 "wofi",
@@ -33,7 +34,13 @@
                 "dolphin",
                 "gwenview"
             ],
-            "optional": []
+            "optional": [],
+            "one_of": [
+                [
+                    "swayfx",
+                    "sway"
+                ]
+            ]
         }
     },
     "installation": [

@@ -4,7 +4,7 @@
     "inst_size": 0,
     "sbu": 0,
     "meta": {
-        "version": "1",
+        "version": "2",
         "dependencies": {
             "required": [
                 "dotfiles-prep",
@@ -14,14 +14,26 @@
                 "meslolgs-nf-font"
             ],
             "recommended": [],
-            "optional": []
+            "optional": [
+                "swayfx"
+            ]
+        }
+    },
+    "options": {
+        "swayfx": {
+            "description": "the SwayFX effects (optional/swayfx: blur, rounded corners, shadows, wider gaps, a transparent Kitty background); on when SwayFX is installed (dotfiles-prep's sway or swayfx); off unstows them, for plain Sway, which shows config errors for SwayFX's commands",
+            "needs": [
+                "swayfx"
+            ]
         }
     },
     "installation": [
         "root: for u in {setting:desktop_user}; do\n    h=$(getent passwd \"$u\" | cut -d: -f6)\n    if [ -z \"$h\" ] || [ ! -d \"$h\" ]; then\n        echo \"dotfiles: no user $u with a home directory (desktop_user in system.toml's [settings]); create the user first\" >&2\n        exit 1\n    fi\n    echo \"Setting up the dotfiles for $u ($h)\"\ndone",
         "root: for u in {setting:desktop_user}; do\nsu \"$u\" -s /bin/bash -c '\nset -e\ncd ~\nif [ -d dotfiles/.git ]; then\n    git -C dotfiles pull --ff-only\nelse\n    git clone https://github.com/JanOleA/dotfiles.git dotfiles\n    git -C dotfiles remote set-url --push origin git@github.com:JanOleA/dotfiles.git\nfi'\ndone",
         "root: for u in {setting:desktop_user}; do\nsu \"$u\" -s /bin/bash -c '\nset -e\n[ -d ~/.oh-my-zsh ] || git clone --depth=1 https://github.com/ohmyzsh/ohmyzsh.git ~/.oh-my-zsh\np10k=~/.oh-my-zsh/custom/themes/powerlevel10k\n[ -d \"$p10k\" ] || git clone --depth=1 https://github.com/romkatv/powerlevel10k.git \"$p10k\"'\ndone",
-        "root: for u in {setting:desktop_user}; do\nsu \"$u\" -s /bin/bash -c '\nset -e\ncd ~/dotfiles\npkgs=$(for d in */; do echo \"${d%/}\"; done)\nfind $pkgs \\( -type f -o -type l \\) -print0 | while IFS= read -r -d \"\" f; do\n    t=~/${f#*/}\n    if [ -L \"$t\" ] && [ \"$(readlink -f \"$t\")\" = \"$(readlink -f \"$f\")\" ]; then continue; fi\n    if [ -e \"$t\" ] || [ -L \"$t\" ]; then mv -fv \"$t\" \"$t.pre-dotfiles\"; fi\ndone\nstow -v -R $pkgs\nmkdir -p ~/.config/sway/config.d'\ndone",
+        "root: for u in {setting:desktop_user}; do\nsu \"$u\" -s /bin/bash -c '\nset -e\ncd ~/dotfiles\npkgs=$(for d in */; do [ \"$d\" = optional/ ] || echo \"${d%/}\"; done)  # optional/: by option\nfind $pkgs \\( -type f -o -type l \\) -print0 | while IFS= read -r -d \"\" f; do\n    t=~/${f#*/}\n    if [ -L \"$t\" ] && [ \"$(readlink -f \"$t\")\" = \"$(readlink -f \"$f\")\" ]; then continue; fi\n    if [ -e \"$t\" ] || [ -L \"$t\" ]; then mv -fv \"$t\" \"$t.pre-dotfiles\"; fi\ndone\nstow -v -R $pkgs\nmkdir -p ~/.config/sway/config.d'\ndone",
+        "root[opt:swayfx]: for u in {setting:desktop_user}; do\nsu \"$u\" -s /bin/bash -c '\nset -e\ncd ~/dotfiles/optional\nfind swayfx \\( -type f -o -type l \\) -print0 | while IFS= read -r -d \"\" f; do\n    t=~/${f#*/}\n    if [ -L \"$t\" ] && [ \"$(readlink -f \"$t\")\" = \"$(readlink -f \"$f\")\" ]; then continue; fi\n    if [ -e \"$t\" ] || [ -L \"$t\" ]; then mv -fv \"$t\" \"$t.pre-dotfiles\"; fi\ndone\ncd ~/dotfiles\nstow -v -d optional -R swayfx'\ndone",
+        "root[opt-not:swayfx]: for u in {setting:desktop_user}; do\nsu \"$u\" -s /bin/bash -c '\nset -e\ncd ~/dotfiles\n[ ! -d optional/swayfx ] || stow -v -d optional -D swayfx'\ndone",
         "root: for u in {setting:desktop_user}; do\nsu \"$u\" -s /bin/bash -c '\nset -e\nmkdir -p ~/.config/systemd/user/sway-session.target.wants\nln -sfnv /usr/lib/systemd/user/dms.service ~/.config/systemd/user/sway-session.target.wants/dms.service'\ndone",
         "root: for u in {setting:desktop_user}; do\n    if systemctl -q is-active \"user@$(id -u \"$u\").service\"; then\n        systemctl --user -M \"$u@\" daemon-reload\n    fi\ndone",
         "root: for u in {setting:desktop_user}; do\n    [ \"$(getent passwd \"$u\" | cut -d: -f7)\" = /bin/zsh ] || chsh -s /bin/zsh \"$u\"\ndone"
@@ -30,7 +42,8 @@
         "Not a book page: sets up the dotfiles (github.com/JanOleA/dotfiles) as their README's Deploying steps 1-5 do, for the user named by desktop_user in system.toml's [settings] (or each of them, for a list; the install stops before it starts without it). dotfiles-prep brings what they need. Each step runs as root and does the user's part with su. Safe to run again: it pulls the repo (fast-forward only) and restows.",
         "The repo is cloned over https into ~/dotfiles, with an ssh push URL (git@github.com:...), so pulling needs no key and pushing uses yours. A clone that already exists is pulled instead.",
         "Oh My Zsh is cloned with git instead of running its install script (which, with --unattended --keep-zshrc, does the same clone); Powerlevel10k is cloned into its custom themes. Already there: left alone (Oh My Zsh updates itself). The login shell becomes /bin/zsh. The MesloLGS NF font is the meslolgs-nf-font package.",
-        "Every top-level directory of the repo is stowed (stow -R, so new and removed files are picked up). A file in the way that isn't already a link into the repo (a default ~/.zshrc or ~/.profile) is moved aside to FILE.pre-dotfiles first.",
+        "Every top-level directory of the repo except optional/ is stowed (stow -R, so new and removed files are picked up). A file in the way that isn't already a link into the repo (a default ~/.zshrc or ~/.profile) is moved aside to FILE.pre-dotfiles first.",
+        "optional/ holds packages for some machines only, stowed with stow -d optional (.stowrc in the repo sets the target to ~). swayfx, the SwayFX effects, is the option of the same name, on when SwayFX is installed (dotfiles-prep takes swayfx or sway); switched off, it is unstowed.",
         "DMS is attached to sway-session.target with the link systemctl --user add-wants makes, since the user's systemd may not be running during the install; a running one is reloaded.",
         "Left to do by hand (README step 6): machine-specific Sway settings in ~/.config/sway/config.d/ (created, empty) and environment variables in ~/.profile.local. Then log in to the Sway session and enable the Sway Mode widget in DMS (Settings, Plugins).",
         "Bump the version when the steps change."
