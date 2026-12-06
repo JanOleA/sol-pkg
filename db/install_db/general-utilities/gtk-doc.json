@@ -38,7 +38,8 @@
             ]
         },
         "dependency_notes": {
-            "fop": "XML PDF support"
+            "fop": "XML PDF support",
+            "parameterized": "for the tests: meson.build requires the module when tests=true, so configure fails without it (not packaged yet)"
         }
     },
     "installation": [
@@ -47,8 +48,8 @@
         "user: meson setup .. --prefix=/usr --buildtype=release -D tests=false",
         "user: ninja",
         "root: ninja install",
-        "user[test]: meson configure -D tests=true",
-        "user[test]: ninja test"
+        "user[test,if:parameterized]: meson configure -D tests=true",
+        "user[test,if:parameterized]: ninja test"
     ],
     "installed_programs": [
         "gtkdocize",
