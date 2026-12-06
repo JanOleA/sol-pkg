@@ -21,6 +21,7 @@
                 "gdb",
                 "linux-pam",
                 "x7app",
+                "xorg-env",
                 "mitkrb",
                 "libedit",
                 "libressl-portable",
@@ -32,19 +33,27 @@
             "runtime": [
                 "net-tools",
                 "sysstat"
+            ],
+            "one_of": [
+                [
+                    "x7app",
+                    "xorg-env"
+                ]
             ]
         },
         "dependency_notes": {
             "gdb": "for tests",
-            "linux-pam": "PAM configuration files from Shadow-4.20.2 are used to create openssh ones",
-            "x7app": "or Xorg build environment, see Command Explanations"
+            "linux-pam": "PAM configuration files from Shadow-4.20.2 are used to create openssh ones"
+        },
+        "book_differences": {
+            "version": "10.6p2: sa-13.1-057 (OpenSSH 10.6p1: several sshd fixes without CVEs: GSSAPI credentials stored only after authentication, \"none\" in Match blocks, \"restrict\" and tunnel forwarding) and sa-13.1-107 (CVE-2026-123158, musl without PAM only; LFS isn't affected), not in the book yet"
         }
     },
     "installation": [
         "root: install -v -g sys -m700 -d /var/lib/sshd",
         "root: getent group sshd > /dev/null || groupadd -g 50 sshd",
         "root: getent passwd sshd > /dev/null || useradd  -c 'sshd PrivSep' -d /var/lib/sshd -g sshd -s /bin/false -u 50 sshd",
-        "user: ./configure --prefix=/usr --sysconfdir=/etc/ssh --with-privsep-path=/var/lib/sshd --with-default-path=/usr/bin --with-superuser-path=/usr/sbin:/usr/bin --with-pid-dir=/run {opt:pam}",
+        "user: ./configure --prefix=/usr --sysconfdir=/etc/ssh --with-privsep-path=/var/lib/sshd --with-default-path=/usr/bin --with-superuser-path=/usr/sbin:/usr/bin --with-pid-dir=/run {opt:pam} {opt:xauth} {opt:kerberos5} {opt:libedit}",
         "user: make -j{build_jobs}",
         "user[test]: make -j1 tests",
         "root: make install",
@@ -63,6 +72,30 @@
                 "linux-pam"
             ],
             "on": "--with-pam"
+        },
+        "xauth": {
+            "description": "the default path of xauth for X11 forwarding ($XORG_PREFIX/bin/xauth); only needed if Xorg Applications (xauth) isn't installed before openssh, as configure finds it otherwise (sshd_config's XAuthLocation can set it later)",
+            "needs": [
+                "xorg-env"
+            ],
+            "default": false,
+            "on": "--with-xauth=$XORG_PREFIX/bin/xauth"
+        },
+        "kerberos5": {
+            "description": "Kerberos 5 support (GSSAPI authentication), with MIT Kerberos V5",
+            "needs": [
+                "mitkrb"
+            ],
+            "default": false,
+            "on": "--with-kerberos5=/usr"
+        },
+        "libedit": {
+            "description": "line editing and history in sftp, with libedit",
+            "needs": [
+                "libedit"
+            ],
+            "default": false,
+            "on": "--with-libedit"
         },
         "service": {
             "description": "install and enable sshd.service from blfs-systemd-units: To start the SSH server at system boot"
