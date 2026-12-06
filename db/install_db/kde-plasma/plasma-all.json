@@ -452,6 +452,10 @@
         "root: if [ \"$KF6_PREFIX\" != /usr ]; then\n  # display managers find Plasma's sessions, xdg-desktop-portal finds the KDE portal\n  install -dvm 755 /usr/share/xsessions /usr/share/wayland-sessions /usr/share/xdg-desktop-portal/portals\n  [ -e /usr/share/xsessions/plasma.desktop ] || ln -sfv $KF6_PREFIX/share/xsessions/plasmax11.desktop /usr/share/xsessions/\n  [ -e /usr/share/wayland-sessions/plasmawayland.desktop ] || ln -sfv $KF6_PREFIX/share/wayland-sessions/plasma.desktop /usr/share/wayland-sessions/\n  [ -e /usr/share/xdg-desktop-portal/kde-portals.conf ] || ln -sfv $KF6_PREFIX/share/xdg-desktop-portal/kde-portals.conf /usr/share/xdg-desktop-portal/\n  [ -e /usr/share/xdg-desktop-portal/portals/kde.portal ] || ln -sfv $KF6_PREFIX/share/xdg-desktop-portal/portals/kde.portal /usr/share/xdg-desktop-portal/portals/\nfi",
         "root[opt:pam]: {config-file:etc/pam.d/kde}",
         "root[opt:pam]: {config-file:etc/pam.d/kde-np}",
-        "root[opt:pam]: {config-file:etc/pam.d/kscreensaver}"
+        "root[opt:pam]: {config-file:etc/pam.d/kscreensaver}",
+        "root[opt:pam]: if [ \"$KF6_PREFIX\" != /usr ] && [ -e $KF6_PREFIX/lib/security/pam_kwallet5.so ]; then\n  # Linux-PAM only looks in /usr/lib/security for modules named without a path\n  ln -sfv $KF6_PREFIX/lib/security/pam_kwallet5.so /usr/lib/security/\nfi"
+    ],
+    "notes": [
+        "kwallet-pam installs pam_kwallet5.so in $KF6_PREFIX/lib/security, but Linux-PAM only loads modules named without a path from /usr/lib/security. With a KF6 prefix other than /usr, the display manager's PAM file (e.g. plasmalogin's -auth/-session pam_kwallet5.so lines; the leading - hides the failure) skips it, the wallet isn't unlocked at login, and NetworkManager's secret agent asks for the wifi password at every connect. The pam step links it into /usr/lib/security."
     ]
 }

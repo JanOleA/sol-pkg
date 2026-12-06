@@ -26,16 +26,22 @@
                 "asciidoc",
                 "doxygen",
                 "texlive",
+                "tl-installer",
                 "dblatex",
                 "fonttools",
                 "graphite-font"
             ],
             "runtime": [
                 "graphite-font"
+            ],
+            "one_of": [
+                [
+                    "texlive",
+                    "tl-installer"
+                ]
             ]
         },
         "dependency_notes": {
-            "texlive": "or install-tl-unx",
             "dblatex": "for PDF docs",
             "fonttools": "Python 3 module"
         }

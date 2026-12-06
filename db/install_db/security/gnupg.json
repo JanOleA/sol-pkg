@@ -30,18 +30,24 @@
                 "imagemagick",
                 "libusb",
                 "texlive",
+                "tl-installer",
                 "fig2dev",
                 "gnu-adns"
             ],
             "runtime": [
                 "pinentry"
+            ],
+            "one_of": [
+                [
+                    "texlive",
+                    "tl-installer"
+                ]
             ]
         },
         "dependency_notes": {
             "gnutls": "required to communicate with keyservers using https or hkps protocol",
             "pinentry": "Run-time requirement for most of the package's functionality",
             "imagemagick": "for the convert utility, used for generating the documentation",
-            "texlive": "or install-tl-unx",
             "fig2dev": "for generating documentation"
         }
     },

@@ -24,13 +24,19 @@
                 "json-c",
                 "docbook-utils",
                 "libxml2",
-                "texlive"
+                "texlive",
+                "tl-installer"
+            ],
+            "one_of": [
+                [
+                    "texlive",
+                    "tl-installer"
+                ]
             ]
         },
         "dependency_notes": {
             "bubblewrap": "used by some tests",
-            "libarchive": "both used by some tests for downloading and extracting test files",
-            "texlive": "or install-tl-unx"
+            "libarchive": "both used by some tests for downloading and extracting test files"
         }
     },
     "installation": [

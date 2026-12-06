@@ -19,11 +19,15 @@
             "recommended": [],
             "optional": [
                 "doxygen",
-                "texlive"
+                "texlive",
+                "tl-installer"
+            ],
+            "one_of": [
+                [
+                    "texlive",
+                    "tl-installer"
+                ]
             ]
-        },
-        "dependency_notes": {
-            "texlive": "or install-tl-unx"
         }
     },
     "installation": [

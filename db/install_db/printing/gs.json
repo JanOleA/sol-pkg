@@ -43,8 +43,7 @@
                 "gtk3",
                 "libidn",
                 "libpaper",
-                "libwebp",
-                "installing"
+                "libwebp"
             ]
         },
         "dependency_notes": {

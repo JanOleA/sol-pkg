@@ -19,7 +19,7 @@
             "recommended": [],
             "optional": [
                 "sdl2",
-                "qt-5",
+                "qt5-components",
                 "ffmpeg"
             ]
         },

@@ -20,7 +20,6 @@
                 "linux-pam",
                 "mitkrb",
                 "openldap",
-                "mail",
                 "afs",
                 "libaudit",
                 "opie",

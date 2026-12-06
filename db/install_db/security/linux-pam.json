@@ -28,7 +28,13 @@
                 "libtirpc",
                 "rpcsvc-proto",
                 "libaudit",
-                "libeconf"
+                "libeconf",
+                "berkeley-db",
+                "docbook-xsl-ns",
+                "docbook5",
+                "fop",
+                "libxslt",
+                "lynx"
             ]
         },
         "rebuilds": [
@@ -38,7 +44,14 @@
         "rebuilds_always": [
             "shadow",
             "systemd"
-        ]
+        ],
+        "dependency_notes": {
+            "docbook-xsl-ns": "For documentation/Man pages",
+            "docbook5": "For documentation/Man pages",
+            "fop": "For the PDF format",
+            "libxslt": "For documentation/Man pages",
+            "lynx": "For the plain text formats"
+        }
     },
     "installation": [
         "user: mkdir build",

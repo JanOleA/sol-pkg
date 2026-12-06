@@ -26,7 +26,8 @@
                 "polkit",
                 "pygobject3",
                 "vala",
-                "wpa_supplicant"
+                "wpa_supplicant",
+                "systemd"
             ],
             "optional": [
                 "bluez",

@@ -42,7 +42,12 @@
                 "tk",
                 "valgrind",
                 "authen-sasl",
-                "perl-io-socket-ssl"
+                "perl-io-socket-ssl",
+                "systemd",
+                "xmlto",
+                "asciidoc",
+                "dblatex",
+                "docbook2x"
             ],
             "runtime": [
                 "fcron",
@@ -51,7 +56,8 @@
                 "subversion",
                 "tk",
                 "perl-io-socket-ssl",
-                "authen-sasl"
+                "authen-sasl",
+                "systemd"
             ]
         },
         "dependency_notes": {
@@ -62,7 +68,8 @@
             "openssh": "runtime, needed to use Git over ssh",
             "tk": "gitk, a simple Git repository viewer, uses Tk at runtime",
             "authen-sasl": "runtime, for git send-email",
-            "perl-io-socket-ssl": "runtime, for git send-email to connect to a SMTP server with SSL encryption"
+            "perl-io-socket-ssl": "runtime, for git send-email to connect to a SMTP server with SSL encryption",
+            "systemd": "with Linux-PAM-1.7.2, for scheduling git maintenance jobs"
         }
     },
     "installation": [

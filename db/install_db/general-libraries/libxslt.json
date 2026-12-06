@@ -20,7 +20,9 @@
                 "docbook",
                 "docbook-xsl"
             ],
-            "optional": [],
+            "optional": [
+                "libgcrypt"
+            ],
             "runtime": [
                 "docbook",
                 "docbook-xsl"
@@ -28,7 +30,7 @@
         }
     },
     "installation": [
-        "user: ./configure --prefix=/usr --disable-static --without-python --docdir=/usr/share/doc/libxslt-{version}",
+        "user: ./configure --prefix=/usr --disable-static --without-python --docdir=/usr/share/doc/libxslt-{version} {opt:crypto}",
         "user: make -j{build_jobs}",
         "user[test]: make check",
         "root: make install"
@@ -51,5 +53,15 @@
         "/usr/share/gtk-doc/lib{xslt,exslt}",
         "/usr/share/doc/libxslt-{version}",
         "/usr/share/doc/libxslt-python-{version}"
-    ]
+    ],
+    "options": {
+        "crypto": {
+            "description": "Enable the non-standard and deprecated EXSLT crypto extension feature. It needs libgcrypt-1.12.2 and the upstream will remove it in the future.",
+            "needs": [
+                "libgcrypt"
+            ],
+            "on": "--with-crypto",
+            "default": false
+        }
+    }
 }

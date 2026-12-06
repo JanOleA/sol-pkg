@@ -14,8 +14,20 @@
         "version": "2.9.3",
         "dependencies": {
             "required": [],
-            "recommended": ["brotli"],
-            "optional": []
+            "recommended": [
+                "brotli"
+            ],
+            "optional": [
+                "gnutls",
+                "libarchive",
+                "libidn2",
+                "sharutils",
+                "zip"
+            ]
+        },
+        "dependency_notes": {
+            "gnutls": "experimental, to replace openssl",
+            "sharutils": "for the uudecode program"
         }
     },
     "installation": [

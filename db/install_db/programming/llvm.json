@@ -37,19 +37,27 @@
                 "rsync",
                 "sphinx",
                 "texlive",
+                "tl-installer",
                 "valgrind",
                 "zip",
                 "myst-parser",
                 "ocaml",
-                "z3"
+                "z3",
+                "systemd"
+            ],
+            "one_of": [
+                [
+                    "texlive",
+                    "tl-installer"
+                ]
             ]
         },
         "dependency_notes": {
             "psutil": "for tests",
             "PyYAML": "for tests",
             "rsync": "for tests",
-            "texlive": "or install-tl-unx",
-            "myst-parser": "for building documentation"
+            "myst-parser": "for building documentation",
+            "systemd": "rebuilt with PAM, for tests"
         }
     },
     "installation": [
