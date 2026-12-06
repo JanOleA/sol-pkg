@@ -29,6 +29,7 @@
                 "tex-path"
             ],
             "recommended": [
+                "x7lib",
                 "graphite2",
                 "cairo",
                 "fontconfig",
@@ -63,6 +64,20 @@
             "harfbuzz": [
                 "graphite2"
             ]
+        },
+        "book_differences": {
+            "dep:x7lib": "the book recommends \"a graphical environment\" (a link to the chapter, not a package); the X11 programs need Xorg Libraries, for the x option",
+            "dep:tex-path": "the build needs TEXLIVE_PREFIX, which tex-path's /etc/profile.d/texlive.sh sets (the first step stops without it); the book's commands assume it too: \"the instructions below assume you are using the layout described in Setting the PATH for TeX Live\"",
+            "choice:texinfo": "the book says --without-texinfo is accepted but no longer does anything"
+        }
+    },
+    "options": {
+        "x": {
+            "description": "the X11 programs (xdvi and others); off (--without-x) for a system without Xorg",
+            "needs": [
+                "x7lib"
+            ],
+            "off": "--without-x"
         }
     },
     "installation": [
@@ -80,7 +95,7 @@
         "user[if:libpng]: SYSTEM_LIBS=\"$SYSTEM_LIBS --with-system-libpng\"",
         "user: mkdir texlive-build",
         "user: cd texlive-build",
-        "user: ../configure CXX=\"g++ -std=gnu++17\" -C --prefix=$TEXLIVE_PREFIX --bindir=$TEXLIVE_PREFIX/bin/$TEXARCH --datarootdir=$TEXLIVE_PREFIX --includedir=$TEXLIVE_PREFIX/include --infodir=$TEXLIVE_PREFIX/texmf-dist/doc/info --libdir=$TEXLIVE_PREFIX/lib --mandir=$TEXLIVE_PREFIX/texmf-dist/doc/man --disable-native-texlive-build --disable-static --enable-shared --disable-dvisvgm $SYSTEM_LIBS --with-banner-add=\" - BLFS\"",
+        "user: ../configure CXX=\"g++ -std=gnu++17\" -C --prefix=$TEXLIVE_PREFIX --bindir=$TEXLIVE_PREFIX/bin/$TEXARCH --datarootdir=$TEXLIVE_PREFIX --includedir=$TEXLIVE_PREFIX/include --infodir=$TEXLIVE_PREFIX/texmf-dist/doc/info --libdir=$TEXLIVE_PREFIX/lib --mandir=$TEXLIVE_PREFIX/texmf-dist/doc/man --disable-native-texlive-build --disable-static --enable-shared --disable-dvisvgm $SYSTEM_LIBS {opt:x} --with-banner-add=\" - BLFS\"",
         "user: make -j{build_jobs}",
         "user[test,may-fail]: make -k check",
         "root: make install-strip",

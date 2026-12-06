@@ -14,7 +14,7 @@
         "version": "0.9.3",
         "dependencies": {
             "required": [],
-            "recommended": [],
+            "recommended": ["systemd"],
             "optional": []
         }
     },

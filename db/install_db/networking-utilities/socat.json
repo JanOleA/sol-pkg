@@ -23,7 +23,8 @@
             "required": [],
             "recommended": [],
             "optional": [
-                "net-tools"
+                "net-tools",
+                "tcp-wrappers"
             ]
         },
         "dependency_notes": {
