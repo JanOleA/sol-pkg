@@ -52,12 +52,21 @@
             "dep:bubblewrap": "the book calls it runtime, but gdk-pixbuf is rebuilt right after glycin (meta.rebuilds) and loads every image through glycin's loaders, which run under bwrap: its tests, and anything later in a plan that loads an image (gtk3's icon caches), fail with 'Could not spawn ... bwrap' if it comes after glycin"
         }
     },
+    "options": {
+        "vapi": {
+            "description": "the Vala bindings",
+            "needs": [
+                "vala"
+            ],
+            "off": "-D vapi=false"
+        }
+    },
     "installation": [
         "user: if [ \"$XORG_PREFIX\" != /usr ]; then\n  cargo vendor\n  patch -Np1 -i ../glycin-{version}-xorg_prefix-1.patch\nfi",
         "user: sed -e \"s/get_option('libglycin-gtk4')/(& or get_option('glycin-thumbnailer'))/\" -i meson.build",
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release -D libglycin-gtk4=false -D tests=false ..",
+        "user: meson setup --prefix=/usr --buildtype=release -D libglycin-gtk4=false -D tests=false {opt:vapi} ..",
         "user: ninja",
         "user[opt:docs,if:gi-docgen]: sed \"/install_dir:.*doc/s|,$| / 'glycin-' + meson.project_version()&|\" -i ../libglycin/meson.build",
         "user[opt:docs,if:gi-docgen]: meson configure -D capi_docs=true",

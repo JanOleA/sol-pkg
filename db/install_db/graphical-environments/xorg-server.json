@@ -59,22 +59,29 @@
             "dep:xkeyboard-config": "the book has it at runtime, but also for tests (under Optional), and runtime dependencies are installed after the package: required before it, so make check has it"
         }
     },
+    "options": {
+        "tearfree": {
+            "description": "backport the modesetting driver's TearFree option: for Xorg without a compositor (TWM, IceWM, Openbox, Fluxbox)"
+        },
+        "secure-rpc": {
+            "description": "secure RPC support, with libtirpc",
+            "needs": [
+                "libtirpc"
+            ],
+            "off": "-D secure-rpc=false"
+        }
+    },
     "installation": [
         "user[opt:tearfree]: patch -Np1 -i ../xorg-server-{version}-tearfree_backport-1.patch",
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup .. --prefix=$XORG_PREFIX --localstatedir=/var -D glamor=true -D xkb_output_dir=/var/lib/xkb",
+        "user: meson setup .. --prefix=$XORG_PREFIX --localstatedir=/var -D glamor=true -D xkb_output_dir=/var/lib/xkb {opt:secure-rpc}",
         "user: ninja",
         "root: ldconfig",
         "user[test,may-fail]: ninja test",
         "root: ninja install",
         "root: mkdir -pv /etc/X11/xorg.conf.d"
     ],
-    "options": {
-        "tearfree": {
-            "description": "backport the modesetting driver's TearFree option: for Xorg without a compositor (TWM, IceWM, Openbox, Fluxbox)"
-        }
-    },
     "installed_programs": [
         "gtf",
         "X",

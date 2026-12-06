@@ -27,8 +27,23 @@
             "docutils": "to generate man pages"
         }
     },
+    "options": {
+        "rfcomm-conf": {
+            "description": "install an empty /etc/bluetooth/rfcomm.conf for RFCOMM (serial over Bluetooth) settings"
+        },
+        "uart-conf": {
+            "description": "install an empty /etc/bluetooth/uart.conf for serial devices attached over UART"
+        },
+        "manpages": {
+            "description": "the manual pages, made with docutils (rst2man)",
+            "needs": [
+                "docutils"
+            ],
+            "off": "--disable-manpages"
+        }
+    },
     "installation": [
-        "user: ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --enable-library",
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --enable-library {opt:manpages}",
         "user: make -j{build_jobs}",
         "user[test]: make check",
         "root: make install",
@@ -42,14 +57,6 @@
         "root: systemctl enable bluetooth",
         "root: systemctl enable --global obex"
     ],
-    "options": {
-        "rfcomm-conf": {
-            "description": "install an empty /etc/bluetooth/rfcomm.conf for RFCOMM (serial over Bluetooth) settings"
-        },
-        "uart-conf": {
-            "description": "install an empty /etc/bluetooth/uart.conf for serial devices attached over UART"
-        }
-    },
     "installed_programs": [
         "bluemoon",
         "bluetoothctl",

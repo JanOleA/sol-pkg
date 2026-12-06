@@ -36,10 +36,26 @@
             "glib2": "with GObject Introspection"
         }
     },
+    "options": {
+        "gtk4": {
+            "description": "the GTK-4 library (gnome-desktop-4 and gnome-bg-4, gnome-rr-4)",
+            "needs": [
+                "gtk4"
+            ],
+            "off": "-D build_gtk4=false"
+        },
+        "legacy-library": {
+            "description": "the GTK-3 library (gnome-desktop-3), still used by some packages",
+            "needs": [
+                "gtk3"
+            ],
+            "off": "-D legacy_library=false"
+        }
+    },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release -D desktop_docs=false ..",
+        "user: meson setup --prefix=/usr --buildtype=release -D desktop_docs=false {opt:gtk4} {opt:legacy-library} ..",
         "user: ninja",
         "user[test]: ninja test",
         "root: ninja install"

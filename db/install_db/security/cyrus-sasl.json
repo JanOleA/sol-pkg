@@ -51,12 +51,25 @@
             "pod-pom-view-restructured": "needed for regenerating the documentation"
         }
     },
+    "options": {
+        "service": {
+            "description": "install and enable saslauthd.service from blfs-systemd-units: If you need to run the saslauthd daemon at system startup (modify /etc/default/saslauthd first)"
+        },
+        "lmdb": {
+            "description": "LMDB for the sasldb database; off, GDBM is used instead",
+            "needs": [
+                "lmdb"
+            ],
+            "on": "--with-dblib=lmdb",
+            "off": "--with-dblib=gdbm"
+        }
+    },
     "installation": [
         "user: patch -Np1 -i ../cyrus-sasl-{version}-gcc15_fixes-1.patch",
         "user: autoreconf -fiv",
         "user: sed '/saslint/a #include <time.h>'       -i lib/saslutil.c",
         "user: sed '/plugin_common/a #include <time.h>' -i plugins/cram.c",
-        "user: ./configure --prefix=/usr --sysconfdir=/etc --enable-auth-sasldb --with-dblib=lmdb --with-dbpath=/var/lib/sasl/sasldb2 --with-sphinx-build=no --with-saslauthd=/var/run/saslauthd",
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --enable-auth-sasldb {opt:lmdb} --with-dbpath=/var/lib/sasl/sasldb2 --with-sphinx-build=no --with-saslauthd=/var/run/saslauthd",
         "user: make -j1",
         "root: make install",
         "root: install -v -dm755                          /usr/share/doc/cyrus-sasl-{version}/html",
@@ -65,11 +78,6 @@
         "root: install -v -dm700 /var/lib/sasl",
         "root[opt:service]: make -C /usr/src/blfs-systemd-units install-saslauthd"
     ],
-    "options": {
-        "service": {
-            "description": "install and enable saslauthd.service from blfs-systemd-units: If you need to run the saslauthd daemon at system startup (modify /etc/default/saslauthd first)"
-        }
-    },
     "installed_programs": [
         "pluginviewer",
         "saslauthd",

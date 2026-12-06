@@ -71,10 +71,21 @@
             "pydbus": "for some tests"
         }
     },
+    "options": {
+        "vulkan": {
+            "description": "the Vulkan renderer",
+            "needs": [
+                "glslc",
+                "vulkan-loader"
+            ],
+            "on": "-D vulkan=enabled",
+            "off": "-D vulkan=disabled"
+        }
+    },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release -D broadway-backend=true -D introspection=enabled -D vulkan=enabled ..",
+        "user: meson setup --prefix=/usr --buildtype=release -D broadway-backend=true -D introspection=enabled {opt:vulkan} ..",
         "user: ninja",
         "user[opt:docs,if:gi-docgen]: sed \"s@'doc'@& / 'gtk-{version}'@\" -i ../docs/reference/meson.build",
         "user[opt:docs,if:gi-docgen]: meson configure -D documentation=true",

@@ -34,12 +34,21 @@
             "glib2": "GObject Introspection recommended"
         }
     },
+    "options": {
+        "gtk": {
+            "description": "the GTK-3 parts, with gcr-viewer",
+            "needs": [
+                "gtk3"
+            ],
+            "off": "-D gtk=false"
+        }
+    },
     "installation": [
         "user: sed '/ssh.add/d; /ssh.agent/d' -i meson.build",
         "user: sed -i 's:\"/desktop:\"/org:' schema/*.xml",
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release -D gtk_doc=false -D ssh_agent=false ..",
+        "user: meson setup --prefix=/usr --buildtype=release -D gtk_doc=false -D ssh_agent=false {opt:gtk} ..",
         "user: ninja",
         "user[opt:docs,if:gi-docgen]: sed -e \"/install_dir/s@,\\$@ / 'gcr-{version}'&@\" -i ../docs/*/meson.build",
         "user[opt:docs,if:gi-docgen]: meson configure -D gtk_doc=true",

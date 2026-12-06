@@ -35,8 +35,17 @@
             "libxslt": "Required for generating the documentation"
         }
     },
+    "options": {
+        "valadoc": {
+            "description": "valadoc, the documentation tool, which needs Graphviz",
+            "needs": [
+                "graphviz"
+            ],
+            "off": "--disable-valadoc"
+        }
+    },
     "installation": [
-        "user: ./configure --prefix=/usr",
+        "user: ./configure --prefix=/usr {opt:valadoc}",
         "user: make -j{build_jobs}",
         "user[test]: make check",
         "root: make install"

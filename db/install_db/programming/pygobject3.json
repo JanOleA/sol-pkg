@@ -30,12 +30,21 @@
             "glib2": "with GObject Introspection"
         }
     },
+    "options": {
+        "pycairo": {
+            "description": "cairo support, with PyCairo",
+            "needs": [
+                "pycairo"
+            ],
+            "off": "-D pycairo=disabled"
+        }
+    },
     "installation": [
         "user[if-not:gtk4]: mv -v tests/test_gdbus.py{,.nouse}",
         "user[if-not:gtk4]: mv -v tests/test_overrides_gtk.py{,.nouse}",
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:pycairo} ..",
         "user: ninja",
         "user[test,may-fail,graphical,session-bus]: ninja test",
         "root: ninja install"

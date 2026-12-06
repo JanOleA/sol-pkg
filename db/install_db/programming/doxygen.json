@@ -41,11 +41,21 @@
             "xapian": "for doxyindexer"
         }
     },
+    "options": {
+        "build-wizard": {
+            "description": "doxywizard, the Qt GUI front end",
+            "needs": [
+                "qt6"
+            ],
+            "on": "-D build_wizard=ON -D force_qt=Qt6",
+            "off": "-D build_wizard=OFF"
+        }
+    },
     "installation": [
         "user: grep -rl '^#!.*python$' | xargs sed -i '1s/python/&3/'",
         "user: mkdir -v build",
         "user: cd       build",
-        "user: cmake -G \"Unix Makefiles\" -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_PREFIX=/usr -D build_wizard=ON -D force_qt=Qt6 -W no-author ..",
+        "user: cmake -G \"Unix Makefiles\" -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_PREFIX=/usr {opt:build-wizard} -W no-author ..",
         "user: make -j{build_jobs}",
         "user[test,may-fail]: make tests",
         "user[opt:docs,if:texlive,if:gs]: cmake  -D build_doc=ON -D DOC_INSTALL_DIR=share/doc/doxygen-{version} ..",

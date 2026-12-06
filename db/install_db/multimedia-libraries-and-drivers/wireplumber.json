@@ -46,12 +46,19 @@
             "on": "-D doc=enabled",
             "off": "-D doc=disabled",
             "default": false
+        },
+        "system-lua": {
+            "description": "use the system Lua; off, meson downloads and builds its own copy (needs the network)",
+            "needs": [
+                "lua"
+            ],
+            "on": "-D system-lua=true"
         }
     },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release {opt:docs} -D system-lua=true ..",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:docs} {opt:system-lua} ..",
         "user: ninja",
         "user[test]: ninja test",
         "root: ninja install",

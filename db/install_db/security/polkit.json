@@ -57,12 +57,23 @@
             "dep:docbook-xsl": "the book's note: with libxslt installed, docbook-xml and docbook-xsl-nons are required (-D man=true; xsltproc --nonet can't fetch the stylesheets): recommended along with libxslt"
         }
     },
+    "options": {
+        "man": {
+            "description": "the manual pages, made with xsltproc and the DocBook stylesheets",
+            "needs": [
+                "libxslt",
+                "docbook-xsl"
+            ],
+            "on": "-D man=true",
+            "off": "-D man=false"
+        }
+    },
     "installation": [
         "root: getent group polkitd > /dev/null || groupadd -fg 27 polkitd",
         "root: getent passwd polkitd > /dev/null || useradd -c \"PolicyKit Daemon Owner\" -d /etc/polkit-1 -u 27 -g polkitd -s /bin/false polkitd",
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup .. --prefix=/usr --buildtype=release -D man=true -D session_tracking=logind -D tests=true",
+        "user: meson setup .. --prefix=/usr --buildtype=release {opt:man} -D session_tracking=logind -D tests=true",
         "user: ninja",
         "user[test,if:python-dbusmock]: ninja test",
         "root: ninja install"

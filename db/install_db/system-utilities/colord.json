@@ -46,12 +46,22 @@
             "libxslt": "to build the man pages"
         }
     },
+    "options": {
+        "vapi": {
+            "description": "the Vala bindings",
+            "needs": [
+                "vala"
+            ],
+            "on": "-D vapi=true",
+            "off": "-D vapi=false"
+        }
+    },
     "installation": [
         "root: getent group colord > /dev/null || groupadd -g 71 colord",
         "root: getent passwd colord > /dev/null || useradd -c \"Color Daemon Owner\" -d /var/lib/colord -u 71 -g colord -s /bin/false colord",
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup .. --prefix=/usr --buildtype=release -D daemon_user=colord -D vapi=true -D systemd=true -D libcolordcompat=true -D argyllcms_sensor=false -D bash_completion=false -D docs=false -D man=false",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D daemon_user=colord {opt:vapi} -D systemd=true -D libcolordcompat=true -D argyllcms_sensor=false -D bash_completion=false -D docs=false -D man=false",
         "user: ninja",
         "user[if:docbook5,if:docbook-xsl-ns,if:libxslt]: meson configure -D man=true",
         "user[if:docbook5,if:docbook-xsl-ns,if:libxslt]: ninja",

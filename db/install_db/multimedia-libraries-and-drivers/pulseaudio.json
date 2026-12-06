@@ -51,10 +51,19 @@
             "check": "for testing"
         }
     },
+    "options": {
+        "man": {
+            "description": "the manual pages, made with XML::Parser",
+            "needs": [
+                "perl-xml-parser"
+            ],
+            "off": "-D man=false"
+        }
+    },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release -D database=gdbm -D doxygen=false -D bluez5=disabled -D tests=false -D daemon=false ..",
+        "user: meson setup --prefix=/usr --buildtype=release -D database=gdbm -D doxygen=false -D bluez5=disabled -D tests=false -D daemon=false {opt:man} ..",
         "user: ninja",
         "user[test]: ninja test",
         "root: ninja install",

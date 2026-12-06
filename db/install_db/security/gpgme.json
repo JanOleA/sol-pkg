@@ -30,10 +30,19 @@
             "version": "2.3.1: sa-13.1-134 (CVE-2026-129975, double free on a crafted long user ID), not in the book yet"
         }
     },
+    "options": {
+        "gpg-test": {
+            "description": "the tests that use GnuPG",
+            "needs": [
+                "gnupg"
+            ],
+            "off": "--disable-gpg-test"
+        }
+    },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: ../configure --prefix=/usr --disable-static",
+        "user: ../configure --prefix=/usr --disable-static {opt:gpg-test}",
         "user: make -j{build_jobs}",
         "user[test,if:gnupg]: make -k check",
         "root: make install"

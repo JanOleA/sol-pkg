@@ -123,9 +123,53 @@
             "xdg-utils": "runtime"
         }
     },
+    "options": {
+        "a52": {
+            "description": "ATSC A/52 (AC-3) audio, with liba52",
+            "needs": [
+                "liba52"
+            ],
+            "off": "--disable-a52"
+        },
+        "alsa": {
+            "description": "ALSA audio output",
+            "needs": [
+                "alsa-lib"
+            ],
+            "off": "--disable-alsa"
+        },
+        "ffmpeg": {
+            "description": "the FFmpeg decoders and scaling (avcodec, swscale)",
+            "needs": [
+                "ffmpeg"
+            ],
+            "off": "--disable-avcodec --disable-swscale"
+        },
+        "libgcrypt": {
+            "description": "libgcrypt (HTTPS, encrypted streams, ...)",
+            "needs": [
+                "libgcrypt"
+            ],
+            "off": "--disable-libgcrypt"
+        },
+        "mad": {
+            "description": "MPEG audio, with libmad",
+            "needs": [
+                "libmad"
+            ],
+            "off": "--disable-mad"
+        },
+        "vpx": {
+            "description": "VP8/VP9 with libvpx",
+            "needs": [
+                "libvpx"
+            ],
+            "off": "--disable-vpx"
+        }
+    },
     "installation": [
         "user: sed -i 's/gstvideopool.h/video.h/' modules/codec/gstreamer/gstvlcvideopool.h",
-        "user: BUILDCC=gcc ./configure --prefix=/usr",
+        "user: BUILDCC=gcc ./configure --prefix=/usr {opt:a52} {opt:alsa} {opt:ffmpeg} {opt:libgcrypt} {opt:mad} {opt:vpx}",
         "user: make -j{build_jobs}",
         "user[test,may-fail]: make check",
         "root: make docdir=/usr/share/doc/vlc-{version} install"

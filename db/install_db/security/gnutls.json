@@ -56,8 +56,18 @@
             "trousers": "Trusted Platform Module support"
         }
     },
+    "options": {
+        "p11-kit": {
+            "description": "p11-kit support, with the PKCS #11 trust store as the default trust store",
+            "needs": [
+                "p11-kit"
+            ],
+            "on": "--with-default-trust-store-pkcs11=\"pkcs11:\"",
+            "off": "--without-p11-kit"
+        }
+    },
     "installation": [
-        "user: ./configure --prefix=/usr --docdir=/usr/share/doc/gnutls-{version} --with-default-trust-store-pkcs11=\"pkcs11:\"",
+        "user: ./configure --prefix=/usr --docdir=/usr/share/doc/gnutls-{version} {opt:p11-kit}",
         "user: make -j{build_jobs}",
         "user[test]: make check",
         "root: make install"

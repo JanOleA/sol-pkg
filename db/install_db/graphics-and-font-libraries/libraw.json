@@ -22,8 +22,31 @@
             "optional": []
         }
     },
+    "options": {
+        "jpeg": {
+            "description": "JPEG support (lossy DNG)",
+            "needs": [
+                "libjpeg"
+            ],
+            "on": "--enable-jpeg"
+        },
+        "jasper": {
+            "description": "JPEG 2000 support",
+            "needs": [
+                "jasper"
+            ],
+            "on": "--enable-jasper"
+        },
+        "lcms": {
+            "description": "color management",
+            "needs": [
+                "lcms2"
+            ],
+            "on": "--enable-lcms"
+        }
+    },
     "installation": [
-        "user: ./configure --prefix=/usr --enable-jpeg --enable-jasper --enable-lcms --disable-static --docdir=/usr/share/doc/libraw-{version}",
+        "user: ./configure --prefix=/usr {opt:jpeg} {opt:jasper} {opt:lcms} --disable-static --docdir=/usr/share/doc/libraw-{version}",
         "user: make -j{build_jobs}",
         "root: make install"
     ],

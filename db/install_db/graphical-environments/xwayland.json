@@ -49,22 +49,29 @@
             "weston": "for tests"
         }
     },
+    "options": {
+        "xvfb": {
+            "description": "install Xvfb, a virtual-framebuffer X server (some test suites need one)"
+        },
+        "secure-rpc": {
+            "description": "secure RPC support, with libtirpc",
+            "needs": [
+                "libtirpc"
+            ],
+            "off": "-D secure-rpc=false"
+        }
+    },
     "installation": [
         "user: sed -i '/install_man/,$d' meson.build",
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup .. --prefix=$XORG_PREFIX --buildtype=release -D xkb_output_dir=/var/lib/xkb",
+        "user: meson setup .. --prefix=$XORG_PREFIX --buildtype=release -D xkb_output_dir=/var/lib/xkb {opt:secure-rpc}",
         "user: ninja",
         "user[opt:tests,test,may-fail,if:git,if:weston,if:rendercheck,if:x7legacy]: mkdir tools\npushd tools\ngit clone https://gitlab.freedesktop.org/mesa/piglit.git --depth 1\ncat > piglit/piglit.conf << EOF\n[xts]\npath=$(pwd)/xts\nEOF\ngit clone https://gitlab.freedesktop.org/xorg/test/xts --depth 1\nexport DISPLAY=:22\n../hw/vfb/Xvfb $DISPLAY &\nVFB_PID=$!\ntrap '[ -z \"${VFB_PID-}\" ] || kill $VFB_PID' EXIT\ncd xts\nCFLAGS=-fcommon ./autogen.sh\nmake\nkill $VFB_PID\nunset DISPLAY VFB_PID\npopd",
         "user[opt:tests,test,may-fail,if:git,if:weston,if:rendercheck,if:x7legacy]: XTEST_DIR=$(pwd)/tools/xts PIGLIT_DIR=$(pwd)/tools/piglit ninja test",
         "root: ninja install",
         "user[opt:xvfb]: install -vm755 hw/vfb/Xvfb /usr/bin"
     ],
-    "options": {
-        "xvfb": {
-            "description": "install Xvfb, a virtual-framebuffer X server (some test suites need one)"
-        }
-    },
     "installed_programs": [
         "Xwayland"
     ]

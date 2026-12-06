@@ -51,6 +51,18 @@
             "fontconfig": "required if you are installing any of the suggested fonts"
         }
     },
+    "options": {
+        "fonts": {
+            "description": "the standard and GNU extra fonts for Ghostscript"
+        },
+        "system-libtiff": {
+            "description": "use the system libtiff instead of the bundled copy",
+            "needs": [
+                "tiff"
+            ],
+            "on": "--with-system-libtiff"
+        }
+    },
     "installation": [
         "user[if:freetype2]: rm -rf freetype",
         "user[if:lcms2]: rm -rf lcms2mt",
@@ -58,7 +70,7 @@
         "user[if:libpng]: rm -rf libpng",
         "user[if:openjpeg2]: rm -rf openjpeg",
         "user: rm -rf zlib",
-        "user: ./configure --prefix=/usr --disable-compile-inits --with-system-libtiff CFLAGS=\"${CFLAGS:--g -O3} -fPIC\"",
+        "user: ./configure --prefix=/usr --disable-compile-inits {opt:system-libtiff} CFLAGS=\"${CFLAGS:--g -O3} -fPIC\"",
         "user: make -j{build_jobs}",
         "user: make so",
         "root: make install",
@@ -73,11 +85,6 @@
         "root[opt:fonts]: fc-cache -v /usr/share/ghostscript/fonts/",
         "user[opt:fonts]: gs -q -dBATCH /usr/share/ghostscript/{version}/examples/tiger.eps"
     ],
-    "options": {
-        "fonts": {
-            "description": "the standard and GNU extra fonts for Ghostscript"
-        }
-    },
     "installed_programs": [
         "dvipdf",
         "eps2eps",

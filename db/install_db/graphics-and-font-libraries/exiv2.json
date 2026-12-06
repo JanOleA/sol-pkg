@@ -29,10 +29,26 @@
             ]
         }
     },
+    "options": {
+        "brotli": {
+            "description": "Brotli-compressed JPEG XL metadata",
+            "needs": [
+                "brotli"
+            ],
+            "off": "-D EXIV2_ENABLE_BROTLI=no"
+        },
+        "inih": {
+            "description": "the inih INI parser (exiv2.ini, for Nikon lens names and the like)",
+            "needs": [
+                "inih"
+            ],
+            "off": "-D EXIV2_ENABLE_INIH=no"
+        }
+    },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D EXIV2_ENABLE_VIDEO=yes -D EXIV2_ENABLE_WEBREADY=yes -D EXIV2_ENABLE_CURL=yes -D EXIV2_BUILD_SAMPLES=no -D CMAKE_SKIP_INSTALL_RPATH=ON -G Ninja ..",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D EXIV2_ENABLE_VIDEO=yes -D EXIV2_ENABLE_WEBREADY=yes -D EXIV2_ENABLE_CURL=yes -D EXIV2_BUILD_SAMPLES=no -D CMAKE_SKIP_INSTALL_RPATH=ON -G Ninja {opt:brotli} {opt:inih} ..",
         "user: ninja",
         "user[test]: ninja test",
         "root: ninja install"

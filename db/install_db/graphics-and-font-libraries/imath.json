@@ -23,10 +23,20 @@
             "optional": []
         }
     },
+    "options": {
+        "python": {
+            "description": "the Python modules",
+            "needs": [
+                "numpy"
+            ],
+            "on": "-D PYTHON=ON",
+            "off": "-D PYTHON=OFF"
+        }
+    },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D PYTHON=ON ..",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release {opt:python} ..",
         "user: make -j{build_jobs}",
         "user[test]: make test",
         "root: make install"
