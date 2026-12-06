@@ -503,7 +503,7 @@ def validate_item(name: str, path: Path, known_packages: set[str],
                 if not isinstance(groups, list) or not all(isinstance(g, list) for g in groups):
                     errors.append(f"{where} must be a list of lists of package names")
                 else:
-                    in_group: dict[str, int] = {}
+                    # a package may be in two groups: Mesa gives scenefx both GBM and OpenGL
                     for i, g in enumerate(groups):
                         if len(g) < 2 or not all(isinstance(d, str) for d in g):
                             errors.append(f"{where}[{i}]: a group is two or more package names")
@@ -513,9 +513,6 @@ def validate_item(name: str, path: Path, known_packages: set[str],
                             if d not in seen:
                                 errors.append(f"{where}[{i}]: '{d}' is not listed as required, recommended "
                                               "or optional")
-                            elif d in in_group:
-                                errors.append(f"{where}[{i}]: '{d}' is already in group {in_group[d]}")
-                            in_group.setdefault(d, i)
                         if len(kinds - {None}) > 1:
                             errors.append(f"{where}[{i}]: the alternatives must all be the same kind "
                                           f"(here {', '.join(sorted(k for k in kinds if k))})")

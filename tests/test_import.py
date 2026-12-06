@@ -257,6 +257,15 @@ class SLFS(unittest.TestCase):
         self.assertEqual(deps["one_of"], [["nvidia", "nvidia-r580", "mesa"]])
         self.assertLessEqual({"nvidia", "nvidia-r580", "mesa"}, set(deps["runtime"]))
 
+    def test_providers_in_brackets_after_a_name(self):
+        # scenefx: "libdrm, GBM (libgbm or Mesa), Glslang, OpenGL + EGL + GLESv2 (libglvnd
+        # or Mesa; Mesa's GL is not supported), ...": the links in the brackets were
+        # taken as a remark about libdrm's and Glslang's, and Mesa was left out
+        deps = import_page("scenefx", "slfs")["scenefx"][0]["meta"]["dependencies"]
+        self.assertLessEqual({"libgbm", "libglvnd", "mesa", "libdrm", "glslang"}, set(deps["required"]))
+        self.assertEqual(deps["required"].count("mesa"), 1)
+        self.assertEqual(deps["one_of"], [["libgbm", "mesa"], ["libglvnd", "mesa"]])
+
     def test_note_box_before_download(self):
         # Go's page has a Note (an <h3>) before the Download line, which once
         # ended the introduction early: "no download URL in Package Information"

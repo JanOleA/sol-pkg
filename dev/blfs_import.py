@@ -265,6 +265,14 @@ def package_sections(doc: "Node") -> list[tuple[str, "Node"]]:
 
 
 # a link to another book's page: .../blfs/view/13.1-systemd/x/x7driver.html#libinput
+def _opens_providers(text: str) -> bool:
+    """Whether the text after a dependency's link opens a bracket of providers for
+    the next item: ", GBM (" (libgbm or Mesa), not " (runtime" or ", Xvfb (from"."""
+    head, _, tail = text.rpartition("(")
+    name = re.split(r"[,;]|\band\b", head)[-1]
+    return bool(name.strip()) and not tail.strip()
+
+
 BOOK_LINK_RE = re.compile(r"linuxfromscratch\.org/(blfs|slfs|glfs)/view/[^/]+/(?:[^/#]+/)*([\w.+-]+)\.html"
                           r"(?:#([\w.+-]+))?")
 SECTION_ANCHOR_RE = re.compile(r'<h2 class="sect2">\s*<a id="([^"]+)"')
@@ -819,6 +827,23 @@ class Converter:
                 self._package_pages[path] = True  # not in the book: let the name through as before
         return self._package_pages[path]
 
+    def _link_package(self, a: Node) -> str | None:
+        """The package a dependency link names: a page of this book (or a section's
+        anchor), a page of another LFS book by URL, or an outside link's text."""
+        href = a.attrs.get("href", "")
+        target, _, anchor = href.partition("#")
+        if "xref" in a.classes:
+            if target and not anchor and not self._is_package_page(target):
+                return None
+            stem = Path(target).stem
+            return anchor if anchor and anchor != stem else stem
+        m = BOOK_LINK_RE.search(href)
+        if m:
+            _, stem, anchor = m.groups()
+            return anchor if anchor and anchor != stem else stem
+        name = slug(re.sub(r"-\d[\w.]*$", "", a.text()))
+        return name if name and PACKAGE_NAME_RE.match(name) else None
+
     @staticmethod
     def _in_admon(n: Node, top: Node) -> bool:
         node = n
@@ -864,6 +889,9 @@ class Converter:
 
         depth = 0
         previous = [None]  # the link before the one being looked at
+        # "GBM (libgbm or Mesa)": a bracket right after a name that isn't a link holds
+        # the packages that provide it, alternatives to each other (None: not in one)
+        providers: list[str] | None = None
 
         def links_with_previous(links):
             for a in tracked(links):
@@ -877,6 +905,22 @@ class Converter:
             # a link inside the parenthesised remark of the previous one ("built after X")
             nested = depth > 0
             depth += ctx.count("(") - ctx.count(")")
+            if nested and providers is not None:
+                name = self._link_package(a)
+                if name:
+                    if not any(name in v for v in deps.values()):
+                        deps[kind].append(name)
+                        if heading_runtime:
+                            runtime.append(name)
+                    if name not in providers:
+                        providers.append(name)
+                if depth <= 0:
+                    if len(providers) >= 2:
+                        self.one_of.append(providers)
+                    providers = None
+                continue
+            if not nested and depth == 1 and _opens_providers(ctx):
+                providers = []
             if "xref" not in a.classes:
                 if nested:
                     continue

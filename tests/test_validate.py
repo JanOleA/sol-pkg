@@ -130,9 +130,11 @@ class ValidateItem(unittest.TestCase):
         deps["one_of"] = [["gtk3", "x"], ["gtk4"], ["gtk3", "nope"]]
         errors, _ = self.check(data, known={"gtk3", "gtk4", "x"})
         text = "\n".join(errors)
-        for expect in ("must all be the same kind", "a group is two or more", "'nope' is not listed",
-                       "'gtk3' is already in group 0"):
+        for expect in ("must all be the same kind", "a group is two or more", "'nope' is not listed"):
             self.assertIn(expect, text)
+        # one package in two groups (scenefx: "GBM (libgbm or Mesa)", "OpenGL (libglvnd or Mesa)")
+        deps.update(required=["gtk3", "gtk4", "x"], optional=[], one_of=[["gtk3", "gtk4"], ["x", "gtk4"]])
+        self.assertEqual(self.check(data, known={"gtk3", "gtk4", "x"}), ([], []))
 
     def test_rebuilds_always_must_be_in_rebuilds(self):
         data = package()

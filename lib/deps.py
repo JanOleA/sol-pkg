@@ -344,6 +344,9 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
             usable = [d for d in group if d not in leave_out and d not in opt_off]
             chosen, why = [d for d in group if d in opt_on or d in named], "named"
             if not chosen:
+                # one package in two groups (scenefx: GBM and OpenGL, both from Mesa)
+                chosen, why = [d for d in usable if d in picked][:1], "picked for another group"
+            if not chosen:
                 chosen, why = [d for d in usable if d in installed][:1], "installed"
             if not chosen:
                 chosen, why = [d for d in usable if d in prefer][:1], "needed by another package in this plan"
@@ -364,7 +367,7 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
             records.append((group, chosen, why))
         if records:
             plan.alternatives[name] = records
-        return picked, passed_over
+        return picked, passed_over - set(picked)  # passed over in one group, picked in another
 
     def need_dependency_options(name: str, pulled_in: set[str]) -> None:
         """meta.dependency_options of a package being built: those options on for the

@@ -204,6 +204,21 @@ class Alternatives(unittest.TestCase):
         self.assertTrue(plan.ok, plan.missing)
         self.assertEqual(plan.order, ["lynx", "xdg"])
 
+    # scenefx: "GBM (libgbm or Mesa)" and "OpenGL (libglvnd or Mesa)": Mesa in both groups
+    SHARED = {"fx": pkg(required=["gbm", "mesa", "glvnd"], one_of=[["gbm", "mesa"], ["glvnd", "mesa"]]),
+              "mesa": pkg(), "glvnd": pkg()}  # gbm isn't packaged
+
+    def test_one_in_two_groups_picked_for_both(self):
+        plan = plan_for(self.SHARED, ["fx"])
+        self.assertTrue(plan.ok, plan.missing)
+        self.assertEqual(plan.order, ["mesa", "fx"])
+        self.assertEqual(plan.alternatives["fx"][1], (["glvnd", "mesa"], ["mesa"], "picked for another group"))
+
+    def test_passed_over_in_one_group_kept_for_the_other(self):
+        # glvnd named for the second group: mesa is still the first group's pick
+        plan = plan_for(self.SHARED, ["fx"], with_optional=frozenset({"glvnd"}))
+        self.assertEqual(plan.order, ["mesa", "glvnd", "fx"])
+
 
 class InstalledAndMissing(unittest.TestCase):
     def test_installed_skipped(self):

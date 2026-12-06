@@ -20,13 +20,33 @@
                 "libdrm",
                 "libxkbcommon",
                 "pixman",
+                "libgbm",
                 "mesa",
-                "glslang"
+                "glslang",
+                "libglvnd"
             ],
             "recommended": [
                 "lcms2"
             ],
-            "optional": []
+            "optional": [],
+            "one_of": [
+                [
+                    "libgbm",
+                    "mesa"
+                ],
+                [
+                    "libglvnd",
+                    "mesa"
+                ]
+            ]
+        },
+        "dependency_notes": {
+            "libglvnd": "or Mesa; Mesa's GL is not supported",
+            "lcms2": "for color management (the color-management feature, on when lcms2 is found)"
+        },
+        "book_differences": {
+            "dep:libxkbcommon": "meson.build requires xkbcommon >= 1.8.0; its fallback (a subproject download) is turned off by --wrap-mode=nofallback",
+            "dep:lcms2": "the color-management feature (auto) uses lcms2 when it's installed; recommended, as wlroots, which scenefx goes with, is built with it"
         }
     },
     "installation": [

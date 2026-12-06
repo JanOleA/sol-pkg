@@ -20,7 +20,8 @@
             "recommended": [
                 "curl",
                 "gpgme",
-                "libxslt"
+                "libxslt",
+                "systemd"
             ],
             "optional": [
                 "fuse2",

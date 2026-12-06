@@ -22,9 +22,13 @@
                 "emacs",
                 "fltk",
                 "gcr4",
+                "gcr",
                 "frameworks6",
                 "libsecret",
                 "efl"
+            ],
+            "one_of": [
+                ["gcr4", "gcr"]
             ]
         },
         "dependency_notes": {

@@ -17,15 +17,18 @@
                 "hatchling"
             ],
             "recommended": [],
-            "optional": []
+            "optional": [
+                "pytest",
+                "wcag-contrast-ratio"
+            ]
         }
     },
     "installation": [
         "user: pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD",
         "root: pip3 install --no-index --find-links dist --no-user Pygments",
-        "user[test]: python3 -m venv --system-site-packages testenv",
-        "user[test]: testenv/bin/pip3 install wcag-contrast-ratio",
-        "user[test,if:pytest]: testenv/bin/python -m pytest"
+        "user[test,if:pytest,if:wcag-contrast-ratio]: python3 -m venv --system-site-packages testenv",
+        "user[test,if:pytest,if:wcag-contrast-ratio]: testenv/bin/pip3 install wcag-contrast-ratio",
+        "user[test,if:pytest,if:wcag-contrast-ratio]: testenv/bin/python -m pytest"
     ],
     "installed_programs": [
         "pygmentize"

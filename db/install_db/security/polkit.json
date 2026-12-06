@@ -25,10 +25,27 @@
                 "docbook-xsl"
             ],
             "optional": [
-                "python-dbusmock"
+                "gtk-doc",
+                "python-dbusmock",
+                "plasma-all",
+                "gnome-shell",
+                "polkit-gnome",
+                "lxqt-policykit"
             ],
             "runtime": [
-                "systemd"
+                "systemd",
+                "plasma-all",
+                "gnome-shell",
+                "polkit-gnome",
+                "lxqt-policykit"
+            ],
+            "one_of": [
+                [
+                    "plasma-all",
+                    "gnome-shell",
+                    "polkit-gnome",
+                    "lxqt-policykit"
+                ]
             ]
         },
         "dependency_notes": {

@@ -67,7 +67,13 @@
                 "glu",
                 "ibus",
                 "qtwebengine",
-                "socat"
+                "socat",
+                "kdevplatform",
+                "libgps",
+                "libhybris",
+                "packagekit-qt",
+                "qapt",
+                "scim"
             ],
             "runtime": [
                 "accountsservice",
@@ -91,7 +97,8 @@
         ],
         "book_differences": {
             "dep:flatpak": "flatpak-kcm, which the book comments out, needs it; an optional dependency so the flatpak-kcm option can pull it in",
-            "dep:xorg-libinput-driver": "plasma-desktop's kcm_mouse needs the Xorg libinput driver (xorg-libinput.pc) to build its X11 part; the book only lists it as xorg-server's runtime dependency, so a plan built plasma-all before it"
+            "dep:xorg-libinput-driver": "plasma-desktop's kcm_mouse needs the Xorg libinput driver (xorg-libinput.pc) to build its X11 part; the book only lists it as xorg-server's runtime dependency, so a plan built plasma-all before it",
+            "dep:socat": "socat is for pam_kwallet, which needs it for runtime"
         }
     },
     "options": {

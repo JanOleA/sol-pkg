@@ -187,7 +187,9 @@ out). `sol-pkg install PKG --with-deps` shows the same list. The dependencies:
   `--no-recommended`, optional ones only when named with `--with a,b`;
 - alternatives (`one_of`, "GTK-3 or GTK-4"): of a required or recommended
   group, one is pulled in. That is the one named with `--with` or `with` in
-  system.toml, else one that is installed or already in the plan, or that
+  system.toml, else one picked for another of the package's groups (scenefx's
+  "GBM (libgbm or Mesa)" and "OpenGL (libglvnd or Mesa)": Mesa once, for both),
+  else one that is installed or already in the plan, or that
   another package in the plan needs anyway (nasm for libjpeg's "NASM or yasm",
   since dav1d needs nasm: the plan is worked out again if the first pass picked
   otherwise), else the first the book lists that is packaged and not left out

@@ -25,7 +25,12 @@
                 "libssh2",
                 "llvm"
             ],
-            "optional": []
+            "optional": [
+                "gdb",
+                "cranelift",
+                "jemalloc",
+                "libgit2"
+            ]
         },
         "dependency_notes": {
             "llvm": "built with -D LLVM_LINK_LLVM_DYLIB=ON so that rust can link to the system installed version of LLVM instead of building its shipped version"

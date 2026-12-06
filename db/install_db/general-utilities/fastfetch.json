@@ -33,6 +33,8 @@
                 "libva",
                 "libdrm",
                 "dconf",
+                "libglvnd",
+                "mesa",
                 "opencl-sdk",
                 "xfconf",
                 "pulseaudio",
@@ -41,10 +43,17 @@
                 "efl",
                 "libvdpau",
                 "quickjs"
+            ],
+            "one_of": [
+                [
+                    "libglvnd",
+                    "mesa"
+                ]
             ]
         },
         "dependency_notes": {
-            "yyjson": "or a vendored copy is used"
+            "yyjson": "or a vendored copy is used",
+            "libglvnd": "for OpenGL; Mesa's GL is not supported"
         },
         "book_differences": {
             "version": "2.71.0, db entry was made before downloading the SLFS book. No reason to bump version down now."
