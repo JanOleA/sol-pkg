@@ -40,6 +40,7 @@ db/                         the package databases (db_dir)
     lfs_db/                 LFS chapter 8 (see lfs.md)
 dev/                        for maintaining the databases; not installed (install.sh --with-dev: the scripts)
     blfs_import.py          draft a package from a BLFS, SLFS or LFS book page (sol-pkg import)
+    promote.py              move finished drafts into the database (sol-pkg promote)
     bookdiff.py             compare the databases with the books (sol-pkg bookdiff)
     logcheck.py             check a machine's build logs against the database (sol-pkg logcheck)
     release.sh              tag a version and make its tarball in dist/ (see Versions)
@@ -132,8 +133,21 @@ reviewed before it can be used. To finish one:
 1. Go through `_review`.
 2. Fix the steps.
 3. Delete the key.
-4. Move the draft and its config files into `db/install_db/`. The tools find it
-   there by its file name; there is no index file to update.
+4. Move the draft and its config files into `db/install_db/`:
+   `sol-pkg promote NAME` puts it in the category directory the draft is in. The
+   tools find it there by its file name; there is no index file to update.
+
+```
+sol-pkg promote wget                     # dev/drafts/networking-programs/wget.json (and wget/)
+sol-pkg promote --all --dry-run          # what every finished draft would go to
+sol-pkg promote linux-pam --force        # replace the package (an import --force draft)
+sol-pkg --db lfs_db promote --all        # dev/drafts/lfs_db/ -> db/lfs_db/
+```
+
+It won't move a draft that still has `_review`, or replace a package the database
+already has without `--force`; with it, the package stays in its category
+directory and keeps any config files the draft doesn't have. Empty category
+directories in `dev/drafts/` are removed.
 
 ### Pages with several packages
 

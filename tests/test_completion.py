@@ -25,6 +25,7 @@ NOT_FLAGS = {
     "dev/blfs_import.py": {"-C"},                              # make -C in a step
     "dev/logcheck.py": {"--with-dev"},                         # install.sh --with-dev
     "lib/settings.py": {"--db"},                               # sol-pkg --db
+    "dev/promote.py": {"--db"},                                # sol-pkg --db
 }
 
 

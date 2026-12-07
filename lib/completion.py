@@ -29,6 +29,7 @@ PACKAGES = "packages"        # PKG,PKG,... (--with, --without)
 OPTIONS = "options"          # NAME[=off],... of the packages on the line (--opt)
 COMPONENTS = "components"    # COMPONENT,... of the loop page on the line (--only)
 COMMAND = "command"          # a sol-pkg command (help)
+DRAFT = "draft"              # a draft in dev/drafts/ (promote)
 FILE, DIR, USER = "file", "dir", "user"
 BOOK, CATEGORY, DB = "book", "category", "db"
 NONE = None                  # nothing to offer
@@ -66,6 +67,8 @@ COMMANDS = {
     "index": ("list every package file", {}, NONE),
     "import": ("draft packages from the books", {"--book": BOOK, "--category": CATEGORY, "--force": None,
                                                  "--diff": None, "--fetch-sums": None}, NONE),
+    "promote": ("move finished drafts into the database", {"--all": None, "--force": None,
+                                                            "--dry-run": None}, DRAFT),
     "bookdiff": ("how the database differs from the books", {"-v": None, "-a": None, "--accepted": None,
                                                              "--strict": None, "--book": BOOK}, PACKAGE),
     "logcheck": ("what builds didn't find", {"--files": DIR, "--installed": FILE, "--rebuilds": None,
@@ -146,6 +149,8 @@ def _values(kind, cur: str, named: list[str], db: str | None) -> list[str]:
         return _filter(_databases(), cur)
     import packages
     import settings
+    if kind == DRAFT:
+        return _filter(_drafts(db), cur)
     root = settings.db_path(db, settings.SETTINGS.db_dir) if db else settings.DB_ROOT
     try:
         index = packages.load_index(root)
@@ -178,6 +183,16 @@ def _values(kind, cur: str, named: list[str], db: str | None) -> list[str]:
             import components
             names = {c.name for d in datas for c in components.components(d) if not c.skip}
     return [head + n for n in _filter(set(names) - done, last)]
+
+
+def _drafts(db: str | None) -> list[str]:
+    """The drafts blfs_import.py wrote for the database (dev/drafts/, another one's in drafts/NAME/)."""
+    import settings
+    name = db or settings.DB_NAME
+    where = Path(__file__).resolve().parent.parent / "dev" / "drafts"
+    if name != "install_db":
+        where = where / Path(name).name
+    return sorted({p.stem for p in where.glob("*/*.json")})
 
 
 def _databases() -> list[str]:

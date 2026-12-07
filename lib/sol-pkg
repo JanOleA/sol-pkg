@@ -58,6 +58,8 @@ Package database:
            [--installed FILE] use FILE instead of installed.json
   index                       list every package file in install_db (generate_index.py)
   import PAGE... [OPTIONS]    draft packages from the BLFS or SLFS book (blfs_import.py)
+  promote NAME... [--force]   move finished drafts (no _review key) from dev/drafts/ into
+          [--all] [--dry-run] the database, with their config files (promote.py)
   bookdiff [PKG...] [-v] [-a] how install_db differs from the books: versions, dependency
            [--strict]         kinds, build switches, book choices that aren't options
                               (bookdiff.py); meta.book_differences accepts one, with a reason
@@ -113,6 +115,7 @@ COMMANDS = {
     "validate": ("lib/validate_db.py", []),
     "index":    ("lib/generate_index.py", []),
     "import":   ("dev/blfs_import.py", []),
+    "promote":  ("dev/promote.py", []),
     "bookdiff": ("dev/bookdiff.py", []),
     "logcheck": ("dev/logcheck.py", []),
     "settings": ("lib/settings.py", []),

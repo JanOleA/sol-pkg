@@ -26,6 +26,7 @@ package or the tools.
   in the chroot.
 - `dev/`: the maintainer tools. It isn't installed by default.
   - `blfs_import.py` drafts packages from the books.
+  - `promote.py` moves finished drafts into the database (`sol-pkg promote`).
   - `bookdiff.py` compares the databases with the books.
   - `release.sh VERSION` tags a release and makes `dist/sol-pkg-VERSION.tar.xz`.
   - `books/`, `.book-cache/` and `drafts/` are not in git.
