@@ -1,0 +1,51 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/plasma/{version}/libkscreen-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "227422d0896d13924d99a74707b3e05c"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 18.0,
+    "sbu": 0.3,
+    "meta": {
+        "version": "6.7.4",
+        "dependencies": {
+            "required": [
+                "lxqt-kwayland",
+                "frameworks6",
+                "plasma-wayland-protocols",
+                "qt6"
+            ],
+            "recommended": [],
+            "optional": [],
+            "one_of": [
+                [
+                    "lxqt-kwayland",
+                    "frameworks6"
+                ]
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_LIBEXECDIR=libexec -D KDE_INSTALL_USE_QT_SYS_PATHS=ON -D BUILD_TESTING=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "kscreen-doctor"
+    ],
+    "installed_libraries": [
+        "libKF6Screen.so",
+        "libKF6ScreenDpms.so"
+    ],
+    "installed_directories": [
+        "/usr/lib/cmake/KF6Screen",
+        "/usr/include/KF6/KScreen",
+        "$QT6DIR/lib/plugins/kf6/kscreen"
+    ]
+}

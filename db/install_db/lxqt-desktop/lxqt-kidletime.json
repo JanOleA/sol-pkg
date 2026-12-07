@@ -1,0 +1,40 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/frameworks/6.29/kidletime-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "212c502ef7cf38f31ec3aea352a7e401"}
+        }
+    ],
+    "dl_size": 0.03,
+    "inst_size": 5.2,
+    "sbu": 0.2,
+    "meta": {
+        "version": "6.29.0",
+        "dependencies": {
+            "required": [
+                "extra-cmake-modules",
+                "plasma-wayland-protocols",
+                "qt6"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_LIBEXECDIR=libexec -D KDE_INSTALL_USE_QT_SYS_PATHS=ON -D BUILD_TESTING=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libKF6IdleTime.so"
+    ],
+    "installed_directories": [
+        "/usr/include/KF6/KIdleTime",
+        "/usr/lib/cmake/KF6IdleTime",
+        "$QT6DIR/lib/plugins/kf6/org.kde.kidletime.platforms"
+    ]
+}

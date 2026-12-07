@@ -1,0 +1,46 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/frameworks/6.29/kconfig-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "194b8c40c5c7e143b44ee2f8dadae775"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 29.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "6.29.0",
+        "dependencies": {
+            "required": [
+                "extra-cmake-modules",
+                "qt6"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_LIBEXECDIR=libexec -D KDE_INSTALL_USE_QT_SYS_PATHS=ON -D BUILD_TESTING=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "kreadconfig6",
+        "kwriteconfig6"
+    ],
+    "installed_libraries": [
+        "libKF6ConfigCore.so",
+        "libKF6ConfigGui.so",
+        "libKF6ConfigQml.so"
+    ],
+    "installed_directories": [
+        "/usr/include/KF6/{KConfigCore,KConfig,KConfigQml,KConfigGui}",
+        "/usr/lib/cmake/KF6Config",
+        "/usr/libexec/kf6",
+        "$QT6DIR/qml/org/kde/config"
+    ]
+}

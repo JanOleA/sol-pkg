@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/frameworks/6.29/kwindowsystem-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d996373ba3aeda5299c92d9b9f05244a"}
+        }
+    ],
+    "dl_size": 2.3,
+    "inst_size": 74.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "6.29.0",
+        "dependencies": {
+            "required": [
+                "extra-cmake-modules",
+                "plasma-wayland-protocols",
+                "qt6",
+                "x7lib"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libKF6WindowSystem.so"
+    ],
+    "installed_directories": [
+        "/usr/include/KF6",
+        "/usr/lib/cmake/KF6WindowSystem",
+        "/usr/lib/plugins/kf6",
+        "/usr/lib/qml/org/kde",
+        "/usr/share/qlogging-categories6"
+    ]
+}

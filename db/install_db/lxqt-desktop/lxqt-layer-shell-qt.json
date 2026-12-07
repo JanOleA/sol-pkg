@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/plasma/{version}/layer-shell-qt-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "34f89e74bc586c7e280ac512f8474691"}
+        }
+    ],
+    "dl_size": 0.04,
+    "inst_size": 5.2,
+    "sbu": 0.2,
+    "meta": {
+        "version": "6.7.4",
+        "dependencies": {
+            "required": [
+                "extra-cmake-modules",
+                "qt6"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libLayerShellQtInterface.so"
+    ],
+    "installed_directories": [
+        "/usr/lib/qml/org/kde/layershell",
+        "/usr/include/LayerShellQt"
+    ]
+}

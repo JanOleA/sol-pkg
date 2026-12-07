@@ -1,0 +1,50 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/libdbusmenu-lxqt/releases/download/{version}/libdbusmenu-lxqt-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "f2aef1535a2ed37da8e5983d001ec194"}
+        }
+    ],
+    "dl_size": 0.04,
+    "inst_size": 8.5,
+    "sbu": 0.2,
+    "meta": {
+        "version": "0.4.0",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [],
+            "optional": [
+                "doxygen",
+                "qjson"
+            ]
+        }
+    },
+    "options": {
+        "docs": {
+            "description": "Use this switch if you've installed Doxygen and want to build the optional documentation.",
+            "needs": [
+                "doxygen"
+            ],
+            "on": "-D WITH_DOC=ON",
+            "default": false
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr {opt:docs} -D CMAKE_BUILD_TYPE=Release -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libdbusmenu-lxqt.so"
+    ],
+    "installed_directories": [
+        "/usr/include/dbusmenu-lxqt",
+        "/usr/lib/cmake/dbusmenu-lxqt"
+    ]
+}

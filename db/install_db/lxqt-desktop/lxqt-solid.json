@@ -1,0 +1,52 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/frameworks/6.29/solid-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "7098fdaa4c55a369813a70a2c952a7cc"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 38.0,
+    "sbu": 0.5,
+    "meta": {
+        "version": "6.29.0",
+        "dependencies": {
+            "required": [
+                "extra-cmake-modules",
+                "qt6"
+            ],
+            "recommended": [],
+            "optional": [
+                "udisks2",
+                "upower",
+                "libimobiledevice",
+                "media-player-info"
+            ],
+            "runtime": [
+                "udisks2",
+                "upower",
+                "libimobiledevice",
+                "media-player-info"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_LIBEXECDIR=libexec -D KDE_INSTALL_USE_QT_SYS_PATHS=ON -D BUILD_TESTING=OFF -W no-author ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "solid-hardware6"
+    ],
+    "installed_libraries": [
+        "libKF6Solid.so"
+    ],
+    "installed_directories": [
+        "/usr/include/KF6/Solid",
+        "/usr/lib/cmake/KF6Solid"
+    ]
+}
