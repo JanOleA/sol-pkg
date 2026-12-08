@@ -67,6 +67,18 @@ class Compare(unittest.TestCase):
         self.assertNotIn("switch:qt", got)  # an option here covers it
         self.assertNotIn("switch:a", got)
 
+    def test_switch_only_in_optional_steps(self):
+        """A switch the book only uses in steps it offers as a choice (dbus's extra
+        test run) is reported as such, not as part of the book's build."""
+        here = pkg(steps=["user: meson setup -D x=1 ..", "user[test]: ninja test"])
+        book = pkg(steps=["user: meson setup -D x=1 ..", "user[test]: ninja test",
+                          "user[opt:tests,test]: meson configure -D asserts=true -D x=1", "user[opt:tests,test]: ninja test"])
+        self.assertEqual(keys(bd.compare(here, book)), {
+            "switch:asserts": "the book uses -D asserts=true only in steps it offers as a choice "
+                              "(the draft's [opt:tests]), which aren't here"})
+        here["installation"] += ["user[opt:tests,test]: meson configure -D asserts=true", "user[opt:tests,test]: ninja test"]
+        self.assertEqual(bd.compare(here, book), [])
+
     def test_fixed_choice_and_choice_without_option(self):
         # without a converter, the draft's options stand for the book's choices
         book = pkg(steps=["user: ./configure"], options={"gl": {"description": "", "on": "--with-gl"},

@@ -44,6 +44,8 @@
         "root: ninja install",
         "root: if [ -e /usr/share/doc/dbus ]; then\n  rm -rf /usr/share/doc/dbus-{version}    &&\n  mv -v  /usr/share/doc/dbus{,-{version}}\nfi",
         "user[test,may-fail]: ninja test",
+        "user[opt:tests,test,may-fail]: meson configure -D asserts=true -D intrusive_tests=true",
+        "user[opt:tests,test,may-fail]: ninja test",
         "root: {config-file:etc/dbus-1/session-local.conf}"
     ]
 }

@@ -109,6 +109,22 @@ def step_switches(steps: list[str]) -> dict[str, str]:
     return out
 
 
+def optional_switches(steps: list[str]) -> dict[str, list[str]]:
+    """Switches that only [opt:NAME] steps use -> those options (the book's extra
+    test run: meson configure -D asserts=true in [opt:tests] steps)."""
+    plain, optional = set(), {}
+    for s in steps:
+        parsed = b.parse_step(s)
+        tags, cmd = (parsed[1], parsed[2]) if parsed else ([], s)
+        opts = [t[4:] for t in tags if t.startswith("opt:")]
+        for name in switches(OPT_PLACEHOLDER_RE.sub(" ", cmd)):
+            if opts:
+                optional.setdefault(name, []).extend(o for o in opts if o not in optional.get(name, []))
+            else:
+                plain.add(name)
+    return {n: o for n, o in optional.items() if n not in plain}
+
+
 def option_switches(options: dict) -> dict[str, str]:
     """switch NAME -> the package option whose on/off text has it."""
     out = {}
@@ -196,6 +212,7 @@ def compare(data: dict, draft: dict, conv: "b.Converter | None" = None,
     # build switches (in the component steps too)
     sw_have = step_switches(components.step_strings(data))
     sw_book = step_switches(components.step_strings(draft))
+    book_optional = optional_switches(components.step_strings(draft))
     by_option = option_switches(data.get("options"))
     choices = offered(conv) if conv else option_switches(draft.get("options"))
     choices = choices if conv else {n: n for n in choices}
@@ -219,7 +236,13 @@ def compare(data: dict, draft: dict, conv: "b.Converter | None" = None,
                                           f"{', '.join(tied)}{' (not packaged)' if unpackaged else ''}: "
                                           f"\"{why[:160]}\"", unpackaged))
         elif bk:
-            if name not in by_option:
+            if name in by_option:
+                pass
+            elif name in book_optional:
+                steps = ", ".join(f"[opt:{o}]" for o in book_optional[name])
+                out.append(Difference(f"switch:{name}", f"the book uses {bk} only in steps it offers as a "
+                                      f"choice (the draft's {steps}), which aren't here"))
+            else:
                 out.append(Difference(f"switch:{name}", f"the book uses {bk}, not here"))
         elif h:
             if name in choices:
