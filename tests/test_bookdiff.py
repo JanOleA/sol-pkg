@@ -5,6 +5,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "lib"), str(ROOT / "dev")]
@@ -78,6 +79,23 @@ class Compare(unittest.TestCase):
                               "(the draft's [opt:tests]), which aren't here"})
         here["installation"] += ["user[opt:tests,test]: meson configure -D asserts=true", "user[opt:tests,test]: ninja test"]
         self.assertEqual(bd.compare(here, book), [])
+
+    def test_switch_changed_by_option_steps_is_not_tied(self):
+        """gcr: -D gtk_doc=false in the build, and the book's API docs steps (meson
+        configure -D gtk_doc=true) under [opt:docs]: the switch already follows an
+        option, though the book's explanation ties it to gi-docgen."""
+        steps = ["user: meson setup -D gtk_doc=false ..",
+                 "user[opt:docs,if:gi-docgen]: meson configure -D gtk_doc=true"]
+        book = pkg(optional=["gi-docgen"], steps=steps)
+        conv = mock.Mock()
+        with mock.patch.object(bd, "explanations", return_value={
+                "gtk_doc": ("-D gtk_doc=true: Allow building this package without Gi-DocGen installed.",
+                            {"gi-docgen"})}), \
+                mock.patch.object(bd, "offered", return_value={}):
+            self.assertEqual(bd.compare(pkg(optional=["gi-docgen"], steps=steps), book, conv), [])
+            fixed = pkg(optional=["gi-docgen"], steps=["user: meson setup -D gtk_doc=true .."])
+            self.assertEqual(list(keys(bd.compare(fixed, pkg(optional=["gi-docgen"], steps=fixed["installation"]),
+                                                  conv))), ["tied:gtk_doc"])
 
     def test_fixed_choice_and_choice_without_option(self):
         # without a converter, the draft's options stand for the book's choices

@@ -125,6 +125,17 @@ def optional_switches(steps: list[str]) -> dict[str, list[str]]:
     return {n: o for n, o in optional.items() if n not in plain}
 
 
+def switches_in_option_steps(steps: list[str]) -> set[str]:
+    """Switches set in [opt:NAME]/[opt-not:NAME] steps (gcr's meson configure -D
+    gtk_doc=true for the docs): they change with an option, so they aren't fixed."""
+    out = set()
+    for s in steps:
+        parsed = b.parse_step(s)
+        if parsed and any(t.startswith(("opt:", "opt-not:")) for t in parsed[1]):
+            out.update(switches(OPT_PLACEHOLDER_RE.sub(" ", parsed[2])))
+    return out
+
+
 def option_switches(options: dict) -> dict[str, str]:
     """switch NAME -> the package option whose on/off text has it."""
     out = {}
@@ -213,6 +224,7 @@ def compare(data: dict, draft: dict, conv: "b.Converter | None" = None,
     sw_have = step_switches(components.step_strings(data))
     sw_book = step_switches(components.step_strings(draft))
     book_optional = optional_switches(components.step_strings(draft))
+    in_option_steps = switches_in_option_steps(components.step_strings(data))
     by_option = option_switches(data.get("options"))
     choices = offered(conv) if conv else option_switches(draft.get("options"))
     choices = choices if conv else {n: n for n in choices}
@@ -223,7 +235,7 @@ def compare(data: dict, draft: dict, conv: "b.Converter | None" = None,
         if h and bk:
             if h != bk:
                 out.append(Difference(f"switch:{name}", f"book {bk}, here {h}"))
-            else:
+            elif name not in in_option_steps:
                 why, links = explained.get(name, ("", set()))
                 # linked, or named in the text ("the loader is useless when gdk-pixbuf ...")
                 named = {d for d in not_required
