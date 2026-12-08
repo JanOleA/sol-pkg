@@ -62,7 +62,7 @@
     ],
     "options": {
         "tests": {
-            "description": "Use this option if you have not installed the recommended dependency GTK-4.22.4.",
+            "description": "Use this option if you have installed the recommended dependency GTK-4.22.4 and want to run the tests.",
             "off": "-D tests=false",
             "needs": [
                 "gtk4"

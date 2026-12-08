@@ -80,13 +80,23 @@
         "user[opt:tests,test]: sed -i '92,99d' tests/make-test-runtime.sh",
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release -D system_bubblewrap=bwrap -D system_dbus_proxy=xdg-dbus-proxy -D gtkdoc=disabled -D tests=false ..",
+        "user: meson setup --prefix=/usr --buildtype=release -D system_bubblewrap=bwrap -D system_dbus_proxy=xdg-dbus-proxy -D gtkdoc=disabled {opt:tests} ..",
         "user: ninja",
         "user[opt:tests,test]: ninja test",
         "root: ninja install",
         "root: getent group  flatpak > /dev/null || groupadd -g 67 flatpak\ngetent passwd flatpak > /dev/null || useradd -c 'Flatpak system helper' -d / -u 67 -g flatpak -s /bin/false flatpak",
         "root: flatpak remote-add flathub https://dl.flathub.org/repo/flathub.flatpakrepo"
     ],
+    "options": {
+        "tests": {
+            "description": "build and run the test suite",
+            "needs": [
+                "socat"
+            ],
+            "off": "-D tests=false",
+            "default": false
+        }
+    },
     "installed_programs": [
         "flatpak",
         "flatpak-bisect",
