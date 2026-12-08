@@ -29,10 +29,19 @@
             "gsettings-desktop-schemas": "for the applications using this package to use proxy server settings in GNOME"
         }
     },
+    "options": {
+        "libproxy": {
+            "description": "get proxy settings through libproxy's API",
+            "needs": [
+                "libproxy"
+            ],
+            "off": "-D libproxy=disabled"
+        }
+    },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release -D libproxy=disabled ..",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:libproxy} ..",
         "user: ninja",
         "user[test]: ninja test",
         "root: ninja install"
