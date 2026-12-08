@@ -49,10 +49,28 @@
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:xlib-xcb} {opt:docs} ..",
         "user: ninja",
         "root: ninja install"
     ],
+    "options": {
+        "docs": {
+            "description": "the API documentation, with GTK-Doc",
+            "needs": [
+                "gtk-doc"
+            ],
+            "on": "-D gtk_doc=true",
+            "default": false
+        },
+        "xlib-xcb": {
+            "description": "several experimental Xlib/XCB functions used by some window managers",
+            "needs": [
+                "x7lib"
+            ],
+            "on": "-D xlib-xcb=enabled",
+            "default": false
+        }
+    },
     "installed_programs": [
         "cairo-trace"
     ],

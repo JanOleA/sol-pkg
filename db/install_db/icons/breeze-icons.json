@@ -23,15 +23,27 @@
                 "libxml2",
                 "lxml"
             ]
+        },
+        "book_differences": {
+            "tied:BUILD_TESTING": "kept off: the book says there is no test suite to run, and the testing framework needs KDE Frameworks, which requires breeze-icons"
         }
     },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D BUILD_TESTING=OFF -D WITH_ICON_GENERATION=OFF -W no-author ..",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D BUILD_TESTING=OFF {opt:icon-generation} -W no-author ..",
         "user: make -j{build_jobs}",
         "root: make install"
     ],
+    "options": {
+        "icon-generation": {
+            "description": "generate the 24x24 dark icons, with the lxml python module",
+            "needs": [
+                "lxml"
+            ],
+            "off": "-D WITH_ICON_GENERATION=OFF"
+        }
+    },
     "installed_libraries": [
         "libKF6BreezeIcons.so"
     ],
