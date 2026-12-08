@@ -312,7 +312,10 @@ are in `/blfs_sources`, unpacks the source and runs the steps.
     count, so a dependency you installed to fix the failure stays out of the
     list. It skips `/proc`, `/sys`, `/dev`, `/run`, `/tmp`, `/var/tmp`,
     `/var/log`, `/var/cache`, `/home`, `/root`, `/mnt`, `/media`, `/blfs_sources`,
-    `/var/lib/sol-pkg` and the sol-pkg directory. It also leaves out a few shared
+    `/var/lib/sol-pkg` and the sol-pkg directory. It stays on the filesystems of
+    `/`, `/usr`, `/usr/local`, `/opt`, `/etc`, `/var`, `/srv`, `/boot`,
+    `/boot/efi` and `/efi`, so a data disk or network share mounted elsewhere
+    isn't scanned. It also leaves out a few shared
     files such as `/etc/ld.so.cache` and the info `dir`. Files the package only
     modified (e.g. `/etc/shells`) are listed too. On a reinstall, files from the
     previous list that are still on disk stay in it, unless a package installed

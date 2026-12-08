@@ -208,7 +208,7 @@ def main(argv: list[str]) -> int:
     words = _split(argv[0] if shell == "bash" and argv else "")[1:] if shell == "bash" else argv
     try:
         kind, found = candidates(words)
-    except Exception:  # never a traceback in the middle of typing
+    except (Exception, SystemExit):  # never a traceback or an error (bad settings) in the middle of typing
         return 1
     cur = words[-1] if words else ""
     print(kind)

@@ -98,6 +98,10 @@ SCAN_EXCLUDE = {
     "/proc", "/sys", "/dev", "/run", "/tmp", "/var/tmp", "/var/log", "/var/cache",
     "/home", "/root", "/mnt", "/media", "/lost+found",
 }
+# The scans cover the filesystems of these directories (one for all of them, or a
+# partition for /usr, /var or /boot), and no other filesystem mounted below them:
+# a data disk, a network share, a btrfs subvolume of its own.
+SYSTEM_DIRS = ("/", "/usr", "/usr/local", "/opt", "/etc", "/var", "/srv", "/boot", "/boot/efi", "/efi")
 # Shared indexes rebuilt by many packages, and state files that change on their
 # own; they belong to no single package.
 SHARED_FILES = {"/etc/ld.so.cache", "/usr/share/info/dir", "/var/lib/systemd/timesync/clock"}
@@ -213,8 +217,25 @@ def mark_rebuilds(name: str, targets: list[str]) -> list[str]:
 
 # ---------------------------------------------------------------- file lists
 
+def _device(path: str) -> int:
+    return os.stat(path).st_dev
+
+
+def _system_devices(top: str) -> set[int]:
+    """The filesystems of SYSTEM_DIRS under top (/ but in the tests)."""
+    devices = set()
+    for d in SYSTEM_DIRS:
+        try:
+            devices.add(_device(os.path.join(top, d.lstrip("/"))))
+        except OSError:  # no such directory
+            pass
+    return devices
+
+
 def _walk(top: str, exclude: set[str]):
-    """(path, DirEntry) of every non-directory under top, outside exclude."""
+    """(path, DirEntry) of every non-directory under top, outside exclude and on
+    the filesystems of SYSTEM_DIRS."""
+    devices = _system_devices(top)
     stack = [top]
     while stack:
         try:
@@ -225,7 +246,7 @@ def _walk(top: str, exclude: set[str]):
             for e in it:
                 try:
                     if e.is_dir(follow_symlinks=False):
-                        if e.path not in exclude:
+                        if e.path not in exclude and _device(e.path) in devices:
                             stack.append(e.path)
                         continue
                 except OSError:

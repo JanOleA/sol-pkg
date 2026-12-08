@@ -469,6 +469,20 @@ class FileLists(unittest.TestCase):
         a = self.touch("a")
         self.assertEqual(runner.installed_db.scan_existing({str(self.root / "files")}, top=str(self.root)), [a])
 
+    def test_other_filesystems_not_scanned(self):
+        """A filesystem mounted somewhere the exclude list doesn't name (a data disk
+        in /srv/data) isn't scanned; a separate /usr or /boot is."""
+        for d in ("srv/data", "usr/lib", "boot"):
+            (self.root / d).mkdir(parents=True)
+        lib, kernel, _ = (self.touch(n) for n in ("usr/lib/libz.so", "boot/vmlinuz", "srv/data/photo.jpg"))
+        mounts = {str(self.root / "srv/data"): 7, str(self.root / "usr"): 8, str(self.root / "boot"): 9}
+        real = runner.installed_db._device
+        with mock.patch.object(runner.installed_db, "_device", lambda p: mounts.get(p) or real(p)):
+            found = runner.installed_db.scan_existing({str(self.root / "files")}, top=str(self.root))
+            changed = runner.installed_db.scan_changed_since(0, {str(self.root / "files")}, top=str(self.root))
+        self.assertEqual(found, sorted([kernel, lib]))
+        self.assertEqual(changed, found)
+
     def test_split_modified(self):
         own, mod, kept, kept_mod, shells, new = (self.touch(n) for n in (
             "own", "mod", "kept", "kept-mod", "shells", "new"))
@@ -540,6 +554,19 @@ class ProgressFile(unittest.TestCase):
                 self.assertEqual(reader.read(), '{"pos": 1}')  # the old file, whole
             self.assertEqual(path.read_text(), '{"pos": 2}')
             self.assertEqual([p.name for p in Path(d).iterdir()], ["progress.json"])
+
+
+class ParentLock(unittest.TestCase):
+    def test_only_the_parent_runs_lock_counts(self):
+        """A run skips the lock only when __RUNNER_PARENT_LOCK names the process that
+        started it (a --with-deps runner); a value left over from elsewhere doesn't do."""
+        import subprocess
+        code = "import runner; print(runner.under_with_deps())"
+        for value, expected in ((str(os.getpid()), "True"), ("1", "False"), (str(os.getpid() + 1), "False")):
+            with self.subTest(value=value):
+                out = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "lib", capture_output=True, text=True,
+                                     env=dict(os.environ, __RUNNER_PARENT_LOCK=value), check=True).stdout
+                self.assertEqual(out.strip(), expected)
 
 
 class DownloadOnly(unittest.TestCase):

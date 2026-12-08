@@ -814,6 +814,14 @@ def ask_step() -> str:
         print("   please answer y, s, r or q")
 
 
+def under_with_deps() -> bool:
+    """Whether this run is one of a --with-deps run's packages: started by that
+    runner, which holds the lock and reports for the whole run. The variable has
+    to name the parent process, so one left in the environment by accident (or
+    inherited by something a build starts) doesn't skip the lock."""
+    return os.environ.get("__RUNNER_PARENT_LOCK") == str(os.getppid())
+
+
 def take_lock():
     """Allow only one install at a time: file tracking assigns every file changed
     during a build to that build. The lock is released when the process exits."""
@@ -1145,7 +1153,7 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
     installed_db.record_install(name, data["meta"], installed)
     print(f"Recorded {name}-{data['meta']['version']} in {settings.get().installed_path}")
     marked = installed_db.mark_rebuilds(name, data["meta"].get("rebuilds", []))
-    if marked and not os.environ.get("__RUNNER_PARENT_LOCK"):  # --with-deps reports these itself
+    if marked and not under_with_deps():  # --with-deps reports these itself
         print(f"note: {', '.join(marked)} should be rebuilt now that {name} is installed; "
               f"'{how_to_run('sol-pkg list --needs-rebuild', 'installed_db.py list --needs-rebuild')}' lists them, "
               f"'{how_to_run('sol-pkg unmark PKG', 'installed_db.py unmark PKG')}' drops a mark you don't need")
@@ -1662,7 +1670,7 @@ def main() -> int:
     else:
         check_downgrade(name, version, opts)
     # with --with-deps, the parent runner holds the lock for the whole run
-    lock = None if os.environ.get("__RUNNER_PARENT_LOCK") else take_lock()  # noqa: F841
+    lock = None if under_with_deps() else take_lock()  # noqa: F841
     # on its own (not one of a --with-deps run's packages): a plan of one
     record = None if lock is None else RunRecord(
         [RunRecord.entry(name, full, opts["reason"], False, book_minutes(data, opts["skip_tests"]))], opts["skip_tests"])
@@ -1825,7 +1833,7 @@ def main() -> int:
             if record:
                 record.end(record.data["packages"][0], False, build_seconds)
                 record.finish("failed")
-            if not os.environ.get("__RUNNER_PARENT_LOCK"):  # --with-deps prints its own hint
+            if not under_with_deps():  # --with-deps prints its own hint
                 print(f"   fix the problem, then: "
                       f"{how_to_run(f'sol-pkg install {name} --resume', f'runner.py {name} --resume')}",
                       file=sys.stderr)

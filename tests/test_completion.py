@@ -2,7 +2,9 @@
 command and every flag the scripts' usage texts name."""
 import ast
 import json
+import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -49,6 +51,24 @@ class Table(unittest.TestCase):
             doc = ast.get_docstring(ast.parse((ROOT / script).read_text())) or ""
             named = set(re.findall(r"(?<![\w-])(--?[a-zA-Z][\w-]*)", doc)) - NOT_FLAGS.get(script, set())
             self.assertEqual(named - flags, set(), f"{script}: flags its usage names, missing in completion.py")
+
+
+class BrokenSettings(unittest.TestCase):
+    def test_quiet(self):
+        """With a sol-pkg.toml that can't be used, completion prints no error in the
+        middle of the line being typed; what needs no settings still completes."""
+        with tempfile.TemporaryDirectory() as d:
+            bad = Path(d, "sol-pkg.toml")
+            bad.write_text("sbu_minutes = 'five'\n")
+            env = {**os.environ, "SOL_PKG_SETTINGS": str(bad)}
+
+            def complete(*words):
+                return subprocess.run([sys.executable, str(ROOT / "lib" / "sol-pkg"), "__complete", *words],
+                                      env=env, capture_output=True, text=True)
+            commands, package = complete("inst"), complete("install", "zs")
+        self.assertEqual((commands.returncode, commands.stderr), (0, ""))
+        self.assertEqual(commands.stdout.split("\n")[1].split("\t")[0], "install")
+        self.assertEqual((package.stdout, package.stderr), ("", ""))
 
 
 class Candidates(unittest.TestCase):
