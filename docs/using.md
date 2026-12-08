@@ -68,6 +68,7 @@ What is installed is recorded on the system itself (`state_dir`), not in the rep
 /var/lib/sol-pkg/installed.json       what is installed (written by the runner)
 /var/lib/sol-pkg/files/<pkg>.list     files each package installed or changed
 /var/lib/sol-pkg/runner.lock          only one install runs at a time, whichever database it is from
+/var/lib/sol-pkg/installed.json.lock  held while installed.json is changed (add, forget, unmark, an install's record)
 /var/lib/sol-pkg/run.json             the plan of the install running now (or the last one), for sol-pkg status
 ```
 

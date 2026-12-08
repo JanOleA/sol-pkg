@@ -142,7 +142,7 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["--db"]:  # another package database, e.g. lfs_db
         sys.path.insert(0, str(HERE))
         import settings
-        where = settings.SETTINGS.db_dir
+        where = settings.get().db_dir
         if len(argv) < 2 or not settings.db_path(argv[1], where).is_dir():
             print(f"sol-pkg: --db needs a database: a directory in {where} (e.g. lfs_db) or a path",
                   file=sys.stderr)

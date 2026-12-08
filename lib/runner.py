@@ -145,17 +145,11 @@ import version
 import options as package_options
 from deps import parse_opt_arg
 from packages import compare_versions, download_filename, expand_version, load_index, load_installed_names, load_json, package_files_dir
-from settings import (BUILD_USER, DB_ROOT, LOGS_DIR, PARALLEL_MAKE, ROOT, SETTINGS, SOURCES_DIR, how_to_run)
+import settings
+from settings import ROOT, how_to_run
 from steps import CONFIG_FILE_RE, PLACEHOLDER_NAME_RE, conditional_tag, parse_config_file_args, parse_step
 from validate_db import validate_item  # each package is checked before it's built
 
-# one lock for every database: they share installed.json and the files they track
-LOCK_PATH = installed_db.STATE_DIR / "runner.lock"
-STATE_ROOT = SOURCES_DIR / ".state"
-# the plan of the install running now, or the last one, and how far it is (sol-pkg status)
-RUN_PATH = installed_db.STATE_DIR / "run.json"
-LOGS_ROOT = LOGS_DIR
-DEFAULT_BUILD_USER = BUILD_USER  # LFS chapter 8: root
 DOWNLOAD_TIMEOUT = 60  # seconds without data before a mirror is given up on
 USER_AGENT = "blfs-package-runner/1"
 BASE_PATH = "/usr/bin:/usr/sbin"  # until /etc/profile sets its own
@@ -271,6 +265,8 @@ class ChecksumError(RunnerError):
 
 
 def verify_checksum(path: Path, sums: dict, label: str | None = None) -> None:
+    """Check path against sums' sha256sum (or else its md5sum). Sums with neither
+    are an error, never a pass (the validator doesn't let a package have them)."""
     for key, algo in (("sha256sum", "sha256"), ("md5sum", "md5")):
         if key in sums:
             h = hashlib.new(algo)
@@ -280,10 +276,11 @@ def verify_checksum(path: Path, sums: dict, label: str | None = None) -> None:
             if h.hexdigest() != sums[key].lower():
                 raise ChecksumError(f"{key} mismatch for {label or path.name}: expected {sums[key]}, got {h.hexdigest()}")
             return
+    raise RunnerError(f"no sha256sum or md5sum to check {label or path.name} against")
 
 
 def source_path(item: dict) -> Path:
-    return SOURCES_DIR / download_filename(item["urls"][0])
+    return settings.get().sources_dir / download_filename(item["urls"][0])
 
 
 def _fetch(url: str, dest: Path, ctx) -> None:
@@ -418,9 +415,10 @@ def source_layout(archive: Path, full: str) -> tuple[Path, Path]:
         raise RunnerError(f"{archive} is empty")
     tops = {n.split("/")[0] for n in names}
     top = tops.pop() if len(tops) == 1 else ""
+    sources = settings.get().sources_dir
     if top and top != ".." and all(n.startswith(top + "/") or n == top for n in names):
-        return SOURCES_DIR / top, SOURCES_DIR
-    return SOURCES_DIR / full, SOURCES_DIR / full
+        return sources / top, sources
+    return sources / full, sources / full
 
 
 def unpack(archive: Path, dest: Path) -> None:
@@ -819,16 +817,17 @@ def ask_step() -> str:
 def take_lock():
     """Allow only one install at a time: file tracking assigns every file changed
     during a build to that build. The lock is released when the process exits."""
-    if not SOURCES_DIR.is_dir():
-        raise RunnerError(f"{SOURCES_DIR} does not exist; create it and put the source tarballs there")
-    LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
-    f = LOCK_PATH.open("a+")
+    s = settings.get()
+    if not s.sources_dir.is_dir():
+        raise RunnerError(f"{s.sources_dir} does not exist; create it and put the source tarballs there")
+    s.lock_path.parent.mkdir(parents=True, exist_ok=True)
+    f = s.lock_path.open("a+")
     try:
         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         f.seek(0)
         raise RunnerError(f"another install is running ({f.read().strip() or 'unknown'}); "
-                          f"wait for it to finish (lock: {LOCK_PATH})")
+                          f"wait for it to finish (lock: {s.lock_path})")
     f.seek(0)
     f.truncate()
     f.write(f"pid {os.getpid()}: {' '.join(sys.argv[1:])}\n")
@@ -836,26 +835,33 @@ def take_lock():
     return f
 
 
+def replace_file(path: Path, text: str) -> None:
+    """Write path by renaming a new file over it, so whoever reads it (sol-pkg
+    status, a --resume after the runner was killed) finds the old version or the
+    new one, never half of one."""
+    tmp = path.with_name(f".{path.name}.tmp")
+    tmp.write_text(text)
+    tmp.chmod(0o644)
+    os.replace(tmp, path)
+
+
 def write_json_atomic(path: Path, data) -> None:
-    """For files another process reads at any moment (sol-pkg status): never half
-    written. Only informational, so a failure to write is ignored."""
+    """replace_file() for the files only sol-pkg status reads: a failure to write
+    them is ignored."""
     try:
-        tmp = path.with_name(f".{path.name}.tmp")
-        tmp.write_text(json.dumps(data))
-        tmp.chmod(0o644)
-        os.replace(tmp, path)
+        replace_file(path, json.dumps(data))
     except OSError:
         pass
 
 
 class RunRecord:
-    """RUN_PATH: what an install runs, in order, and how far it is, for sol-pkg
+    """run.json (settings.get().run_path): what an install runs, in order, and how far it is, for sol-pkg
     status. packages: {"name", "full", "reason", "rebuild", "minutes" (the book's
     estimate), "state": waiting/running/done/failed, "started", "seconds"}."""
 
     def __init__(self, entries: list[dict], skip_tests: bool):
         how = "sol-pkg install" if os.environ.get("SOL_PKG") else "runner.py"
-        self.data = {"pid": os.getpid(), "command": " ".join([how, *sys.argv[1:]]), "db": DB_ROOT.name,
+        self.data = {"pid": os.getpid(), "command": " ".join([how, *sys.argv[1:]]), "db": settings.get().db_root.name,
                      "sol_pkg": version.version(),
                      "started": time.time(), "skip_tests": skip_tests, "phase": "starting",
                      "finished": None, "status": None, "packages": entries}
@@ -867,7 +873,7 @@ class RunRecord:
                 "state": "waiting", "started": None, "seconds": None}
 
     def save(self) -> None:
-        write_json_atomic(RUN_PATH, self.data)
+        write_json_atomic(settings.get().run_path, self.data)
 
     def phase(self, what: str) -> None:
         self.data["phase"] = what
@@ -894,7 +900,7 @@ def book_minutes(data: dict, skip_tests: bool) -> float | None:
     if data.get("sbu") is None:
         return None
     tests = 0 if skip_tests or not deps.test_gates(data) else (data.get("sbu_tests") or 0)
-    return (data["sbu"] + tests) * deps.SBU_MINUTES
+    return (data["sbu"] + tests) * settings.get().sbu_minutes
 
 
 def format_duration(seconds: float) -> str:
@@ -930,7 +936,7 @@ def parse_args(argv: list[str]) -> dict:
     opts = {"optional": False, "opt": {}, "skip_tests": False, "resume": False, "step": False, "keep": False,
             "dry_run": False, "show_output": False,
             "download_only": False, "no_download": False, "insecure_tls": False,
-            "user": DEFAULT_BUILD_USER, "package": None, "packages": [],
+            "user": settings.get().build_user, "package": None, "packages": [],
             "with_deps": False, "yes": False, "no_recommended": False, "with": set(), "rebuilds": False,
             "without": set(), "no_config": False, "config": {}, "only": [],
             "downgrade": False, "reason": "requested"}
@@ -1026,7 +1032,7 @@ def apply_config(opts: dict, cfg: system_config.SystemConfig, name: str, data: d
         shown.append(f"[test] steps skipped ({cfg.where(name, 'skip_tests')} in system.toml)")
     opts["config"] = cfg.record(name)
     # the install records, not just the names: an option may need a package built with one of its own
-    records = installed_db.load_db().get("installed_packages", {}) if installed_db.INSTALLED_PATH.exists() else {}
+    records = installed_db.load_db().get("installed_packages", {}) if settings.get().installed_path.exists() else {}
     values = package_options.decide(data, name, {n: records.get(n, {}) for n in installed}, cfg,
                                     opts["opt"], opts["optional"], frozenset(opts["without"]))
     unknown = sorted(set(opts["opt"]) - set(values))
@@ -1044,7 +1050,7 @@ def load_package(name: str) -> tuple[dict, Path]:
     if name not in index:
         raise RunnerError(f"package '{name}' is not in install_db")
     errors: list[str] = []
-    path = DB_ROOT / index[name]
+    path = settings.get().db_root / index[name]
     data = validate_item(name, path, set(index), errors, [])
     if errors:
         raise RunnerError(f"{name} does not validate:\n  " + "\n  ".join(errors))
@@ -1053,7 +1059,8 @@ def load_package(name: str) -> tuple[dict, Path]:
 
 def scan_excludes() -> set[str]:
     """Not scanned besides installed_db.SCAN_EXCLUDE: the build area, logs, this tool."""
-    return {str(SOURCES_DIR), str(LOGS_ROOT), str(ROOT), str(SETTINGS.db_dir), str(installed_db.STATE_DIR)}
+    s = settings.get()
+    return {str(s.sources_dir), str(s.logs_dir), str(ROOT), str(s.db_dir), str(s.state_dir)}
 
 
 def split_modified(name: str, files: list[str], existing: set[str] | None,
@@ -1106,7 +1113,7 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
         changed = installed_db.scan_changed_during(windows, scan_excludes())
         taken = {}
         old_date = ((installed_db.load_db()["installed_packages"].get(name) or {}).get("installed") or {}).get("date") \
-            if installed_db.INSTALLED_PATH.exists() else None
+            if settings.get().installed_path.exists() else None
         if old_date and installed_db.list_path(name).exists():
             old = set(installed_db.read_list(installed_db.list_path(name)))
             taken = installed_db.taken_by_later(name, old - set(changed), old_date)
@@ -1121,7 +1128,7 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
                   f"on disk and in the list, e.g. {kept[0]}")
         path = installed_db.write_list(name, files)
         installed_db.write_modified(name, modified)
-        installed["files"] = str(path.relative_to(installed_db.STATE_DIR))  # files/<pkg>.list
+        installed["files"] = str(path.relative_to(settings.get().state_dir))  # files/<pkg>.list
         installed["file_count"] = len(files)
         if modified is not None:
             installed["modified_count"] = len(modified)
@@ -1136,7 +1143,7 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
         record_components(name, installed, built)
         return
     installed_db.record_install(name, data["meta"], installed)
-    print(f"Recorded {name}-{data['meta']['version']} in {installed_db.INSTALLED_PATH}")
+    print(f"Recorded {name}-{data['meta']['version']} in {settings.get().installed_path}")
     marked = installed_db.mark_rebuilds(name, data["meta"].get("rebuilds", []))
     if marked and not os.environ.get("__RUNNER_PARENT_LOCK"):  # --with-deps reports these itself
         print(f"note: {', '.join(marked)} should be rebuilt now that {name} is installed; "
@@ -1149,31 +1156,33 @@ def record_components(name: str, new: dict, built: list) -> None:
     its date, reason, options and build time: the file list (new holds the old
     files plus this build's), the components' versions, their options on, and
     when each was rebuilt."""
-    entry = installed_db.load_db()["installed_packages"][name]
-    rec = dict(entry.get("installed") or {})
-    rec["components"] = {**rec.get("components", {}), **{c.name: c.version for c in built}}
-    rec["components_rebuilt"] = {**rec.get("components_rebuilt", {}), **{c.name: new["date"] for c in built}}
-    if "options" in rec:  # a record without options counts as built with all of them
-        rec["options"] = {**rec["options"], **{c.option: True for c in built if c.option}}
-    if new.get("files") is not None:
-        for key in ("files", "file_count", "modified_count"):
-            if key in new:
-                rec[key] = new[key]
-            else:
-                rec.pop(key, None)
-    installed_db.record_install(name, {k: v for k, v in entry.items() if k != "installed"}, rec)
-    print(f"Updated {name}'s record in {installed_db.INSTALLED_PATH}: rebuilt {', '.join(c.full for c in built)}")
+    with installed_db.updating() as db:  # read and written as one change
+        entry = db["installed_packages"][name]
+        rec = dict(entry.get("installed") or {})
+        rec["components"] = {**rec.get("components", {}), **{c.name: c.version for c in built}}
+        rec["components_rebuilt"] = {**rec.get("components_rebuilt", {}), **{c.name: new["date"] for c in built}}
+        if "options" in rec:  # a record without options counts as built with all of them
+            rec["options"] = {**rec["options"], **{c.option: True for c in built if c.option}}
+        if new.get("files") is not None:
+            for key in ("files", "file_count", "modified_count"):
+                if key in new:
+                    rec[key] = new[key]
+                else:
+                    rec.pop(key, None)
+        installed_db.record_install(name, {k: v for k, v in entry.items() if k != "installed"}, rec)
+    print(f"Updated {name}'s record in {settings.get().installed_path}: rebuilt {', '.join(c.full for c in built)}")
 
 
 def fetch_sources(full: str, data: dict, values: dict, insecure_tls: bool) -> None:
     """--download-only: fetch what is missing, then check every needed file."""
-    if not SOURCES_DIR.is_dir():
-        raise RunnerError(f"{SOURCES_DIR} does not exist; create it first")
+    sources = settings.get().sources_dir
+    if not sources.is_dir():
+        raise RunnerError(f"{sources} does not exist; create it first")
     for item in needed_downloads(data, values):
         if not source_path(item).exists():
             download(item, insecure_tls)
     check_sources(data, values, fetch=False, insecure_tls=False)
-    print(f"All sources for {full} are in {SOURCES_DIR}")
+    print(f"All sources for {full} are in {sources}")
 
 
 def narrow_to_components(name: str, data: dict, opts: dict) -> dict:
@@ -1202,7 +1211,7 @@ def check_installed_version(name: str, version: str) -> None:
 
 def check_downgrade(name: str, version: str, opts: dict) -> None:
     """An install of an older version than the installed one needs --downgrade."""
-    if opts["downgrade"] or not installed_db.INSTALLED_PATH.exists():
+    if opts["downgrade"] or not settings.get().installed_path.exists():
         return
     have = installed_db.load_db().get("installed_packages", {}).get(name, {}).get("version")
     if have and compare_versions(version, have) < 0:
@@ -1235,29 +1244,30 @@ def check_can_install(opts: dict, name: str) -> None:
     if os.geteuid() != 0:
         raise RunnerError(f"must run as root (use {how_to_run(f'sol-pkg steps {name}', '--dry-run')} "
                           "to just list the steps)")
-    if not installed_db.INSTALLED_PATH.exists():
-        raise RunnerError(f"{installed_db.INSTALLED_PATH} does not exist. Move the existing database "
+    s = settings.get()
+    if not s.installed_path.exists():
+        raise RunnerError(f"{s.installed_path} does not exist. Move the existing database "
                           "there (see docs/using.md), or create an empty one:\n"
-                          f"  mkdir -p {installed_db.STATE_DIR}\n"
-                          f"  echo '{{\"installed_groups\": [], \"installed_packages\": {{}}}}' > {installed_db.INSTALLED_PATH}")
+                          f"  mkdir -p {s.state_dir}\n"
+                          f"  echo '{{\"installed_groups\": [], \"installed_packages\": {{}}}}' > {s.installed_path}")
 
 
 SETTING_RE = re.compile(r"(?<!\$)\{setting:([a-z][a-z0-9_-]*)\}")
 
 
-def fill_settings(body: str, settings: dict, needed_by: str) -> str:
+def fill_settings(body: str, config_settings: dict, needed_by: str) -> str:
     """{setting:NAME} -> the config's [settings] NAME (a list: space-separated)."""
     def value(m: re.Match) -> str:
-        if m.group(1) not in settings:
+        if m.group(1) not in config_settings:
             raise RunnerError(f"{needed_by} needs a value for '{m.group(1)}': set it in [settings] of "
-                              f"{system_config.CONFIG_PATH.name}")
-        v = settings[m.group(1)]
+                              f"{settings.get().config_path.name}")
+        v = config_settings[m.group(1)]
         return " ".join(v) if isinstance(v, list) else v
     return SETTING_RE.sub(value, body)
 
 
 def filled_steps(data: dict, options: dict | None = None,
-                 settings: dict | None = None) -> tuple[dict[str, int | str], list[Step]]:
+                 config_settings: dict | None = None) -> tuple[dict[str, int | str], list[Step]]:
     """The placeholder values for this machine, and the steps with them filled in:
     {opt:NAME} switches first (their text may hold {version}), {setting:NAME} from
     the config's [settings], then the rest."""
@@ -1268,20 +1278,20 @@ def filled_steps(data: dict, options: dict | None = None,
     out = []
     for s in parse_steps(data):
         body = package_options.fill(s.body, options or {}, defs)
-        if settings is not None and SETTING_RE.search(body) and skip_reason_for_settings(s, options) is None:
-            body = fill_settings(body, settings or {}, f"step {s.idx}")
+        if config_settings is not None and SETTING_RE.search(body) and skip_reason_for_settings(s, options) is None:
+            body = fill_settings(body, config_settings, f"step {s.idx}")
         out.append(s._replace(body=fill_placeholders(body, values)))
     return values, out
 
 
 def missing_settings(order: list[str], packages: dict[str, dict], values: dict[str, dict],
-                     settings: dict) -> list[str]:
+                     config_settings: dict) -> list[str]:
     """For a plan: "PKG: step N needs a value for 'NAME' ..." for each package with a
     step to run that uses a setting [settings] doesn't have (values: its options)."""
     out = []
     for n in order:
         try:
-            filled_steps(packages[n], values[n], settings)
+            filled_steps(packages[n], values[n], config_settings)
         except RunnerError as e:
             out.append(f"{n}: {e}")
     return out
@@ -1307,7 +1317,7 @@ def print_summary(runs: list[dict], not_started: list[str], seconds: float, skip
         data = load_package(n)[0]
         full = f"{n}-{data['meta']['version']}"
         values, steps = filled_steps(data)
-        log_dir = LOGS_ROOT / full
+        log_dir = settings.get().logs_dir / full
         # the package file may have changed since the step ran
         body = lambda idx: steps[idx].body if idx < len(steps) else "(no longer in the package file)"  # noqa: E731
         log = lambda idx: log_dir / f"{idx:02d}-{steps[idx].role if idx < len(steps) else '*'}.log"  # noqa: E731
@@ -1324,7 +1334,7 @@ def print_summary(runs: list[dict], not_started: list[str], seconds: float, skip
             lines += [f"note: {fill_placeholders(note, values)}" for note in data.get("notes", [])]
         else:
             what = "FAILED"
-            progress_path = STATE_ROOT / full / "progress.json"
+            progress_path = settings.get().build_state_dir / full / "progress.json"
             try:
                 progress = json.loads(progress_path.read_text())
                 idx = progress["selected"][progress["pos"]]
@@ -1354,7 +1364,7 @@ def order_targets(targets: list[str]) -> list[str]:
     index = load_index()
     needs = {}
     for t in targets:
-        d = load_json(DB_ROOT / index[t])["meta"]["dependencies"]
+        d = load_json(settings.get().db_root / index[t])["meta"]["dependencies"]
         runtime = set(d.get("runtime", []))
         needs[t] = [x for k in ("required", "recommended", "optional") for x in d.get(k, [])
                     if x in targets and x not in runtime and x != t]
@@ -1381,7 +1391,7 @@ def install_with_deps(opts: dict) -> int:
     installed one again), in the order their dependencies on each other need."""
     targets = opts["packages"]
     name = " ".join(targets)  # for messages
-    if installed_db.INSTALLED_PATH.exists():
+    if settings.get().installed_path.exists():
         installed = installed_db.load_db()["installed_packages"]
     elif opts["download_only"]:  # fetching needs neither root nor install records
         installed = {}
@@ -1389,7 +1399,7 @@ def install_with_deps(opts: dict) -> int:
         check_can_install(opts, targets[0])  # explains how to create it
     unknown = [t for t in targets if t not in load_index()]
     if unknown:
-        raise RunnerError(f"not in {DB_ROOT.name}: {', '.join(unknown)}")
+        raise RunnerError(f"not in {settings.get().db_root.name}: {', '.join(unknown)}")
     defined = {t: package_options.definitions(load_package(t)[0]) for t in targets}
     nowhere = sorted(o for o in opts["opt"] if not any(o in d for d in defined.values()))
     if nowhere:
@@ -1450,7 +1460,7 @@ def install_with_deps(opts: dict) -> int:
     if plan.downgrades and not opts["downgrade"]:
         raise RunnerError(f"the plan would downgrade {', '.join(sorted(plan.downgrades))} (DOWNGRADE above); "
                           "add --downgrade if that is what you want")
-    resumable = [n for n in plan.order if (STATE_ROOT / full[n] / "progress.json").exists()]
+    resumable = [n for n in plan.order if (settings.get().build_state_dir / full[n] / "progress.json").exists()]
     if opts["resume"]:
         if resumable:
             print(f"\nResuming {', '.join(full[n] for n in resumable)} where it stopped.")
@@ -1590,8 +1600,9 @@ def main() -> int:
     version = data["meta"]["version"]
     full = f"{name}-{version}"
     installed = load_installed_names([])
-    if opts["resume"] and (STATE_ROOT / full / "progress.json").exists():
-        saved_only = json.loads((STATE_ROOT / full / "progress.json").read_text()).get("only", [])
+    state_dir = settings.get().build_state_dir / full
+    if opts["resume"] and (state_dir / "progress.json").exists():
+        saved_only = json.loads((state_dir / "progress.json").read_text()).get("only", [])
         if saved_only != opts["only"]:
             print(f"note: resuming the original run, which built "
                   f"{'only ' + ', '.join(saved_only) if saved_only else 'every component'}")
@@ -1614,7 +1625,7 @@ def main() -> int:
                 print(f"DOWNGRADE: {e}")
         selected = select_steps(steps, option_values, opts["skip_tests"], installed)
         print(f"{full}: {len(selected)} of {len(steps)} steps selected, build_jobs={values['build_jobs']}"
-              + (f" (also MAKEFLAGS, TESTSUITEFLAGS=-j{values['build_jobs']})" if PARALLEL_MAKE else ""))
+              + (f" (also MAKEFLAGS, TESTSUITEFLAGS=-j{values['build_jobs']})" if settings.get().parallel_make else ""))
         reasons = [skip_reason(s, option_values, opts["skip_tests"], installed) for s in steps]
         shown = set()
         for step, reason in zip(steps, reasons):
@@ -1662,8 +1673,7 @@ def main() -> int:
     except KeyError:
         raise RunnerError(f"build user '{opts['user']}' does not exist; create it with: useradd -m {opts['user']}")
 
-    state_dir = STATE_ROOT / full
-    log_dir = LOGS_ROOT / full
+    log_dir = settings.get().logs_dir / full
     progress_path = state_dir / "progress.json"
     existing_path = state_dir / "existing"  # the snapshot of the files there before the build
 
@@ -1673,8 +1683,9 @@ def main() -> int:
         progress = json.loads(progress_path.read_text())
         if progress["total_steps"] != len(steps):
             raise RunnerError(
-                f"{name} now has {len(steps)} steps but had {progress['total_steps']} when this build started;"
-                "Resume works with edited steps, but not with a changed number of total steps. Try again without --resume.")
+                f"{name} now has {len(steps)} steps but had {progress['total_steps']} when this build started; "
+                "--resume works with edited steps, but not with a different number of steps. "
+                "Start over without --resume.")
         saved = {o: (on, "as when this build started") for o, on in progress.get("options", {}).items()}
         if ({o: v[0] for o, v in option_values.items()}, opts["skip_tests"]) != (
                 progress.get("options", {}), progress["skip_tests"]):
@@ -1718,7 +1729,7 @@ def main() -> int:
         tarball = check_sources(data, option_values, fetch=not opts["no_download"],
                                 insecure_tls=opts["insecure_tls"])
         # no downloads: the steps run in an empty directory, removed like a source tree
-        src_dir, unpack_into = source_layout(tarball, full) if tarball else (SOURCES_DIR / full, None)
+        src_dir, unpack_into = source_layout(tarball, full) if tarball else (settings.get().sources_dir / full, None)
         if src_dir.exists():
             print(f"Removing old {src_dir}")
             shutil.rmtree(src_dir)
@@ -1754,7 +1765,7 @@ def main() -> int:
         the step runs again on --resume). Otherwise the window ends now."""
         if windows:
             windows[-1][1] = None if running else time.time_ns()
-        progress_path.write_text(json.dumps({
+        replace_file(progress_path, json.dumps({
             "src_dir": str(src_dir), "total_steps": len(steps), "selected": selected, "pos": pos,
             "component_dir": str(comp_dir) if comp_dir else None,
             "options": {o: v[0] for o, v in option_values.items()},
@@ -1793,7 +1804,7 @@ def main() -> int:
         log_path = log_dir / f"{step.idx:02d}-{step.role}.log"
         t0 = time.monotonic()
         status = run_shell_step(step.idx, step.role, step.body, user, state_dir, log_path,
-                                values["build_jobs"] if PARALLEL_MAKE else None, opts["show_output"],
+                                values["build_jobs"] if settings.get().parallel_make else None, opts["show_output"],
                                 step.tags)
         # time spent in steps only, so a pause before --resume isn't counted
         build_seconds += time.monotonic() - t0

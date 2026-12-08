@@ -53,10 +53,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))  # the runtime modules
-from validate_db import (
-    DB_NAME,
-    DB_ROOT,
-    DB_SETTINGS,
+import settings  # noqa: E402
+from validate_db import (  # noqa: E402
     PACKAGE_NAME_RE,
     ROOT,
     download_filename,
@@ -68,12 +66,22 @@ from validate_db import (
 DEV_DIR = Path(__file__).resolve().parent
 BOOKS_DIR = DEV_DIR / "books"
 BOOK_NAMES = ("blfs", "slfs", "lfs")
-# searched in this order for a page (SLFS has packages BLFS doesn't: scenefx, socat,
-# ...), or the book of the package database (lfs_db: the LFS book); --book picks one
-SEARCH_BOOKS = (DB_SETTINGS["book"],) if DB_SETTINGS.get("book") else ("blfs", "slfs")
 CACHE_DIR = DEV_DIR / ".book-cache"
-# drafts for install_db in drafts/, for another database in drafts/<its name>/
-DRAFTS_DIR = DEV_DIR / "drafts" if DB_NAME == "install_db" else DEV_DIR / "drafts" / Path(DB_NAME).name
+
+
+def search_books() -> tuple[str, ...]:
+    """The books searched for a page, in this order (SLFS has packages BLFS doesn't:
+    scenefx, socat, ...), or the book of the package database (lfs_db: the LFS
+    book); --book picks one."""
+    book = settings.get().db_settings.get("book")
+    return (book,) if book else ("blfs", "slfs")
+
+
+def drafts_dir() -> Path:
+    """Drafts for install_db in drafts/, for another database in drafts/<its name>/."""
+    name = settings.get().db_name
+    return DEV_DIR / "drafts" if name == "install_db" else DEV_DIR / "drafts" / Path(name).name
+
 
 VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
 # The text before a command block that suggests the block is optional
@@ -1841,11 +1849,11 @@ def database_status(name: str, draft: dict) -> list[str]:
     index = load_index()
     lines = []
     if name in index:
-        have = load_json(DB_ROOT / index[name])["meta"]["version"]
+        have = load_json(settings.get().db_root / index[name])["meta"]["version"]
         same = "the same version" if have == draft["meta"]["version"] else f"version {have}"
         lines.append(f"warning: {name} is already in install_db ({index[name]}, {same}); "
                      "--diff shows how the draft differs")
-    drafts = {p.stem for p in DRAFTS_DIR.glob("*/*.json")}
+    drafts = {p.stem for p in drafts_dir().glob("*/*.json")}
     deps = draft["meta"]["dependencies"]
     for kind in ("required", "recommended"):
         todo = [d if d not in drafts else f"{d} (draft)" for d in deps.get(kind, []) if d not in index]
@@ -1859,7 +1867,7 @@ def show_diff(name: str, draft: dict) -> None:
     if name not in index:
         print(f"(--diff: {name} is not in install_db yet)")
         return
-    current = load_json(DB_ROOT / index[name])
+    current = load_json(settings.get().db_root / index[name])
     new = {k: v for k, v in draft.items() if k != "_review"}
     a = render(current).splitlines(keepends=True)
     b = render(new).splitlines(keepends=True)
@@ -1900,7 +1908,7 @@ def main(argv: list[str]) -> int:
             books[name] = book_root(name)
         return books[name]
 
-    names = (only_book,) if only_book else SEARCH_BOOKS
+    names = (only_book,) if only_book else search_books()
     status = 0
     jobs = []
     for page in pages:
@@ -1927,7 +1935,7 @@ def main(argv: list[str]) -> int:
         if found is None:
             sys.exit(f"error: {page} not found ({'; '.join(misses)})")
         name, book, path, only = found
-        if name != SEARCH_BOOKS[0]:
+        if name != search_books()[0]:
             print(f"{page}: from the {name.upper()} book ({path.relative_to(book)})", file=sys.stderr)
         doc = parse_html(path.read_text(encoding="utf-8"))
         sections = package_sections(doc)
@@ -1949,7 +1957,7 @@ def main(argv: list[str]) -> int:
         if sums:
             fetch_sums(draft)
         cat = category or chapter
-        out = DRAFTS_DIR / cat / f"{conv.name}.json"
+        out = drafts_dir() / cat / f"{conv.name}.json"
         files_dir = out.with_suffix("")
         if out.exists() and not force:
             print(f"error: {out.relative_to(ROOT)} exists; use --force to overwrite it", file=sys.stderr)

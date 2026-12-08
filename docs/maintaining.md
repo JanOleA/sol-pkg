@@ -318,5 +318,12 @@ runs one file. There is one test file per tool (`test_runner.py`,
 `test_deps.py`, ...); those that need a book (the importer, bookdiff) skip
 their tests on book pages when the book isn't in `dev/books/`.
 
+The tools read their settings with `settings.get()` when they need them, not
+when they are imported, so a test points every module at a temporary place with
+`settings.override(...)`: `state_dir=tmp` for installed.json and the file lists,
+`sources_dir=tmp` for the build area, `db_root=tmp` for a small package database
+(`FakeDB` in `test_deps.py` builds one). In a `TestCase`,
+`self.enterContext(settings.override(...))` keeps it for the whole test.
+
 Run the tests and `sol-pkg validate` after every change. When fixing a bug in
 the tools, add a test that fails without the fix.

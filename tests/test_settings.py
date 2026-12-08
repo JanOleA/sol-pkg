@@ -1,5 +1,7 @@
 """settings.py: where each setting comes from (environment, /etc/sol-pkg/sol-pkg.toml,
 the database's settings.json, defaults) and the checks on those files."""
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -102,6 +104,51 @@ class Lookup(unittest.TestCase):
         rows = {k: (v, o) for k, v, o in self.load('sbu_minutes = 4.5\n').rows()}
         self.assertEqual(rows["sbu_minutes"], ("4.5", str(self.toml)))
         self.assertEqual(rows["build_user"], ("builder", "default"))
+
+
+class InEffect(unittest.TestCase):
+    """settings.get(): read the first time a tool needs a setting, not when a module
+    is imported; override() changes a setting and everything that follows from it."""
+
+    def test_importing_reads_no_settings(self):
+        with tempfile.TemporaryDirectory() as d:
+            bad = Path(d, "sol-pkg.toml")
+            bad.write_text("sbu_minutes = 'five'\n")
+            env = {**os.environ, "SOL_PKG_SETTINGS": str(bad)}
+            modules = "packages, deps, options, installed_db, runner, validate_db, system_config, status, completion"
+            code = f"import sys; sys.path[:0] = {[str(ROOT / 'lib'), str(ROOT / 'dev')]!r}; import {modules}"
+            imported = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True)
+            self.assertEqual((imported.returncode, imported.stderr), (0, ""))
+            used = subprocess.run([sys.executable, "-c", code + "; import settings; settings.get()"],
+                                  env=env, capture_output=True, text=True)
+        self.assertEqual(used.returncode, 1)
+        self.assertIn("'sbu_minutes' must be", used.stderr)
+
+    def test_override(self):
+        before = st.get()
+        with tempfile.TemporaryDirectory() as d, st.override(state_dir=Path(d), sbu_minutes=5) as s:
+            self.assertIs(st.get(), s)
+            self.assertEqual((s.installed_path, s.files_dir, s.lock_path, s.run_path),
+                             (Path(d, "installed.json"), Path(d, "files"), Path(d, "runner.lock"), Path(d, "run.json")))
+            self.assertEqual(s.sbu_minutes, 5)
+            self.assertEqual(s.db_root, before.db_root)  # the others as they were
+        self.assertIs(st.get(), before)
+        self.assertEqual(before.state_dir, Path("/nonexistent/sol-pkg-tests"))  # tests/__init__.py
+
+    def test_override_checks_names(self):
+        with self.assertRaises(AttributeError), st.override(sbu_minute=5):
+            pass
+        with self.assertRaises(AttributeError), st.override(installed_path=Path("/x")):  # follows state_dir
+            pass
+
+    def test_a_package_database_given_by_override(self):
+        import packages
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "cat").mkdir()
+            (Path(d) / "cat" / "only.json").write_text("{}")
+            with st.override(db_root=Path(d)):
+                self.assertEqual(packages.load_index(), {"only": "cat/only.json"})
+        self.assertIn("zsh", packages.load_index())
 
 
 if __name__ == "__main__":

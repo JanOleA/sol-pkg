@@ -67,11 +67,11 @@ class Version(unittest.TestCase):
         import io
         import json
         import runner
+        import settings
         with tempfile.TemporaryDirectory() as d:
             installed = Path(d) / "installed.json"
             installed.write_text(json.dumps({"installed_groups": [], "installed_packages": {}}))
-            with mock.patch.object(runner, "RUN_PATH", Path(d) / "run.json"), \
-                    mock.patch.object(runner.installed_db, "INSTALLED_PATH", installed), \
+            with settings.override(state_dir=Path(d)), \
                     mock.patch("sys.stdout", io.StringIO()):
                 record = runner.RunRecord([], skip_tests=False)
                 data = {"meta": {"version": "1.0", "dependencies": {}}, "installation": []}

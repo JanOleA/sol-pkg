@@ -16,6 +16,7 @@ sys.path[:0] = [str(ROOT / "lib"), str(ROOT / "dev")]
 import bookdiff as bd  # noqa: E402
 import components  # noqa: E402
 import runner  # noqa: E402
+import settings  # noqa: E402
 from tests.test_import import import_page  # noqa: E402
 from tests.test_validate import ValidateItem, package  # noqa: E402
 
@@ -109,7 +110,7 @@ class RunnerSteps(unittest.TestCase):
                 tf.addfile(info, io.BytesIO(b"x"))
             data = loop_package()
             steps = runner.parse_steps(data)
-            with mock.patch.object(runner, "SOURCES_DIR", sources), mock.patch.object(runner, "chown_tree"), \
+            with settings.override(sources_dir=sources), mock.patch.object(runner, "chown_tree"), \
                     mock.patch("sys.stdout", io.StringIO()):
                 tree = runner.component_step(steps[0], data, sources / "pkg", state, None, keep=False)
                 self.assertEqual(tree, sources / "libA-1.0")
@@ -159,9 +160,7 @@ class Only(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         path = Path(tmp.name) / "installed.json"
         path.write_text(json.dumps({"installed_groups": [], "installed_packages": {"pkg": entry} if entry else {}}))
-        patch = mock.patch.object(runner.installed_db, "INSTALLED_PATH", path)
-        patch.start()
-        self.addCleanup(patch.stop)
+        self.enterContext(settings.override(state_dir=path.parent))
         return path
 
     def test_needs_the_same_version_installed(self):

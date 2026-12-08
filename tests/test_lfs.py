@@ -83,15 +83,15 @@ class WithoutCompressionModules(unittest.TestCase):
             archive = Path(d, "foo-1.0.tar.gz")
             with tarfile.open(archive, "w:gz") as tf:
                 tf.add(src / "foo-1.0", arcname="foo-1.0")
-            with mock.patch.object(runner, "SOURCES_DIR", Path(d)), \
+            with settings.override(sources_dir=Path(d)), \
                     mock.patch.object(runner.tarfile, "open", side_effect=tarfile.CompressionError("no zlib")):
                 self.assertEqual(runner.source_layout(archive, "foo-1.0"), (Path(d) / "foo-1.0", Path(d)))
             # Python 3.14: a missing module is a ReadError that lists each method tried
-            with mock.patch.object(runner, "SOURCES_DIR", Path(d)), \
+            with settings.override(sources_dir=Path(d)), \
                     mock.patch.object(runner.tarfile, "open", side_effect=tarfile.ReadError("no bz2")):
                 self.assertEqual(runner.source_layout(archive, "foo-1.0"), (Path(d) / "foo-1.0", Path(d)))
             bad = Path(d, "bad.tar.bz2"); bad.write_bytes(b"not an archive")
-            with mock.patch.object(runner, "SOURCES_DIR", Path(d)), self.assertRaises(runner.RunnerError):
+            with settings.override(sources_dir=Path(d)), self.assertRaises(runner.RunnerError):
                 runner.source_layout(bad, "bad")
 
 

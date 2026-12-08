@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "lib"), str(ROOT / "dev")]
 
 import bookdiff as bd  # noqa: E402
+import settings  # noqa: E402
 from tests.test_import import book  # noqa: E402
 
 
@@ -104,7 +105,7 @@ class RealPages(unittest.TestCase):
         self.assertIsNotNone(found)
         _, _, draft, conv = found
         rel = bd.load_index()[name]
-        data = json.loads((bd.DB_ROOT / rel).read_text())
+        data = json.loads((settings.get().db_root / rel).read_text())
         return keys(bd.compare(data, draft, conv, {n.lower() for n in bd.load_index()}))
 
     def test_switch_tied_to_a_dependency(self):

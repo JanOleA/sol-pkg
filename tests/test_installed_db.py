@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -13,6 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
 
 import installed_db  # noqa: E402
+import settings  # noqa: E402
 import system_config  # noqa: E402
 from tests.test_deps import pkg  # noqa: E402
 
@@ -143,6 +145,64 @@ class InstalledDB(unittest.TestCase):
         self.assertIn("doesn't tell", r.stderr)
 
 
+class Updates(unittest.TestCase):
+    """installed.json is changed under a lock, from the read to the write, and only
+    written when something changed; the file reaches the disk before it replaces
+    the old one."""
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.state = Path(tmp.name)
+        self.path = self.state / "installed.json"
+        self.path.write_text(json.dumps({"installed_groups": [], "installed_packages": {
+            "a": {"version": "1", "needs_rebuild": ["x"]}, "b": {"version": "1"}}}))
+        self.enterContext(settings.override(state_dir=self.state))
+
+    def read(self) -> dict:
+        return json.loads(self.path.read_text())["installed_packages"]
+
+    def test_another_change_waits(self):
+        """`sol-pkg unmark` while the runner records an install: it waits for the
+        runner's change, then makes its own; neither is lost."""
+        env = {**os.environ, "SOL_PKG_STATE": str(self.state)}
+        with installed_db.updating() as db:
+            db["installed_packages"]["b"]["needs_rebuild"] = ["y"]
+            unmark = subprocess.Popen([sys.executable, str(ROOT / "lib" / "installed_db.py"), "unmark", "a"],
+                                      env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            self.addCleanup(lambda: unmark.poll() is None and unmark.kill())
+            time.sleep(0.5)
+            self.assertIsNone(unmark.poll(), "unmark didn't wait for the lock")
+        out, err = unmark.communicate(timeout=10)
+        self.assertEqual(unmark.returncode, 0, err)
+        self.assertEqual(self.read(), {"a": {"version": "1"}, "b": {"version": "1", "needs_rebuild": ["y"]}})
+
+    def test_written_only_when_changed(self):
+        before = self.path.stat().st_ino
+        with installed_db.updating():
+            pass
+        self.assertEqual(self.path.stat().st_ino, before)
+        with self.assertRaises(RuntimeError), installed_db.updating() as db:
+            db["installed_packages"].pop("a")
+            raise RuntimeError("stopped halfway")
+        self.assertIn("a", self.read())
+
+    def test_nested_is_one_change(self):
+        with mock.patch.object(installed_db, "save_db", wraps=installed_db.save_db) as save:
+            with installed_db.updating() as db:
+                db["installed_packages"]["a"].pop("needs_rebuild")
+                installed_db.record_install("c", {"version": "2"}, None)
+        self.assertEqual(save.call_count, 1)
+        self.assertEqual(self.read(), {"a": {"version": "1"}, "b": {"version": "1"}, "c": {"version": "2"}})
+
+    def test_synced_to_disk(self):
+        synced = []
+        real = os.fsync
+        with mock.patch.object(installed_db.os, "fsync", side_effect=lambda fd: synced.append(fd) or real(fd)):
+            installed_db.record_install("c", {"version": "2"}, None)
+        self.assertEqual(len(synced), 2)  # the new file, then the directory with the rename
+        self.assertEqual(sorted(p.name for p in self.state.iterdir()), ["installed.json", "installed.json.lock"])
+
+
 class OptionsChanged(unittest.TestCase):
     """list --options-changed: the recorded options against what a build would
     choose today, in a small temporary database."""
@@ -171,7 +231,7 @@ class OptionsChanged(unittest.TestCase):
             for n, data in db.items():
                 (root / "cat" / f"{n}.json").write_text(json.dumps(data))
             index = {n: f"cat/{n}.json" for n in db}
-            with mock.patch.object(installed_db, "DB_ROOT", root):
+            with settings.override(db_root=root):
                 changed = installed_db.options_changed(installed, index, system_config.SystemConfig())
         self.assertEqual(changed, {"canberra": [("gtk3", False, True, "gtk3 installed")],
                                    "fetch": [("config", None, True, "default")]})

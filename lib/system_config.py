@@ -43,7 +43,7 @@ from pathlib import Path
 import options as package_options
 from options import NAME_RE as OPTION_NAME_RE
 from packages import PACKAGE_NAME_RE, JSONLoadError, group_of, load_index, load_json, one_of_groups
-from settings import CONFIG_PATH, DB_ROOT, INSTALLED_PATH
+import settings
 from steps import conditional_tag, parse_step
 
 # key: (type, applies to [defaults], applies to [packages.X])
@@ -158,7 +158,7 @@ def load(path: Path | None = None, enabled: bool = True) -> SystemConfig:
     """The config; empty if disabled or there is no file. ConfigError if it can't be used."""
     if not enabled:
         return SystemConfig()
-    path = path or CONFIG_PATH
+    path = path or settings.get().config_path
     if not path.is_file():
         return SystemConfig()
     try:
@@ -243,21 +243,29 @@ def show_choices(name: str, data: dict, cfg: SystemConfig, installed: dict) -> N
     if cfg.reason(name):
         print(f"  system.toml: {cfg.reason(name)}")
     with_, without = cfg.with_for(name), cfg.without_for(name)
-    # the alternative each required/recommended one_of group gets, as deps.py picks it
+    # the alternative each required/recommended one_of group gets: the one a plan
+    # building name today picks (deps.py), with why, so it is the same as in
+    # `sol-pkg deps` and `install --with-deps`. Not installed, for the plan: an
+    # installed package's build dependencies aren't looked at
     picks = {}
-    for group in one_of_groups(deps):
-        if any(group[0] in deps.get(k, []) for k in ("required", "recommended")):
-            usable = [d for d in group if d not in without]
-            chosen = ([d for d in group if d in with_] or [d for d in usable if d in installed][:1]
-                      or usable[:1] or group[:1])
-            for d in group:
-                picks[d] = (d in chosen, "/".join(group))
+    if one_of_groups(deps):
+        import deps as planner  # here: deps is name's dependencies
+        others = {n: e for n, e in installed.items() if n != name}
+        plan = planner.resolve([name], others, config=cfg)
+        for group, chosen, why in plan.alternatives.get(name, []):
+            for d in group:  # one package may be in two groups (scenefx: Mesa for GBM and OpenGL)
+                was_chosen, alts, was_why = picks.get(d, (False, "", ""))
+                picks[d] = (was_chosen or d in chosen, f"{alts}, {'/'.join(group)}" if alts else "/".join(group),
+                            was_why or (why if d in chosen else ""))
     width = max((len(d) for k in ("required", "recommended", "optional") for d in deps.get(k, [])), default=0)
     for kind in ("required", "recommended", "optional"):
         for i, d in enumerate(deps.get(kind, [])):
+            remark = notes.get(d, "")
             if d in picks:
-                chosen, alts = picks[d]
+                chosen, alts, why = picks[d]
                 status = (("installed" if d in installed else "pulled in") if chosen else "-") + f" (one of {alts})"
+                if chosen:
+                    remark = f"{why}{'; ' + remark if remark else ''}"
             elif d in installed:
                 status = "installed"
             elif kind == "recommended" and d in without:
@@ -268,7 +276,6 @@ def show_choices(name: str, data: dict, cfg: SystemConfig, installed: dict) -> N
                 status = "-"
             else:
                 status = "pulled in"
-            remark = notes.get(d, "")
             if d in runtime and "runtime" not in remark.lower():
                 remark = f"runtime{'; ' + remark if remark else ''}"
             need = (meta.get("dependency_options") or {}).get(d, [])
@@ -314,7 +321,7 @@ def show_choices(name: str, data: dict, cfg: SystemConfig, installed: dict) -> N
         print(f"  {'if:':<12} steps that depend on what is installed: {', '.join(conds)}")
 
 def main(argv: list[str]) -> int:
-    installed_path = INSTALLED_PATH
+    installed_path = settings.get().installed_path
     names = []
     it = iter(argv)
     for a in it:
@@ -337,12 +344,12 @@ def main(argv: list[str]) -> int:
     installed = _installed(installed_path)
     if not names:
         if cfg.path is None:
-            print(f"No {CONFIG_PATH} (nothing is decided there; see 'system_config.py --help').")
+            print(f"No {settings.get().config_path} (nothing is decided there; see 'system_config.py --help').")
             return 0
         packages = {}
         for n, rel in index.items():
             try:
-                packages[n] = load_json(DB_ROOT / rel)
+                packages[n] = load_json(settings.get().db_root / rel)
             except JSONLoadError:
                 pass
         print(f"{cfg.path}:")
@@ -365,7 +372,7 @@ def main(argv: list[str]) -> int:
             continue
         if i:
             print()
-        show_choices(name, load_json(DB_ROOT / index[name]), cfg, installed)
+        show_choices(name, load_json(settings.get().db_root / index[name]), cfg, installed)
     return status
 
 

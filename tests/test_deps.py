@@ -8,12 +8,12 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
-from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "lib"), str(ROOT / "dev")]
 
 import deps  # noqa: E402
+import settings  # noqa: E402
 from generate_index import build_index  # noqa: E402
 
 
@@ -32,27 +32,25 @@ def pkg(required=(), recommended=(), optional=(), runtime=(), rebuilds=(), versi
 
 
 class FakeDB:
-    """A temporary install_db that deps.resolve() reads instead of the real one."""
+    """A temporary install_db that every module reads instead of the real one
+    while in the with block (settings.override(db_root=...))."""
 
     def __init__(self, packages: dict[str, dict]):
         self.dir = tempfile.TemporaryDirectory()
-        root = Path(self.dir.name)
+        self.root = Path(self.dir.name)
         for name, data in packages.items():
-            (root / "cat").mkdir(exist_ok=True)
-            (root / "cat" / f"{name}.json").write_text(json.dumps(data))
-        index, errors = build_index(root)
+            (self.root / "cat").mkdir(exist_ok=True)
+            (self.root / "cat" / f"{name}.json").write_text(json.dumps(data))
+        _, errors = build_index(self.root)
         assert not errors, errors
-        self.patches = [mock.patch.object(deps, "load_index", lambda: index),
-                        mock.patch.object(deps, "DB_ROOT", root)]
+        self.override = settings.override(db_root=self.root)
 
     def __enter__(self):
-        for p in self.patches:
-            p.start()
+        self.override.__enter__()
         return self
 
     def __exit__(self, *exc):
-        for p in self.patches:
-            p.stop()
+        self.override.__exit__(*exc)
         self.dir.cleanup()
 
 

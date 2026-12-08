@@ -1,5 +1,6 @@
 """runner.py: which steps run, build jobs, placeholders and where a source
 archive unpacks. Nothing here builds anything or needs root."""
+import hashlib
 import io
 import json
 import os
@@ -17,6 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "lib"), str(ROOT / "dev")]
 
 import runner  # noqa: E402
+import settings  # noqa: E402
 
 
 def steps(*cmds: str) -> list[runner.Step]:
@@ -157,11 +159,9 @@ class SourceLayout(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
-        self.patch = mock.patch.object(runner, "SOURCES_DIR", self.dir / "sources")
-        self.patch.start()
+        self.enterContext(settings.override(sources_dir=self.dir / "sources"))
 
     def tearDown(self):
-        self.patch.stop()
         self.tmp.cleanup()
 
     def tarball(self, *names: str) -> Path:
@@ -180,18 +180,18 @@ class SourceLayout(unittest.TestCase):
     def test_single_top_directory(self):
         t = self.tarball("foo-1.0/", "foo-1.0/configure", "foo-1.0/src/main.c")
         self.assertEqual(runner.source_layout(t, "foo-1.0"),
-                         (runner.SOURCES_DIR / "foo-1.0", runner.SOURCES_DIR))
+                         (settings.get().sources_dir / "foo-1.0", settings.get().sources_dir))
 
     def test_top_dir_named_differently(self):
         # quickshell's tarball unpacks to quickshell/, not quickshell-0.3.2/
         t = self.tarball("quickshell/CMakeLists.txt")
         self.assertEqual(runner.source_layout(t, "quickshell-0.3.2")[0],
-                         runner.SOURCES_DIR / "quickshell")
+                         settings.get().sources_dir / "quickshell")
 
     def test_flat_tarball(self):
         t = self.tarball("bin/kitty", "lib/kitty/x.so", "share/applications/kitty.desktop")
         self.assertEqual(runner.source_layout(t, "kitty-0.51.0"),
-                         (runner.SOURCES_DIR / "kitty-0.51.0", runner.SOURCES_DIR / "kitty-0.51.0"))
+                         (settings.get().sources_dir / "kitty-0.51.0", settings.get().sources_dir / "kitty-0.51.0"))
 
     def test_flat_zip(self):
         path = self.dir / "docbook-xml-4.5.zip"
@@ -199,14 +199,14 @@ class SourceLayout(unittest.TestCase):
             zf.writestr("docbookx.dtd", "x")
             zf.writestr("ent/isoamsa.ent", "x")
         self.assertEqual(runner.source_layout(path, "docbook-xml-4.5")[0],
-                         runner.SOURCES_DIR / "docbook-xml-4.5")
+                         settings.get().sources_dir / "docbook-xml-4.5")
 
     def test_crate_detected_by_content(self):
         # swayr's .crate is a gzipped tarball with another extension
         t = self.tarball("swayr-0.28.3/Cargo.toml")
         crate = t.rename(self.dir / "swayr-0.28.3.crate")
         self.assertEqual(runner.source_layout(crate, "swayr-0.28.3")[0],
-                         runner.SOURCES_DIR / "swayr-0.28.3")
+                         settings.get().sources_dir / "swayr-0.28.3")
 
 
 class StepOutput(unittest.TestCase):
@@ -354,8 +354,7 @@ class SeveralPackages(unittest.TestCase):
         from tests.test_deps import FakeDB, pkg
         db = {"curl": pkg(optional=["brotli"]), "brotli": pkg(), "app": pkg(required=["curl"], runtime=["curl"]),
               "lib": pkg()}
-        with FakeDB(db) as fake, mock.patch.object(runner, "load_index", lambda: __import__("deps").load_index()), \
-                mock.patch.object(runner, "DB_ROOT", __import__("deps").DB_ROOT):
+        with FakeDB(db):
             self.assertEqual(runner.order_targets(["curl", "lib", "brotli"]), ["brotli", "curl", "lib"])
             # a runtime dependency doesn't need to be built first
             self.assertEqual(runner.order_targets(["app", "curl"]), ["app", "curl"])
@@ -367,9 +366,7 @@ class Downgrade(unittest.TestCase):
         self.addCleanup(d.cleanup)
         path = Path(d.name) / "installed.json"
         path.write_text(json.dumps({"installed_groups": [], "installed_packages": {"lib": {"version": version}}}))
-        p = mock.patch.object(runner.installed_db, "INSTALLED_PATH", path)
-        p.start()
-        self.addCleanup(p.stop)
+        self.enterContext(settings.override(state_dir=path.parent))
         return path
 
     def test_one_package(self):
@@ -383,10 +380,7 @@ class Downgrade(unittest.TestCase):
     def test_plan_stops_before_it_starts(self):
         from tests.test_deps import FakeDB, pkg
         self.installed("2.0")
-        deps_mod = __import__("deps")
         with FakeDB({"lib": pkg(version="1.0")}), \
-                mock.patch.object(runner, "load_index", lambda: deps_mod.load_index()), \
-                mock.patch.object(runner, "DB_ROOT", deps_mod.DB_ROOT), \
                 mock.patch.object(runner, "check_can_install", lambda *a: None), \
                 mock.patch.object(runner, "take_lock") as lock, \
                 mock.patch("sys.stdout", io.StringIO()) as out:
@@ -405,9 +399,8 @@ class Downgrade(unittest.TestCase):
 class SettingsBeforeAPlan(unittest.TestCase):
     """A step using {setting:NAME} that [settings] doesn't have stops the plan before
     it starts, not when that package's turn comes (networkmanager's desktop_user)."""
-    def run_plan(self, settings: dict, *args: str) -> tuple[int | None, str, mock.Mock]:
+    def run_plan(self, config_settings: dict, *args: str) -> tuple[int | None, str, mock.Mock]:
         from tests.test_deps import FakeDB, pkg
-        deps_mod = __import__("deps")
         app = pkg(required=["lib"])
         app["installation"] = ["root: for u in {setting:desktop_user}; do usermod -a -G netdev \"$u\"; done"]
         lib = pkg()  # an off option's step needs no value
@@ -417,11 +410,9 @@ class SettingsBeforeAPlan(unittest.TestCase):
             path = Path(d) / "installed.json"
             path.write_text(json.dumps({"installed_groups": [], "installed_packages": {}}))
             with FakeDB({"app": app, "lib": lib}), \
-                    mock.patch.object(runner.installed_db, "INSTALLED_PATH", path), \
-                    mock.patch.object(runner, "load_index", lambda: deps_mod.load_index()), \
-                    mock.patch.object(runner, "DB_ROOT", deps_mod.DB_ROOT), \
+                    settings.override(state_dir=Path(d)), \
                     mock.patch.object(runner, "load_config",
-                                      lambda opts: runner.system_config.SystemConfig(settings=settings)), \
+                                      lambda opts: runner.system_config.SystemConfig(settings=config_settings)), \
                     mock.patch.object(runner, "check_can_install", lambda *a: None), \
                     mock.patch.object(runner, "take_lock", side_effect=RuntimeError("started")) as lock, \
                     mock.patch("sys.stdout", io.StringIO()) as out:
@@ -458,9 +449,7 @@ class FileLists(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         (self.root / "files").mkdir()
-        patch = mock.patch.object(runner.installed_db, "FILES_DIR", self.root / "files")
-        patch.start()
-        self.addCleanup(patch.stop)
+        self.enterContext(settings.override(state_dir=self.root))  # files/, installed.json
 
     def touch(self, name: str) -> str:
         path = self.root / name
@@ -513,11 +502,10 @@ class FileLists(unittest.TestCase):
         path = self.root / "installed.json"
         path.write_text(json.dumps({"installed_groups": [], "installed_packages": {
             n: {"version": "1", "installed": {"date": d}} for n, d in records.items()}}))
-        with mock.patch.object(idb, "INSTALLED_PATH", path):
-            taken = idb.taken_by_later("appstream-glib", [a, heif, shells], records["appstream-glib"])
-            self.assertEqual(taken, {heif: "libheif"})  # not zsh's modified file, not older's
-            # the other way round, libheif's reinstall keeps its own file
-            self.assertEqual(idb.taken_by_later("libheif", [heif], records["libheif"]), {})
+        taken = idb.taken_by_later("appstream-glib", [a, heif, shells], records["appstream-glib"])
+        self.assertEqual(taken, {heif: "libheif"})  # not zsh's modified file, not older's
+        # the other way round, libheif's reinstall keeps its own file
+        self.assertEqual(idb.taken_by_later("libheif", [heif], records["libheif"]), {})
         files, _ = runner.split_modified("appstream-glib", [], set(), set(taken))
         self.assertEqual(files, sorted([a, shells]))
 
@@ -527,6 +515,33 @@ class FileLists(unittest.TestCase):
                          (sorted([new, shells]), [shells]))
 
 
+class Checksums(unittest.TestCase):
+    def test_checked_and_never_passed_without_a_sum(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "src.tar.xz"
+            path.write_bytes(b"source")
+            runner.verify_checksum(path, {"md5sum": hashlib.md5(b"source").hexdigest()})
+            with self.assertRaises(runner.ChecksumError):
+                runner.verify_checksum(path, {"sha256sum": "0" * 64})
+            for sums in ({}, {"sha512sum": "0" * 128}):
+                with self.subTest(sums=sums), self.assertRaisesRegex(runner.RunnerError, "no sha256sum or md5sum"):
+                    runner.verify_checksum(path, sums)
+
+
+class ProgressFile(unittest.TestCase):
+    def test_replaced_whole(self):
+        """progress.json (what --resume reads) is replaced, not rewritten in place: a
+        reader, or a runner killed while writing it, sees the old version or the new."""
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "progress.json"
+            path.write_text('{"pos": 1}')
+            with path.open() as reader:
+                runner.replace_file(path, '{"pos": 2}')
+                self.assertEqual(reader.read(), '{"pos": 1}')  # the old file, whole
+            self.assertEqual(path.read_text(), '{"pos": 2}')
+            self.assertEqual([p.name for p in Path(d).iterdir()], ["progress.json"])
+
+
 class DownloadOnly(unittest.TestCase):
     def test_several_without_root_or_install_records(self):
         """sol-pkg download A B on a machine without installed.json (a dev machine,
@@ -534,7 +549,7 @@ class DownloadOnly(unittest.TestCase):
         opts = runner.parse_args(["--download-only", "zsh", "tree"])
         fetched = []
         with tempfile.TemporaryDirectory() as d, \
-                mock.patch.object(runner.installed_db, "INSTALLED_PATH", Path(d) / "none.json"), \
+                settings.override(state_dir=Path(d)), \
                 mock.patch.object(runner.os, "geteuid", return_value=1000), \
                 mock.patch.object(runner, "fetch_sources", lambda full, *a: fetched.append(full)), \
                 mock.patch("sys.stdout", io.StringIO()):

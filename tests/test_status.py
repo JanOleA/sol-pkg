@@ -8,12 +8,12 @@ import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
-from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
 
 import runner  # noqa: E402
+import settings  # noqa: E402
 import status  # noqa: E402
 
 
@@ -22,10 +22,8 @@ class Status(unittest.TestCase):
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)
         self.dir = Path(d.name)
-        for target, value in (("RUN_PATH", self.dir / "run.json"), ("STATE_ROOT", self.dir / ".state")):
-            p = mock.patch.object(runner, target, value)
-            p.start()
-            self.addCleanup(p.stop)
+        # run.json in state_dir, the builds' .state/ in sources_dir
+        self.enterContext(settings.override(state_dir=self.dir, sources_dir=self.dir))
 
     def show(self, *args) -> str:
         out = io.StringIO()
@@ -49,7 +47,7 @@ class Status(unittest.TestCase):
         record = self.start_run()
         llvm = record.data["packages"][1]
         record.start(llvm)
-        state = runner.STATE_ROOT / "llvm-1.0"
+        state = settings.get().build_state_dir / "llvm-1.0"
         state.mkdir(parents=True)
         (state / "progress.json").write_text(json.dumps({"total_steps": 12, "selected": [2, 5, 7], "pos": 1}))
         # what the step's status line writes as it runs
@@ -102,7 +100,7 @@ class Status(unittest.TestCase):
 
     def test_book_minutes(self):
         data = {"sbu": 2.0, "sbu_tests": 1.0, "installation": ["user[test]: make check"]}
-        with mock.patch.object(runner.deps, "SBU_MINUTES", 3):
+        with settings.override(sbu_minutes=3):
             self.assertEqual(runner.book_minutes(data, skip_tests=False), 9.0)
             self.assertEqual(runner.book_minutes(data, skip_tests=True), 6.0)
             self.assertIsNone(runner.book_minutes({}, skip_tests=False))

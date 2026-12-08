@@ -28,12 +28,10 @@ from options import NAME_RE as OPTION_NAME_RE, option_tag
 from packages import (PACKAGE_NAME_RE, VERSION_FIELDS, JSONLoadError, build_index, download_filename,  # noqa: F401
                       expand_version, group_of, load_index, load_installed_names, load_json, one_of_groups,
                       package_files_dir)
-from settings import (DB_NAME, DB_ROOT, DB_SETTINGS, INSTALLED_PATH, ROOT, SETTINGS, STATE_DIR, how_to_run)  # noqa: F401
+import settings
+from settings import ROOT, how_to_run  # noqa: F401
 from steps import (CONFIG_FILE_RE, KNOWN_TAGS, PLACEHOLDER_NAME_RE, conditional_tag,  # noqa: F401
                    parse_config_file_args, parse_step)
-
-GROUPS_PATH = DB_ROOT / "groups.json"
-EXAMPLE_PATH = DB_ROOT / "item_example.json"
 
 REQUIRED_TOP_KEYS = {
     "download": list,
@@ -610,13 +608,15 @@ def other_database_packages(db_dir: Path, db_root: Path) -> set[str]:
 
 
 def validate_groups(known_packages: set[str], errors: list[str], warnings: list[str],
-                    other_packages: set[str] = frozenset()) -> None:
-    """groups.json. A member may be in this database, in another one next to it
-    (other_packages: base-lfs's members are lfs_db's), or only installed."""
-    if not GROUPS_PATH.exists():
+                    other_packages: set[str] = frozenset(), path: Path | None = None) -> None:
+    """groups.json (path; default: the database's). A member may be in this database,
+    in another one next to it (other_packages: base-lfs's members are lfs_db's), or
+    only installed."""
+    path = path or settings.get().db_root / "groups.json"
+    if not path.exists():
         return
     try:
-        groups = load_json(GROUPS_PATH)
+        groups = load_json(path)
     except JSONLoadError as e:
         errors.append(f"[groups] {e}")
         return
@@ -709,7 +709,7 @@ def main() -> int:
     strict = "--strict" in args
     no_optional = "--no-optional" in args
     summary = "--summary" in args
-    installed_path = INSTALLED_PATH
+    installed_path = settings.get().installed_path
     if "--installed" in args:
         i = args.index("--installed")
         if i + 1 >= len(args):
@@ -723,14 +723,14 @@ def main() -> int:
     errors: list[str] = []
     warnings: list[str] = []
 
-    index, dup_errors = build_index(DB_ROOT)  # see generate_index.py
+    index, dup_errors = build_index(settings.get().db_root)  # see generate_index.py
     errors.extend(f"[index] {e}" for e in dup_errors)
 
     known_packages = set(index) | load_installed_names(errors, installed_path)
 
     packages: dict[str, dict] = {}
     for pkg, rel in index.items():
-        p = DB_ROOT / rel
+        p = settings.get().db_root / rel
         if verbose:
             print(f"Validating {pkg} -> {rel}")
         data = validate_item(pkg, p, known_packages, errors, warnings, verbose=verbose)
@@ -738,15 +738,17 @@ def main() -> int:
             packages[pkg] = data
 
     # the documented example must stay a valid package too
-    if EXAMPLE_PATH.exists():
-        validate_item(EXAMPLE_PATH.stem, EXAMPLE_PATH, known_packages, errors, warnings, verbose=verbose)
+    example = settings.get().db_root / "item_example.json"
+    if example.exists():
+        validate_item(example.stem, example, known_packages, errors, warnings, verbose=verbose)
 
     for cycle in find_required_cycles(packages):
         errors.append(f"[deps] required dependency cycle: {' -> '.join(cycle)}")
 
     validate_named_options(packages, errors)
 
-    validate_groups(known_packages, errors, warnings, other_database_packages(SETTINGS.db_dir, DB_ROOT))
+    s = settings.get()
+    validate_groups(known_packages, errors, warnings, other_database_packages(s.db_dir, s.db_root))
 
     import system_config  # here: it imports this module
     try:

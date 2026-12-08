@@ -31,19 +31,32 @@ SOL_PKG_SETTINGS=FILE reads FILE instead of /etc/sol-pkg/sol-pkg.toml
     [db.lfs_db]               # only for lfs_db
     sources_dir = "/sources"
 
+The tools read them with get(), the first time they need one, not when they
+are imported: get().db_root, get().installed_path, ... Every path that follows
+from a setting (installed.json, the file lists, the runner's lock) is a
+property of Settings, so changing a setting (override(), in the tests) changes
+everything that depends on it.
+
 Usage:
     settings.py               show each setting, its value and where it came from
 """
+import copy
 import json
 import os
 import sys
 import tomllib
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent  # the sol-pkg directory: lib/ (this, and the sol-pkg command), db/, dev/
 LIB_DIR = ROOT / "lib"
 ETC_DIR = Path("/etc/sol-pkg")
-SETTINGS_PATH = Path(os.environ.get("SOL_PKG_SETTINGS") or ETC_DIR / "sol-pkg.toml")
+
+
+def settings_path(env=None) -> Path:
+    """sol-pkg.toml: /etc/sol-pkg/sol-pkg.toml, or SOL_PKG_SETTINGS."""
+    env = os.environ if env is None else env
+    return Path(env.get("SOL_PKG_SETTINGS") or ETC_DIR / "sol-pkg.toml")
 
 # keys a database's settings.json may have
 SETTINGS_KEYS = {"description": str, "book": str, "sources_dir": str, "logs_dir": str, "build_user": str,
@@ -84,8 +97,9 @@ def _check(table: dict, keys: dict, where: str) -> list[str]:
     return errors
 
 
-def load_machine(path: Path = SETTINGS_PATH) -> dict:
+def load_machine(path: Path | None = None) -> dict:
     """sol-pkg.toml, checked: {} if there is none."""
+    path = path or settings_path()
     if not path.is_file():
         return {}
     try:
@@ -135,7 +149,7 @@ class Settings:
         top, per_db = machine.get("top", {}), machine.get("per_db", {})
         self.path = machine.get("path")
         self.origin: dict[str, str] = {}
-        where = str(self.path or SETTINGS_PATH)
+        where = str(self.path or settings_path(env))
 
         def pick(key, layers):
             for label, table in layers:
@@ -169,6 +183,37 @@ class Settings:
                                    + [(where, top)]))
         self.sbu_minutes = pick("sbu_minutes", [(where, top)])
 
+    # where things are, from the settings above
+    @property
+    def installed_path(self) -> Path:
+        """What is installed (installed_db.py)."""
+        return self.state_dir / "installed.json"
+
+    @property
+    def installed_lock_path(self) -> Path:
+        """Held while installed.json is changed (installed_db.updating())."""
+        return self.state_dir / "installed.json.lock"
+
+    @property
+    def files_dir(self) -> Path:
+        """The file lists: <pkg>.list and <pkg>.modified."""
+        return self.state_dir / "files"
+
+    @property
+    def lock_path(self) -> Path:
+        """Only one install at a time, whichever database it is from."""
+        return self.state_dir / "runner.lock"
+
+    @property
+    def run_path(self) -> Path:
+        """The plan of the install running now, or the last one (sol-pkg status)."""
+        return self.state_dir / "run.json"
+
+    @property
+    def build_state_dir(self) -> Path:
+        """Each build's progress, for --resume: <pkg>-<ver>/ in here."""
+        return self.sources_dir / ".state"
+
     def rows(self) -> list[tuple[str, str, str]]:
         """(setting, value, where it came from), for `sol-pkg settings`."""
         values = {"default_db": self.db_name, "db_dir": self.db_dir, "sources_dir": self.sources_dir,
@@ -191,7 +236,10 @@ def config_path(config: str) -> Path:
     return ETC_DIR / p if (ETC_DIR / p).is_file() else ROOT / p
 
 
-def load(env=os.environ, path: Path = SETTINGS_PATH) -> Settings:
+def load(env=None, path: Path | None = None) -> Settings:
+    """The settings from env (default: the environment) and sol-pkg.toml at path."""
+    env = os.environ if env is None else env
+    path = path or settings_path(env)
     machine = load_machine(path)
     machine["path"] = path
     return Settings(machine, env)
@@ -204,37 +252,53 @@ def moved_state_hint(s: Settings) -> str | None:
     if s.origin.get("state_dir") == "default" and not s.state_dir.exists() and OLD_STATE_DIR.is_dir():
         return (f"the install records are in {OLD_STATE_DIR}, whose new place is {s.state_dir}. "
                 f"Move them (with no install running):\n  mv {OLD_STATE_DIR} {s.state_dir}\n"
-                f"or keep them where they are with state_dir = \"{OLD_STATE_DIR}\" in {SETTINGS_PATH}")
+                f"or keep them where they are with state_dir = \"{OLD_STATE_DIR}\" in {s.path or settings_path()}")
     return None
 
 
-try:
-    SETTINGS = load()
-except SettingsError as e:
-    sys.exit(f"error: {e}")
-if __name__ != "__main__" and moved_state_hint(SETTINGS):  # `sol-pkg settings` shows it as a note
-    sys.exit(f"error: {moved_state_hint(SETTINGS)}")
+_current: Settings | None = None
 
-DB_NAME = SETTINGS.db_name
-DB_ROOT = SETTINGS.db_root
-DB_SETTINGS = SETTINGS.db_settings
-STATE_DIR = SETTINGS.state_dir
-INSTALLED_PATH = STATE_DIR / "installed.json"
-SOURCES_DIR = SETTINGS.sources_dir
-LOGS_DIR = SETTINGS.logs_dir
-CONFIG_PATH = SETTINGS.config_path
-BUILD_USER = SETTINGS.build_user
-PARALLEL_MAKE = SETTINGS.parallel_make
-SBU_MINUTES = SETTINGS.sbu_minutes
 
-# sol-pkg sets this when it starts one of the scripts, so messages can suggest
-# sol-pkg commands instead of the script names.
-VIA_SOL_PKG = os.environ.get("SOL_PKG") == "1"
+def get() -> Settings:
+    """The settings in effect, read the first time they are needed. Stops the tool
+    with the error if sol-pkg.toml or the database's settings.json can't be used,
+    or if the install records are still in their old place (moved_state_hint)."""
+    global _current
+    if _current is None:
+        try:
+            s = load()
+        except SettingsError as e:
+            sys.exit(f"error: {e}")
+        hint = moved_state_hint(s)
+        if hint:
+            sys.exit(f"error: {hint}")
+        _current = s
+    return _current
+
+
+@contextmanager
+def override(**values):
+    """Use other values for some settings while in the with block (the tests:
+    override(state_dir=tmp), override(db_root=fake_db)). What follows from them,
+    such as installed_path, follows."""
+    global _current
+    before = get()
+    changed = copy.copy(before)
+    for k, v in values.items():
+        if not hasattr(changed, k) or isinstance(getattr(type(changed), k, None), property):
+            raise AttributeError(f"no setting '{k}'")
+        setattr(changed, k, v)
+    _current = changed
+    try:
+        yield changed
+    finally:
+        _current = before
 
 
 def how_to_run(sol_pkg: str, direct: str) -> str:
-    """The command to suggest in a message: the sol-pkg form when run through sol-pkg."""
-    return sol_pkg if VIA_SOL_PKG else direct
+    """The command to suggest in a message: the sol-pkg form when run through
+    sol-pkg (which sets SOL_PKG=1 for the scripts it starts), else the script's."""
+    return sol_pkg if os.environ.get("SOL_PKG") == "1" else direct
 
 
 def main() -> int:
@@ -242,14 +306,19 @@ def main() -> int:
         print(__doc__.rstrip())
         return 0 if sys.argv[1] in ("-h", "--help") else 2
     import version
+    try:
+        s = load()  # not get(): moved_state_hint is a note here, not an error
+    except SettingsError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
     print(f"sol-pkg {version.version()} in {ROOT}")
-    print(f"settings file: {SETTINGS_PATH}" + ("" if SETTINGS_PATH.is_file() else " (none)"))
-    rows = SETTINGS.rows()
+    print(f"settings file: {s.path}" + ("" if s.path.is_file() else " (none)"))
+    rows = s.rows()
     w1 = max(len(r[0]) for r in rows)
     w2 = max(len(r[1]) for r in rows)
     for k, v, origin in rows:
         print(f"  {k:<{w1}}  {v:<{w2}}  ({origin})")
-    hint = moved_state_hint(SETTINGS)
+    hint = moved_state_hint(s)
     if hint:
         print(f"\nnote: {hint}")
     return 0

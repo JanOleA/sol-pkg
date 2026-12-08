@@ -165,6 +165,42 @@ class Plans(unittest.TestCase):
         self.assertEqual(plan.order, ["lib", "app"])
 
 
+class Choices(unittest.TestCase):
+    """sol-pkg choices shows the alternative a plan picks (deps.py), with why."""
+
+    def shown(self, db: dict, name: str, installed: dict | None = None) -> dict[str, str]:
+        from tests.test_deps import FakeDB
+        out = io.StringIO()
+        with FakeDB({n: d for n, d in db.items() if n != "unpackaged"}), redirect_stdout(out):
+            sc.show_choices(name, db[name], sc.SystemConfig(), installed or {})
+        rows = {}
+        for line in out.getvalue().splitlines()[1:]:  # [kind] dependency  status  remark
+            words = line.split()
+            words = words[1:] if words[0] in ("required", "recommended", "optional") else words
+            rows[words[0]] = " ".join(words[1:])
+        return rows
+
+    def test_the_first_that_is_packaged(self):
+        db = {"app": pkg(required=["unpackaged", "lib"], one_of=[["unpackaged", "lib"]]), "lib": pkg()}
+        rows = self.shown(db, "app")
+        self.assertTrue(rows["lib"].startswith("pulled in (one of unpackaged/lib)"), rows)
+        self.assertIn("the first the book lists that is packaged", rows["lib"])
+        self.assertTrue(rows["unpackaged"].startswith("- (one of"), rows)
+
+    def test_the_one_the_plan_needs_anyway(self):
+        # libjpeg: "NASM or yasm", and dav1d needs nasm
+        db = {"app": pkg(required=["yasm", "nasm", "dav1d"], one_of=[["yasm", "nasm"]]),
+              "yasm": pkg(), "nasm": pkg(), "dav1d": pkg(required=["nasm"])}
+        rows = self.shown(db, "app")
+        self.assertTrue(rows["nasm"].startswith("pulled in (one of yasm/nasm)"), rows)
+        self.assertTrue(rows["yasm"].startswith("- (one of"), rows)
+
+    def test_installed_package_as_if_built_again(self):
+        db = {"app": pkg(required=["unpackaged", "lib"], one_of=[["unpackaged", "lib"]]), "lib": pkg()}
+        rows = self.shown(db, "app", {"app": {"version": "1.0"}})
+        self.assertTrue(rows["lib"].startswith("pulled in"), rows)
+
+
 class RunnerOptions(unittest.TestCase):
     DATA = {"meta": {"version": "1", "dependencies": {"required": [], "recommended": ["gnome-desktop"], "optional": []}},
             "download": [], "installation": ["user[opt:docs]: make docs", "user: meson {opt:wallpaper}"],

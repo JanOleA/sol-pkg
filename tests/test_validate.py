@@ -8,7 +8,6 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
-from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -253,8 +252,7 @@ class Groups(unittest.TestCase):
             other = v.other_database_packages(db_dir, db_dir / "install_db")
             self.assertEqual(other, {"there"})
             errors, warnings = [], []
-            with mock.patch.object(v, "GROUPS_PATH", groups):
-                v.validate_groups({"here", "installed"}, errors, warnings, other)
+            v.validate_groups({"here", "installed"}, errors, warnings, other, groups)
         self.assertEqual(errors, [])
         self.assertEqual(warnings, ["[groups] base: 'nowhere' is not in any database or installed packages"])
 

@@ -23,6 +23,12 @@ before each build, those are also in files/<pkg>.modified, and the record has
 "modified_count". A list without one is from before this, and doesn't tell them
 apart.
 
+Every change to installed.json is made with updating(): read and written under
+a lock (installed.json.lock), so two commands changing it at once, such as
+`sol-pkg unmark` during an install, can't undo each other's change. The file is
+replaced atomically and synced to disk, so a crash leaves the old or the new
+version, never a mix.
+
 Usage:
     installed_db.py add PKG[=VERSION]...
                                        record packages as installed (no file list),
@@ -73,17 +79,18 @@ SOL_PKG_STATE=DIR (or state_dir in /etc/sol-pkg/sol-pkg.toml) uses DIR instead o
 /var/lib/sol-pkg, e.g. to look at an LFS system from the host:
 SOL_PKG_STATE=/mnt/lfs/var/lib/sol-pkg.
 """
+import copy
+import fcntl
 import fnmatch
 import json
 import os
 import sys
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
 from packages import compare_versions, load_index, load_json, one_of_groups, provided, provides_map
-from settings import DB_ROOT, INSTALLED_PATH, STATE_DIR
-
-FILES_DIR = STATE_DIR / "files"
+import settings
 
 # Not scanned for installed files: pseudo filesystems, scratch and log areas,
 # home directories, the build area and this tool's own directory.
@@ -101,9 +108,9 @@ SUMMARY_NAME_WIDTH = 30
 # ---------------------------------------------------------------- database
 
 def load_db() -> dict:
-    if not INSTALLED_PATH.exists():
-        raise FileNotFoundError(f"{INSTALLED_PATH} does not exist")
-    return load_json(INSTALLED_PATH)
+    if not settings.get().installed_path.exists():
+        raise FileNotFoundError(f"{settings.get().installed_path} does not exist")
+    return load_json(settings.get().installed_path)
 
 
 def rebuild_summary(db: dict) -> None:
@@ -118,30 +125,73 @@ def rebuild_summary(db: dict) -> None:
 
 
 def _write_keeping_owner(path: Path, text: str) -> None:
-    """Atomically replace path, keeping its owner and mode (the runner runs as root)."""
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(text)
-    if path.exists():
-        st = path.stat()
-        os.chmod(tmp, st.st_mode & 0o7777)
-        if os.geteuid() == 0:
-            os.chown(tmp, st.st_uid, st.st_gid)
-    os.replace(tmp, path)
+    """Atomically replace path, keeping its owner and mode (the runner runs as root).
+    The new file is on disk before it replaces the old one, and the rename is too,
+    so a crash or power cut leaves one or the other, whole."""
+    tmp = path.with_name(f".{path.name}.tmp{os.getpid()}")
+    try:
+        with open(tmp, "w") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        if path.exists():
+            st = path.stat()
+            os.chmod(tmp, st.st_mode & 0o7777)
+            if os.geteuid() == 0:
+                os.chown(tmp, st.st_uid, st.st_gid)
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    fd = os.open(path.parent, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
 
 
 def save_db(db: dict) -> None:
+    """Write installed.json. Use updating() to change it, which calls this."""
     rebuild_summary(db)
-    _write_keeping_owner(INSTALLED_PATH, json.dumps(db, indent=4) + "\n")
+    _write_keeping_owner(settings.get().installed_path, json.dumps(db, indent=4) + "\n")
+
+
+_changing: dict | None = None  # the database updating() is changing now
+
+
+@contextmanager
+def updating():
+    """installed.json, to change: read under its lock and written when the with
+    block ends without an error, if anything changed. The lock is held from the
+    read to the write, so another command changing the file meanwhile waits
+    instead of having its change overwritten. It is only held for the change
+    itself, not for a build. Nested (record_install inside another update), it
+    is the same database, written once, at the end of the outer block."""
+    global _changing
+    if _changing is not None:
+        yield _changing
+        return
+    s = settings.get()
+    with open(s.installed_lock_path, "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)  # released when the file is closed
+        db = load_db()
+        before = copy.deepcopy(db)
+        _changing = db
+        try:
+            yield db
+            if db != before:
+                save_db(db)
+        finally:
+            _changing = None
 
 
 def record_install(name: str, meta: dict, installed: dict | None) -> dict:
     """Add or replace name's entry. An existing entry keeps its position in the list."""
-    db = load_db()
-    entry = dict(meta)
-    if installed is not None:
-        entry["installed"] = installed
-    db["installed_packages"][name] = entry
-    save_db(db)
+    with updating() as db:
+        entry = dict(meta)
+        if installed is not None:
+            entry["installed"] = installed
+        db["installed_packages"][name] = entry
     return db
 
 
@@ -149,17 +199,15 @@ def mark_rebuilds(name: str, targets: list[str]) -> list[str]:
     """After installing name: mark the installed ones among targets (its
     meta.rebuilds) as needing a rebuild. The mark ("needs_rebuild": [name, ...])
     goes away when the package is installed again (its entry is replaced)."""
-    db = load_db()
-    pkgs = db["installed_packages"]
     marked = []
-    for t in targets:
-        if t in pkgs and t != name:
-            needs = pkgs[t].setdefault("needs_rebuild", [])
-            if name not in needs:
-                needs.append(name)
-            marked.append(t)
-    if marked:
-        save_db(db)
+    with updating() as db:
+        pkgs = db["installed_packages"]
+        for t in targets:
+            if t in pkgs and t != name:
+                needs = pkgs[t].setdefault("needs_rebuild", [])
+                if name not in needs:
+                    needs.append(name)
+                marked.append(t)
     return marked
 
 
@@ -220,7 +268,7 @@ def scan_existing(extra_exclude: set[str] = frozenset(), top: str = "/") -> list
 
 
 def list_path(name: str) -> Path:
-    return FILES_DIR / f"{name}.list"
+    return settings.get().files_dir / f"{name}.list"
 
 
 def read_list(path: Path) -> list[str]:
@@ -228,7 +276,7 @@ def read_list(path: Path) -> list[str]:
 
 
 def write_list(name: str, files: list[str]) -> Path:
-    FILES_DIR.mkdir(parents=True, exist_ok=True)
+    settings.get().files_dir.mkdir(parents=True, exist_ok=True)
     path = list_path(name)
     _write_keeping_owner(path, "".join(f + "\n" for f in files))
     return path
@@ -237,7 +285,7 @@ def write_list(name: str, files: list[str]) -> Path:
 def modified_path(name: str) -> Path:
     """files/<pkg>.modified: the files of <pkg>.list that were there before the
     package first wrote them, so it modified them rather than created them."""
-    return FILES_DIR / f"{name}.modified"
+    return settings.get().files_dir / f"{name}.modified"
 
 
 def read_modified(name: str) -> set[str] | None:
@@ -252,7 +300,7 @@ def write_modified(name: str, files: list[str] | None) -> None:
     if files is None:
         modified_path(name).unlink(missing_ok=True)
         return
-    FILES_DIR.mkdir(parents=True, exist_ok=True)
+    settings.get().files_dir.mkdir(parents=True, exist_ok=True)
     _write_keeping_owner(modified_path(name), "".join(f + "\n" for f in files))
 
 
@@ -262,11 +310,12 @@ def taken_by_later(name: str, files, since: str) -> dict[str, str]:
     A list from before resumed builds were handled holds every file changed
     while its build waited, so another package's files can be in it; on a
     reinstall those are dropped."""
-    if not FILES_DIR.is_dir() or not INSTALLED_PATH.exists():
+    s = settings.get()
+    if not s.files_dir.is_dir() or not s.installed_path.exists():
         return {}
     dates = {n: (e.get("installed") or {}).get("date", "") for n, e in load_db()["installed_packages"].items()}
     ours, taken = set(files), {}
-    for lst in sorted(FILES_DIR.glob("*.list")):
+    for lst in sorted(s.files_dir.glob("*.list")):
         other = lst.stem
         if other == name or dates.get(other, "") <= since:
             continue
@@ -280,8 +329,9 @@ def other_owners(name: str, files: list[str]) -> dict[str, list[str]]:
     """{other package: [files of ours it also lists]}."""
     ours = set(files)
     result = {}
-    if FILES_DIR.is_dir():
-        for p in sorted(FILES_DIR.glob("*.list")):
+    files_dir = settings.get().files_dir
+    if files_dir.is_dir():
+        for p in sorted(files_dir.glob("*.list")):
             if p.stem != name:
                 shared = sorted(ours.intersection(read_list(p)))
                 if shared:
@@ -293,8 +343,7 @@ def other_owners(name: str, files: list[str]) -> dict[str, list[str]]:
 
 def cmd_add(args: list[str]) -> int:
     """add PKG[=VERSION]...: all are checked first, then all are recorded."""
-    if not INSTALLED_PATH.exists():
-        print(f"error: {INSTALLED_PATH} does not exist", file=sys.stderr)
+    if not _db_exists():
         return 1
     index = load_index()
     metas = {}
@@ -304,7 +353,7 @@ def cmd_add(args: list[str]) -> int:
             print(f"error: '{arg}': no package name", file=sys.stderr)
             return 1
         if name in index:
-            meta = dict(load_json(DB_ROOT / index[name])["meta"])
+            meta = dict(load_json(settings.get().db_root / index[name])["meta"])
             if version and version != meta["version"]:
                 print(f"note: {name}: recording version {version}; install_db has {meta['version']}")
                 meta["version"] = version
@@ -317,20 +366,19 @@ def cmd_add(args: list[str]) -> int:
             return 1
         metas[name] = meta
 
-    db = load_db()
     date = datetime.now().isoformat(timespec="seconds")
-    for name, meta in metas.items():
-        old = db["installed_packages"].get(name)
-        installed = {"date": date, "files": None}
-        # A file list from an earlier install by the runner still describes files on disk.
-        old_files = (old or {}).get("installed", {}).get("files")
-        if old_files:
-            installed["files"] = old_files
-            installed["file_count"] = old["installed"].get("file_count")
-        db["installed_packages"][name] = {**meta, "installed": installed}
-        detail = "kept the file list from the earlier install" if old_files else "no file list"
-        print(f"{'Updated' if old else 'Added'} {name}-{meta['version']} ({detail})")
-    save_db(db)
+    with updating() as db:
+        for name, meta in metas.items():
+            old = db["installed_packages"].get(name)
+            installed = {"date": date, "files": None}
+            # A file list from an earlier install by the runner still describes files on disk.
+            old_files = (old or {}).get("installed", {}).get("files")
+            if old_files:
+                installed["files"] = old_files
+                installed["file_count"] = old["installed"].get("file_count")
+            db["installed_packages"][name] = {**meta, "installed": installed}
+            detail = "kept the file list from the earlier install" if old_files else "no file list"
+            print(f"{'Updated' if old else 'Added'} {name}-{meta['version']} ({detail})")
     return 0
 
 
@@ -343,63 +391,55 @@ def cmd_forget(args: list[str]) -> int:
     if not names:
         print("error: forget needs a package name", file=sys.stderr)
         return 2
-    db = _require_db()
-    if db is None:
+    if not _db_exists():
         return 1
-    pkgs = db["installed_packages"]
-    for name in names:
-        if name not in pkgs:
-            close = [k for k in pkgs if k.lower() == name.lower()]
-            hint = f" (installed: {', '.join(close)})" if close else ""
-            print(f"error: {name} is not installed{hint}", file=sys.stderr)
-            return 1
-        files = (pkgs[name].get("installed") or {}).get("files")
-        if files and not force:
-            print(f"error: {name} was installed by the runner and has a file list ({list_path(name)}); "
-                  "forgetting it leaves its files on disk unowned. Use --force to do it anyway.",
-                  file=sys.stderr)
-            return 1
-    for name in names:
-        users = sorted(k for k, v in pkgs.items() if k not in names
-                       and name in v.get("dependencies", {}).get("required", []))
-        files = (pkgs.pop(name).get("installed") or {}).get("files")
-        if files:
-            list_path(name).unlink(missing_ok=True)
-            modified_path(name).unlink(missing_ok=True)
-        print(f"Forgot {name}" + (f" and removed {list_path(name)}" if files else "")
-              + (f"; still required by installed {', '.join(users)}" if users else ""))
-    save_db(db)
+    with updating() as db:
+        pkgs = db["installed_packages"]
+        for name in names:
+            if not _is_installed(name, pkgs):
+                return 1
+            files = (pkgs[name].get("installed") or {}).get("files")
+            if files and not force:
+                print(f"error: {name} was installed by the runner and has a file list ({list_path(name)}); "
+                      "forgetting it leaves its files on disk unowned. Use --force to do it anyway.",
+                      file=sys.stderr)
+                return 1
+        lists = []
+        for name in names:
+            users = sorted(k for k, v in pkgs.items() if k not in names
+                           and name in v.get("dependencies", {}).get("required", []))
+            files = (pkgs.pop(name).get("installed") or {}).get("files")
+            if files:
+                lists.append(name)
+            print(f"Forgot {name}" + (f" and removed {list_path(name)}" if files else "")
+                  + (f"; still required by installed {', '.join(users)}" if users else ""))
+    for name in lists:  # once the records that name them are gone
+        list_path(name).unlink(missing_ok=True)
+        modified_path(name).unlink(missing_ok=True)
     return 0
 
 
 def cmd_unmark(names: list[str]) -> int:
     """unmark PKG...: drop the rebuild marks (needs_rebuild) without rebuilding.
     All names are checked first; a package without a mark is only mentioned."""
-    db = _require_db()
-    if db is None:
+    if not _db_exists():
         return 1
-    pkgs = db["installed_packages"]
-    for name in names:
-        if name not in pkgs:
-            close = [k for k in pkgs if k.lower() == name.lower()]
-            hint = f" (installed: {', '.join(close)})" if close else ""
-            print(f"error: {name} is not installed{hint}", file=sys.stderr)
+    with updating() as db:
+        pkgs = db["installed_packages"]
+        if not all(_is_installed(name, pkgs) for name in names):
             return 1
-    changed = False
-    for name in names:
-        after = pkgs[name].pop("needs_rebuild", None)
-        if after:
-            changed = True
-            print(f"Unmarked {name} (marked for a rebuild after {', '.join(after)})")
-        else:
-            print(f"{name} has no rebuild mark")
-    if changed:
-        save_db(db)
+        for name in names:
+            after = pkgs[name].pop("needs_rebuild", None)
+            if after:
+                print(f"Unmarked {name} (marked for a rebuild after {', '.join(after)})")
+            else:
+                print(f"{name} has no rebuild mark")
     return 0
 
 
 def cmd_owner(paths: list[str]) -> int:
-    lists = {p.stem: set(read_list(p)) for p in sorted(FILES_DIR.glob("*.list"))} if FILES_DIR.is_dir() else {}
+    files_dir = settings.get().files_dir
+    lists = {p.stem: set(read_list(p)) for p in sorted(files_dir.glob("*.list"))} if files_dir.is_dir() else {}
     status = 0
     for raw in paths:
         path = os.path.abspath(raw)
@@ -413,17 +453,32 @@ def cmd_owner(paths: list[str]) -> int:
     return status
 
 
+def _db_exists() -> bool:
+    path = settings.get().installed_path
+    if not path.exists():
+        print(f"error: {path} does not exist", file=sys.stderr)
+        return False
+    return True
+
+
 def _require_db() -> dict | None:
-    if not INSTALLED_PATH.exists():
-        print(f"error: {INSTALLED_PATH} does not exist", file=sys.stderr)
-        return None
-    return load_db()
+    return load_db() if _db_exists() else None
+
+
+def _is_installed(name: str, pkgs: dict) -> bool:
+    """True if name is installed; else says so, naming one that differs only in case."""
+    if name in pkgs:
+        return True
+    close = [k for k in pkgs if k.lower() == name.lower()]
+    hint = f" (installed: {', '.join(close)})" if close else ""
+    print(f"error: {name} is not installed{hint}", file=sys.stderr)
+    return False
 
 
 def _db_versions() -> dict[str, str]:
     """{package: version} for every package in install_db."""
     index = load_index()
-    return {n: load_json(DB_ROOT / rel)["meta"]["version"] for n, rel in index.items()}
+    return {n: load_json(settings.get().db_root / rel)["meta"]["version"] for n, rel in index.items()}
 
 
 def _matches(name: str, patterns: list[str]) -> bool:
@@ -451,7 +506,7 @@ def options_changed(pkgs: dict, index: dict[str, str], cfg) -> dict[str, list[tu
 
     def data_of(name):
         if name not in meta_of:
-            meta_of[name] = load_json(DB_ROOT / index[name])
+            meta_of[name] = load_json(settings.get().db_root / index[name])
         return meta_of[name]
 
     needed: dict[str, dict[str, str]] = {}  # package -> option -> who needs it on
@@ -573,7 +628,7 @@ def cmd_info(names: list[str]) -> int:
         if i:
             print()
         entry = db["installed_packages"].get(name)
-        in_db = load_json(DB_ROOT / index[name])["meta"]["version"] if name in index else None
+        in_db = load_json(settings.get().db_root / index[name])["meta"]["version"] if name in index else None
         if entry is None:
             print(f"{name}: not installed" + (f" (install_db has {in_db})" if in_db else ""))
             status = 1
@@ -631,7 +686,7 @@ def cmd_info(names: list[str]) -> int:
 
 
 def cmd_available(args: list[str]) -> int:
-    path = INSTALLED_PATH
+    path = settings.get().installed_path
     if "--installed" in args:
         i = args.index("--installed")
         if i + 1 >= len(args):
@@ -652,7 +707,7 @@ def cmd_available(args: list[str]) -> int:
     for name, rel in sorted(index.items()):
         if name in installed or not _matches(name, patterns):
             continue
-        meta = load_json(DB_ROOT / rel)["meta"]
+        meta = load_json(settings.get().db_root / rel)["meta"]
         deps = meta["dependencies"]
         # runtime ones are installed after the package (cups-filters after cups)
         missing = [d for d in deps.get("required", []) if d not in installed and d not in deps.get("runtime", [])]

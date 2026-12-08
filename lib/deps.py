@@ -77,12 +77,11 @@ from pathlib import Path
 
 import options as package_options
 from packages import DOC_TOOLS, compare_versions, load_index, load_json, one_of_groups, provided, provides_map
-from settings import DB_ROOT, SBU_MINUTES as _SBU_MINUTES
+import settings
 from steps import parse_step
 
 KINDS = ("required", "recommended", "optional")
 ANYWAY = "(in the plan anyway)"
-SBU_MINUTES = _SBU_MINUTES  # what one SBU (the book's build time unit) takes on this machine: sbu_minutes in sol-pkg.toml
 
 
 @dataclass
@@ -147,7 +146,7 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
     it needs, one switched off leaves that out."""
     index = load_index()
     # what installed packages provide counts as installed (meta.provides)
-    pmap = provides_map(index, DB_ROOT)
+    pmap = provides_map(index, settings.get().db_root)
     installed = {**installed, **{p: {"version": installed[n].get("version"), "provided_by": n}
                                  for p, n in provided(installed, pmap).items()}}
     metas: dict[str, dict] = {}
@@ -222,7 +221,7 @@ def find_downgrades(plan: Plan, installed: dict[str, dict]) -> None:
         have = installed.get(n, {}).get("version")
         db = plan.versions.get(n)
         if db is None and n in load_index():
-            db = plan.versions[n] = load_json(DB_ROOT / load_index()[n])["meta"]["version"]
+            db = plan.versions[n] = load_json(settings.get().db_root / load_index()[n])["meta"]["version"]
         if have and db and compare_versions(db, have) < 0:
             plan.downgrades[n] = (have, db)
 
@@ -255,7 +254,7 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
 
     def meta(name: str) -> dict:
         if name not in metas:
-            data = load_json(DB_ROOT / index[name])
+            data = load_json(settings.get().db_root / index[name])
             metas[name] = data["meta"]
             odefs[name] = package_options.definitions(data)
             sbus[name] = (data.get("sbu"), data.get("sbu_tests"), test_gates(data))
@@ -490,7 +489,7 @@ def test_gates(data: dict) -> list[list[tuple[bool, str]]]:
 def _sbu_of(plan: Plan, name: str) -> tuple[float | None, float | None]:
     if name not in plan.sbu:
         index = load_index()
-        data = load_json(DB_ROOT / index[name]) if name in index else {}
+        data = load_json(settings.get().db_root / index[name]) if name in index else {}
         plan.sbu[name] = (data.get("sbu"), data.get("sbu_tests"))
         if not test_gates(data):
             plan.no_tests.add(name)
@@ -518,7 +517,7 @@ def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False) -> None
             tests = 0 if skip_tests or tests is None or name in plan.no_tests else tests
             total += build + tests
             tests_total += tests
-            return format_minutes((build + tests) * SBU_MINUTES)
+            return format_minutes((build + tests) * settings.get().sbu_minutes)
 
         print(f"To install {', '.join(targets)}:")
         for i, n in enumerate(plan.order, 1):
@@ -527,8 +526,9 @@ def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False) -> None
             for r in plan.rebuilds.get(n, []):
                 print(f"       {'':<{width}} {estimate(r):>6}  then rebuild {r} ({n} lists it in meta.rebuilds)")
         tests_part = f", of which tests {tests_total:.1f} SBU" if tests_total else ""
+        sbu_minutes = settings.get().sbu_minutes
         print(f"\nEstimated build time: {total:.1f} SBU{tests_part}, about "
-              f"{format_minutes(total * SBU_MINUTES)} at {SBU_MINUTES:g} min per SBU")
+              f"{format_minutes(total * sbu_minutes)} at {sbu_minutes:g} min per SBU")
         if unknown:
             print(f"  no estimate for {len(unknown)}: {', '.join(unknown)}")
         for n, deps_ in sorted(plan.left_out.items()):
@@ -640,8 +640,7 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 2
 
-    import installed_db
-    path = installed_path or installed_db.INSTALLED_PATH
+    path = installed_path or settings.get().installed_path
     if not path.is_file():
         print(f"error: {path} does not exist", file=sys.stderr)
         return 1

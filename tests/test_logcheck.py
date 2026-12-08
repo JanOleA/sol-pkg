@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "lib"), str(ROOT / "dev")]
 
 import logcheck  # noqa: E402
+import settings  # noqa: E402
 from tests.test_deps import pkg  # noqa: E402
 
 MESON_LOG = """# step 2 (user): meson setup ..
@@ -103,9 +104,7 @@ class Report(unittest.TestCase):
         installed = root / "installed.json"
         installed.write_text(json.dumps({"installed_groups": [], "installed_packages": {
             n: {"version": "1.0", "installed": {"date": d}} for n, d in dates.items()}}))
-        patch = mock.patch.object(logcheck, "DB_ROOT", root / "install_db")
-        patch.start()
-        self.addCleanup(patch.stop)
+        self.enterContext(settings.override(db_root=root / "install_db"))
         self.report = {k: sorted(set(w for w, _, _ in v)) for k, v in
                        logcheck.check(logs, files, installed).items()}
 
@@ -129,10 +128,7 @@ class Report(unittest.TestCase):
         (settings); --rebuilds lists categories 1-3 by the package to rebuild."""
         root = self.root
         out = io.StringIO()
-        with mock.patch.object(logcheck, "LOGS_DIR", root / "logs"), \
-                mock.patch.object(logcheck, "STATE_DIR", root), \
-                mock.patch.object(logcheck, "INSTALLED_PATH", root / "installed.json"), \
-                redirect_stdout(out):
+        with settings.override(logs_dir=root / "logs", state_dir=root), redirect_stdout(out):
             status = logcheck.main(["--rebuilds"])
         self.assertEqual(status, 0)
         lines = out.getvalue().splitlines()
@@ -176,10 +172,7 @@ class Report(unittest.TestCase):
     def _main(self, argv):
         root = self.root
         out = io.StringIO()
-        with mock.patch.object(logcheck, "LOGS_DIR", root / "logs"), \
-                mock.patch.object(logcheck, "STATE_DIR", root), \
-                mock.patch.object(logcheck, "INSTALLED_PATH", root / "installed.json"), \
-                redirect_stdout(out):
+        with settings.override(logs_dir=root / "logs", state_dir=root), redirect_stdout(out):
             status = logcheck.main(argv)
         return status, out.getvalue()
 

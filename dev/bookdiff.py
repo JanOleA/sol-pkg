@@ -56,7 +56,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))  # the r
 import blfs_import as b
 import components
 from packages import load_index, one_of_groups
-from settings import DB_ROOT
+import settings
 
 KINDS = ("required", "recommended", "optional")
 OPT_PLACEHOLDER_RE = re.compile(r"\{opt:[^}]*\}")
@@ -335,7 +335,7 @@ def main(argv: list[str]) -> int:
             names.append(a)
 
     roots = {}
-    for book_name in (only_book,) if only_book else b.SEARCH_BOOKS:
+    for book_name in (only_book,) if only_book else b.search_books():
         with contextlib.redirect_stdout(io.StringIO()):
             root = b.book_root(book_name)
         if root is not None:
@@ -354,7 +354,7 @@ def main(argv: list[str]) -> int:
     unaccepted = False
     not_in_books = []
     for name in names or sorted(index, key=str.lower):
-        data = json.loads((DB_ROOT / index[name]).read_text())
+        data = json.loads((settings.get().db_root / index[name]).read_text())
         found = book_draft(name, roots)
         if found is None:
             not_in_books.append(name)

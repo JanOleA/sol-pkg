@@ -29,11 +29,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 from packages import build_index  # noqa: E402
-from settings import DB_NAME, DB_ROOT, how_to_run  # noqa: E402
+import settings  # noqa: E402
+from settings import how_to_run  # noqa: E402
 
 DEV_DIR = Path(__file__).resolve().parent
-# as blfs_import.py writes them: install_db's in drafts/, another database's in drafts/<its name>/
-DRAFTS_DIR = DEV_DIR / "drafts" if DB_NAME == "install_db" else DEV_DIR / "drafts" / Path(DB_NAME).name
+
+
+def drafts_dir() -> Path:
+    """As blfs_import.py writes them: install_db's in drafts/, another database's in drafts/<its name>/."""
+    name = settings.get().db_name
+    return DEV_DIR / "drafts" if name == "install_db" else DEV_DIR / "drafts" / Path(name).name
 
 
 class Problem(Exception):
@@ -161,7 +166,7 @@ def main(argv: list[str]) -> int:
     args = ap.parse_args(argv)
     if bool(args.names) == args.all:
         ap.error("name the drafts, or give --all")
-    return promote(args.names, DRAFTS_DIR, DB_ROOT, args.force, args.dry_run, args.all)
+    return promote(args.names, drafts_dir(), settings.get().db_root, args.force, args.dry_run, args.all)
 
 
 if __name__ == "__main__":

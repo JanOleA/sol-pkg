@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from settings import DB_ROOT, INSTALLED_PATH
+import settings
 from steps import PLACEHOLDER_NAME_RE
 
 # Package names are file names in install_db/, so no spaces or slashes
@@ -106,7 +106,8 @@ def expand_version(data: dict) -> dict:
     return out
 
 
-def load_installed_names(errors: list[str], path: Path = INSTALLED_PATH) -> set[str]:
+def load_installed_names(errors: list[str], path: Path | None = None) -> set[str]:
+    path = path or settings.get().installed_path
     if not path.exists():
         return set()
     try:
@@ -121,10 +122,11 @@ def load_installed_names(errors: list[str], path: Path = INSTALLED_PATH) -> set[
     return set(pkgs)
 
 
-def provides_map(index: dict[str, str], db_root: Path = DB_ROOT) -> dict[str, list[str]]:
+def provides_map(index: dict[str, str], db_root: Path | None = None) -> dict[str, list[str]]:
     """meta.provides, the other way round: package -> the packages that build it
     too (plasma-activities -> [plasma-all], whose loop builds it). Reads every
     package file."""
+    db_root = db_root or settings.get().db_root
     out: dict[str, list[str]] = {}
     for name, rel in sorted(index.items()):
         try:
@@ -158,8 +160,10 @@ def in_package_files_dir(path: Path, db_root: Path) -> bool:
     return False
 
 
-def build_index(db_root: Path = DB_ROOT) -> tuple[dict[str, str], list[str]]:
-    """Return (index, errors). Index maps package name -> path relative to db_root."""
+def build_index(db_root: Path | None = None) -> tuple[dict[str, str], list[str]]:
+    """Return (index, errors). Index maps package name -> path relative to db_root
+    (default: the database in use)."""
+    db_root = db_root or settings.get().db_root
     index: dict[str, str] = {}
     errors: list[str] = []
     for path in sorted(db_root.rglob("*.json")):
@@ -176,7 +180,7 @@ def build_index(db_root: Path = DB_ROOT) -> tuple[dict[str, str], list[str]]:
     return dict(sorted(index.items(), key=lambda kv: kv[0].lower())), errors
 
 
-def load_index(db_root: Path = DB_ROOT) -> dict[str, str]:
+def load_index(db_root: Path | None = None) -> dict[str, str]:
     """The index, built from the files on disk, so it is never out of date.
     Two packages with the same name stop the calling tool with an error."""
     index, errors = build_index(db_root)

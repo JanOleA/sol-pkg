@@ -50,7 +50,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))  # the runtime modules
 import components  # noqa: E402
 from packages import DOC_TOOLS, load_index, load_json  # noqa: E402
-from settings import DB_ROOT, INSTALLED_PATH, LOGS_DIR, STATE_DIR  # noqa: E402
+import settings  # noqa: E402
 
 KINDS = ("required", "recommended", "optional")
 
@@ -275,9 +275,9 @@ def main(argv: list[str]) -> int:
         else:
             args.append(a)
     # this machine's own logs, file lists and records, unless copies are named
-    logs_dir = Path(args.pop(0)) if args and Path(args[0]).is_dir() else LOGS_DIR
-    files_dir = files_dir or STATE_DIR / "files"
-    installed_path = installed_path or INSTALLED_PATH
+    logs_dir = Path(args.pop(0)) if args and Path(args[0]).is_dir() else settings.get().logs_dir
+    files_dir = files_dir or settings.get().files_dir
+    installed_path = installed_path or settings.get().installed_path
     for path in (logs_dir, files_dir, installed_path):
         if not path.exists():
             sys.exit(f"error: {path} does not exist")
@@ -349,9 +349,9 @@ def check(logs_dir: Path, files_dir: Path, installed_path: Path,
           only: set[str] = frozenset()) -> dict[tuple[int, str], list[tuple[str, str, str]]]:
     """(category (see TITLES), provider or install_db package) -> [(package or
     package/component, the name looked for, how)]."""
-    index = load_index(DB_ROOT)
-    base = set(load_index(DB_ROOT.parent / "lfs_db"))
-    datas = {n: load_json(DB_ROOT / p) for n, p in index.items()}
+    index = load_index(settings.get().db_root)
+    base = set(load_index(settings.get().db_root.parent / "lfs_db"))
+    datas = {n: load_json(settings.get().db_root / p) for n, p in index.items()}
     metas = {n: d["meta"] for n, d in datas.items()}
     comp_names = {n: {c.name for c in components.components(d)} for n, d in datas.items()}
     records = load_json(installed_path)["installed_packages"]

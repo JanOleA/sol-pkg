@@ -7,7 +7,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
@@ -80,7 +79,7 @@ class Candidates(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "installed.json"
             path.write_text(json.dumps({"installed_groups": [], "installed_packages": {"zsh": {}, "zlib": {}}}))
-            with mock.patch.object(settings, "INSTALLED_PATH", path):
+            with settings.override(state_dir=Path(d)):
                 self.assertEqual(self.words("unmark z"), ["zlib", "zsh"])
 
     def test_other_database(self):

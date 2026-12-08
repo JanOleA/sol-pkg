@@ -21,6 +21,7 @@ from datetime import datetime
 
 import deps
 import runner
+import settings
 
 DONE_SHOWN = 5  # the last packages done, without --all
 
@@ -49,7 +50,7 @@ def when(ts: float) -> str:
 
 def step_lines(entry: dict) -> list[str]:
     """The running package's step: 'step 7/12, 3m 10s: ninja' and its status line."""
-    state = runner.STATE_ROOT / entry["full"]
+    state = settings.get().build_state_dir / entry["full"]
     progress = read_json(state / "progress.json")
     step = read_json(state / "step.json")
     if not progress:
@@ -84,9 +85,9 @@ def main(argv: list[str]) -> int:
     if unknown:
         print(f"status: unknown argument {unknown[0]} (status --help)", file=sys.stderr)
         return 2
-    run = read_json(runner.RUN_PATH)
+    run = read_json(settings.get().run_path)
     if run is None:
-        print(f"No install recorded ({runner.RUN_PATH}; installs started by an older sol-pkg aren't).")
+        print(f"No install recorded ({settings.get().run_path}; installs started by an older sol-pkg aren't).")
         return 1
     now = time.time()
     pkgs = run.get("packages", [])
@@ -138,7 +139,7 @@ def main(argv: list[str]) -> int:
         minutes = sum(p["minutes"] or 0 for p in waiting)
         unknown = sum(1 for p in waiting if p.get("minutes") is None)
         print(f"\nStill to come: {len(waiting)} package{'' if len(waiting) == 1 else 's'}, about "
-              f"{deps.format_minutes(minutes)} by the book's SBUs ({deps.SBU_MINUTES:g} min per SBU"
+              f"{deps.format_minutes(minutes)} by the book's SBUs ({settings.get().sbu_minutes:g} min per SBU"
               f"{', tests left out' if run.get('skip_tests') else ''})"
               + (f"; no estimate for {unknown}" if unknown else ""))
     return 0

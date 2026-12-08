@@ -151,7 +151,7 @@ def _values(kind, cur: str, named: list[str], db: str | None) -> list[str]:
     import settings
     if kind == DRAFT:
         return _filter(_drafts(db), cur)
-    root = settings.db_path(db, settings.SETTINGS.db_dir) if db else settings.DB_ROOT
+    root = settings.db_path(db, settings.get().db_dir) if db else settings.get().db_root
     try:
         index = packages.load_index(root)
     except SystemExit:  # two packages with one name: nothing to offer
@@ -162,7 +162,7 @@ def _values(kind, cur: str, named: list[str], db: str | None) -> list[str]:
         return _filter(index, cur)
     if kind == INSTALLED:
         try:
-            installed = json.loads(settings.INSTALLED_PATH.read_text())["installed_packages"]
+            installed = json.loads(settings.get().installed_path.read_text())["installed_packages"]
         except (OSError, ValueError, KeyError):
             installed = {}
         return _filter(installed, cur)
@@ -188,7 +188,7 @@ def _values(kind, cur: str, named: list[str], db: str | None) -> list[str]:
 def _drafts(db: str | None) -> list[str]:
     """The drafts blfs_import.py wrote for the database (dev/drafts/, another one's in drafts/NAME/)."""
     import settings
-    name = db or settings.DB_NAME
+    name = db or settings.get().db_name
     where = Path(__file__).resolve().parent.parent / "dev" / "drafts"
     if name != "install_db":
         where = where / Path(name).name
@@ -196,8 +196,8 @@ def _drafts(db: str | None) -> list[str]:
 
 
 def _databases() -> list[str]:
-    from settings import SETTINGS
-    where = Path(SETTINGS.db_dir)
+    import settings
+    where = Path(settings.get().db_dir)
     return sorted(p.name for p in where.iterdir() if p.is_dir()) if where.is_dir() else []
 
 
