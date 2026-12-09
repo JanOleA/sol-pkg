@@ -122,8 +122,51 @@ The sanity checks after chapter 5's glibc (and chapter 8's gcc) fail the build
 when their output differs from what the book shows, instead of leaving you to
 compare it by eye.
 
-On the host, keep sol-pkg.toml (and lfs.toml) on the LFS partition, where they
-outlast a live ISO's reboot and are already in place in the chroot:
+### Preparing the host
+
+`sol-pkg lfs prepare` (lib/lfs_host.py, as root) does the book's chapters 2 to 4
+on the host once `$LFS` is mounted; `sol-pkg lfs check` says what it would do and
+changes nothing. Partitioning, mkfs, mounting, `passwd lfs` and the kernel stay
+yours. It is meant for the Arch live ISO, and safe to run again after every boot:
+each task is skipped when it's done.
+
+1. `$LFS` (lfs_tools_db's `lfs_dir`): a mount point, not `/`, root's with mode 755
+   (2.7; it fixes that), not mounted nosuid/nodev/noexec, with room to spare.
+2. The live ISO's overlay remounted at `cowspace`, if set.
+3. `/etc/bash.bashrc` moved aside (4.4).
+4. The book's `version-check.sh` (2.2, kept in db/lfs_tools_db/): if it finds
+   errors, pacman installs `host_packages` and it runs again.
+5. The `lfs` user and group with the fixed `lfs_uid` (4.3), and its
+   `.bash_profile` and `.bashrc` (4.4): lfs_tools_db's profile.sh with `LFS` set,
+   and `MAKEFLAGS`.
+6. `$LFS`'s layout (4.2), owned by lfs (4.3), until chapter 7's `changingowner`
+   is recorded: from then on it stays root's.
+7. `$LFS/sources`, writable by all and sticky (3.1).
+8. The sources of lfs_tools_db and lfs_db, checked against their md5 sums;
+   missing or wrong ones are copied from `sources_from`, the right ones only.
+9. lfs_tools_db's empty `installed.json`.
+
+Its settings are in `lfs-host.toml` (start from
+[lfs-host.toml.example](../lfs-host.toml.example)), found like lfs.toml: next to
+sol-pkg.toml first. With `--config FILE`, another one.
+
+```
+mount /dev/<xxx> /mnt/lfs                  # yours: partition, mkfs, mount (2.4 to 2.7)
+mount /dev/<usb> /mnt/usb                  # the sources
+export SOL_PKG_SETTINGS=/mnt/lfs/etc/sol-pkg/sol-pkg.toml
+sol-pkg lfs check                          # what prepare would do
+sol-pkg lfs prepare                        # do it
+```
+
+After a reboot of the live system: mount, `sol-pkg lfs prepare` again (it brings
+back the lfs user, its files and `/etc/bash.bashrc` moved aside, and the
+overlay), then go on where you were.
+
+### The settings file
+
+On the host, keep sol-pkg.toml (and lfs.toml and lfs-host.toml) on the LFS
+partition, where they outlast a live ISO's reboot and are already in place in the
+chroot:
 
 ```
 export SOL_PKG_SETTINGS=$LFS/etc/sol-pkg/sol-pkg.toml

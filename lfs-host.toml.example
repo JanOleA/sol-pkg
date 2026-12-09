@@ -1,0 +1,20 @@
+# The host for LFS chapters 5 to 7 (sol-pkg lfs check|prepare), an example: copy
+# it next to sol-pkg.toml on the LFS partition ($LFS/etc/sol-pkg/lfs-host.toml,
+# with SOL_PKG_SETTINGS=$LFS/etc/sol-pkg/sol-pkg.toml), or give it with --config.
+# Every key is optional. $LFS itself is lfs_tools_db's lfs_dir (/mnt/lfs; another
+# one: lfs_dir in [db.lfs_tools_db] of sol-pkg.toml).
+
+# The lfs user's uid and gid (4.3). Fixed, so that after the live system reboots,
+# the new lfs user owns what the old one built.
+lfs_uid = 1001
+
+# Installed with pacman when the book's version-check.sh (2.2) finds errors.
+host_packages = ["base-devel"]
+
+# The Arch live ISO's writable overlay is 256 MB, too small for host_packages
+# (or boot it with cow_spacesize=8G).
+# cowspace = "8G"
+
+# Where the sources are (the book's wget-list, chapter 3): copied into
+# $LFS/sources when missing there, and checked against their md5 sums.
+# sources_from = "/mnt/usb/lfs-sources"
