@@ -21,12 +21,19 @@
             "optional": []
         }
     },
+    "options": {
+        "tests-build": {
+            "description": "build the test suite, so make test can run it; off, the book's -D BUILD_TESTING=OFF",
+            "off": "-D BUILD_TESTING=OFF",
+            "default": true
+        }
+    },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: cmake -D CMAKE_INSTALL_PREFIX=$QT6DIR -D CMAKE_BUILD_TYPE=Release -D QCORO_BUILD_EXAMPLES=OFF -D BUILD_SHARED_LIBS=ON ..",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$QT6DIR -D CMAKE_BUILD_TYPE=Release {opt:tests-build} -D QCORO_BUILD_EXAMPLES=OFF -D BUILD_SHARED_LIBS=ON ..",
         "user: make -j{build_jobs}",
-        "user[test]: make test",
+        "user[test,opt:tests-build]: make test",
         "root: make install"
     ],
     "installed_libraries": [

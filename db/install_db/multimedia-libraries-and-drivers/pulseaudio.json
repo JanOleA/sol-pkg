@@ -52,6 +52,11 @@
         }
     },
     "options": {
+        "daemon": {
+            "description": "the PulseAudio sound server itself; off (-D daemon=false), as the book suggests when PipeWire is the sound system, only the client libraries are built, which then need WirePlumber and pipewire-pulse.socket enabled",
+            "off": "-D daemon=false",
+            "default": false
+        },
         "docs": {
             "description": "the API documentation, with Doxygen",
             "needs": [
@@ -80,7 +85,7 @@
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release -D database=gdbm {opt:docs} {opt:bluez5} -D tests=false -D daemon=false {opt:man} ..",
+        "user: meson setup --prefix=/usr --buildtype=release -D database=gdbm {opt:docs} {opt:bluez5} -D tests=false {opt:daemon} {opt:man} ..",
         "user: ninja",
         "user[test]: ninja test",
         "root: ninja install",
