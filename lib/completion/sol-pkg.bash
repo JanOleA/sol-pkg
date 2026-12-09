@@ -17,6 +17,7 @@ _sol_pkg() {
         files) compopt -o filenames 2>/dev/null; COMPREPLY=($(compgen -f -- "$cur")) ;;
         dirs)  compopt -o filenames 2>/dev/null; COMPREPLY=($(compgen -d -- "$cur")) ;;
         users) COMPREPLY=($(compgen -u -- "$cur")) ;;
+        atfiles) COMPREPLY=($(compgen -f -- "${cur#@}")); COMPREPLY=("${COMPREPLY[@]/#/@}") ;;
         *)     COMPREPLY=("${out[@]:1}") ;;
     esac
 }

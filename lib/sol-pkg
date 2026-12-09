@@ -78,6 +78,10 @@ Package database:
   test [-v] [PATTERN]         run the tools' own tests (tests/; unittest, no root needed);
                               PATTERN: e.g. 'test_deps*.py'
 
+Package names can come from a file: @FILE in place of names reads them from it,
+whitespace or one per line, with # comments and blank lines left out:
+  sol-pkg deps @packages.txt          sol-pkg install @packages.txt --with-deps
+
 `sol-pkg help COMMAND` shows the full help of the script behind COMMAND.
 `sol-pkg --version` shows the version (lib/VERSION, with the git commit).
 
@@ -124,6 +128,26 @@ COMMANDS = {
     "logcheck": ("dev/logcheck.py", []),
     "settings": ("lib/settings.py", []),
 }
+
+
+def read_list(path: Path) -> list[str]:
+    """The names in a package list: whitespace-separated, # starts a comment."""
+    return [w for line in path.read_text().splitlines() for w in line.partition("#")[0].split()]
+
+
+def expand_lists(args: list[str]) -> list[str]:
+    """Each @FILE argument replaced by the names in FILE (read_list)."""
+    out = []
+    for a in args:
+        if a.startswith("@") and len(a) > 1:
+            path = Path(a[1:]).expanduser()
+            try:
+                out.extend(read_list(path))
+            except OSError as e:
+                sys.exit(f"sol-pkg: {a}: {e.strerror or e}")
+        else:
+            out.append(a)
+    return out
 
 
 def run(script: str, args: list[str]) -> None:
@@ -198,7 +222,7 @@ def main(argv: list[str]) -> int:
         print(f"sol-pkg: unknown command '{cmd}' (sol-pkg --help lists them)", file=sys.stderr)
         return 2
     script, pre = COMMANDS[cmd]
-    run(script, pre + args)
+    run(script, pre + expand_lists(args))
     return 0  # not reached
 
 

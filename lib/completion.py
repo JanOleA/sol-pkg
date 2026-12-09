@@ -12,7 +12,8 @@ what follows:
 
     words       candidates, one per line
     described   candidates with a description (zsh: WORD:DESCRIPTION)
-    files       nothing: let the shell complete a path (dirs: a directory, users: a user)
+    files       nothing: let the shell complete a path (dirs: a directory, users: a user;
+                atfiles: a path after the @ of @FILE, a package list)
 
 For bash, a candidate is cut after the last = or : of the word being completed,
 because bash replaces only the part after it.
@@ -116,6 +117,8 @@ def candidates(words: list[str]) -> tuple[str, list[str]]:
     _, flags, args_kind = COMMANDS[command]
     if len(before) > 1 and before[-1] in flags and flags[before[-1]]:
         kind = flags[before[-1]]
+    elif cur.startswith("@") and args_kind in (PACKAGE, INSTALLED):
+        return "atfiles", []  # @FILE: a package list
     elif cur.startswith("-"):
         return "words", _filter(flags, cur)
     else:

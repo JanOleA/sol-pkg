@@ -13,6 +13,7 @@ local -a out
 out=("${(@f)$(command $cmd __complete --zsh "${(@Q)words[2,CURRENT]}" 2>/dev/null)}") || return 1
 case $out[1] in
     files) _files ;;
+    atfiles) compset -P '@'; _files ;;
     dirs)  _files -/ ;;
     users) _users ;;
     described) shift out; _describe -t commands 'sol-pkg command' out ;;

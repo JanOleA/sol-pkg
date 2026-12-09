@@ -100,6 +100,9 @@ class Candidates(unittest.TestCase):
 
     def test_paths_and_users_left_to_the_shell(self):
         self.assertEqual(completion.candidates(["owner", "/us"]), ("files", []))
+        # @FILE, a package list, where packages go
+        self.assertEqual(completion.candidates(["install", "@pack"]), ("atfiles", []))
+        self.assertEqual(completion.candidates(["deps", "zsh", "@"]), ("atfiles", []))
         self.assertEqual(completion.candidates(["install", "zsh", "--user", ""]), ("users", []))
         self.assertEqual(completion.candidates(["logcheck", "--files", ""]), ("dirs", []))
 

@@ -91,6 +91,7 @@ sol-pkg available                        packages in install_db not installed ye
 sol-pkg available --ready                ... only those that can be built now
 sol-pkg deps git                         what installing git takes, in build order
 sol-pkg deps git --no-recommended --with doxygen
+sol-pkg deps @packages.txt               package names from a file (# comments left out)
 sol-pkg choices ffmpeg                   what there is to choose for ffmpeg, with the book's
                                          remarks, and what system.toml decides
 sol-pkg choices                          what system.toml sets, checked against install_db

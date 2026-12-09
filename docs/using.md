@@ -182,7 +182,19 @@ defines them is in [packages.md](packages.md#options).
 `sol-pkg deps PKG` lists what installing PKG takes, in the order to install it,
 why each package is there, and roughly how long each takes to build (see
 `sbu_minutes` in [Settings](#settings); `--skip-tests` leaves the time for tests
-out). `sol-pkg install PKG --with-deps` shows the same list. The dependencies:
+out). `sol-pkg install PKG --with-deps` shows the same list.
+
+A machine's package list can live in a file: `@FILE` in place of package names
+reads them from FILE, any number to a line, with `#` comments and blank lines
+left out. It works wherever a command takes package names:
+
+```
+sol-pkg deps @packages.txt                    # the plan for everything in the list
+sol-pkg install @packages.txt --with-deps
+sol-pkg deps @packages.txt --installed FILE   # against a copy of installed.json
+```
+
+The dependencies:
 
 - required dependencies are always pulled in, recommended ones unless
   `--no-recommended`, optional ones only when named with `--with a,b`;
