@@ -128,6 +128,19 @@ class Accepted(unittest.TestCase):
         self.assertEqual(stale, ["dep:gone"])
 
 
+    def test_accepted_version_is_a_newer_one(self):
+        """An accepted version (a security update the book hasn't caught up with)
+        shows again once the book has a newer one than the package."""
+        accepted = {"version": "1.27.4: needed by DMS"}
+        for book, shown in (("1.26.6", False), ("1.28.0", True)):
+            with self.subTest(book=book):
+                major, _, acc, stale = bd.sort_out(bd.compare(pkg("1.27.4"), pkg(book)), accepted)
+                self.assertEqual(([d.key for d in major], [d.key for d in acc], stale),
+                                 (["version"], [], []) if shown else ([], ["version"], []))
+        _, _, _, stale = bd.sort_out(bd.compare(pkg("1.27.4"), pkg("1.27.4")), accepted)
+        self.assertEqual(stale, ["version"])  # the book caught up
+
+
 class RealPages(unittest.TestCase):
     def diff(self, name: str) -> dict[str, str]:
         roots = {"blfs": book("blfs")}

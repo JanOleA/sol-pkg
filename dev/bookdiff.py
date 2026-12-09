@@ -55,7 +55,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))  # the runtime modules
 import blfs_import as b
 import components
-from packages import load_index, one_of_groups
+from packages import compare_versions, load_index, one_of_groups
 import settings
 
 KINDS = ("required", "recommended", "optional")
@@ -75,6 +75,7 @@ class Difference:
     key: str       # what book_differences names it by: version, dep:X, switch:X, choice:X, tied:X
     text: str
     minor: bool = False  # counted unless -v: optional dependencies, choices not offered
+    acceptable: bool = True  # False: shown even when book_differences names it (the book passed a newer version)
 
 
 MINOR_LABELS = {"dep": ("optional dependency", "optional dependencies"),
@@ -183,7 +184,10 @@ def compare(data: dict, draft: dict, conv: "b.Converter | None" = None,
     out = []
     have_meta, book_meta = data["meta"], draft["meta"]
     if have_meta["version"] != book_meta["version"]:
-        out.append(Difference("version", f"book {book_meta['version']}, here {have_meta['version']}"))
+        # an accepted version is a newer one here: once the book has a newer one still, it shows again
+        newer_here = compare_versions(have_meta["version"], book_meta["version"]) > 0
+        out.append(Difference("version", f"book {book_meta['version']}, here {have_meta['version']}"
+                              + ("" if newer_here else " (older here)"), acceptable=newer_here))
 
     # dependencies, by lower-case name (PyYAML here, pyyaml in the book)
     have, book = have_meta["dependencies"], book_meta["dependencies"]
@@ -306,9 +310,9 @@ def sort_out(diffs: list[Difference], accepted: dict[str, str]
     """(differences to show, minor ones, accepted ones, accepted keys that match
     no difference any more) for meta.book_differences."""
     keys = {d.key for d in diffs}
-    open_ = [d for d in diffs if d.key not in accepted]
+    open_ = [d for d in diffs if d.key not in accepted or not d.acceptable]
     return ([d for d in open_ if not d.minor], [d for d in open_ if d.minor],
-            [d for d in diffs if d.key in accepted], sorted(k for k in accepted if k not in keys))
+            [d for d in diffs if d.key in accepted and d.acceptable], sorted(k for k in accepted if k not in keys))
 
 
 def book_draft(name: str, roots: dict[str, Path]) -> tuple[str, Path, dict, "b.Converter"] | None:

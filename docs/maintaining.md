@@ -221,7 +221,8 @@ A difference that is on purpose goes into the package file, with the reason:
 
 It is then only shown with `-a` (`--accepted`). An entry that no longer matches a
 difference (the book caught up, or the package changed) is reported, so it can
-be removed.
+be removed. An accepted `version` covers only a newer version here: once the
+book has a newer one than the package, the difference is shown again.
 
 ## Checking a machine's build logs
 
