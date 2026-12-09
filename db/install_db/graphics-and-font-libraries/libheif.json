@@ -46,10 +46,21 @@
             "version": "1.23.7: sa-13.1-095 (sixteen fixes for crafted HEIF/AVIF images; also sa-13.1-004, -018, -034 and -056), not in the book yet"
         }
     },
+    "options": {
+        "gdk-pixbuf-loader": {
+            "description": "the HEIF loader for gdk-pixbuf, for a gdk-pixbuf built without glycin (with glycin, gdk-pixbuf reads HEIF through it and the loader is useless)",
+            "needs": [
+                "gdk-pixbuf"
+            ],
+            "on": "-D WITH_GDK_PIXBUF=ON",
+            "off": "-D WITH_GDK_PIXBUF=OFF",
+            "default": false
+        }
+    },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D WITH_GDK_PIXBUF=OFF -D WITH_OpenH264_DECODER=OFF -G Ninja ..",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release {opt:gdk-pixbuf-loader} -D WITH_OpenH264_DECODER=OFF -G Ninja ..",
         "user: ninja",
         "user[test]: ninja test",
         "root: ninja install"
