@@ -232,6 +232,9 @@ def main(argv: list[str]) -> int:
         print(f"sol-pkg: unknown command '{cmd}' (sol-pkg --help lists them)", file=sys.stderr)
         return 2
     script, pre = COMMANDS[cmd]
+    if cmd == "lfs" and args[:1] == ["chroot"]:
+        # the command to run in the chroot, as it is: an @FILE there is the chroot's file
+        run(script, pre + args)
     run(script, pre + expand_lists(args))
     return 0  # not reached
 

@@ -156,6 +156,9 @@ class Host:
         except KeyError:
             return None
 
+    def owner(self, path: Path) -> int:
+        return path.stat().st_uid
+
     # -- reporting
     def ok(self, msg: str) -> None:
         print(f"  ok    {msg}")
@@ -273,8 +276,13 @@ class Host:
         return text if text.endswith("\n") or not text else text + "\n"
 
     def changed_owner(self) -> bool:
-        """Chapter 7's changingowner is done: $LFS is root's from then on."""
-        return recorded("changingowner")
+        """Chapter 7's changingowner is done: $LFS is root's from then on. The runner
+        records it; done by hand (or by its script), chapter 6's bash, which the lfs
+        user installed, is root's now."""
+        if recorded("changingowner"):
+            return True
+        bash = self.lfs / "usr/bin/bash"
+        return bash.is_file() and self.owner(bash) == 0
 
     def check_layout(self) -> None:
         lfs = self.lfs
@@ -441,8 +449,10 @@ class Host:
                 return 1
             print("\nThe host is ready.")
             return 0
-        print(f"\nThe host is ready. Next, chapters 5 and 6, as the lfs user (su - lfs) or as scripts:\n"
-              f"  sol-pkg --db {TOOLS_DB} steps gcc-pass2 --with-deps --script-dir $LFS/scripts")
+        print(f"\nThe host is ready. Next, chapters 5 to 7 (as root: chapters 5 and 6 run as lfs, 7 in the chroot):\n"
+              f"  sol-pkg --db {TOOLS_DB} install cleanup --with-deps\n"
+              f"or as scripts to run by hand:\n"
+              f"  sol-pkg --db {TOOLS_DB} steps cleanup --with-deps --script-dir $LFS/scripts")
         return 0
 
 

@@ -27,6 +27,7 @@ class FakeHost(lh.Host):
         self.commands, self.chowned = [], []
         self.home, self.uid, self.user = home, uid, None
         self.errors = []  # what version-check.sh reports, in turn
+        self.owners = {}  # path -> uid, where it isn't the file's own (root's)
 
     def run(self, argv, **kw):
         self.commands.append(argv)
@@ -40,6 +41,9 @@ class FakeHost(lh.Host):
 
     def lfs_user(self):
         return self.user
+
+    def owner(self, path):
+        return self.owners.get(Path(path), Path(path).stat().st_uid)
 
     def version_check(self):
         return self.errors.pop(0) if self.errors else []
@@ -150,6 +154,21 @@ class Prepare(unittest.TestCase):
         status, out = self.go(h)
         self.assertIn("changingowner (chapter 7) gave $LFS to root", out)
         self.assertEqual([c for c in h.chowned if c[1] == 4343 and c[0].is_dir()], [])
+
+    def test_changingowner_by_hand(self):
+        # its script (or the book's command) leaves no record: chapter 6's bash is root's then
+        bash = self.lfs / "usr/bin/bash"
+        bash.parent.mkdir(parents=True)
+        bash.write_text("")
+        h = self.host()
+        h.owners[bash] = os.getuid()  # still lfs's: chapters 5 and 6
+        status, out = self.go(h)
+        self.assertNotIn("gave $LFS to root", out)
+        self.assertIn("chown lfs", out)
+        h = self.host()
+        h.owners[bash] = 0
+        status, out = self.go(h)
+        self.assertIn("changingowner (chapter 7) gave $LFS to root", out)
 
     def test_sources(self):
         self.sources = {"a-1.tar.xz": (b"a", True), "b-2.patch": (b"b", True)}

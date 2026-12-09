@@ -1,5 +1,9 @@
 # LFS chapter 8 (lfs_db)
 
+For a whole install from a live system, start with the guides:
+[step by step](install-lfs.md) or [quickly](install-lfs-quick.md). This page is
+the reference behind them.
+
 `db/lfs_db/` holds the base system: LFS chapter 8, one package per section, built
 in the chroot after chapter 7. `sol-pkg --db lfs_db ...` (or `SOL_PKG_DB=lfs_db`)
 makes every command use it instead of install_db. Chapters 5 to 7 are in
