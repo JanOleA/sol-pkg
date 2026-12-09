@@ -52,6 +52,23 @@
         }
     },
     "options": {
+        "docs": {
+            "description": "the API documentation, with Doxygen",
+            "needs": [
+                "doxygen"
+            ],
+            "off": "-D doxygen=false",
+            "default": false
+        },
+        "bluez5": {
+            "description": "Bluetooth audio with BlueZ 5; the book disables it unless BlueZ, D-Bus and SBC are all installed (with only D-Bus and SBC it fails at runtime)",
+            "needs": [
+                "bluez",
+                "dbus",
+                "sbc"
+            ],
+            "off": "-D bluez5=disabled"
+        },
         "man": {
             "description": "the manual pages, made with XML::Parser",
             "needs": [
@@ -63,7 +80,7 @@
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release -D database=gdbm -D doxygen=false -D bluez5=disabled -D tests=false -D daemon=false {opt:man} ..",
+        "user: meson setup --prefix=/usr --buildtype=release -D database=gdbm {opt:docs} {opt:bluez5} -D tests=false -D daemon=false {opt:man} ..",
         "user: ninja",
         "user[test]: ninja test",
         "root: ninja install",
