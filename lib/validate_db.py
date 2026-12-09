@@ -12,7 +12,9 @@ file yet) are printed but only fail validation with --strict.
                     install); only their number is shown
     --summary       group the warnings by what to do about them: missing
                     required/recommended dependencies (each with the packages
-                    that need it), if:/if-not: tags naming unpackaged packages,
+                    that need it), then those that are alternatives of a one_of
+                    group another member of which is packaged or installed,
+                    if:/if-not: tags naming unpackaged packages,
                     other warnings, then only a count and the most wanted of
                     the missing optional dependencies
     --installed FILE
@@ -482,7 +484,12 @@ def validate_item(name: str, path: Path, known_packages: set[str],
                         errors.append(f"{where}: '{dep}' is already listed under '{seen[dep]}'")
                     seen.setdefault(dep, k)
                     if dep not in known_packages:
-                        warnings.append(f"{where}: '{dep}' is not in the database or installed packages")
+                        # an alternative of a one_of group another member of which is
+                        # there (libgbm: Mesa will do): said so, for --summary
+                        others = sorted({o for g in one_of_groups(deps) if dep in g for o in g
+                                         if o != dep and o in known_packages})
+                        also = f" (an alternative: {', '.join(others)} will do)" if others else ""
+                        warnings.append(f"{where}: '{dep}' is not in the database or installed packages{also}")
             # runtime: which of the dependencies above are only needed to run the package,
             # not to build it (so they may be installed after it)
             rt = deps.get("runtime")
@@ -648,6 +655,8 @@ def validate_groups(known_packages: set[str], errors: list[str], warnings: list[
 OPTIONAL_DEP_WARNING_RE = re.compile(r"^\[[^\]]+\] meta\.dependencies\.optional: ")
 # the same for any kind, and for if:/if-not: tags, taken apart for --summary
 MISSING_DEP_RE = re.compile(r"^\[([^\]]+)\] meta\.dependencies\.(\w+): '([^']+)' is not in the database")
+# ... (an alternative: mesa will do)
+ALTERNATIVE_RE = re.compile(r"\(an alternative: (.+) will do\)$")
 MISSING_TAG_RE = re.compile(r"^\[([^\]]+)\] installation\[(\d+)\]: '(if(?:-not)?):([^']+)' refers to a package not in")
 SUMMARY_TOP_OPTIONAL = 10
 
@@ -658,6 +667,8 @@ def summarize(errors: list[str], warnings: list[str]) -> None:
     who needs it), if:/if-not: tags naming unpackaged packages, other warnings, and
     only a count (plus the most wanted) for missing optional dependencies."""
     needed: dict[str, list[str]] = {}       # missing package -> ["pkg (required)", ...]
+    # the same for alternatives of a one_of group another member of which is there
+    alternatives: dict[str, list[str]] = {}  # missing package -> ["pkg (mesa)", ...]
     tags: dict[str, list[str]] = {}         # missing package -> ["pkg step 3 (if)", ...]
     optional: dict[str, set[str]] = {}      # missing package -> {pkg, ...}
     other: list[str] = []
@@ -666,6 +677,8 @@ def summarize(errors: list[str], warnings: list[str]) -> None:
             pkg, kind, dep = m.groups()
             if kind == "optional":
                 optional.setdefault(dep, set()).add(pkg)
+            elif alt := ALTERNATIVE_RE.search(w):
+                alternatives.setdefault(dep, []).append(f"{pkg} ({kind}; {alt.group(1)} will do)")
             else:
                 needed.setdefault(dep, []).append(pkg if kind == "required" else f"{pkg} ({kind})")
         elif m := MISSING_TAG_RE.match(w):
@@ -683,6 +696,11 @@ def summarize(errors: list[str], warnings: list[str]) -> None:
         print(f"Required/recommended dependencies not packaged or installed ({len(needed)}):")
         for dep in sorted(needed, key=lambda d: (-len(needed[d]), d.lower())):
             print(f"- {dep}: needed by {', '.join(sorted(needed[dep]))}")
+        print()
+    if alternatives:
+        print(f"Alternatives not packaged, where another of the group is ({len(alternatives)}):")
+        for dep in sorted(alternatives, key=str.lower):
+            print(f"- {dep}: {', '.join(sorted(alternatives[dep]))}")
         print()
     if tags:
         print(f"if:/if-not: tags naming packages not packaged or installed ({len(tags)}):")

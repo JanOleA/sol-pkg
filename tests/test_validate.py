@@ -246,6 +246,28 @@ class Summary(unittest.TestCase):
         self.assertLess(text.index("if:/if-not:"), text.index("Other warnings"))
         self.assertLess(text.index("Other warnings"), text.index("Optional dependencies"))
 
+    def test_alternatives_apart_from_missing_dependencies(self):
+        # scenefx: libgbm or Mesa; Mesa is packaged, libgbm isn't, and neither is libdisplay-info
+        data = package()
+        data["meta"]["dependencies"]["required"] = ["libgbm", "mesa", "libdisplay-info"]
+        data["meta"]["dependencies"]["one_of"] = [["libgbm", "mesa"]]
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "scenefx.json"
+            path.write_text(json.dumps(data))
+            errors, warnings = [], []
+            v.validate_item("scenefx", path, {"mesa"}, errors, warnings)
+        self.assertEqual(errors, [])
+        self.assertIn("'libgbm' is not in the database or installed packages (an alternative: mesa will do)",
+                      "\n".join(warnings))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            v.summarize([], warnings)
+        text = out.getvalue()
+        missing, _, rest = text.partition("Alternatives not packaged")
+        self.assertIn("- libdisplay-info: needed by scenefx", missing)
+        self.assertNotIn("libgbm", missing)
+        self.assertIn("- libgbm: scenefx (required; mesa will do)", rest)
+
 
 class Groups(unittest.TestCase):
     def test_members_in_other_databases(self):
