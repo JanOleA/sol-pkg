@@ -250,6 +250,27 @@ class Cycles(unittest.TestCase):
         self.assertEqual(plan.rebuilds, {"glycin": ["gdk-pixbuf"]})
         self.assertEqual(plan.built_without, {"gdk-pixbuf": ["glycin"]})
 
+    def test_deferred_package_waits_for_the_one_that_pulled_its_package_in(self):
+        # librsvg pulls in gdk-pixbuf, built without glycin; glycin recommends
+        # librsvg, so right after gdk-pixbuf (librsvg not placed yet) it would be a
+        # cycle: it comes after librsvg instead
+        db = {"librsvg": pkg(recommended=["gdk-pixbuf"]),
+              "gdk-pixbuf": pkg(recommended=["glycin"]),
+              "glycin": pkg(recommended=["librsvg"], rebuilds=["gdk-pixbuf"])}
+        plan = plan_for(db, ["librsvg"])
+        self.assertTrue(plan.ok, plan.cycle)
+        self.assertEqual(plan.order, ["gdk-pixbuf", "librsvg", "glycin"])
+        self.assertEqual(plan.built_without, {"gdk-pixbuf": ["glycin"]})
+        self.assertEqual(plan.rebuilds, {"glycin": ["gdk-pixbuf"]})
+        # without the cycle it still comes right after
+        db["glycin"] = pkg(rebuilds=["gdk-pixbuf"])
+        db["gdk-pixbuf"] = pkg(recommended=["glycin"])
+        db["other"] = pkg(recommended=["gdk-pixbuf"])
+        db["glycin"]["meta"]["dependencies"]["recommended"] = ["gdk-pixbuf"]
+        plan = plan_for(db, ["librsvg", "other"])
+        self.assertTrue(plan.ok, plan.cycle)
+        self.assertEqual(plan.order[:2], ["gdk-pixbuf", "glycin"])
+
     def test_runtime_dependency_before_a_rebuild(self):
         # glycin needs bubblewrap only to run, but gdk-pixbuf, rebuilt right after
         # glycin, loads images through it: bubblewrap must be there before glycin

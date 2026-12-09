@@ -116,6 +116,9 @@ class Plan:
     # pkg -> the package whose meta.provides covers it, installed or earlier in this
     # plan (plasma-activities: plasma-all); such a pkg counts as installed
     provided: dict[str, str] = field(default_factory=dict)
+    # internal: B -> A for (A, B) in deferred: B was placed right after A, which is
+    # built without it first
+    after_of: dict[str, str] = field(default_factory=dict)
 
     @property
     def walk(self) -> set[str]:
@@ -153,6 +156,11 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
     odefs: dict[str, dict] = {}
     sbus: dict[str, tuple] = {}
     deferred: set[tuple[str, str]] = set()  # (A, B): A is built without B first, B after it
+    # (A, B) of deferred where B goes later: right after A, B would need a package that is
+    # still being placed, the one that pulled A in (librsvg -> gdk-pixbuf, built without
+    # glycin; glycin recommends librsvg), so B waits until the requested package's build
+    # dependencies are placed, as runtime dependencies do
+    late: set[tuple[str, str]] = set()
     keep_runtime: set[tuple[str, str]] = set()  # (A, B): B stays after A, though A lists rebuilds
     required: dict[str, dict[str, str]] = {}  # options other packages' options need (grows)
     prefer: set[str] = set()  # alternatives the plan needs anyway (grows)
@@ -165,7 +173,7 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
     while True:
         plan = _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred, sbus,
                              without, config, odefs, options or {}, all_options, required, prefer,
-                             keep_runtime, pmap, frozenset(anyway), frozenset(not_before))
+                             keep_runtime, pmap, frozenset(anyway), frozenset(not_before), frozenset(late))
         if plan.restart:
             continue  # again, now knowing the option before the package is placed
         for n, why in plan.reason.items():
@@ -197,6 +205,12 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
         back = {(a, b) for a, b in zip(cyc, cyc[1:]) if (a, b) in plan.promoted} - keep_runtime
         if back:
             keep_runtime |= back
+            continue
+        # a package placed right after the one built without it that closes a cycle:
+        # placed later instead
+        later = {(plan.after_of[n], n) for n in cyc if n in plan.after_of} - late
+        if later:
+            late |= later
             continue
         # break the cycle at an edge A -> B where B's meta.rebuilds lists A
         edge = next(((a, b) for a, b in zip(cyc, cyc[1:])
@@ -244,7 +258,7 @@ def _predict_rebuilds(plan: Plan, installed: dict[str, dict], metas: dict[str, d
 def _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred,
                   sbus=None, without=frozenset(), config=None, odefs=None, cli_options=None,
                   all_options=False, required=None, prefer=frozenset(), keep_runtime=frozenset(),
-                  pmap=None, anyway=frozenset(), not_before=frozenset()) -> Plan:
+                  pmap=None, anyway=frozenset(), not_before=frozenset(), late=frozenset()) -> Plan:
     sbus = {} if sbus is None else sbus
     odefs = {} if odefs is None else odefs
     required = {} if required is None else required
@@ -453,7 +467,11 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
         plan.order.append(name)
         plan.reason[name] = why
         for dep, dep_why in after:
-            visit(dep, dep_why, runtime_only=True)
+            if (name, dep) in late:
+                pending.append((dep, dep_why))
+            else:
+                plan.after_of.setdefault(dep, name)
+                visit(dep, dep_why, runtime_only=True)
 
     pending: list[tuple[str, str]] = []
     try:

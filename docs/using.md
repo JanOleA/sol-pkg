@@ -373,7 +373,10 @@ cairo after HarfBuzz. The triggering package lists them in `meta.rebuilds`
   `rebuilt, marked since ... was installed`.
 - The same entries break cycles: cairo recommends harfbuzz and harfbuzz
   recommends cairo, but since harfbuzz rebuilds cairo, the plan is cairo
-  (built without harfbuzz), harfbuzz, cairo again.
+  (built without harfbuzz), harfbuzz, cairo again. The package built after
+  comes right after, unless it needs the package that pulled the first one in:
+  librsvg recommends gdk-pixbuf, built without glycin, and glycin recommends
+  librsvg, so glycin (and the gdk-pixbuf rebuild) wait until librsvg is built.
 
 ### Rebuilding some components of a loop page
 
