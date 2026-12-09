@@ -42,12 +42,28 @@
             "graphviz": "for documentation",
             "gdk-pixbuf": "for the plugin",
             "java": "for the JAR"
+        },
+        "book_differences": {
+            "tied:JPEGXL_ENABLE_SJPEG": "sjpeg isn't packaged, and the book says it isn't needed",
+            "tied:JPEGXL_ENABLE_SKCMS": "skcms isn't packaged, and the book says it isn't needed (Little CMS does the colour management)",
+            "tied:JPEGXL_INSTALL_JARDIR": "only says where the JAR goes if Java is installed; Java isn't packaged, and without it the switch does nothing"
+        }
+    },
+    "options": {
+        "gdk-pixbuf-loader": {
+            "description": "the JPEG XL loader for gdk-pixbuf, for a gdk-pixbuf built without glycin (with glycin, gdk-pixbuf reads JPEG XL through it and the loader is useless); also builds the GIMP plugin, which the book says doesn't work with its GIMP",
+            "needs": [
+                "gdk-pixbuf"
+            ],
+            "on": "-D JPEGXL_ENABLE_PLUGINS=ON",
+            "off": "-D JPEGXL_ENABLE_PLUGINS=OFF",
+            "default": false
         }
     },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D BUILD_SHARED_LIBS=ON -D JPEGXL_ENABLE_SKCMS=OFF -D JPEGXL_ENABLE_SJPEG=OFF -D JPEGXL_ENABLE_PLUGINS=OFF -D JPEGXL_INSTALL_JARDIR=/usr/share/java -G Ninja ..",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D BUILD_SHARED_LIBS=ON -D JPEGXL_ENABLE_SKCMS=OFF -D JPEGXL_ENABLE_SJPEG=OFF {opt:gdk-pixbuf-loader} -D JPEGXL_INSTALL_JARDIR=/usr/share/java -G Ninja ..",
         "user: ninja",
         "root: ninja install"
     ],
