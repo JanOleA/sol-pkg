@@ -44,6 +44,14 @@
             ],
             "off": "-D desktop_docs=false"
         },
+        "docs": {
+            "description": "the API documentation, with GTK-Doc",
+            "needs": [
+                "gtk-doc"
+            ],
+            "on": "-D gtk_doc=true",
+            "default": false
+        },
         "gtk4": {
             "description": "the GTK-4 library (gnome-desktop-4 and gnome-bg-4, gnome-rr-4)",
             "needs": [
@@ -57,12 +65,16 @@
                 "gtk3"
             ],
             "off": "-D legacy_library=false"
+        },
+        "tests": {
+            "description": "install the tests, to run on the installed package",
+            "on": "-D installed_tests=true"
         }
     },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release {opt:desktop-docs} {opt:gtk4} {opt:legacy-library} ..",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:desktop-docs} {opt:gtk4} {opt:legacy-library} {opt:docs} {opt:tests} ..",
         "user: ninja",
         "user[test]: ninja test",
         "root: ninja install"
