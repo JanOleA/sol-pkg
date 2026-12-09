@@ -35,13 +35,25 @@
             "cmake": "could be used to find dependencies without pkgconfig files",
             "libxslt": "to build manual pages",
             "libatomic_ops": "required by architectures without native atomic operations",
-            "cunit": "for AMDGPU tests"
+            "cunit": "for AMDGPU tests",
+            "valgrind": "only with the valgrind option"
+        }
+    },
+    "options": {
+        "valgrind": {
+            "description": "Valgrind support; off by default, as the book has it, since it breaks building some packages that use libdrm",
+            "needs": [
+                "valgrind"
+            ],
+            "on": "-D valgrind=enabled",
+            "off": "-D valgrind=disabled",
+            "default": false
         }
     },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=$XORG_PREFIX --buildtype=release -D udev=true -D valgrind=disabled ..",
+        "user: meson setup --prefix=$XORG_PREFIX --buildtype=release -D udev=true {opt:valgrind} ..",
         "user: ninja",
         "user[test,may-fail]: ninja test",
         "root: ninja install"
