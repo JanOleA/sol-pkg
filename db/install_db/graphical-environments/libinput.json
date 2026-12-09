@@ -36,18 +36,46 @@
         },
         "dependency_notes": {
             "valgrind": "to run the tests",
-            "gtk3": "to build the GUI event viewer",
+            "gtk3": "to build the GUI event viewer (the debug-gui option)",
             "libunwind": "required for tests",
-            "sphinx_rtd_theme": "required to build documentation",
+            "sphinx_rtd_theme": "required to build documentation (the docs option, with doxygen, graphviz and recommonmark)",
             "pyparsing": "for one non-root test",
             "pytest": "for another non-root test",
             "check": "for another non-root test"
         }
     },
+    "options": {
+        "docs": {
+            "description": "the HTML documentation, made with Doxygen, Graphviz and Sphinx",
+            "needs": [
+                "doxygen",
+                "graphviz",
+                "recommonmark",
+                "sphinx_rtd_theme"
+            ],
+            "on": "-D documentation=true",
+            "default": false
+        },
+        "debug-gui": {
+            "description": "libinput debug-gui, a graphical helper for debugging input events, with GTK-3",
+            "needs": [
+                "gtk3"
+            ],
+            "off": "-D debug-gui=false",
+            "default": false
+        },
+        "libwacom": {
+            "description": "tablet support with libwacom (GNOME and Plasma need it)",
+            "needs": [
+                "libwacom"
+            ],
+            "off": "-D libwacom=false"
+        }
+    },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup .. --prefix=$XORG_PREFIX --buildtype=release -D debug-gui=false -D tests=false -D libwacom=false -D udev-dir=/usr/lib/udev",
+        "user: meson setup .. --prefix=$XORG_PREFIX --buildtype=release {opt:debug-gui} -D tests=false {opt:libwacom} {opt:docs} -D udev-dir=/usr/lib/udev",
         "user: ninja",
         "user[opt:tests,test]: meson configure -D tests=true && ninja test",
         "root: ninja install",
