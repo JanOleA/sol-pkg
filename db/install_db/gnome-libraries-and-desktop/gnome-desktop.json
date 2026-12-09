@@ -37,6 +37,13 @@
         }
     },
     "options": {
+        "desktop-docs": {
+            "description": "the copies and translations of the GNU FDL, GPL and LGPL licenses, for the help viewer",
+            "needs": [
+                "itstool"
+            ],
+            "off": "-D desktop_docs=false"
+        },
         "gtk4": {
             "description": "the GTK-4 library (gnome-desktop-4 and gnome-bg-4, gnome-rr-4)",
             "needs": [
@@ -55,7 +62,7 @@
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release -D desktop_docs=false {opt:gtk4} {opt:legacy-library} ..",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:desktop-docs} {opt:gtk4} {opt:legacy-library} ..",
         "user: ninja",
         "user[test]: ninja test",
         "root: ninja install"
