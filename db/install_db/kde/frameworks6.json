@@ -81,7 +81,13 @@
         },
         "book_differences": {
             "dep:kf6-intro": "the book's build assumes the environment from Introduction to KF6 (a sentence in the Recommended paragraph, which the importer reads as a dependency)"
-        }
+        },
+        "provides": [
+            "lxqt-kconfig",
+            "lxqt-kidletime",
+            "lxqt-kwindowsystem",
+            "lxqt-solid"
+        ]
     },
     "components": {
         "url": "https://download.kde.org/stable/frameworks/6.29/{file}",

@@ -15,18 +15,11 @@
         "dependencies": {
             "required": [
                 "lxqt-kwayland",
-                "frameworks6",
                 "plasma-wayland-protocols",
                 "qt6"
             ],
             "recommended": [],
-            "optional": [],
-            "one_of": [
-                [
-                    "lxqt-kwayland",
-                    "frameworks6"
-                ]
-            ]
+            "optional": []
         }
     },
     "installation": [

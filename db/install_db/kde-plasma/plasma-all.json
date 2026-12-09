@@ -93,7 +93,10 @@
         },
         "provides": [
             "plasma-activities",
-            "plasma-activities-stats"
+            "plasma-activities-stats",
+            "lxqt-kwayland",
+            "lxqt-layer-shell-qt",
+            "lxqt-libkscreen"
         ],
         "book_differences": {
             "dep:flatpak": "flatpak-kcm, which the book comments out, needs it; an optional dependency so the flatpak-kcm option can pull it in",
