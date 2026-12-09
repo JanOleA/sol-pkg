@@ -25,12 +25,20 @@
             "umockdev": "for the test suite"
         }
     },
+    "options": {
+        "tests-build": {
+            "description": "build the test suite, which needs umockdev, so make check can run it",
+            "needs": [
+                "umockdev"
+            ],
+            "on": "--enable-tests-build"
+        }
+    },
     "installation": [
-        "user[if-not:umockdev]: ./configure --prefix=/usr --disable-static",
-        "user[if:umockdev]: ./configure --prefix=/usr --disable-static --enable-tests-build",
+        "user: ./configure --prefix=/usr --disable-static {opt:tests-build}",
         "user: make -j{build_jobs}",
         "user[opt:docs,if:doxygen]: pushd doc\ndoxygen -u doxygen.cfg\nmake docs\npopd",
-        "user[test,if:umockdev]: make check",
+        "user[test,opt:tests-build]: make check",
         "root: make install",
         "root[opt:docs,if:doxygen]: install -v -d -m755 /usr/share/doc/libusb-{version}/apidocs",
         "root[opt:docs,if:doxygen]: install -v -m644    doc/api-1.0/* /usr/share/doc/libusb-{version}/apidocs"
