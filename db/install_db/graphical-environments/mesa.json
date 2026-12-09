@@ -61,11 +61,21 @@
             "libva"
         ]
     },
+    "options": {
+        "valgrind": {
+            "description": "use Valgrind during the build, to check for memory leaks",
+            "needs": [
+                "valgrind"
+            ],
+            "off": "-D valgrind=disabled",
+            "default": false
+        }
+    },
     "installation": [
         "user: patch -Np1 -i ../mesa-add_xdemos-5.patch",
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup .. --prefix=$XORG_PREFIX --buildtype=release -D platforms=x11,wayland -D gallium-drivers=auto -D vulkan-drivers=auto -D valgrind=disabled -D video-codecs=all -D libunwind=disabled",
+        "user: meson setup .. --prefix=$XORG_PREFIX --buildtype=release -D platforms=x11,wayland -D gallium-drivers=auto -D vulkan-drivers=auto {opt:valgrind} -D video-codecs=all -D libunwind=disabled",
         "user: ninja",
         "user[test]: meson configure -D build-tests=true",
         "user[test]: ninja test",
