@@ -238,6 +238,89 @@ class Prepare(unittest.TestCase):
         self.assertTrue(all(sums.get("md5sum") for sums, _ in wanted.values()))
 
 
+    def test_firstboot(self):
+        # the BLFS sources for after chapter 8, in the finished system's sources_dir in $LFS
+        d = Path(self.tmp.name)
+        listed = d / "firstboot.txt"
+        listed.write_text("iw  # wifi\n")
+        blfs, dest = d / "usb-blfs", self.lfs / "blfs_sources"
+        blfs.mkdir()
+        (blfs / "iw-6.tar.xz").write_bytes(b"iw")
+        wanted = {n: ({"md5sum": hashlib.md5(c).hexdigest()}, True) for n, c in
+                  (("iw-6.tar.xz", b"iw"), ("libnl-3.tar.gz", b"nl"))}
+        planned = []
+        def plan(names, lfs):
+            planned.append((names, lfs))
+            return "install_db", wanted, dest, ["libnl", "iw"]
+        with mock.patch.object(lh, "firstboot_sources", plan):
+            status, out = self.go(self.host(firstboot=str(listed), blfs_sources_from=str(blfs)))
+        self.assertEqual(status, 0, out)  # a missing one is only a warning: it isn't needed for a while
+        self.assertEqual(planned, [(["iw"], self.lfs)])
+        self.assertEqual((dest / "iw-6.tar.xz").read_bytes(), b"iw")
+        self.assertIn("1 sources are missing", out)
+        self.assertIn("sol-pkg download @firstboot.txt --with-deps", out)
+        self.assertIn("2 packages of install_db", out)
+        status, out = self.go(self.host())
+        self.assertIn("no firstboot list", out)
+        with self.assertRaisesRegex(lh.PrepareError, "does not exist"):
+            self.go(self.host(firstboot=str(d / "nothing.txt")))
+
+    def test_firstboot_next_to_the_config(self):
+        conf = Path(self.tmp.name) / "lfs-host.toml"
+        conf.write_text('firstboot = "firstboot.txt"\n')
+        self.assertEqual(lh.load_host_config(conf)[0]["firstboot"], str(Path(self.tmp.name) / "firstboot.txt"))
+        self.assertEqual(lh.in_lfs(self.lfs / "etc/sol-pkg/firstboot.txt", self.lfs),
+                         Path("/etc/sol-pkg/firstboot.txt"))
+        self.assertIsNone(lh.in_lfs(conf, self.lfs))
+
+
+class FirstbootPlan(unittest.TestCase):
+    """firstboot_sources: planned as the finished system will plan it, with its own
+    settings (the default database) and the install records in $LFS."""
+
+    def setUp(self):
+        from tests.test_deps import pkg
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        d = Path(self.tmp.name)
+        self.lfs = d / "lfs"
+        conf = self.lfs / "etc/sol-pkg"
+        conf.mkdir(parents=True)
+        (conf / "sol-pkg.toml").write_text(f'db_dir = "{d / "dbs"}"\nsources_dir = "/blfs_sources"\n')
+        (conf / "system.toml").write_text("")
+        cat = d / "dbs/install_db/net"
+        cat.mkdir(parents=True)
+        def write(name, data, url, docs=None):
+            data["download"] = [{"urls": [url], "sums": {"md5sum": "0" * 32}}]
+            if docs:
+                data["download"].append({"urls": [docs], "sums": {"md5sum": "1" * 32}, "option": "docs"})
+                data["options"] = {"docs": {"description": "docs", "default": False}}
+            (cat / f"{name}.json").write_text(json.dumps(data))
+        write("iw", pkg(required=["libnl"]), "https://example.org/iw-{version}.tar.xz",
+              docs="https://example.org/iw-docs-{version}.tar.xz")
+        write("libnl", pkg(version="3"), "https://example.org/libnl-{version}.tar.gz")
+        env = mock.patch.dict(os.environ, {"SOL_PKG_SETTINGS": str(conf / "sol-pkg.toml"),
+                                           "SOL_PKG_DB": "lfs_tools_db"})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def test_plan(self):
+        db, wanted, dest, order = lh.firstboot_sources(["iw"], self.lfs)
+        self.assertEqual((db, order, dest), ("install_db", ["libnl", "iw"], self.lfs / "blfs_sources"))
+        self.assertEqual(sorted(wanted), ["iw-1.0.tar.xz", "libnl-3.tar.gz"])  # not the docs: off
+
+    def test_what_is_installed_in_lfs(self):
+        records = self.lfs / "var/lib/sol-pkg/installed.json"
+        records.parent.mkdir(parents=True)
+        records.write_text(json.dumps({"installed_groups": [], "installed_packages": {
+            "libnl": {"version": "3", "installed": {"date": "2026-01-01"}}}}))
+        self.assertEqual(lh.firstboot_sources(["iw"], self.lfs)[3], ["iw"])
+
+    def test_unknown(self):
+        with self.assertRaisesRegex(lh.PrepareError, "not in install_db: wifi"):
+            lh.firstboot_sources(["iw", "wifi"], self.lfs)
+
+
 class FakeChroot(lh.Chroot):
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)

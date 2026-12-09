@@ -160,6 +160,12 @@ def in_package_files_dir(path: Path, db_root: Path) -> bool:
     return False
 
 
+def read_list(path: Path) -> list[str]:
+    """The names in a package list (@FILE): whitespace-separated, # starts a comment.
+    (lib/sol-pkg reads @FILE arguments the same way, on its own.)"""
+    return [w for line in path.read_text().splitlines() for w in line.partition("#")[0].split()]
+
+
 def build_index(db_root: Path | None = None) -> tuple[dict[str, str], list[str]]:
     """Return (index, errors). Index maps package name -> path relative to db_root
     (default: the database in use)."""

@@ -147,6 +147,7 @@ each task is skipped when it's done.
 8. The sources of lfs_tools_db and lfs_db, checked against their md5 sums;
    missing or wrong ones are copied from `sources_from`, the right ones only.
 9. lfs_tools_db's empty `installed.json`.
+10. The BLFS sources for the first boot, if `firstboot` is set (see below).
 
 Its settings are in `lfs-host.toml` (start from
 [lfs-host.toml.example](../lfs-host.toml.example)), found like lfs.toml: next to
@@ -191,6 +192,44 @@ sol-pkg --db lfs_tools_db install cleanup --with-deps   # chapter 7 (and the res
 
 As scripts (`--script`), they are written for inside the chroot: as root, their
 sources in `/sources`, and they stop when run outside a chroot.
+
+### BLFS sources for the first boot
+
+After chapter 8 the system has no network until its wifi is set up, so the BLFS
+packages for that (and for the boot entry) are built in the chroot from sources
+brought along. `firstboot` in lfs-host.toml names a package list, as for `@FILE`
+(relative: next to lfs-host.toml), and `blfs_sources_from` where its sources are:
+
+```
+firstboot = "firstboot.txt"                     # e.g. efibootmgr libnl wpa_supplicant iw make-ca
+blfs_sources_from = "/mnt/usb/blfs_sources"
+```
+
+`prepare` plans the list as `sol-pkg install @firstboot.txt --with-deps` will in
+the chroot: with the finished system's settings (sol-pkg.toml's default
+database, system.toml) and its install records in `$LFS`, if there are any yet
+(the LFS packages aren't in install_db, so they never enter the plan). The
+sources that plan needs go into that database's `sources_dir` inside `$LFS`
+(`$LFS/blfs_sources`), checked and copied as the LFS sources are. A missing one
+is only a warning; fetch them on a machine with network into its sources
+directory, and copy them to `blfs_sources_from`:
+
+```
+sol-pkg download @firstboot.txt --with-deps     # no install records needed
+```
+
+Then, in the chroot after chapter 8:
+
+```
+sol-pkg install @/etc/sol-pkg/firstboot.txt --with-deps
+```
+
+make-ca's `make-ca -g` downloads Mozilla's certificates itself (over TLS, checked
+against a root that comes with make-ca). The chroot has the host's network but no
+name resolution: copy the live system's in first (`cp -L /etc/resolv.conf
+$LFS/etc/`), or install make-ca on the first boot once the wifi is up; its sources
+are there already. Chapter 8's Python has `ssl` (OpenSSL comes before it); with
+make-ca's certificates, sol-pkg downloads everything else itself.
 
 ### The chroot and the backup
 

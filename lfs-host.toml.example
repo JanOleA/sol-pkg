@@ -22,3 +22,13 @@ host_packages = ["base-devel"]
 # Where `sol-pkg lfs backup` writes, outside $LFS (7.15.2):
 # lfs-temp-tools-VERSION-systemd.tar.xz there, unless it is given a FILE.
 # backup_dir = "/mnt/usb/backup"
+
+# The BLFS packages to install in the chroot after chapter 8, before the system
+# has network (wifi, efibootmgr): a package list as for @FILE, next to this file
+# when relative. prepare puts the sources their plan needs (with dependencies,
+# planned as `sol-pkg install @firstboot.txt --with-deps` would) into the
+# finished system's sources_dir in $LFS ($LFS/blfs_sources), from
+# blfs_sources_from. Fetch them on a machine with network with
+# `sol-pkg download @firstboot.txt --with-deps`.
+# firstboot = "firstboot.txt"
+# blfs_sources_from = "/mnt/usb/blfs_sources"

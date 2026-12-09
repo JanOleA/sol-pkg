@@ -332,6 +332,19 @@ def override(**values):
         _current = before
 
 
+@contextmanager
+def use(s: Settings):
+    """Other settings altogether while in the with block: another database's
+    (sol-pkg lfs prepare plans install_db's first packages from lfs_tools_db's)."""
+    global _current
+    before = get()
+    _current = s
+    try:
+        yield s
+    finally:
+        _current = before
+
+
 def how_to_run(sol_pkg: str, direct: str) -> str:
     """The command to suggest in a message: the sol-pkg form when run through
     sol-pkg (which sets SOL_PKG=1 for the scripts it starts), else the script's."""

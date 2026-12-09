@@ -23,6 +23,9 @@ Usage:
         cowspace = "8G"                 # Arch live ISO: the size of its writable overlay
         sources_from = "/mnt/usb/lfs"   # copy the sources from here (chapter 3)
         backup_dir = "/mnt/usb/backup"  # where backup writes (outside $LFS)
+        firstboot = "firstboot.txt"     # a package list (@FILE) to install after chapter 8, before
+                                        # there is network; relative: next to lfs-host.toml
+        blfs_sources_from = "/mnt/usb/blfs_sources"  # copy its plan's sources from here
 
 prepare is safe to run again, e.g. after the live system rebooted: each task is
 skipped when it's done. In order:
@@ -41,6 +44,10 @@ skipped when it's done. In order:
   8. the sources of lfs_tools_db and lfs_db: checked against their md5 sums,
      copied from sources_from when missing or wrong (3.1)
   9. lfs_tools_db's install records: an empty installed.json in its state_dir
+ 10. the sources the firstboot list's packages and their dependencies will need in
+     the chroot after chapter 8 (planned with the finished system's settings and records),
+     in its sources_dir inside $LFS: copied from blfs_sources_from; missing ones
+     are only a warning
 
 Partitioning, mkfs, mounting, `passwd lfs` and the kernel stay yours.
 
@@ -68,9 +75,10 @@ import settings  # noqa: E402
 
 TOOLS_DB = "lfs_tools_db"
 SOURCE_DBS = ("lfs_tools_db", "lfs_db")  # whose sources go to $LFS/sources
-HOST_KEYS = {"lfs_uid": int, "host_packages": list, "cowspace": str, "sources_from": str, "backup_dir": str}
+HOST_KEYS = {"lfs_uid": int, "host_packages": list, "cowspace": str, "sources_from": str, "backup_dir": str,
+             "firstboot": str, "blfs_sources_from": str}
 DEFAULTS = {"lfs_uid": 1001, "host_packages": ["base-devel"], "cowspace": None, "sources_from": None,
-            "backup_dir": None}
+            "backup_dir": None, "firstboot": None, "blfs_sources_from": None}
 MIN_FREE_GB = 10  # the book (2.2) asks for at least 10 GB, 30 GB to be comfortable
 COWSPACE = Path("/run/archiso/cowspace")
 BASH_BASHRC = Path("/etc/bash.bashrc")
@@ -104,6 +112,8 @@ def load_host_config(path: Path | None) -> tuple[dict, Path | None]:
         errors.append(f"{path}: cowspace must look like 8G (a number and K, M or G)")
     if errors:
         raise PrepareError("\n".join(errors))
+    if isinstance(data.get("firstboot"), str) and path is not None:
+        data["firstboot"] = str(path.parent / data["firstboot"])  # a relative one is next to lfs-host.toml
     return {**DEFAULTS, **data}, path
 
 
@@ -334,12 +344,17 @@ class Host:
         return out
 
     def check_sources(self) -> None:
+        self.copy_sources(self.wanted_sources(), self.s.sources_dir, "sources_from",
+                          "sol-pkg --db lfs_tools_db download PKG (and --db lfs_db)", missing_is_error=True)
+
+    def copy_sources(self, wanted: dict[str, tuple[dict, bool]], dest_dir: Path, origin_key: str,
+                     fetch: str, missing_is_error: bool) -> None:
+        """The wanted files in dest_dir with the right checksums, copied from the
+        directory origin_key names when they aren't. fetch: how to get missing ones."""
         from runner import ChecksumError, verify_checksum
-        dest_dir = self.s.sources_dir
-        origin = Path(self.cfg["sources_from"]) if self.cfg["sources_from"] else None
+        origin = Path(self.cfg[origin_key]) if self.cfg[origin_key] else None
         if origin is not None and not origin.is_dir():
-            raise PrepareError(f"sources_from: {origin} is not a directory (mount the media first)")
-        wanted = self.wanted_sources()
+            raise PrepareError(f"{origin_key}: {origin} is not a directory (mount the media first)")
         good, to_copy, missing, bad = 0, [], [], []
         print(f"        checking {len(wanted)} sources in {dest_dir} ...", flush=True)
         for name, (sums, needed) in sorted(wanted.items()):
@@ -374,12 +389,32 @@ class Host:
         if missing:
             msg = (f"{len(missing)} sources are missing" + (f" (not in {origin} either)" if origin else "")
                    + ": " + ", ".join(missing[:8]) + (", ..." if len(missing) > 8 else "")
-                   + f"\n  with network: sol-pkg --db lfs_tools_db download PKG (and --db lfs_db)")
-            if self.dry:
+                   + f"\n  with network: {fetch}")
+            if self.dry or not missing_is_error:
                 print(f"  warn  {msg}")
                 self.problems.append(msg)
             else:
                 raise PrepareError(msg)
+
+    def check_firstboot(self) -> None:
+        """The sources of the firstboot list's plan, in the finished system's sources
+        directory inside $LFS: for after chapter 8, before there is network."""
+        if not self.cfg["firstboot"]:
+            self.ok("no firstboot list (lfs-host.toml): no BLFS sources for after chapter 8")
+            return
+        from packages import read_list
+        listed = Path(self.cfg["firstboot"])
+        if not listed.is_file():
+            raise PrepareError(f"firstboot: {listed} does not exist")
+        db, wanted, dest_dir, order = firstboot_sources(read_list(listed), self.lfs)
+        self.ok(f"{listed.name}: {len(order)} packages of {db} to install after chapter 8: {', '.join(order)}")
+        if not dest_dir.is_dir() and self.todo(f"mkdir -p {dest_dir}"):
+            dest_dir.mkdir(parents=True)
+        self.copy_sources(wanted, dest_dir, "blfs_sources_from",
+                          f"sol-pkg download @{listed.name} --with-deps, then copy them to blfs_sources_from",
+                          missing_is_error=False)
+        inside = in_lfs(listed, self.lfs)
+        print(f"        after chapter 8, in the chroot: sol-pkg install @{inside or listed.name} --with-deps")
 
     def check_records(self) -> None:
         path = self.s.installed_path
@@ -394,7 +429,7 @@ class Host:
                 ("/etc/bash.bashrc (4.4)", self.check_bash_bashrc), ("host tools (2.2)", self.check_host_tools),
                 ("lfs user (4.3, 4.4)", self.check_user), ("layout (4.2, 4.3)", self.check_layout),
                 ("sources directory (3.1)", self.check_sources_dir), ("sources (3)", self.check_sources),
-                ("install records", self.check_records)]
+                ("install records", self.check_records), ("sources for the first boot", self.check_firstboot)]
 
     def prepare(self) -> int:
         for title, task in self.tasks():
@@ -523,6 +558,56 @@ class Chroot:
         part.replace(file)
         print(f"Backed up to {file}. To go on with chapter 8: sol-pkg lfs chroot")
         return file
+
+
+def in_lfs(path: Path, lfs: Path) -> Path | None:
+    """path as the chroot sees it, or None if it's outside $LFS."""
+    try:
+        return Path("/") / path.absolute().relative_to(lfs)
+    except ValueError:
+        return None
+
+
+def firstboot_sources(names: list[str], lfs: Path) -> tuple[str, dict[str, tuple[dict, bool]], Path, list[str]]:
+    """What `sol-pkg install NAMES --with-deps` in the chroot after chapter 8 would
+    build and need, planned with the finished system's settings (its default
+    database, system.toml) and records in $LFS: (database, file name -> (checksums,
+    True), the sources directory as the host sees it, the plan's order)."""
+    import deps
+    import options as package_options
+    import system_config
+    from packages import download_filename, load_index, load_json
+    # the settings file, and nothing else of this shell's: its default database, and
+    # no SOL_PKG_STATE or SOL_PKG_CONFIG meant for the host
+    env = {k: v for k, v in os.environ.items() if k == "SOL_PKG_SETTINGS"}
+    try:
+        system = settings.load(env)
+    except settings.SettingsError as e:
+        raise PrepareError(str(e)) from None
+    with settings.use(system):
+        import runner
+        unknown = [n for n in names if n not in load_index()]
+        if unknown:
+            raise PrepareError(f"firstboot: not in {system.db_label}: {', '.join(unknown)}")
+        records = lfs / str(system.installed_path).lstrip("/")
+        installed = load_json(records)["installed_packages"] if records.is_file() else {}
+        try:
+            cfg = system_config.load()
+        except system_config.ConfigError as e:
+            raise PrepareError(str(e)) from None
+        plan = deps.resolve(names, installed, config=cfg)
+        if not plan.ok:
+            raise PrepareError(f"firstboot: no plan for {', '.join(names)} (sol-pkg deps {' '.join(names)} "
+                               "shows why)")
+        will_have = set(installed) | set(plan.order)
+        wanted: dict[str, tuple[dict, bool]] = {}
+        for n in plan.order:
+            data, _ = runner.load_package(n)
+            values = package_options.decide(data, n, will_have, cfg,
+                                            {o: True for o in plan.required_options.get(n, {})})
+            for item in runner.needed_downloads(data, values):
+                wanted[download_filename(item["urls"][0])] = (item["sums"], True)
+        return system.db_label, wanted, lfs / str(system.sources_dir).lstrip("/"), plan.order
 
 
 def tools_version(s: settings.Settings) -> str:
