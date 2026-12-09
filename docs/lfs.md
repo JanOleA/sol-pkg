@@ -89,7 +89,9 @@ sol-pkg --db lfs_tools_db bookdiff
 - The chain runs across the chapters: m4 (chapter 6) requires gcc-libstdc++
   (chapter 5), and `cleanup` at the end requires everything before it.
 - Chapters 5 and 6 are `user:` steps (the lfs user, on the host), chapter 7
-  `root:` steps (in the chroot, apart from `changingowner`). Tests are not
+  `root:` steps. Chapter 7's packages have `"chroot": true`, apart from
+  `changingowner` (on the host: it needs `$LFS`); see [Chapter 7 in the
+  chroot](#chapter-7-in-the-chroot). Tests are not
   `may-fail` here; these chapters have none.
 - Names are the page names: `binutils-pass1`, `gcc-pass2`, `linux-headers`,
   `gcc-libstdc++`, `Python`. They only need to be unique in this database.
@@ -162,6 +164,34 @@ After a reboot of the live system: mount, `sol-pkg lfs prepare` again (it brings
 back the lfs user, its files and `/etc/bash.bashrc` moved aside, and the
 overlay), then go on where you were.
 
+### Chapter 7 in the chroot
+
+A package with `"chroot": true` is built by the runner on the host, as for
+chapters 5 and 6, but each of its steps runs in the chroot:
+`chroot $LFS /bin/bash STEP`, as root, with the book's environment (7.4: `HOME=/root`,
+`PATH=/usr/bin:/usr/sbin`, `TERM`, `MAKEFLAGS`/`TESTSUITEFLAGS` with
+`parallel_make`; no `LFS`, no profile.sh, no host locale).
+
+- Before the first step it mounts the virtual file systems (7.3) that aren't
+  mounted yet, as `sol-pkg lfs mount` does, and they stay mounted. It refuses while
+  `$LFS/usr` is still lfs's (`changingowner` first) or `$LFS/usr/bin/bash` is
+  missing.
+- The runner stays outside: it downloads and unpacks into `$LFS/sources`, keeps
+  its build state in `$LFS/sources/.state` and its records and logs where they
+  are, and hands the steps the chroot's view of those paths (`/sources/...`).
+  `sources_dir` has to be in `lfs_dir`.
+- There is no build user in the chroot: the steps, and the source trees, are
+  root's. A `user:` step or `$LFS` in such a package is a validation error.
+- Config files go into `$LFS` (createfiles' `/etc/passwd` is `$LFS/etc/passwd`).
+- No file list, even with `file_lists = true`: the scan would look at the host.
+
+```
+sol-pkg --db lfs_tools_db install cleanup --with-deps   # chapter 7 (and the rest of 5 and 6)
+```
+
+As scripts (`--script`), they are written for inside the chroot: as root, their
+sources in `/sources`, and they stop when run outside a chroot.
+
 ### The chroot and the backup
 
 After chapter 7's `changingowner`, as root on the host:
@@ -177,7 +207,8 @@ sol-pkg lfs backup [FILE] [--force]        # unmount and pack $LFS (7.15.2)
 - `mount` mounts what isn't mounted yet: `dev` (bind), `dev/pts`, `proc`, `sys`,
   `run`, and `dev/shm` as the book says (a tmpfs, or the directory its symlink
   names). It refuses while `$LFS/usr` still belongs to lfs: `changingowner` comes
-  first. Running it twice is harmless.
+  first. Running it twice is harmless, and the runner does it by itself before a
+  chapter 7 package's steps.
 - `chroot` mounts them first, then enters with the book's environment (`env -i`,
   `HOME=/root`, `TERM`, the `(lfs chroot)` prompt, `PATH=/usr/bin:/usr/sbin`,
   `MAKEFLAGS` and `TESTSUITEFLAGS` with the host's core count) and
@@ -190,7 +221,7 @@ sol-pkg lfs backup [FILE] [--force]        # unmount and pack $LFS (7.15.2)
   as the book does, and packs `$LFS` with `tar -cJpf` (xz on every core), into a
   `.part` file that is renamed when tar succeeds. It refuses a FILE inside `$LFS`,
   one that exists (without `--force`) and less than 1 GB free, and warns when
-  `cleanup` (7.13) isn't recorded yet.
+  `cleanup` (7.15.1) isn't recorded yet.
 
 Restoring is left to you, as in the book's 7.15.3, because it starts by deleting
 everything in `$LFS`:
@@ -215,14 +246,13 @@ sol-pkg --db lfs_tools_db install gcc-pass2 --with-deps   # chapters 5 and 6
 It only needs `sbu_minutes`, and `lfs_dir` in `[db.lfs_tools_db]` if LFS isn't
 at `/mnt/lfs`; leave `default_db` alone, so it is right for the finished system too.
 
-Chapters 5 and 6 as scripts to run by hand, one per package, in the style of
+The chapters as scripts to run by hand, one per package, in the style of
 hand-written notes (see [Steps as a script](using.md#steps-as-a-script)):
 
 ```
-sol-pkg --db lfs_tools_db steps gcc-pass2 --with-deps --script-dir $LFS/scripts
+sol-pkg --db lfs_tools_db steps cleanup --with-deps --script-dir $LFS/scripts
 ```
 
-Not yet: the runner doesn't enter the chroot for chapter 7, and chapter 7's
-scripts are written for the host too (`$LFS/sources`, the lfs user's profile),
-so they don't fit the chroot yet. Until then, read those steps with
-`sol-pkg --db lfs_tools_db steps PKG`, and run them in `sol-pkg lfs chroot`.
+Chapters 5 and 6's run on the host as lfs (`changingowner`'s as root, with
+`LFS` set); the rest of chapter 7's in `sol-pkg lfs chroot`, where they are
+`/scripts/NN-PKG.sh`.

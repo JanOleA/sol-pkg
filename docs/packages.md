@@ -33,6 +33,7 @@ feature, and `sol-pkg validate` checks all of this.
 | `meta.rebuilds`, `meta.rebuilds_always` | no | installed packages to rebuild once this one is installed, e.g. `["shadow", "systemd"]` for linux-pam (see [Rebuilds](#rebuilds)) |
 | `installation` | yes | the build steps, in order (see [Steps](#steps)) |
 | `max_build_jobs` | no | number, or an expression like `"{mem_gb} / 2"`; default and upper limit is nproc + 1 |
+| `chroot` | no | `true`: the steps run in the chroot of the database's `lfs_dir`, as root (LFS chapter 7 after changingowner; see [lfs.md](lfs.md#chapter-7-in-the-chroot)) |
 | `options` | no | the book's choices for the package (see [Options](#options)) |
 | `components` | no | the tarballs a loop page builds (x7lib, frameworks6, plasma-all; see [Loop pages](#loop-pages)) |
 | `notes` | no | printed after a successful install |

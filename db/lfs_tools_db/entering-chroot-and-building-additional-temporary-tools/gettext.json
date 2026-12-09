@@ -24,5 +24,6 @@
         "root: ./configure --disable-shared",
         "root: make -j{build_jobs}",
         "root: cp -v gettext-tools/src/{msgfmt,msgmerge,xgettext} /usr/bin"
-    ]
+    ],
+    "chroot": true
 }

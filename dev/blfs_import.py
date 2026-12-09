@@ -1724,6 +1724,8 @@ LFS_NOT_PACKAGES = {"chapter07": {"kernfs", "chroot"},
 LFS_SETUP_PAGES = {"changingowner", "creatingdirs", "createfiles", "cleanup"}
 # chapters built as the lfs user (the build user), on the host; the others as root
 LFS_USER_CHAPTERS = {"chapter05", "chapter06"}
+# chapter 7 runs in the chroot ("chroot": true), apart from these pages, on the host
+LFS_CHROOT_CHAPTER, LFS_HOST_PAGES = "chapter07", {"changingowner"}
 
 
 def lfs_sources(book: Path) -> tuple[dict[str, str], dict[str, str], dict[str, float]]:
@@ -1796,7 +1798,8 @@ class LfsConverter(Converter):
 
     def lfs_steps(self, draft: dict) -> None:
         """Every step runs as the chapter's user: chapters 5 and 6 as the lfs user (the
-        book's blocks don't say), 7 and 8 as root."""
+        book's blocks don't say), 7 and 8 as root; chapter 7's in the chroot, which
+        the runner enters for them (chapter 8 runs in there itself)."""
         chapter = self.page.parent.name
         steps, notes = [], []
         for s in draft["installation"]:
@@ -1814,6 +1817,8 @@ class LfsConverter(Converter):
                 continue
             steps.append(rerunnable(s))
         draft["installation"] = steps
+        if chapter == LFS_CHROOT_CHAPTER and self.name not in LFS_HOST_PAGES:
+            draft["chroot"] = True
         if notes:
             draft["notes"] = draft.get("notes", []) + notes
 

@@ -24,7 +24,11 @@ Its `cd` and variables carry from step to step, as the runner carries them.
 (Nothing after `time ( ... )` may be joined to it with &&: bash ignores
 `set -e` inside a command whose status && or || tests.)
 
-The script runs as one user, the build user or root, as the package's steps
+A package whose steps run in the chroot (LFS chapter 7) gets a script for
+inside it (sol-pkg lfs chroot): as root, its sources in /sources, and it stops
+when it isn't in a chroot.
+
+Otherwise the script runs as one user, the build user or root, as the package's steps
 need: a root step in a build user's script runs through `as_root` (sudo bash,
 reading the step from a heredoc). Steps the runner would skip (options, tests,
 if: tags) are left in as comments. This module only renders: the runner works
@@ -71,6 +75,7 @@ class ScriptPackage:
     parallel_make: bool = False  # MAKEFLAGS/TESTSUITEFLAGS=-j$JOBS for every step
     max_jobs: int | None = None  # the package's max_build_jobs (binutils-pass1: 1), also for a JOBS set by hand
     needs_lfs: bool = False   # stop unless LFS is set (lfs_dir)
+    chroot: bool = False      # run inside the chroot (sol-pkg lfs chroot), as root
 
 
 def _indent(text: str, by: str = "    ") -> str:
@@ -127,7 +132,8 @@ def render(pkg: ScriptPackage) -> str:
     lines = ["#!/bin/bash",
              f"# {pkg.full} from {pkg.db}: {len(run)} of {len(pkg.steps)} steps "
              "(sol-pkg steps --script)",
-             f"# run as: {'root' if pkg.user == 'root' else pkg.user + ' (the build user)'}"]
+             f"# run as: {'root' if pkg.user == 'root' else pkg.user + ' (the build user)'}"
+             + (", in the chroot (sol-pkg lfs chroot)" if pkg.chroot else "")]
     if pkg.user != "root" and any(s.role == "root" for s in run):
         lines.append("# its root steps run through as_root (sudo)")
     lines += [f"# {h}" for h in pkg.header]
@@ -143,6 +149,9 @@ def render(pkg: ScriptPackage) -> str:
         inner.append('[ "$EUID" -eq 0 ] || { echo "run this as root"; exit 1; }')
     else:
         inner.append(f'[ "$(id -un)" = {pkg.user} ] || {{ echo "run this as {pkg.user}"; exit 1; }}')
+    if pkg.chroot:
+        # / is the host's own root outside a chroot (/proc/1/root: init's)
+        inner.append('[ ! / -ef /proc/1/root/. ] || { echo "run this in the chroot (sol-pkg lfs chroot)"; exit 1; }')
     if pkg.needs_lfs:
         inner.append(': "${LFS:?LFS is not set}"')
     if pkg.environment:

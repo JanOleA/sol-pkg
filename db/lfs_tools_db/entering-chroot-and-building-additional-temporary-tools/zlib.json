@@ -25,5 +25,6 @@
         "root: make -j{build_jobs}",
         "root: make install",
         "root: rm -fv /usr/lib/libz.a"
-    ]
+    ],
+    "chroot": true
 }

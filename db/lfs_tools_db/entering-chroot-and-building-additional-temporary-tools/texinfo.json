@@ -24,5 +24,6 @@
         "root: ./configure --prefix=/usr",
         "root: make -j{build_jobs}",
         "root: make install"
-    ]
+    ],
+    "chroot": true
 }

@@ -586,5 +586,18 @@ class DownloadOnly(unittest.TestCase):
         self.assertEqual(sorted(f.rsplit("-", 1)[0] for f in fetched), ["tree", "zsh"])
 
 
+    def test_a_plan_without_install_records(self):
+        """sol-pkg steps PKG --with-deps (or --script-dir) on a machine without
+        installed.json, e.g. lfs_tools_db before `sol-pkg lfs prepare`: no root needed."""
+        from tests.test_deps import FakeDB, pkg
+        opts = runner.parse_args(["--dry-run", "--with-deps", "zsh"])
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as d, FakeDB({"zsh": pkg()}), \
+                settings.override(state_dir=Path(d)), \
+                mock.patch.object(runner.os, "geteuid", return_value=1000), mock.patch("sys.stdout", out):
+            self.assertEqual(runner.install_with_deps(opts), 0)
+        self.assertIn("planned as if nothing is installed", out.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

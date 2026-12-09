@@ -169,6 +169,11 @@ BASE_PATH = "/usr/bin:/usr/sbin"  # until /etc/profile sets its own
 # -j{build_jobs}, as LFS's chroot command does: its make check and autotest
 # suites then run in parallel too. A -j1 on a command line still wins.
 JOB_VARS = ("MAKEFLAGS", "TESTSUITEFLAGS")
+# A package with "chroot": true (LFS chapter 7 after changingowner) runs its steps
+# in lfs_dir with this, as root, in the book's chroot environment (7.4): no host
+# profile, LFS or locale. The runner stays on the host: its sources, records and
+# logs are where they are, and a path it hands a step is the chroot's view of it.
+CHROOT = "chroot"
 
 # Run before every step's command.
 #  - /etc/profile may fail harmlessly (a last `[ ... ] && ...`), so it's sourced
@@ -530,31 +535,76 @@ def select_steps(steps: list[Step], values: dict, skip_tests: bool, installed: s
     return [s for s in steps if skip_reason(s, values, skip_tests, installed) is None]
 
 
-def install_config_file(body: str, files_dir: Path, role: str, user: pwd.struct_passwd) -> None:
+def install_config_file(body: str, files_dir: Path, role: str, user: pwd.struct_passwd,
+                        chroot: Path | None = None) -> None:
+    """chroot: the destination is in there (createfiles' /etc/passwd is $LFS/etc/passwd)."""
     src, dest, mode = parse_config_file_args(CONFIG_FILE_RE.fullmatch(body.strip()).group(1))
-    src_path, dest_path = files_dir / src, Path(dest)
+    src_path, dest_path = files_dir / src, on_host(dest, chroot) if chroot else Path(dest)
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src_path, dest_path)
     dest_path.chmod(mode)
     if role == "user":
         os.chown(dest_path, user.pw_uid, user.pw_gid)
-    print(f"Installed {files_dir.name}/{src} -> {dest} (mode {mode:o})")
+    print(f"Installed {files_dir.name}/{src} -> {dest_path} (mode {mode:o})")
+
+
+def chroot_root(data: dict) -> Path | None:
+    """lfs_dir, for a package whose steps run in the chroot ("chroot": true); else None."""
+    if not data.get("chroot"):
+        return None
+    lfs = settings.get().lfs_dir
+    if lfs is None or lfs == Path("/"):
+        raise RunnerError(f"its steps run in the chroot, but lfs_dir is "
+                          f"{'/' if lfs else 'not set'} for {settings.get().db_label}")
+    return lfs
+
+
+def in_chroot(path: Path, root: Path) -> Path:
+    """A path on the host, in root, as the chroot sees it."""
+    try:
+        return Path("/") / Path(path).relative_to(root)
+    except ValueError:
+        raise RunnerError(f"{path} is outside {root}, where the chroot can't see it "
+                          "(sources_dir and the build state go in lfs_dir)") from None
+
+
+def on_host(path: Path | str, root: Path) -> Path:
+    """A path in the chroot, as the host sees it."""
+    return root / str(path).lstrip("/")
+
+
+def mount_kernfs(root: Path) -> None:
+    """The virtual file systems in root (7.3), for the steps in the chroot; they stay
+    mounted (sol-pkg lfs umount)."""
+    import lfs_host
+    if not (root / "usr/bin/bash").exists():
+        raise RunnerError(f"no {root}/usr/bin/bash: chapter 6 (bash) comes first")
+    try:
+        lfs_host.Chroot(root).mount()
+    except lfs_host.PrepareError as e:
+        raise RunnerError(str(e)) from None
+    except subprocess.CalledProcessError as e:
+        raise RunnerError(f"{' '.join(e.cmd)} failed (exit status {e.returncode})") from None
 
 
 def make_env(role: str, user: pwd.struct_passwd, state_dir: Path, jobs: int | None = None,
-             graphical: bool = False) -> dict[str, str]:
+             graphical: bool = False, chroot: Path | None = None) -> dict[str, str]:
+    """chroot: the steps run in there (lfs_dir), as root, with the chroot's own
+    /etc/profile (none yet in chapter 7) and only TERM from outside."""
+    root = role == "root" or chroot is not None
     env = {
         "PATH": BASE_PATH,
-        "HOME": "/root" if role == "root" else user.pw_dir,
-        "USER": "root" if role == "root" else user.pw_name,
-        "LOGNAME": "root" if role == "root" else user.pw_name,
+        "HOME": "/root" if root else user.pw_dir,
+        "USER": "root" if root else user.pw_name,
+        "LOGNAME": "root" if root else user.pw_name,
         "SHELL": "/bin/bash",
-        "__RUNNER_STATE": str(state_dir),
-        "__RUNNER_PROFILE": str(settings.get().profile),
+        "__RUNNER_STATE": str(in_chroot(state_dir, chroot) if chroot else state_dir),
+        "__RUNNER_PROFILE": "/etc/profile" if chroot else str(settings.get().profile),
     }
-    if settings.get().lfs_dir:
+    if settings.get().lfs_dir and chroot is None:
         env["LFS"] = str(settings.get().lfs_dir)
-    for k in ("TERM", "LANG", "LC_ALL") + (GRAPHICAL_VARS if graphical else ()):
+    passed = ("TERM",) if chroot else ("TERM", "LANG", "LC_ALL") + (GRAPHICAL_VARS if graphical else ())
+    for k in passed:
         if k in os.environ:
             env[k] = os.environ[k]
     if jobs is not None:
@@ -724,16 +774,29 @@ def keep_output_files(body: str, cwd: Path | None, log_path: Path, log) -> list[
 
 def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
                    state_dir: Path, log_path: Path, jobs: int | None = None,
-                   show_output: bool = False, tags: list[str] | tuple = ()) -> int:
+                   show_output: bool = False, tags: list[str] | tuple = (),
+                   chroot: Path | None = None) -> int:
     """Run one step, its output into log_path. show_output: also to the terminal,
     as it comes; else a status line, and the log's last lines if the step fails.
     tags: [graphical] passes the session's display variables on, [session-bus]
-    runs the step under dbus-run-session."""
+    runs the step under dbus-run-session. chroot: run it in there, as root (the
+    working directory in $__RUNNER_STATE/cwd is the chroot's view while it runs)."""
     script = state_dir / "step.sh"
+    cwd_file = state_dir / "cwd"
     try:
-        start_cwd = Path((state_dir / "cwd").read_text().strip())
+        start_cwd = Path(cwd_file.read_text().strip())
     except OSError:
         start_cwd = None
+    if chroot is not None:
+        if role != "root":
+            raise RunnerError(f"step {idx} is a {role} step, but the steps in the chroot run as root")
+        if "session-bus" in tags:
+            raise RunnerError(f"step {idx} is [session-bus], which the chroot doesn't have")
+        if start_cwd is not None:
+            if start_cwd == chroot or chroot in start_cwd.parents:
+                cwd_file.write_text(f"{in_chroot(start_cwd, chroot)}\n")
+            else:  # left in the chroot's view by a run that was stopped during a step
+                start_cwd = on_host(start_cwd, chroot)
     script.write_text(f"{STEP_PROLOGUE}\n{body}\n{STEP_EPILOGUE}")
     script.chmod(0o644)
     kwargs = {}
@@ -747,7 +810,9 @@ def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
         log.write(f"# step {idx} ({role}): {body}\n")
         log.flush()
         argv = ["/bin/bash", str(script)]
-        if "session-bus" in tags:
+        if chroot is not None:
+            argv = [CHROOT, str(chroot), "/bin/bash", str(in_chroot(script, chroot))]
+        elif "session-bus" in tags:
             # a bus of the step's own: the build user can't use the desktop user's
             dbus_run = shutil.which("dbus-run-session", path=BASE_PATH)
             if dbus_run is None:
@@ -756,7 +821,7 @@ def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
         proc = subprocess.Popen(
             argv,
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            env=make_env(role, user, state_dir, jobs, "graphical" in tags), cwd="/", **kwargs,
+            env=make_env(role, user, state_dir, jobs, "graphical" in tags, chroot), cwd="/", **kwargs,
         )
         fd = proc.stdout.fileno()
         try:
@@ -778,6 +843,8 @@ def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
                 progress.save()
             log.write(decoder.decode(b"", final=True))
             status = proc.wait()
+            if chroot is not None:
+                cwd_file.write_text(f"{on_host(cwd_file.read_text().strip(), chroot)}\n")
         finally:
             proc.stdout.close()  # our end of the pipe; left open, it lingers until garbage collection
             progress.save(force=True, ended=True)
@@ -937,10 +1004,12 @@ def chown_tree(path: Path, user: pwd.struct_passwd) -> None:
     subprocess.run(["chown", "-R", f"{user.pw_uid}:{user.pw_gid}", str(path)], check=True)
 
 
-def write_baseline(state_dir: Path, user: pwd.struct_passwd) -> None:
-    """Names of the variables a fresh bash has, so they aren't carried between steps."""
+def write_baseline(state_dir: Path, user: pwd.struct_passwd, chroot: Path | None = None) -> None:
+    """Names of the variables a fresh bash has, so they aren't carried between steps
+    (chroot: the chroot's bash)."""
+    argv = ["/bin/bash", "-c", "compgen -v"]
     out = subprocess.run(
-        ["/bin/bash", "-c", "compgen -v"], env=make_env("root", user, state_dir),
+        [CHROOT, str(chroot)] + argv if chroot else argv, env=make_env("root", user, state_dir, chroot=chroot),
         capture_output=True, text=True, check=True,
     ).stdout.split()
     # PATH is carried, so steps may extend it; JOB_VARS come with every step
@@ -1131,6 +1200,8 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
         installed["components"] = {c.name: c.version for c in built}
     if not settings.get().file_lists:
         print(f"No file list (file_lists = false for {settings.get().db_name})")
+    elif data.get("chroot"):
+        print("No file list (built in the chroot; the scan looks at the host's files)")
     elif windows is None:
         print("warning: this build was started by an older runner without a start time; no file list written")
     else:
@@ -1422,6 +1493,9 @@ def install_with_deps(opts: dict) -> int:
         installed = installed_db.load_db()["installed_packages"]
     elif opts["download_only"]:  # fetching needs neither root nor install records
         installed = {}
+    elif opts["dry_run"]:  # nor does a plan, its steps or scripts (before `sol-pkg lfs prepare`)
+        print(f"note: no {settings.get().installed_path}: planned as if nothing is installed")
+        installed = {}
     else:
         check_can_install(opts, targets[0])  # explains how to create it
     unknown = [t for t in targets if t not in load_index()]
@@ -1637,6 +1711,7 @@ def script_package(name: str, data: dict, files_dir: Path, option_values: dict, 
         raise RunnerError(f"{name} builds components (a loop page); --script doesn't do those")
     s = settings.get()
     full = f"{name}-{data['meta']['version']}"
+    chroot = chroot_root(data)
     values, steps = filled_steps(data, option_values, cfg.settings, jobs_text="$JOBS")
     header = list(shown)
     if skip_tests:
@@ -1674,18 +1749,22 @@ def script_package(name: str, data: dict, files_dir: Path, option_values: dict, 
         else:
             unpack_cmds = [tool.format(f=archive.name, d=" ." if archive.name.endswith(".zip") else "")]
     environment = None
-    if s.profile != Path("/etc/profile"):
+    if s.profile != Path("/etc/profile") and not chroot:
         if s.profile.is_file():
             environment = s.profile.read_text()
         else:
             header.append(f"the runner would source {s.profile} first, which isn't here")
     run = [st for st in script_steps if st.skip is None]
+    other = next((st.role for st in run if st.role != "root"), None)
+    if chroot and other:
+        raise RunnerError(f"{name}'s steps run in the chroot, as root, but it has {other} steps")
     return stepscript.render(stepscript.ScriptPackage(
         full=full, db=s.db_label, user=user if any(st.role == "user" for st in run) else "root",
-        sources=script_sources_text(), src_dir=src_dir, unpack=unpack_cmds, steps=script_steps, keep=keep,
+        sources=str(in_chroot(s.sources_dir, chroot)) if chroot else script_sources_text(),
+        src_dir=src_dir, unpack=unpack_cmds, steps=script_steps, keep=keep,
         header=header, environment=environment, jobs=values["build_jobs"], parallel_make=s.parallel_make,
         max_jobs=values["build_jobs"] if data.get("max_build_jobs") is not None else None,
-        needs_lfs=s.lfs_dir is not None))
+        needs_lfs=s.lfs_dir is not None and not chroot, chroot=chroot is not None))
 
 
 def write_scripts(order: list[str], opts: dict, cfg: system_config.SystemConfig, installed: set[str],
@@ -1758,6 +1837,8 @@ def main() -> int:
         print(f"{name}: {line}")
 
     values, steps = filled_steps(data, option_values, cfg.settings)
+    chroot = chroot_root(data)
+    file_lists = settings.get().file_lists and chroot is None
 
     if opts["dry_run"]:
         if not opts["only"]:
@@ -1768,6 +1849,8 @@ def main() -> int:
         selected = select_steps(steps, option_values, opts["skip_tests"], installed)
         print(f"{full}: {len(selected)} of {len(steps)} steps selected, build_jobs={values['build_jobs']}"
               + (f" (also MAKEFLAGS, TESTSUITEFLAGS=-j{values['build_jobs']})" if settings.get().parallel_make else ""))
+        if chroot:
+            print(f"In the chroot: the steps run in {chroot}, as root (it mounts the virtual file systems first)")
         reasons = [skip_reason(s, option_values, opts["skip_tests"], installed) for s in steps]
         shown = set()
         for step, reason in zip(steps, reasons):
@@ -1811,9 +1894,14 @@ def main() -> int:
     if record:
         record.start(record.data["packages"][0])
     try:
-        user = pwd.getpwnam(opts["user"])
+        # in the chroot everything is root's (changingowner): no build user
+        user = pwd.getpwuid(0) if chroot else pwd.getpwnam(opts["user"])
     except KeyError:
         raise RunnerError(f"build user '{opts['user']}' does not exist; create it with: useradd -m {opts['user']}")
+    if chroot:
+        in_chroot(settings.get().sources_dir, chroot)
+        in_chroot(state_dir, chroot)
+        mount_kernfs(chroot)
 
     log_dir = settings.get().logs_dir / full
     progress_path = state_dir / "progress.json"
@@ -1847,7 +1935,7 @@ def main() -> int:
             # Files changed while the build waited (e.g. a dependency installed to fix it)
             # aren't this build's, but they were there before it touched them.
             paused = windows[-1][1] + 1
-            if existing_path.exists() and settings.get().file_lists:
+            if existing_path.exists() and file_lists:
                 print("Noting the files changed while the build was paused ...", flush=True)
                 gap = installed_db.scan_changed_during([[paused, None]], scan_excludes())
                 with existing_path.open("a") as f:
@@ -1886,9 +1974,9 @@ def main() -> int:
         state_dir.mkdir(parents=True)
         (state_dir / "cwd").write_text(f"{src_dir}\n")
         (state_dir / "vars.sh").write_text("")
-        write_baseline(state_dir, user)
+        write_baseline(state_dir, user, chroot)
         keep_old_logs(log_dir)
-        if settings.get().file_lists:
+        if file_lists:
             print("Noting the files already installed ...", flush=True)
             existing_path.write_text("".join(p + "\n" for p in installed_db.scan_existing(scan_excludes())))
         # 1 s of slack: file ctimes come from the kernel's coarse clock
@@ -1938,7 +2026,7 @@ def main() -> int:
                 asking = False
         save_progress(pos, running=True)
         if CONFIG_FILE_RE.fullmatch(step.body.strip()):
-            install_config_file(step.body, files_dir, step.role, user)
+            install_config_file(step.body, files_dir, step.role, user, chroot)
             continue
         if components.INTERNAL_RE.fullmatch(step.body.strip()):
             comp_dir = component_step(step, data, src_dir, state_dir, user, opts["keep"])
@@ -1948,7 +2036,7 @@ def main() -> int:
         t0 = time.monotonic()
         status = run_shell_step(step.idx, step.role, step.body, user, state_dir, log_path,
                                 values["build_jobs"] if settings.get().parallel_make else None, opts["show_output"],
-                                step.tags)
+                                step.tags, chroot)
         # time spent in steps only, so a pause before --resume isn't counted
         build_seconds += time.monotonic() - t0
         save_progress(pos)

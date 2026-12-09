@@ -24,5 +24,6 @@
         "root: ./configure --prefix=/usr --docdir=/usr/share/doc/bison-{version}",
         "root: make -j{build_jobs}",
         "root: make install"
-    ]
+    ],
+    "chroot": true
 }

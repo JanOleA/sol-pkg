@@ -24,5 +24,6 @@
         "root: ./configure --prefix=/usr --enable-shared --without-ensurepip --without-static-libpython",
         "root: make -j{build_jobs}",
         "root: make install"
-    ]
+    ],
+    "chroot": true
 }

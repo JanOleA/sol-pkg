@@ -47,6 +47,7 @@ OPTIONAL_TOP_KEYS = {
     "sbu": (int, float),
     "sbu_tests": (int, float),
     "max_build_jobs": (int, str),
+    "chroot": bool,  # the steps run in lfs_dir's chroot (LFS chapter 7 after changingowner)
     "notes": list,
     "installed_programs": list,
     "installed_libraries": list,
@@ -102,6 +103,7 @@ ALLOWED_PLACEHOLDERS = {"nproc", "mem_gb", "build_jobs", "version"}
 # An absolute path, or one under an environment variable the book uses for a
 # prefix, e.g. $XORG_PREFIX/share/util-macros or ${QT6DIR}/bin
 ABS_DIR_RE = re.compile(r"^(/|\$[A-Za-z_]\w*/|\$\{[A-Za-z_]\w*\}/)")
+LFS_VAR_RE = re.compile(r"\$\{?LFS\b")
 # max_build_jobs as a string: placeholders, numbers and simple arithmetic only
 BUILD_JOBS_EXPR_RE = re.compile(r"^[\s\d+\-*/()]*$")
 
@@ -357,6 +359,17 @@ def validate_item(name: str, path: Path, known_packages: set[str],
         expr = PLACEHOLDER_NAME_RE.sub(lambda m: "" if m.group(1) in ("nproc", "mem_gb") else m.group(0), mbj)
         if not BUILD_JOBS_EXPR_RE.match(expr):
             errors.append(f"[{name}] max_build_jobs '{mbj}' may only use numbers, + - * / ( ), {{nproc}} and {{mem_gb}}")
+
+    # chroot: as root, in the chroot, where there is no $LFS (its / is $LFS)
+    if data.get("chroot") is True and isinstance(data.get("installation"), list):
+        for i, cmd in enumerate(data["installation"]):
+            step = parse_step(cmd) if isinstance(cmd, str) else None
+            if step and step[0] != "root":
+                errors.append(f"[{name}] installation[{i}] is a {step[0]} step, but the steps in the chroot "
+                              "run as root")
+            if step and LFS_VAR_RE.search(step[2]):
+                errors.append(f"[{name}] installation[{i}] uses $LFS, which the chroot doesn't have "
+                              "(its / is $LFS)")
 
     # download
     total_urls = 0

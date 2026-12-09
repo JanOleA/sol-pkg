@@ -1,6 +1,7 @@
 """LFS chapter 8 (lfs_db) and chapters 5 to 7 (lfs_tools_db): {setting:NAME} values, a package database's
 settings.json, the runner without Python's compression modules, the importer on
 the LFS book (skipped when it isn't in books/), and bookdiff's chain."""
+import io
 import json
 import sys
 import tarfile
@@ -116,6 +117,133 @@ class Settings(unittest.TestCase):
             run.assert_not_called()
             runner.chown_tree(Path("/tmp"), pwd.struct_passwd(("builder", "x", 1000, 1000, "", "/home/b", "/bin/bash")))
             run.assert_called_once()
+
+
+# chroot DIR COMMAND...: records what it was given, as the chroot saw it, and moves
+# the step to a subdirectory, as a `cd build` would (bash -c: just runs it)
+FAKE_CHROOT = r'''#!/bin/bash
+root=$1; shift
+if [ "$2" = -c ]; then exec "$@"; fi
+printf '%s\n' "$@" > "$root/argv"
+env > "$root/env"
+cp "$root$__RUNNER_STATE/cwd" "$root/cwd-seen"
+echo /sources/demo-1.0/build > "$root$__RUNNER_STATE/cwd"
+'''
+
+
+class ChrootMode(unittest.TestCase):
+    """"chroot": true (LFS chapter 7 after changingowner): the runner stays on the
+    host and runs each step in lfs_dir's chroot, as root."""
+
+    def setUp(self):
+        import pwd
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name) / "lfs"
+        self.state = self.root / "sources/.state/demo-1.0"
+        self.state.mkdir(parents=True)
+        fake = Path(self.tmp.name) / "chroot"
+        fake.write_text(FAKE_CHROOT)
+        fake.chmod(0o755)
+        patch = mock.patch.object(runner, "CHROOT", str(fake))
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.addCleanup(self.tmp.cleanup)
+        self.root_user = pwd.getpwuid(0)
+
+    def test_paths(self):
+        self.assertEqual(runner.in_chroot(self.state, self.root), Path("/sources/.state/demo-1.0"))
+        self.assertEqual(runner.in_chroot(self.root, self.root), Path("/"))
+        self.assertEqual(runner.on_host("/sources/x", self.root), self.root / "sources/x")
+        with self.assertRaisesRegex(runner.RunnerError, "can't see it"):
+            runner.in_chroot(Path("/var/tmp"), self.root)
+
+    def test_which_packages(self):
+        self.assertIsNone(runner.chroot_root({"installation": []}))
+        with settings.override(lfs_dir=self.root):
+            self.assertEqual(runner.chroot_root({"chroot": True}), self.root)
+        for lfs in (None, Path("/")):
+            with settings.override(lfs_dir=lfs), self.assertRaisesRegex(runner.RunnerError, "lfs_dir"):
+                runner.chroot_root({"chroot": True})
+
+    def test_the_books_environment(self):
+        # 7.4: env -i, HOME=/root, PATH=/usr/bin:/usr/sbin; nothing of the host's profile
+        with settings.override(lfs_dir=self.root, profile=ROOT / "db/lfs_tools_db/profile.sh"), \
+                mock.patch.dict("os.environ", {"LANG": "nb_NO.UTF-8", "TERM": "xterm"}):
+            env = runner.make_env("root", self.root_user, self.state, 4, chroot=self.root)
+        self.assertEqual(env["__RUNNER_STATE"], "/sources/.state/demo-1.0")
+        self.assertEqual(env["__RUNNER_PROFILE"], "/etc/profile")
+        self.assertEqual((env["HOME"], env["PATH"], env["TERM"], env["MAKEFLAGS"]),
+                         ("/root", "/usr/bin:/usr/sbin", "xterm", "-j4"))
+        self.assertNotIn("LFS", env)
+        self.assertNotIn("LANG", env)
+
+    def test_config_files_go_in_the_chroot(self):
+        # createfiles' /etc/passwd: $LFS/etc/passwd, not the host's
+        files = Path(self.tmp.name) / "createfiles"
+        (files / "etc").mkdir(parents=True)
+        (files / "etc/passwd").write_text("root:x:0:0:root:/root:/bin/bash\n")
+        with mock.patch("sys.stdout", io.StringIO()):
+            runner.install_config_file("{config-file:etc/passwd}", files, "root", self.root_user, self.root)
+        self.assertEqual((self.root / "etc/passwd").read_text(), "root:x:0:0:root:/root:/bin/bash\n")
+
+    def run_step(self, role="root", tags=()) -> int:
+        import os
+        import pwd
+        (self.state / "vars.sh").write_text("")
+        with settings.override(lfs_dir=self.root), mock.patch("sys.stdout", io.StringIO()):
+            return runner.run_shell_step(2, role, "make", pwd.getpwuid(os.getuid()), self.state,
+                                         Path(self.tmp.name) / "02-root.log", tags=tags, chroot=self.root)
+
+    def test_a_step(self):
+        (self.state / "cwd").write_text(f"{self.root}/sources/demo-1.0\n")
+        self.assertEqual(self.run_step(), 0)
+        self.assertEqual((self.root / "argv").read_text().split(),
+                         ["/bin/bash", "/sources/.state/demo-1.0/step.sh"])
+        # the step sees the chroot's paths; the runner gets the host's back
+        self.assertEqual((self.root / "cwd-seen").read_text(), "/sources/demo-1.0\n")
+        self.assertEqual((self.state / "cwd").read_text(), f"{self.root}/sources/demo-1.0/build\n")
+        self.assertNotIn("LFS=", (self.root / "env").read_text())
+
+    def test_resumed_after_a_stop_during_a_step(self):
+        # the cwd file still has the chroot's view
+        (self.state / "cwd").write_text("/sources/demo-1.0\n")
+        self.assertEqual(self.run_step(), 0)
+        self.assertEqual((self.root / "cwd-seen").read_text(), "/sources/demo-1.0\n")
+        self.assertEqual((self.state / "cwd").read_text(), f"{self.root}/sources/demo-1.0/build\n")
+
+    def test_only_root_steps(self):
+        (self.state / "cwd").write_text(f"{self.root}/sources/demo-1.0\n")
+        with self.assertRaisesRegex(runner.RunnerError, "as root"):
+            self.run_step(role="user")
+        with self.assertRaisesRegex(runner.RunnerError, "session-bus"):
+            self.run_step(tags=["session-bus"])
+
+    def test_baseline_from_the_chroots_bash(self):
+        with settings.override(lfs_dir=self.root):
+            runner.write_baseline(self.state, self.root_user, self.root)
+        self.assertIn("BASH_VERSION", (self.state / "baseline").read_text().split())
+
+    def test_no_file_list(self):
+        # the scan would look at the host's files
+        installed = Path(self.tmp.name) / "installed.json"
+        installed.write_text(json.dumps({"installed_groups": [], "installed_packages": {}}))
+        data = {"meta": {"version": "1.0", "dependencies": {}}, "installation": [], "chroot": True}
+        opts = {"values": {}, "skip_tests": False, "reason": "requested"}
+        with settings.override(state_dir=Path(self.tmp.name), file_lists=True), \
+                mock.patch("sys.stdout", io.StringIO()), \
+                mock.patch.object(runner.installed_db, "scan_changed_during") as scan:
+            runner.finish_install("demo", data, [[0, None]], opts, [], [], 60)
+        scan.assert_not_called()
+
+    def test_kernfs_first(self):
+        with self.assertRaisesRegex(runner.RunnerError, "bash"):
+            runner.mount_kernfs(self.root)
+        (self.root / "usr/bin").mkdir(parents=True)
+        (self.root / "usr/bin/bash").touch()
+        import lfs_host
+        with mock.patch.object(lfs_host.Chroot, "mount", side_effect=lfs_host.PrepareError("not mounted")), \
+                self.assertRaisesRegex(runner.RunnerError, "not mounted"):
+            runner.mount_kernfs(self.root)
 
 
 class WithoutCompressionModules(unittest.TestCase):
@@ -254,8 +382,10 @@ class LfsTemporaryTools(unittest.TestCase):
         # "If you are building on x86_64, ..." is about the machine, not a choice
         self.assertNotIn("options", d)
         self.assertTrue(any("lib64" in s and s.startswith("user: ") for s in d["installation"]))
+        self.assertNotIn("chroot", d)
         _, d = self.convert("perl")
         self.assertTrue(all(s.startswith("root: ") for s in d["installation"]))
+        self.assertIs(d["chroot"], True)  # chapter 7: the runner enters the chroot
 
     def test_setup_pages(self):
         conv, d = self.convert("cleanup")
@@ -273,8 +403,10 @@ class LfsTemporaryTools(unittest.TestCase):
         self.assertIn("etc/group", conv.files)
         _, d = self.convert("creatingdirs")  # its FHS section is a note, not the commands
         self.assertTrue(any(s.startswith("root: mkdir -pv /{boot") for s in d["installation"]))
+        self.assertIs(d["chroot"], True)
         _, d = self.convert("changingowner")
         self.assertTrue(d["installation"][0].startswith("root: chown --from lfs"))
+        self.assertNotIn("chroot", d)  # on the host: it needs $LFS
 
 
 if __name__ == "__main__":

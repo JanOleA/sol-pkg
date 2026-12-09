@@ -17,5 +17,6 @@
         "root: rm -rf /usr/share/{info,man,doc}/*",
         "root: find /usr/{lib,libexec} -name \\*.la -delete",
         "root: rm -rf /tools"
-    ]
+    ],
+    "chroot": true
 }

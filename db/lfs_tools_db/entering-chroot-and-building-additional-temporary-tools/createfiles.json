@@ -25,5 +25,6 @@
         "root: chgrp -v utmp /var/log/lastlog",
         "root: chmod -v 664  /var/log/lastlog",
         "root: chmod -v 600  /var/log/btmp"
-    ]
+    ],
+    "chroot": true
 }

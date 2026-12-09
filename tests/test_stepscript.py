@@ -136,7 +136,7 @@ class Render(unittest.TestCase):
 class FromTheRunner(unittest.TestCase):
     def script(self, data: dict, _archives: dict | None = None, **override) -> str:
         with FakeDB({"demo": data}), tempfile.TemporaryDirectory() as src, \
-                settings.override(sources_dir=Path(src), **override):
+                settings.override(**{"sources_dir": Path(src), **override}):
             for name, top in (_archives or {}).items():
                 with tarfile.open(Path(src) / name, "w:gz") as tf:
                     for member in top:
@@ -189,6 +189,27 @@ class FromTheRunner(unittest.TestCase):
             self.assertEqual(runner.script_sources_text(), "$LFS/sources")
         with FakeDB({}), settings.override(lfs_dir=Path("/mnt/lfs"), sources_dir=Path("/mnt/lfsx/sources")):
             self.assertEqual(runner.script_sources_text(), "/mnt/lfsx/sources")
+
+    def test_in_the_chroot(self):
+        # LFS chapter 7: as root, inside `sol-pkg lfs chroot`, its sources in /sources
+        data = self.data()
+        data["installation"] = ["root: ./configure --prefix=/usr", "root: make install"]
+        data["chroot"] = True
+        with tempfile.TemporaryDirectory() as lfs:
+            Path(lfs, "profile.sh").write_text("export LFS_TGT=x\n")
+            text = self.script(data, lfs_dir=Path(lfs), sources_dir=Path(lfs, "sources"),
+                               profile=Path(lfs, "profile.sh"))
+        self.assertIn("# run as: root, in the chroot (sol-pkg lfs chroot)", text)
+        self.assertIn("[ ! / -ef /proc/1/root/. ] || {", text)
+        self.assertNotIn("LFS", text.replace("lfs chroot", ""))  # no $LFS guard, no lfs user's profile
+        self.assertNotIn("as_root", text)
+        self.assertIn('    cd "/sources"\n', text)
+
+    def test_chroot_guard(self):
+        guard = '[ ! / -ef /proc/1/root/. ] || { echo "run this in the chroot (sol-pkg lfs chroot)"; exit 1; }'
+        out = subprocess.run(["bash", "-c", guard.replace("/proc/1/", "/proc/self/") + "; echo inside"],
+                             capture_output=True, text=True)
+        self.assertEqual(out.stdout.strip(), "run this in the chroot (sol-pkg lfs chroot)")  # / is /: not inside
 
     def test_loop_pages_are_refused(self):
         data = self.data()

@@ -30,5 +30,6 @@
         "root: ln -sfv /run/lock /var/lock",
         "root: install -dv -m 0750 /root",
         "root: install -dv -m 1777 /tmp /var/tmp"
-    ]
+    ],
+    "chroot": true
 }
