@@ -39,13 +39,25 @@
             "doxygen": "for generating the documentation"
         }
     },
+    "options": {
+        "docs": {
+            "description": "the API documentation, with Doxygen (in /usr/share/doc/libxkbcommon-{version})",
+            "needs": [
+                "doxygen"
+            ],
+            "on": "-D enable-docs=true",
+            "off": "-D enable-docs=false",
+            "default": false
+        }
+    },
     "installation": [
         "user: patch -Np1 -i ../libxkbcommon-{version}-upstream_fix-1.patch",
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup .. --prefix=/usr --buildtype=release -D enable-docs=false",
+        "user: meson setup .. --prefix=/usr --buildtype=release {opt:docs}",
         "user: ninja",
-        "root: ninja install"
+        "root: ninja install",
+        "root[opt:docs]: mv -v /usr/share/doc/libxkbcommon{,-{version}}"
     ],
     "installed_programs": [
         "xkbcli"
