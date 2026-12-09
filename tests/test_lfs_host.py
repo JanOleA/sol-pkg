@@ -238,5 +238,126 @@ class Prepare(unittest.TestCase):
         self.assertTrue(all(sums.get("md5sum") for sums, _ in wanted.values()))
 
 
+class FakeChroot(lh.Chroot):
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self.mounts, self.commands, self.execd, self.usr_owner, self.busy = set(), [], None, 0, set()
+        self.lfs_mounted = True
+
+    def run(self, argv, **kw):
+        self.commands.append(argv)
+        if argv[0] == "mount":
+            self.mounts.add(Path(argv[-1]))
+        if argv[0] == "umount":
+            if Path(argv[1]) in self.busy:
+                return subprocess.CompletedProcess(argv, 32)
+            self.mounts.discard(Path(argv[1]))
+        if argv[0] == "tar":
+            Path(argv[2]).write_bytes(b"xz")
+        return subprocess.CompletedProcess(argv, 0)
+
+    def ismount(self, path):
+        return (Path(path) == self.lfs and self.lfs_mounted) or Path(path) in self.mounts
+
+    def exec(self, argv, env):
+        self.execd = argv
+
+    def owner(self, path):
+        return self.usr_owner
+
+
+class TheChroot(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = Path(self.tmp.name)
+        self.lfs = self.d / "lfs"
+        (self.lfs / "usr/bin").mkdir(parents=True)
+        (self.lfs / "usr/bin/bash").write_text("")
+        (self.lfs / "dev").mkdir()
+        self.c = FakeChroot(self.lfs, {**lh.DEFAULTS, "backup_dir": str(self.d)})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_mount_and_umount(self):
+        with redirect_stdout(io.StringIO()):
+            self.c.mount()
+        lfs = str(self.lfs)
+        self.assertEqual(self.c.commands, [
+            ["mount", "-v", "--bind", "/dev", f"{lfs}/dev"],
+            ["mount", "-v", "-t", "devpts", "devpts", "-o", "gid=5,mode=0620", f"{lfs}/dev/pts"],
+            ["mount", "-v", "-t", "proc", "proc", f"{lfs}/proc"],
+            ["mount", "-v", "-t", "sysfs", "sysfs", f"{lfs}/sys"],
+            ["mount", "-v", "-t", "tmpfs", "tmpfs", f"{lfs}/run"],
+            ["mount", "-vt", "tmpfs", "-o", "nosuid,nodev", "tmpfs", f"{lfs}/dev/shm"]])
+        self.assertTrue(all((self.lfs / d).is_dir() for d in ("proc", "sys", "run")))
+        self.c.commands.clear()
+        with redirect_stdout(io.StringIO()):
+            self.c.mount()  # again: all there
+        self.assertEqual(self.c.commands, [])
+        self.c.busy = {self.lfs / "dev"}
+        with self.assertRaisesRegex(lh.PrepareError, "busy"):
+            self.c.umount()
+        self.c.busy = set()
+        self.c.umount()
+        undone = [Path(a[1]).relative_to(self.lfs).as_posix() for a in self.c.commands if a[0] == "umount"]
+        self.assertEqual(undone[0], "dev/shm")
+        self.assertEqual(undone[-1], "dev")  # after dev/pts
+        self.assertEqual(self.c.mounts, set())
+
+    def test_only_after_changingowner(self):
+        self.c.usr_owner = 1001
+        with self.assertRaisesRegex(lh.PrepareError, "changingowner"):
+            self.c.mount()
+        self.c.check_lfs(root_owned=False)  # umount doesn't mind
+        self.c.lfs_mounted = False
+        with self.assertRaisesRegex(lh.PrepareError, "not mounted"):
+            self.c.check_lfs()
+
+    def test_chroot(self):
+        with redirect_stdout(io.StringIO()):
+            self.c.chroot([])
+        argv = self.c.execd
+        self.assertEqual(argv[:4], ["chroot", str(self.lfs), "/usr/bin/env", "-i"])
+        self.assertIn("HOME=/root", argv)
+        self.assertIn("PATH=/usr/bin:/usr/sbin", argv)
+        self.assertIn("PS1=(lfs chroot) \\u:\\w\\$ ", argv)
+        self.assertEqual(argv[-2:], ["/bin/bash", "--login"])
+        self.assertIn(self.lfs / "proc", self.c.mounts)  # mounted first
+        with redirect_stdout(io.StringIO()):
+            self.c.chroot(["/sources/sol-pkg/lib/sol-pkg", "--db", "lfs_db", "deps", "e2fsprogs"])
+        self.assertEqual(self.c.execd[-5:], ["/sources/sol-pkg/lib/sol-pkg", "--db", "lfs_db", "deps", "e2fsprogs"])
+        (self.lfs / "usr/bin/bash").unlink()
+        with self.assertRaisesRegex(lh.PrepareError, "chapter 6"):
+            self.c.chroot([])
+
+    def test_backup(self):
+        with redirect_stdout(io.StringIO()):
+            self.c.mount()
+            path = self.c.backup(None, "13.1", force=False, cleaned=True)
+        self.assertEqual(path, self.d / "lfs-temp-tools-13.1-systemd.tar.xz")
+        self.assertEqual(path.read_bytes(), b"xz")
+        self.assertFalse(path.with_name(path.name + ".part").exists())
+        self.assertEqual(self.c.mounts, set())  # unmounted first (7.15.2)
+        tar = next(a for a in self.c.commands if a[0] == "tar")
+        self.assertEqual(tar, ["tar", "-cJpf", f"{path}.part", "-C", str(self.lfs), "."])
+        with self.assertRaisesRegex(lh.PrepareError, "exists"):
+            self.c.backup(None, "13.1", force=False, cleaned=True)
+        with redirect_stdout(io.StringIO()):
+            self.c.backup(None, "13.1", force=True, cleaned=True)
+        with self.assertRaisesRegex(lh.PrepareError, "inside"):
+            self.c.backup(self.lfs / "sources" / "b.tar.xz", "13.1", force=False, cleaned=True)
+        with self.assertRaisesRegex(lh.PrepareError, "backup_dir"):
+            FakeChroot(self.lfs).backup(None, "13.1", force=False, cleaned=True)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.c.backup(self.d / "early.tar.xz", "13.1", force=False, cleaned=False)
+        self.assertIn("cleanup (7.15.1) isn't recorded", out.getvalue())
+
+    def test_the_books_version(self):
+        with settings.override(db_root=ROOT / "db" / "lfs_tools_db"):
+            self.assertRegex(lh.tools_version(settings.get()), r"^\d+\.\d+$")
+
+
 if __name__ == "__main__":
     unittest.main()

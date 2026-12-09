@@ -1,4 +1,4 @@
-# The host for LFS chapters 5 to 7 (sol-pkg lfs check|prepare), an example: copy
+# The host for LFS chapters 5 to 7 (sol-pkg lfs check|prepare|backup), an example: copy
 # it next to sol-pkg.toml on the LFS partition ($LFS/etc/sol-pkg/lfs-host.toml,
 # with SOL_PKG_SETTINGS=$LFS/etc/sol-pkg/sol-pkg.toml), or give it with --config.
 # Every key is optional. $LFS itself is lfs_tools_db's lfs_dir (/mnt/lfs; another
@@ -18,3 +18,7 @@ host_packages = ["base-devel"]
 # Where the sources are (the book's wget-list, chapter 3): copied into
 # $LFS/sources when missing there, and checked against their md5 sums.
 # sources_from = "/mnt/usb/lfs-sources"
+
+# Where `sol-pkg lfs backup` writes, outside $LFS (7.15.2):
+# lfs-temp-tools-VERSION-systemd.tar.xz there, unless it is given a FILE.
+# backup_dir = "/mnt/usb/backup"

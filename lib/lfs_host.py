@@ -5,6 +5,13 @@ to 4, after you have partitioned, made the file system and mounted it at $LFS.
 Usage:
     lfs_host.py check [--config FILE]     what prepare would do; changes nothing
     lfs_host.py prepare [--config FILE]   do it (as root)
+    lfs_host.py mount                     mount the virtual file systems in $LFS (7.3)
+    lfs_host.py chroot [COMMAND...]       enter the chroot (7.4), mounting them first;
+                                          with COMMAND, run that instead of a login shell
+    lfs_host.py umount                    unmount them again (7.15.2)
+    lfs_host.py backup [FILE] [--force] [--config FILE]
+                                          unmount them and pack $LFS into FILE (7.15.2;
+                                          default: backup_dir/lfs-temp-tools-VERSION-systemd.tar.xz)
 
     --config FILE  the host's settings (default: lfs-host.toml, looked up like
                    lfs.toml: next to sol-pkg.toml, then in /etc/sol-pkg/, then in
@@ -15,6 +22,7 @@ Usage:
         host_packages = ["base-devel"]  # installed with pacman when version-check.sh fails
         cowspace = "8G"                 # Arch live ISO: the size of its writable overlay
         sources_from = "/mnt/usb/lfs"   # copy the sources from here (chapter 3)
+        backup_dir = "/mnt/usb/backup"  # where backup writes (outside $LFS)
 
 prepare is safe to run again, e.g. after the live system rebooted: each task is
 skipped when it's done. In order:
@@ -35,6 +43,12 @@ skipped when it's done. In order:
   9. lfs_tools_db's install records: an empty installed.json in its state_dir
 
 Partitioning, mkfs, mounting, `passwd lfs` and the kernel stay yours.
+
+mount, chroot, umount and backup run as root, after chapter 7's changingowner
+(chroot and backup: $LFS must be root's by then). The virtual file systems stay
+mounted when the chroot shell exits, for another terminal or the next chroot;
+umount (or backup) takes them down. Restoring a backup is left to you (7.15.3:
+it starts by deleting everything in $LFS).
 """
 import os
 import platform
@@ -54,8 +68,9 @@ import settings  # noqa: E402
 
 TOOLS_DB = "lfs_tools_db"
 SOURCE_DBS = ("lfs_tools_db", "lfs_db")  # whose sources go to $LFS/sources
-HOST_KEYS = {"lfs_uid": int, "host_packages": list, "cowspace": str, "sources_from": str}
-DEFAULTS = {"lfs_uid": 1001, "host_packages": ["base-devel"], "cowspace": None, "sources_from": None}
+HOST_KEYS = {"lfs_uid": int, "host_packages": list, "cowspace": str, "sources_from": str, "backup_dir": str}
+DEFAULTS = {"lfs_uid": 1001, "host_packages": ["base-devel"], "cowspace": None, "sources_from": None,
+            "backup_dir": None}
 MIN_FREE_GB = 10  # the book (2.2) asks for at least 10 GB, 30 GB to be comfortable
 COWSPACE = Path("/run/archiso/cowspace")
 BASH_BASHRC = Path("/etc/bash.bashrc")
@@ -249,11 +264,7 @@ class Host:
 
     def changed_owner(self) -> bool:
         """Chapter 7's changingowner is done: $LFS is root's from then on."""
-        try:
-            import installed_db
-            return "changingowner" in installed_db.load_db().get("installed_packages", {})
-        except (OSError, ValueError, SystemExit):
-            return False
+        return recorded("changingowner")
 
     def check_layout(self) -> None:
         lfs = self.lfs
@@ -400,25 +411,183 @@ class Host:
         return 0
 
 
+# ---------------------------------------------------------------- the chroot (7.3, 7.4, 7.15.2)
+
+# 7.3: what is mounted where in $LFS, in this order (dev/shm after them: see mount())
+KERNFS = (("dev", ["--bind", "/dev"]), ("dev/pts", ["-t", "devpts", "devpts", "-o", "gid=5,mode=0620"]),
+          ("proc", ["-t", "proc", "proc"]), ("sys", ["-t", "sysfs", "sysfs"]), ("run", ["-t", "tmpfs", "tmpfs"]))
+
+
+class Chroot:
+    """mount, umount, chroot and backup, for $LFS."""
+
+    def __init__(self, lfs: Path, config: dict | None = None):
+        self.lfs, self.cfg = lfs, config or dict(DEFAULTS)
+
+    # replaced in the tests
+    def run(self, argv: list[str], **kw) -> subprocess.CompletedProcess:
+        print("  " + " ".join(argv), flush=True)
+        return subprocess.run(argv, **kw)
+
+    def ismount(self, path: Path) -> bool:
+        return os.path.ismount(path)
+
+    def exec(self, argv: list[str], env: dict) -> None:
+        os.execvpe(argv[0], argv, env)
+
+    def owner(self, path: Path) -> int:
+        return path.stat().st_uid
+
+    def check_lfs(self, root_owned: bool = True) -> None:
+        if str(self.lfs) == "/" or not self.ismount(self.lfs):
+            raise PrepareError(f"{self.lfs} is not mounted (2.7)")
+        if root_owned and self.owner(self.lfs / "usr") != 0:
+            raise PrepareError(f"{self.lfs}/usr is still lfs's: chapter 7's changingowner (7.2) comes first "
+                               "(sol-pkg --db lfs_tools_db install changingowner, or its script)")
+
+    def mounted(self) -> list[Path]:
+        """What is mounted in $LFS of the virtual file systems, in the order to unmount it."""
+        targets = [self.lfs / "dev/shm"] + [self.lfs / t for t, _ in reversed(KERNFS)]
+        return [t for t in targets if self.ismount(t)]
+
+    def mount(self) -> None:
+        """7.3, leaving out what is mounted already."""
+        self.check_lfs()
+        for d in ("dev", "proc", "sys", "run"):
+            (self.lfs / d).mkdir(exist_ok=True)
+        for target, args in KERNFS:
+            path = self.lfs / target
+            if not self.ismount(path):
+                self.run(["mount", "-v", *args, str(path)], check=True)
+        shm = self.lfs / "dev/shm"
+        if shm.is_symlink():
+            # the host's /dev/shm is a link (to /run/shm): the directory it points to, in $LFS
+            inside = self.lfs / os.path.realpath("/dev/shm").lstrip("/")
+            if not inside.is_dir():
+                self.run(["install", "-v", "-d", "-m", "1777", str(inside)], check=True)
+        elif not self.ismount(shm):
+            self.run(["mount", "-vt", "tmpfs", "-o", "nosuid,nodev", "tmpfs", str(shm)], check=True)
+
+    def umount(self) -> None:
+        for path in self.mounted():
+            if self.run(["umount", str(path)]).returncode != 0:
+                raise PrepareError(f"{path} is busy: is a shell still in the chroot (or in {self.lfs})?")
+
+    def chroot_argv(self, command: list[str]) -> tuple[list[str], dict]:
+        """7.4: chroot with a clean environment; a login shell, or the command."""
+        jobs = str(os.cpu_count() or 1)
+        env = {"HOME": "/root", "TERM": os.environ.get("TERM", "linux"), "PS1": "(lfs chroot) \\u:\\w\\$ ",
+               "PATH": "/usr/bin:/usr/sbin", "MAKEFLAGS": f"-j{jobs}", "TESTSUITEFLAGS": f"-j{jobs}"}
+        return (["chroot", str(self.lfs), "/usr/bin/env", "-i", *(f"{k}={v}" for k, v in env.items()),
+                 *(command or ["/bin/bash", "--login"])], {"PATH": os.environ.get("PATH", "/usr/bin:/usr/sbin")})
+
+    def chroot(self, command: list[str]) -> None:
+        if not (self.lfs / "usr/bin/bash").exists() and not command:
+            raise PrepareError(f"no {self.lfs}/usr/bin/bash: chapter 6 (bash) comes first")
+        self.mount()
+        argv, env = self.chroot_argv(command)
+        self.exec(argv, env)
+
+    def backup_path(self, file: Path | None, version: str) -> Path:
+        if file is None:
+            if not self.cfg.get("backup_dir"):
+                raise PrepareError("where to? give a FILE, or set backup_dir in lfs-host.toml")
+            file = Path(self.cfg["backup_dir"]) / f"lfs-temp-tools-{version}-systemd.tar.xz"
+        file = file.absolute()
+        real = Path(os.path.realpath(file.parent))
+        if real == Path(os.path.realpath(self.lfs)) or Path(os.path.realpath(self.lfs)) in real.parents:
+            raise PrepareError(f"{file} is inside {self.lfs}: the backup goes outside it (7.15.2)")
+        if not real.is_dir():
+            raise PrepareError(f"{file.parent} is not a directory (mount the media first)")
+        return file
+
+    def backup(self, file: Path | None, version: str, force: bool, cleaned: bool) -> Path:
+        self.check_lfs()
+        file = self.backup_path(file, version)
+        if file.exists() and not force:
+            raise PrepareError(f"{file} exists; --force replaces it")
+        if not cleaned:
+            print("warning: cleanup (7.15.1) isn't recorded as done; the backup is meant for after it")
+        free = shutil.disk_usage(file.parent).free / 1024 ** 3
+        if free < 1:
+            raise PrepareError(f"{file.parent} has {free:.1f} GB free; the book asks for at least 1 GB")
+        self.umount()
+        part = file.with_name(file.name + ".part")
+        print(f"Packing {self.lfs} into {file} (the sources too, as the book does; xz on every core) ...",
+              flush=True)
+        status = self.run(["tar", "-cJpf", str(part), "-C", str(self.lfs), "."],
+                          env={**os.environ, "XZ_OPT": "-T0"}).returncode
+        if status != 0:
+            part.unlink(missing_ok=True)
+            raise PrepareError(f"tar failed (exit status {status})")
+        part.replace(file)
+        print(f"Backed up to {file}. To go on with chapter 8: sol-pkg lfs chroot")
+        return file
+
+
+def tools_version(s: settings.Settings) -> str:
+    """The book's version (13.1), as lfs_tools_db's setup packages carry it."""
+    from packages import build_index, load_json
+    index, _ = build_index(s.db_root)
+    if "cleanup" not in index:
+        raise PrepareError(f"no cleanup package in {s.db_root}, for the book's version")
+    return load_json(s.db_root / index["cleanup"])["meta"]["version"]
+
+
+def recorded(name: str) -> bool:
+    """name is in the install records (lfs_tools_db's)."""
+    try:
+        import installed_db
+        return name in installed_db.load_db().get("installed_packages", {})
+    except (OSError, ValueError, SystemExit):
+        return False
+
+
+ACTIONS = ("check", "prepare", "mount", "umount", "chroot", "backup")
+
+
 def main(argv: list[str]) -> int:
-    if not argv or argv[0] in ("-h", "--help") or argv[0] not in ("check", "prepare"):
+    if not argv or argv[0] in ("-h", "--help") or argv[0] not in ACTIONS:
         print(__doc__)
         return 0 if argv and argv[0] in ("-h", "--help") else 2
-    action, config = argv[0], None
-    it = iter(argv[1:])
-    for a in it:
-        if a == "--config":
-            config = Path(next(it, None) or sys.exit("--config needs a file"))
-        else:
-            sys.exit(f"unknown argument {a}")
+    action, config, command, file, force = argv[0], None, [], None, False
+    if action == "chroot":
+        command = argv[1:]  # everything after it: the command, with its own flags
+    else:
+        it = iter(argv[1:])
+        for a in it:
+            if a == "--config" and action in ("check", "prepare", "backup"):
+                config = Path(next(it, None) or sys.exit("--config needs a file"))
+            elif a == "--force" and action == "backup":
+                force = True
+            elif action == "backup" and not a.startswith("-") and file is None:
+                file = Path(a)
+            else:
+                sys.exit(f"unknown argument {a}")
     if not os.environ.get("SOL_PKG_DB"):
         os.environ["SOL_PKG_DB"] = TOOLS_DB  # its lfs_dir, sources and records
     try:
         cfg, path = load_host_config(config)
-        if action == "prepare" and os.geteuid() != 0:
-            raise PrepareError("prepare runs as root ('sol-pkg lfs check' doesn't need to)")
-        print(f"settings: {path or 'lfs-host.toml not found: the defaults'}; LFS={settings.get().lfs_dir}\n")
-        return Host(cfg, settings.get(), dry=action == "check").prepare()
+        if action != "check" and os.geteuid() != 0:
+            raise PrepareError(f"{action} runs as root" + (" ('sol-pkg lfs check' doesn't need to)"
+                                                           if action == "prepare" else ""))
+        s = settings.get()
+        if s.lfs_dir is None:
+            raise PrepareError(f"lfs_dir is not set for {s.db_label} (lfs_tools_db's settings.json sets it)")
+        if action in ("check", "prepare"):
+            print(f"settings: {path or 'lfs-host.toml not found: the defaults'}; LFS={s.lfs_dir}\n")
+            return Host(cfg, s, dry=action == "check").prepare()
+        c = Chroot(s.lfs_dir, cfg)
+        if action == "mount":
+            c.mount()
+        elif action == "umount":
+            c.check_lfs(root_owned=False)
+            c.umount()
+        elif action == "chroot":
+            c.chroot(command)
+        else:
+            c.backup(file, tools_version(s), force, recorded("cleanup"))
+        return 0
     except PrepareError as e:
         sys.stdout.flush()
         print(f"error: {e}", file=sys.stderr)

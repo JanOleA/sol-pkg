@@ -32,7 +32,7 @@ COMPONENTS = "components"    # COMPONENT,... of the loop page on the line (--onl
 COMMAND = "command"          # a sol-pkg command (help)
 SECTION = "section"          # a part of a book page (book -s)
 DRAFT = "draft"              # a draft in dev/drafts/ (promote)
-LFS_ACTION = "lfs-action"    # check or prepare (lfs)
+LFS_ACTION = "lfs-action"    # check, prepare, mount, umount, chroot, backup (lfs)
 FILE, DIR, USER = "file", "dir", "user"
 BOOK, CATEGORY, DB = "book", "category", "db"
 NONE = None                  # nothing to offer
@@ -45,7 +45,8 @@ _RUNNER = {"--opt": OPTIONS, "--optional": None, "--skip-tests": None, "--resume
            "--only": COMPONENTS, "--downgrade": None}
 COMMANDS = {
     "install": ("build and install packages", _RUNNER, PACKAGE),
-    "lfs": ("set up the host for LFS chapters 5 to 7", {"--config": FILE}, LFS_ACTION),
+    "lfs": ("the host for LFS chapters 5 to 7: prepare it, the chroot, the backup",
+            {"--config": FILE, "--force": None}, LFS_ACTION),
     "steps": ("what would run, with placeholders filled in",
               {**_RUNNER, "--script": None, "--script-dir": DIR}, PACKAGE),
     "download": ("only fetch the sources", {"--optional": None, "--opt": OPTIONS, "--insecure-tls": None},
@@ -158,7 +159,7 @@ def _values(kind, cur: str, named: list[str], db: str | None) -> list[str]:
     if kind == SECTION:
         return _filter(SECTIONS, cur)
     if kind == LFS_ACTION:
-        return _filter(("check", "prepare"), cur)
+        return _filter(("check", "prepare", "mount", "umount", "chroot", "backup"), cur)
     if kind == DB:
         return _filter(_databases(), cur)
     import packages

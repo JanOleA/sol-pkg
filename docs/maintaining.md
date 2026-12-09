@@ -21,7 +21,7 @@ lib/                        the tool: what install.sh installs, with db/
     validate_db.py          check every package (sol-pkg validate)
     runner.py               build and install one package (sol-pkg install, steps, download)
     stepscript.py           a package's steps as a script to run by hand (sol-pkg steps --script)
-    lfs_host.py             set up the host for LFS chapters 5 to 7 (sol-pkg lfs check, prepare)
+    lfs_host.py             the host for LFS chapters 5 to 7 (sol-pkg lfs prepare, chroot, backup)
     installed_db.py         list, info, files, owner, add, forget, unmark, available
     system_config.py        the system's build choices in system.toml (sol-pkg choices)
     options.py              package options: the book's choices for one package
@@ -56,7 +56,7 @@ tests/                      the tools' own tests (sol-pkg test)
 install.sh                  install lib/, db/ and docs/
 system.toml.example         the system's choices (optional deps wanted, recommended ones left out,
 lfs.toml.example            options, ...); the real ones go in /etc/sol-pkg/
-lfs-host.toml.example       the host for LFS chapters 5 to 7 (sol-pkg lfs prepare)
+lfs-host.toml.example       the host for LFS chapters 5 to 7 (sol-pkg lfs prepare, backup)
 ```
 
 ## Drafting packages from the book

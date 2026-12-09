@@ -95,10 +95,10 @@ sol-pkg --db lfs_tools_db bookdiff
   `gcc-libstdc++`, `Python`. They only need to be unique in this database.
 - The pages that set up the chroot are packages without sources, at the book's
   version: `changingowner`, `creatingdirs`, `createfiles` (its `/etc/passwd` and
-  `/etc/group` as config files) and `cleanup` (only "Cleaning": leaving the
-  chroot and the backup are yours). `kernfs` and `chroot` (mounting the virtual
-  file systems and entering the chroot) are not packages either; they are left
-  to you.
+  `/etc/group` as config files) and `cleanup` (only "Cleaning"). `kernfs` and
+  `chroot` (mounting the virtual file systems and entering the chroot), and the
+  backup, are not packages: `sol-pkg lfs mount|chroot|umount|backup` does them
+  (see [The chroot and the backup](#the-chroot-and-the-backup)).
 
 Its settings (`sol-pkg --db lfs_tools_db settings` shows them):
 
@@ -162,6 +162,45 @@ After a reboot of the live system: mount, `sol-pkg lfs prepare` again (it brings
 back the lfs user, its files and `/etc/bash.bashrc` moved aside, and the
 overlay), then go on where you were.
 
+### The chroot and the backup
+
+After chapter 7's `changingowner`, as root on the host:
+
+```
+sol-pkg lfs chroot                         # mount (7.3) and enter the chroot (7.4)
+sol-pkg lfs chroot /bin/bash -c '...'      # or run one command in it
+sol-pkg lfs mount                          # only mount (7.3)
+sol-pkg lfs umount                         # unmount again (7.15.2)
+sol-pkg lfs backup [FILE] [--force]        # unmount and pack $LFS (7.15.2)
+```
+
+- `mount` mounts what isn't mounted yet: `dev` (bind), `dev/pts`, `proc`, `sys`,
+  `run`, and `dev/shm` as the book says (a tmpfs, or the directory its symlink
+  names). It refuses while `$LFS/usr` still belongs to lfs: `changingowner` comes
+  first. Running it twice is harmless.
+- `chroot` mounts them first, then enters with the book's environment (`env -i`,
+  `HOME=/root`, `TERM`, the `(lfs chroot)` prompt, `PATH=/usr/bin:/usr/sbin`,
+  `MAKEFLAGS` and `TESTSUITEFLAGS` with the host's core count) and
+  `/bin/bash --login`. Leaving the shell leaves the file systems mounted, so
+  `chroot` again goes straight back in.
+- `umount` unmounts them in the reverse order; if one is busy, a shell (or a
+  process) is still in the chroot.
+- `backup` writes `lfs-temp-tools-VERSION-systemd.tar.xz` (VERSION is the book's,
+  from `cleanup`) into `backup_dir` of lfs-host.toml, or FILE. It unmounts first,
+  as the book does, and packs `$LFS` with `tar -cJpf` (xz on every core), into a
+  `.part` file that is renamed when tar succeeds. It refuses a FILE inside `$LFS`,
+  one that exists (without `--force`) and less than 1 GB free, and warns when
+  `cleanup` (7.13) isn't recorded yet.
+
+Restoring is left to you, as in the book's 7.15.3, because it starts by deleting
+everything in `$LFS`:
+
+```
+cd $LFS
+rm -rf ./*
+tar -xpf /mnt/usb/backup/lfs-temp-tools-13.1-systemd.tar.xz
+```
+
 ### The settings file
 
 On the host, keep sol-pkg.toml (and lfs.toml and lfs-host.toml) on the LFS
@@ -186,4 +225,4 @@ sol-pkg --db lfs_tools_db steps gcc-pass2 --with-deps --script-dir $LFS/scripts
 Not yet: the runner doesn't enter the chroot for chapter 7, and chapter 7's
 scripts are written for the host too (`$LFS/sources`, the lfs user's profile),
 so they don't fit the chroot yet. Until then, read those steps with
-`sol-pkg --db lfs_tools_db steps PKG`.
+`sol-pkg --db lfs_tools_db steps PKG`, and run them in `sol-pkg lfs chroot`.

@@ -19,7 +19,7 @@ package or the tools.
   - `completion.py` (with `completion/`): shell completion; a test checks it
     knows every flag the scripts' usage texts name
   - `runner.py` (with `stepscript.py`, for `steps --script`), `deps.py`, `options.py`, `components.py`, `installed_db.py`,
-    `system_config.py`, `validate_db.py`, `status.py`, `lfs_host.py` (`sol-pkg lfs prepare`), `version.py` (with `VERSION`), `update.py` (`sync` in an
+    `system_config.py`, `validate_db.py`, `status.py`, `lfs_host.py` (`sol-pkg lfs prepare|chroot|backup`), `version.py` (with `VERSION`), `update.py` (`sync` in an
     installed copy: the latest release)
 - `db/install_db/<category>/<pkg>.json`: one package. `db/install_db/<category>/<pkg>/`
   holds its config files, if it has any. `db/lfs_db/` is LFS chapter 8, built

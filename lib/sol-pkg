@@ -24,6 +24,9 @@ Installing (runner.py; run as root):
                               set up the host for LFS chapters 5 to 7 (lfs_host.py):
                               the book's chapters 2 to 4 after you have mounted $LFS;
                               check says what prepare (as root) would do
+  lfs mount|umount            the virtual file systems in $LFS (7.3)
+  lfs chroot [COMMAND...]     enter the chroot (7.4), or run COMMAND in it
+  lfs backup [FILE] [--force] unmount them and pack $LFS outside it (7.15.2)
 
 Installed packages (installed_db.py):
   list [PATTERN...]           installed packages; PATTERN: a glob (py*) or part of a name
