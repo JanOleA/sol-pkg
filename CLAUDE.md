@@ -28,6 +28,7 @@ package or the tools.
   - `blfs_import.py` drafts packages from the books.
   - `promote.py` moves finished drafts into the database (`sol-pkg promote`).
   - `bookdiff.py` compares the databases with the books.
+  - `book.py` shows a package's book page (`sol-pkg book PKG -s explanations`).
   - `release.sh VERSION` tags a release and makes `dist/sol-pkg-VERSION.tar.xz`.
   - `books/`, `.book-cache/` and `drafts/` are not in git.
 - `docs/`: the documentation (README.md only gives an overview).
@@ -43,6 +44,7 @@ modules, so don't add imports that would break that.
 ./lib/sol-pkg test                       # all tests (or: python3 -m unittest discover -s tests -t .)
 ./lib/sol-pkg validate [--summary]       # check the database
 ./lib/sol-pkg bookdiff [PKG...] [-a]     # differences from the books
+./lib/sol-pkg book PKG -s explanations   # a part of the package's book page, as text
 ./lib/sol-pkg import PAGE...             # draft from the book -> dev/drafts/
 ./lib/sol-pkg deps PKG --installed FILE  # a plan against a copy of installed.json
 ./lib/sol-pkg settings                   # the settings in effect and where they come from

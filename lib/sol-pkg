@@ -63,6 +63,9 @@ Package database:
   bookdiff [PKG...] [-v] [-a] how install_db differs from the books: versions, dependency
            [--strict]         kinds, build switches, book choices that aren't options
                               (bookdiff.py); meta.book_differences accepts one, with a reason
+  book PKG [--text] [-s SECTION] the package's page in the books: opened in the browser, as
+       [--url] [--book NAME]  text (-s: intro, deps, install, explanations, contents, ...),
+                              or its address on linuxfromscratch.org (book.py)
   logcheck [LOGS --files DIR  what a machine's configure steps didn't find (or found without
            --installed FILE]  it being a dependency), against install_db and that machine's
            [PKG...] [-v]      file lists and install dates: build order gaps (logcheck.py);
@@ -117,6 +120,7 @@ COMMANDS = {
     "import":   ("dev/blfs_import.py", []),
     "promote":  ("dev/promote.py", []),
     "bookdiff": ("dev/bookdiff.py", []),
+    "book":     ("dev/book.py", []),
     "logcheck": ("dev/logcheck.py", []),
     "settings": ("lib/settings.py", []),
 }

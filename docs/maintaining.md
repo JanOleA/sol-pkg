@@ -42,6 +42,7 @@ dev/                        for maintaining the databases; not installed (instal
     blfs_import.py          draft a package from a BLFS, SLFS or LFS book page (sol-pkg import)
     promote.py              move finished drafts into the database (sol-pkg promote)
     bookdiff.py             compare the databases with the books (sol-pkg bookdiff)
+    book.py                 a package's book page: in the browser, as text, its URL (sol-pkg book)
     logcheck.py             check a machine's build logs against the database (sol-pkg logcheck)
     release.sh              tag a version and make its tarball in dist/ (see Versions)
     books/                  the books (not in git)
@@ -223,6 +224,27 @@ It is then only shown with `-a` (`--accepted`). An entry that no longer matches 
 difference (the book caught up, or the package changed) is reported, so it can
 be removed. An accepted `version` covers only a newer version here: once the
 book has a newer one than the package, the difference is shown again.
+
+### Looking at a book page
+
+In a terminal, each package's `== NAME (...; BLFS x/libdrm.html)` line in
+bookdiff's output is a link to that page in `dev/books/` (most terminals open it
+with Ctrl+click; piped output is plain text). `sol-pkg book` finds the page the
+same way, for a package or any page name:
+
+```
+sol-pkg book libdrm                      open the page in the browser ($BROWSER, or xdg-open)
+sol-pkg book libinput                    x7driver.html, at libinput's section
+sol-pkg book libdrm -s explanations      the Command Explanations as text
+sol-pkg book mesa -s deps -s install     several parts: intro, kernel, deps, install,
+                                         explanations, config, contents, or a heading's words
+sol-pkg book wget --text | less          the whole page (only the package's section on a
+                                         page of several)
+sol-pkg book scenefx --url               its address on linuxfromscratch.org (SLFS here)
+```
+
+The page is the one in `dev/books/`, the version bookdiff compares with, not the
+current one on the website.
 
 ## Checking a machine's build logs
 

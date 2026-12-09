@@ -54,6 +54,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))  # the runtime modules
 import blfs_import as b
+import book
 import components
 from packages import compare_versions, load_index, one_of_groups
 import settings
@@ -349,6 +350,22 @@ def book_draft(name: str, roots: dict[str, Path]) -> tuple[str, Path, dict, "b.C
     return None
 
 
+def hyperlink(text: str, uri: str) -> str:
+    """text as a link a terminal can open (OSC 8; terminals without it show the text)."""
+    return f"\033]8;;{uri}\033\\{text}\033]8;;\033\\"
+
+
+def page_link(name: str, book_name: str, root: Path, page: Path, tty: bool | None = None) -> str:
+    """BLFS x/libdrm.html, in a terminal a link to the page (at the package's section,
+    on a page of several), as `sol-pkg book` opens it."""
+    text = f"{book_name.upper()} {page}"
+    if not (sys.stdout.isatty() if tty is None else tty):
+        return text
+    found = book.locate(name, {book_name: root})
+    anchor = found[3] if found and found[2] == root / page else None
+    return hyperlink(text, book.file_uri(root / page, anchor))
+
+
 def main(argv: list[str]) -> int:
     names, verbose, show_accepted, strict, only_book = [], False, False, False, None
     it = iter(argv)
@@ -408,7 +425,7 @@ def main(argv: list[str]) -> int:
         if not (major or stale or (verbose and minor) or (show_accepted and acc)):
             continue
         differing += bool(major or stale)
-        print(f"== {name} ({index[name]}; {book_name.upper()} {page})")
+        print(f"== {name} ({index[name]}; {page_link(name, book_name, roots[book_name], page)})")
         shown = major + (minor if verbose else []) + (acc if show_accepted else [])
         width = max([len(d.key) for d in shown] + [len(k) for k in stale], default=0)
         for d in major + (minor if verbose else []):

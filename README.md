@@ -107,6 +107,7 @@ sol-pkg index                            list every package file
 sol-pkg import wget                      draft a package from the book (dev/)
 sol-pkg promote wget                     move a finished draft into install_db (dev/)
 sol-pkg bookdiff [PKG...]                how install_db differs from the books (dev/)
+sol-pkg book libdrm -s explanations      a package's book page: in the browser, or as text (dev/)
 sol-pkg logcheck LOGS --files DIR --installed FILE
                                          what a machine's builds didn't find (dev/)
 sol-pkg logcheck --rebuilds              on a build machine: what to rebuild for dependencies
