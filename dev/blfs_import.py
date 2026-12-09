@@ -538,7 +538,9 @@ def links_systemd_units(node: Node) -> bool:
 
 
 def parallel_make(cmd: str) -> str:
-    return "make -j{build_jobs}" if cmd.strip() == "make" else cmd
+    """A plain make, also after variables for it (libxcb: LC_ALL=en_US.UTF-8 make)."""
+    m = re.fullmatch(r"((?:[A-Za-z_]\w*=\S*\s+)*)make", cmd.strip())
+    return f"{m[1]}make -j{{build_jobs}}" if m else cmd
 
 
 def group_dir_stack(cmds: list[str]) -> tuple[list[str], bool]:

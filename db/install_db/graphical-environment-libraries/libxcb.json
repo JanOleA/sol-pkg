@@ -30,9 +30,19 @@
             "doxygen": "to generate API documentation"
         }
     },
+    "options": {
+        "docs": {
+            "description": "the API documentation, with Doxygen",
+            "needs": [
+                "doxygen"
+            ],
+            "off": "--without-doxygen",
+            "default": false
+        }
+    },
     "installation": [
-        "user: ./configure $XORG_CONFIG --without-doxygen --docdir='${datadir}'/doc/libxcb-{version}",
-        "user: LC_ALL=en_US.UTF-8 make",
+        "user: ./configure $XORG_CONFIG {opt:docs} --docdir='${datadir}'/doc/libxcb-{version}",
+        "user: LC_ALL=en_US.UTF-8 make -j{build_jobs}",
         "user[test]: make check",
         "root: make install",
         "root: chown -Rv root:root $XORG_PREFIX/share/doc/libxcb-{version}"

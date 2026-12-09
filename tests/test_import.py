@@ -73,6 +73,8 @@ class Helpers(unittest.TestCase):
     def test_parallel_make(self):
         self.assertEqual(b.parallel_make("make"), "make -j{build_jobs}")
         self.assertEqual(b.parallel_make("make install"), "make install")
+        self.assertEqual(b.parallel_make("LC_ALL=en_US.UTF-8 make"), "LC_ALL=en_US.UTF-8 make -j{build_jobs}")
+        self.assertEqual(b.parallel_make("LC_ALL=C make check"), "LC_ALL=C make check")
 
     def test_switch_option_name(self):
         self.assertEqual(b.switch_option_name("-D gtk_doc=true"), ("gtk-doc", False))
