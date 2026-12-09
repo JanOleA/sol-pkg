@@ -52,17 +52,17 @@
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release -D gtk_doc=false -D man=false ..",
+        "user: meson setup --prefix=/usr --buildtype=release -D gtk_doc=false -D man=false {opt:tests-build} ..",
         "user: ninja",
-        "user[opt:tests,test]: ninja test",
+        "user[test,opt:tests-build]: ninja test",
         "user[opt:docs,if:gi-docgen,if:xmlto]: sed \"/docs_dir =/s@\\$@ / 'libnotify'@\" -i ../docs/reference/meson.build",
         "user[opt:docs,if:gi-docgen,if:xmlto]: meson configure -D gtk_doc=true",
         "user[opt:docs,if:gi-docgen,if:xmlto]: ninja",
         "root: ninja install &&\nif [ -e /usr/share/doc/libnotify ]; then\n  rm -rf /usr/share/doc/libnotify-{version}\n  mv -v  /usr/share/doc/libnotify{,-{version}}\nfi"
     ],
     "options": {
-        "tests": {
-            "description": "Use this option if you have installed the recommended dependency GTK-4.22.4 and want to run the tests.",
+        "tests-build": {
+            "description": "build the test suite, which needs GTK-4 (the book turns it off with -D tests=false without GTK-4)",
             "off": "-D tests=false",
             "needs": [
                 "gtk4"

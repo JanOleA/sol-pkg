@@ -185,8 +185,15 @@ book's reason as the description:
   or ones that fetch data or modules from the network) exist in every package
   that uses them, without being listed; both are off unless switched on.
   `[opt:tests]` steps must also carry `[test]`, so `--skip-tests` leaves them
-  out. `service` (install and enable the package's systemd unit) is the third
-  name shared across packages.
+  out. A `docs` or `tests` defined with `needs` must also have
+  `"default": false` (the validator checks); a package's ordinary test suite
+  that is only built when its dependency is there (libusb: umockdev) gets
+  another name, `tests-build`, without a default. `service` (install and enable
+  the package's systemd unit) is the third name shared across packages.
+- Man pages are not `docs`: a `man` option (libxslt and docbook-xsl, scdoc,
+  XML::Parser, ...) has no default, so they are built whenever the tools are
+  there, even where the book says "if you wish to". They are small, quick to
+  make, and used every day; API documentation and the like stays `docs`.
 
 When the book says a dependency has to be built with something ("libcanberra
 (built with GTK-3 support)" on notification-daemon's page), and that something

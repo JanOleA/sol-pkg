@@ -112,6 +112,18 @@ class ValidateItem(unittest.TestCase):
                        "options.unused is not used"):
             self.assertIn(expect, text)
 
+    def test_shared_options_with_needs_stay_off(self):
+        # docs and tests are off unless switched on: with needs but no default,
+        # they would turn on whenever their tools are installed
+        def data(**docs):
+            d = package(installation=["user: meson setup {opt:docs}"],
+                        options={"docs": {"description": "API docs", "needs": ["doxygen"], "off": "-D docs=false", **docs}})
+            d["meta"]["dependencies"]["optional"] = ["doxygen"]
+            return d
+        errors, _ = self.check(data(), known={"doxygen"})
+        self.assertTrue(any("docs is off unless switched on" in e for e in errors), errors)
+        self.assertEqual(self.check(data(default=False), known={"doxygen"}), ([], []))
+
     def test_download_option(self):
         data = package(installation=["user[opt:docs]: tar -xf ../foo-docs.tar.xz"])
         data["download"].append({"urls": ["https://example.org/foo-docs.tar.xz"], "sums": {"md5sum": "0" * 32},

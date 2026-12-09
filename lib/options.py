@@ -194,6 +194,10 @@ def check(pkg: str, data: dict, errors: list[str], warnings: list[str]) -> None:
                 errors.append(f"{where}.needs: '{n}' is not one of {pkg}'s dependencies")
             elif n in (deps.get("required") or []) and n not in group_of(deps):
                 warnings.append(f"{where}.needs: '{n}' is required anyway; the option is always on")
+        if name in STANDARD and d.get("needs") and d.get("default") is not False:
+            # with needs and no default it would be on whenever they are installed
+            errors.append(f"{where}: {name} is off unless switched on; give it \"default\": false "
+                          f"(a {name} option that should follow what is installed needs another name)")
     defs = definitions(data)
     used = used_names(data)
     for name in sorted(used - set(defs)):

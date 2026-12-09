@@ -25,6 +25,7 @@
             "description": "build the libinotifytools API documentation with Doxygen (installed in /usr/share/doc/libinotifytools)",
             "on": "--enable-doxygen",
             "off": "--disable-doxygen",
+            "default": false,
             "needs": ["doxygen"]
         }
     },

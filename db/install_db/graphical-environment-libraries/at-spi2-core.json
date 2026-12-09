@@ -40,7 +40,8 @@
             "needs": [
                 "gi-docgen",
                 "sphinx"
-            ]
+            ],
+            "default": false
         }
     },
     "installation": [
