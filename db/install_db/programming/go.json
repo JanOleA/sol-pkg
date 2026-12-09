@@ -46,6 +46,9 @@
             "required": ["wget"],
             "recommended": [],
             "optional": []
+        },
+        "book_differences": {
+            "version": "1.27.4: DMS needs Go >= 1.27.3; the book's bootstrap chain still works (Go 1.27 builds with Go >= 1.24.6)"
         }
     },
     "installation": [
