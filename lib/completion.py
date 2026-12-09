@@ -29,6 +29,7 @@ PACKAGES = "packages"        # PKG,PKG,... (--with, --without)
 OPTIONS = "options"          # NAME[=off],... of the packages on the line (--opt)
 COMPONENTS = "components"    # COMPONENT,... of the loop page on the line (--only)
 COMMAND = "command"          # a sol-pkg command (help)
+SECTION = "section"          # a part of a book page (book -s)
 DRAFT = "draft"              # a draft in dev/drafts/ (promote)
 FILE, DIR, USER = "file", "dir", "user"
 BOOK, CATEGORY, DB = "book", "category", "db"
@@ -71,6 +72,8 @@ COMMANDS = {
                                                             "--dry-run": None}, DRAFT),
     "bookdiff": ("how the database differs from the books", {"-v": None, "-a": None, "--accepted": None,
                                                              "--strict": None, "--book": BOOK}, PACKAGE),
+    "book": ("a package's page in the books", {"--text": None, "-s": SECTION, "--url": None, "--book": BOOK},
+             PACKAGE),
     "logcheck": ("what builds didn't find", {"--files": DIR, "--installed": FILE, "--rebuilds": None,
                                              "--docs": None, "-v": None}, PACKAGE),
     "settings": ("the settings in effect", {}, NONE),
@@ -79,6 +82,7 @@ COMMANDS = {
 }
 GLOBAL_FLAGS = {"--db": DB, "--help": None, "--version": None}
 BOOKS = ("blfs", "slfs", "lfs")
+SECTIONS = ("intro", "kernel", "deps", "install", "explanations", "config", "contents")  # book.py's
 CUT = "=:"  # bash's word breaks that can occur in a candidate
 
 
@@ -145,6 +149,8 @@ def _values(kind, cur: str, named: list[str], db: str | None) -> list[str]:
         return _filter(COMMANDS, cur)
     if kind == BOOK:
         return _filter(BOOKS, cur)
+    if kind == SECTION:
+        return _filter(SECTIONS, cur)
     if kind == DB:
         return _filter(_databases(), cur)
     import packages

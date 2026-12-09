@@ -1,4 +1,4 @@
-#compdef sol-pkg
+#compdef sol-pkg -p */sol-pkg
 # zsh completion for sol-pkg. sol-pkg itself says what to offer
 # (sol-pkg __complete, lib/completion.py); this only hands it the words.
 #
@@ -6,8 +6,11 @@
 # searches (fpath) once compinit has run in ~/.zshrc. For a git checkout:
 # fpath=(/path/to/sol-pkg/lib/completion $fpath) before compinit.
 
+# the command as typed when it is a path (./lib/sol-pkg in a checkout), else sol-pkg
+local cmd=sol-pkg
+[[ $words[1] == */* ]] && cmd=${~words[1]}
 local -a out
-out=("${(@f)$(command sol-pkg __complete --zsh "${(@Q)words[2,CURRENT]}" 2>/dev/null)}") || return 1
+out=("${(@f)$(command $cmd __complete --zsh "${(@Q)words[2,CURRENT]}" 2>/dev/null)}") || return 1
 case $out[1] in
     files) _files ;;
     dirs)  _files -/ ;;

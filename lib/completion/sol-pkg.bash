@@ -9,7 +9,10 @@
 _sol_pkg() {
     local IFS=$'\n' cur=${COMP_WORDS[COMP_CWORD]}
     local -a out
-    out=($(command sol-pkg __complete --bash "${COMP_LINE:0:COMP_POINT}" 2>/dev/null)) || return
+    # the command as typed when it is a path (./lib/sol-pkg in a checkout), else sol-pkg
+    local cmd=sol-pkg
+    [[ ${COMP_WORDS[0]} == */* ]] && cmd=${COMP_WORDS[0]/#\~/$HOME}
+    out=($(command "$cmd" __complete --bash "${COMP_LINE:0:COMP_POINT}" 2>/dev/null)) || return
     case ${out[0]} in
         files) compopt -o filenames 2>/dev/null; COMPREPLY=($(compgen -f -- "$cur")) ;;
         dirs)  compopt -o filenames 2>/dev/null; COMPREPLY=($(compgen -d -- "$cur")) ;;
@@ -17,4 +20,4 @@ _sol_pkg() {
         *)     COMPREPLY=("${out[@]:1}") ;;
     esac
 }
-complete -F _sol_pkg sol-pkg
+complete -F _sol_pkg sol-pkg ./lib/sol-pkg lib/sol-pkg
