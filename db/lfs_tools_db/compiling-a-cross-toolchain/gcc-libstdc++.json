@@ -1,0 +1,31 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/gcc/gcc-{version}/gcc-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "19b777fb19ea4982731392481306f0d3"}
+        }
+    ],
+    "dl_size": 102.2,
+    "inst_size": 1536.0,
+    "sbu": 0.3,
+    "meta": {
+        "version": "16.2.0",
+        "dependencies": {
+            "required": [
+                "glibc"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir -v build",
+        "user: cd       build",
+        "user: ../libstdc++-v3/configure --host=$LFS_TGT --build=$(../config.guess) CXX=$LFS_TGT-gcc --prefix=/usr --disable-multilib --disable-nls --disable-libstdcxx-pch --with-gxx-include-dir=/tools/$LFS_TGT/include/c++/{version}",
+        "user: make -j{build_jobs}",
+        "user: make DESTDIR=$LFS install",
+        "user: rm -v $LFS/usr/lib/lib{stdc++{,exp,fs},supc++}.la"
+    ]
+}

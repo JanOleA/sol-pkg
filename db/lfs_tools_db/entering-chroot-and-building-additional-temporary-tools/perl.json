@@ -1,0 +1,28 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.cpan.org/src/5.0/perl-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "55761cf1543af326492fd194647796d1"}
+        }
+    ],
+    "dl_size": 14.2,
+    "inst_size": 301.0,
+    "sbu": 0.6,
+    "meta": {
+        "version": "5.44.0",
+        "dependencies": {
+            "required": [
+                "bison"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: sh Configure -des -D prefix=/usr -D vendorprefix=/usr -D useshrplib -D privlib=/usr/lib/perl5/5.44/core_perl -D archlib=/usr/lib/perl5/5.44/core_perl -D sitelib=/usr/lib/perl5/5.44/site_perl -D sitearch=/usr/lib/perl5/5.44/site_perl -D vendorlib=/usr/lib/perl5/5.44/vendor_perl -D vendorarch=/usr/lib/perl5/5.44/vendor_perl",
+        "root: make -j{build_jobs}",
+        "root: make install"
+    ]
+}

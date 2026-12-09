@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://invisible-mirror.net/archives/ncurses/ncurses-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "dd45bf6854430af403452a7a6a40652c"}
+        }
+    ],
+    "dl_size": 3.6,
+    "inst_size": 54.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "6.6",
+        "dependencies": {
+            "required": [
+                "m4"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: pushd build\n../configure --prefix=$LFS/tools AWK=gawk\nmake -C include\nmake -C progs tic\ninstall progs/tic $LFS/tools/bin\npopd",
+        "user: ./configure --prefix=/usr --host=$LFS_TGT --build=$(./config.guess) --mandir=/usr/share/man --with-manpage-format=normal --with-shared --without-normal --with-cxx-shared --without-debug --without-ada --disable-stripping AWK=gawk",
+        "user: make -j{build_jobs}",
+        "user: make DESTDIR=$LFS install",
+        "user: ln -sfnv libncursesw.so $LFS/usr/lib/libncurses.so",
+        "user: sed -e 's/^#if.*XOPEN.*$/#if 1/' -i $LFS/usr/include/curses.h"
+    ]
+}

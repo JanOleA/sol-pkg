@@ -1,0 +1,58 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/glibc/glibc-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "7677da43ef759c68e005f5d4c37986a6"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/lfs/13.1/glibc-{version}-upstream_fixes-1.patch"
+            ],
+            "sums": {"md5sum": "990574184b25aa3029a2444e81865098"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/lfs/13.1/glibc-fhs-1.patch"
+            ],
+            "sums": {"md5sum": "9a5997c3452909b1769918c759eff8a2"}
+        }
+    ],
+    "dl_size": 19.9,
+    "inst_size": 900.0,
+    "sbu": 1.3,
+    "meta": {
+        "version": "2.44",
+        "dependencies": {
+            "required": [
+                "linux-headers"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: case $(uname -m) in\n    i?86)   ln -sfv ld-linux.so.2 $LFS/lib/ld-lsb.so.3\n    ;;\n    x86_64) ln -sfv ../lib/ld-linux-x86-64.so.2 $LFS/lib64\n            ln -sfv ../lib/ld-linux-x86-64.so.2 $LFS/lib64/ld-lsb-x86-64.so.3\n    ;;\nesac",
+        "user: patch -Np1 -i ../glibc-fhs-1.patch",
+        "user: patch -Np1 -i ../glibc-{version}-upstream_fixes-1.patch",
+        "user: mkdir -v build",
+        "user: cd       build",
+        "user: echo \"rootsbindir=/usr/sbin\" > configparms",
+        "user: ../configure --prefix=/usr --host=$LFS_TGT --build=$(../scripts/config.guess) --disable-nscd libc_cv_slibdir=/usr/lib --enable-kernel=5.10",
+        "user: make -j{build_jobs}",
+        "user: make DESTDIR=$LFS install",
+        "user: sed '/RTLDLIST=/s@/usr@@g' -i $LFS/usr/bin/ldd",
+        "user: echo 'int main(){}' | $LFS_TGT-gcc -x c - -v -Wl,--verbose &> dummy.log",
+        "user: $LFS_TGT-readelf -l a.out | grep ': /lib'",
+        "user: grep -E -o \"$LFS/lib.*/S?crt[1in].*succeeded\" dummy.log\ntest \"$(grep -E -o \"$LFS/lib.*/S?crt[1in].*succeeded\" dummy.log | wc -l)\" -eq 3  # Scrt1.o, crti.o and crtn.o",
+        "user: grep -B3 \"^ $LFS/usr/include\" dummy.log",
+        "user: grep 'SEARCH.*/usr/lib' dummy.log |sed 's|; |\\n|g'\nbad=$(grep 'SEARCH.*/usr/lib' dummy.log | sed 's|; |\\n|g' | grep -v -e '-linux-gnu' -e 'SEARCH_DIR(\"=' || true)\ntest -z \"$bad\" || { echo \"not in the sysroot (no '='): $bad\"; exit 1; }",
+        "user: grep \"attempt to open $LFS/usr/lib/libc.so.6 succeeded\" dummy.log",
+        "user: grep -E \"found ld-linux[^ ]*\\.so\\.[0-9] at $LFS/usr/lib/\" dummy.log",
+        "user: rm -v a.out dummy.log"
+    ],
+    "notes": [
+        "The book's sanity checks fail the build when their output differs from what the book shows: the three crt*.o start files, the linker's search paths (all in the sysroot, starting with '='), libc and the dynamic linker from $LFS/usr/lib. The book asks you to compare them by eye."
+    ]
+}

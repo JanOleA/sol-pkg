@@ -1,0 +1,19 @@
+{
+    "download": [],
+    "dl_size": 0,
+    "inst_size": 0,
+    "sbu": 0,
+    "meta": {
+        "version": "13.1",
+        "dependencies": {
+            "required": [
+                "gcc-pass2"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: chown --from lfs -R root:root $LFS/{usr,var,etc,tools}\ncase $(uname -m) in\n  x86_64) chown --from lfs -R root:root $LFS/lib64 ;;\nesac"
+    ]
+}

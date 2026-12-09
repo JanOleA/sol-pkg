@@ -1,0 +1,29 @@
+{
+    "download": [],
+    "dl_size": 0,
+    "inst_size": 0,
+    "sbu": 0,
+    "meta": {
+        "version": "13.1",
+        "dependencies": {
+            "required": [
+                "creatingdirs"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ln -sfnv /proc/self/mounts /etc/mtab",
+        "root: cat > /etc/hosts << EOF\n127.0.0.1  localhost $(hostname)\n::1        localhost\nEOF",
+        "root: {config-file:etc/passwd}",
+        "root: {config-file:etc/group}",
+        "root: echo \"tester:x:101:101::/home/tester:/bin/bash\" >> /etc/passwd",
+        "root: echo \"tester:x:101:\" >> /etc/group",
+        "root: install -o tester -d /home/tester",
+        "root: touch /var/log/{btmp,lastlog,faillog,wtmp}",
+        "root: chgrp -v utmp /var/log/lastlog",
+        "root: chmod -v 664  /var/log/lastlog",
+        "root: chmod -v 600  /var/log/btmp"
+    ]
+}

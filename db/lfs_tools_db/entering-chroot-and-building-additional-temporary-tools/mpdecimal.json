@@ -1,0 +1,28 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.bytereef.org/software/mpdecimal/releases/mpdecimal-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "3d4412579b1edc1047efab151889cca9"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 3.3,
+    "sbu": 0.1,
+    "meta": {
+        "version": "4.0.1",
+        "dependencies": {
+            "required": [
+                "zlib"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/mpdecimal-{version}",
+        "root: make -j{build_jobs}",
+        "root: make install"
+    ]
+}

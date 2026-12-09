@@ -1,0 +1,28 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/diffutils/diffutils-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d1b18b20868fb561f77861cd90b05de4"}
+        }
+    ],
+    "dl_size": 1.8,
+    "inst_size": 35.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "3.12",
+        "dependencies": {
+            "required": [
+                "coreutils"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --host=$LFS_TGT gl_cv_func_strcasecmp_works=yes --build=$(./build-aux/config.guess)",
+        "user: make -j{build_jobs}",
+        "user: make DESTDIR=$LFS install"
+    ]
+}

@@ -1,0 +1,29 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/m4/m4-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "8051eef7239b2f187791f2ab0034d6b7"}
+        }
+    ],
+    "dl_size": 2.0,
+    "inst_size": 39.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.4.21",
+        "dependencies": {
+            "required": [
+                "gcc-libstdc++"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: cat > $LFS/usr/share/config.site << EOF\nac_cv_func_posix_spawn_file_actions_addchdir=yes\nac_cv_func_posix_spawn_file_actions_addfchdir=yes\nEOF",
+        "user: ./configure --prefix=/usr --host=$LFS_TGT --build=$(build-aux/config.guess)",
+        "user: make -j{build_jobs}",
+        "user: make DESTDIR=$LFS install"
+    ]
+}

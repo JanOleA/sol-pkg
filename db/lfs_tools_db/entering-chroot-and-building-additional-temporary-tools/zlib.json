@@ -1,0 +1,29 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://zlib.net/fossils/zlib-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "a1e6c958597af3c67d162995a342138a"}
+        }
+    ],
+    "dl_size": 1.4,
+    "inst_size": 5.7,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.3.2",
+        "dependencies": {
+            "required": [
+                "perl"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr",
+        "root: make -j{build_jobs}",
+        "root: make install",
+        "root: rm -fv /usr/lib/libz.a"
+    ]
+}

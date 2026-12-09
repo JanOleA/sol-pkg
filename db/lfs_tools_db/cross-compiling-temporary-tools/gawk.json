@@ -1,0 +1,29 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/gawk/gawk-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d379c2110e7a3e15347dd5559a41ad64"}
+        }
+    ],
+    "dl_size": 3.7,
+    "inst_size": 52.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "5.4.1",
+        "dependencies": {
+            "required": [
+                "findutils"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: sed -i 's/extras//' Makefile.in",
+        "user: ./configure --prefix=/usr --host=$LFS_TGT --build=$(build-aux/config.guess)",
+        "user: make -j{build_jobs}",
+        "user: make DESTDIR=$LFS install"
+    ]
+}
