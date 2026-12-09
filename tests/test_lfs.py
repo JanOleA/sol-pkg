@@ -68,6 +68,46 @@ class Settings(unittest.TestCase):
         self.assertEqual((env["MAKEFLAGS"], env["TESTSUITEFLAGS"]), ("-j6", "-j6"))
         self.assertNotIn("MAKEFLAGS", runner.make_env("root", user, Path("/tmp")))
 
+    def test_lfs_and_the_profile(self):
+        import pwd
+        user = pwd.getpwuid(0)
+        with tempfile.TemporaryDirectory() as d, \
+                settings.override(lfs_dir=Path("/mnt/lfs"), profile=Path(d) / "profile.sh"):
+            env = runner.make_env("user", user, Path("/tmp"))
+            self.assertEqual((env["LFS"], env["__RUNNER_PROFILE"]), ("/mnt/lfs", str(Path(d) / "profile.sh")))
+        with settings.override(lfs_dir=None, profile=Path("/etc/profile")):
+            env = runner.make_env("user", user, Path("/tmp"))
+            self.assertNotIn("LFS", env)
+            self.assertEqual(env["__RUNNER_PROFILE"], "/etc/profile")
+
+    def test_tools_profile(self):
+        # the lfs user's environment from chapter 4, with LFS from lfs_dir
+        profile = ROOT / "db" / "lfs_tools_db" / "profile.sh"
+        import subprocess
+        out = subprocess.run(["bash", "-c", f'source "{profile}"; echo "$LFS_TGT|$PATH|$CONFIG_SITE|$LC_ALL"'],
+                             env={"LFS": "/mnt/lfs"}, capture_output=True, text=True)
+        tgt, path, site, lc = out.stdout.strip().split("|")
+        self.assertTrue(tgt.endswith("-lfs-linux-gnu"))
+        self.assertTrue(path.startswith("/mnt/lfs/tools/bin:"))
+        self.assertEqual((site, lc), ("/mnt/lfs/usr/share/config.site", "POSIX"))
+        out = subprocess.run(["bash", "-c", f'source "{profile}"; echo reached'], env={}, capture_output=True, text=True)
+        self.assertNotIn("reached", out.stdout)  # without LFS it stops
+
+    def test_no_file_lists(self):
+        # lfs_tools_db: its temporary tools are replaced in chapter 8, and the host isn't scanned
+        import io
+        with tempfile.TemporaryDirectory() as d:
+            installed = Path(d) / "installed.json"
+            installed.write_text(json.dumps({"installed_groups": [], "installed_packages": {}}))
+            data = {"meta": {"version": "1.0", "dependencies": {}}, "installation": []}
+            opts = {"values": {}, "skip_tests": False, "reason": "requested"}
+            with settings.override(state_dir=Path(d), file_lists=False), mock.patch("sys.stdout", io.StringIO()), \
+                    mock.patch.object(runner.installed_db, "scan_changed_during") as scan:
+                runner.finish_install("pkg", data, [[0, None]], opts, [], [], 60)
+            scan.assert_not_called()
+            rec = json.loads(installed.read_text())["installed_packages"]["pkg"]["installed"]
+            self.assertIsNone(rec["files"])
+
     def test_root_build_user_keeps_ownership(self):
         # chapter 8 runs `chown -R tester .` before su tester -c "make check"
         import pwd

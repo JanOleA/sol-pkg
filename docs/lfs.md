@@ -97,7 +97,27 @@ sol-pkg --db lfs_tools_db bookdiff
   file systems and entering the chroot) are not packages either; they are left
   to you.
 
-Not yet: the runner gives each step a fresh environment, without the lfs user's
-`LFS`, `LFS_TGT`, `PATH` and `CONFIG_SITE` from chapter 4's `.bashrc`, and it
-doesn't enter the chroot. Until it does, read the steps with `sol-pkg --db
-lfs_tools_db steps PKG`.
+Its settings (`sol-pkg --db lfs_tools_db settings` shows them):
+
+- `lfs_dir` (`/mnt/lfs`): every step gets it as `LFS`, and the paths below
+  follow it. On another partition, set `lfs_dir` in `[db.lfs_tools_db]` of
+  sol-pkg.toml.
+- `sources_dir`: `$LFS/sources`, as in the book.
+- `state_dir`: its own install records in `$LFS/sources/.sol-pkg-tools/`, on the
+  LFS partition, so they outlast a live ISO's reboot. They are kept apart from
+  chapter 8's records: its glibc, bash and perl are not chapter 8's. Create the
+  empty `installed.json` there before the first build.
+- `profile`: [profile.sh](../db/lfs_tools_db/profile.sh), the lfs user's
+  `.bashrc` from chapter 4 (`LFS_TGT`, `PATH` with `$LFS/tools/bin` first,
+  `CONFIG_SITE`, `LC_ALL=POSIX`), sourced by every step instead of the host's
+  `/etc/profile`.
+- `file_lists = false`: no file lists. The temporary tools are replaced in
+  chapter 8, and a scan from the host would cover the host.
+- `config`: `lfs.toml`, as for lfs_db.
+
+The sanity checks after chapter 5's glibc (and chapter 8's gcc) fail the build
+when their output differs from what the book shows, instead of leaving you to
+compare it by eye.
+
+Not yet: the runner doesn't enter the chroot for chapter 7. Until it does, read
+those steps with `sol-pkg --db lfs_tools_db steps PKG`.

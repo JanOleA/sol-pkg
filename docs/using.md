@@ -49,6 +49,23 @@ A config file given by name (`system.toml`, `lfs.toml`) is read from
 `/etc/sol-pkg/` when it's there, and otherwise from the sol-pkg directory (above
 `lib/`).
 
+`profile` is the file every step sources first (`/etc/profile`). A relative path
+is in the database's directory: lfs_tools_db's `profile.sh` gives its steps the
+lfs user's environment from LFS chapter 4.
+
+`file_lists = false` skips the scans before and after each build, so no file list
+is recorded (lfs_tools_db: the temporary tools are replaced in chapter 8, and a
+scan from the host would cover the host).
+
+`lfs_dir` is the LFS partition (lfs_tools_db: `/mnt/lfs`). Every step gets it as
+`LFS`, and `sources_dir`, `logs_dir`, `state_dir` and `profile` may use
+`{lfs_dir}`, so one line moves them all:
+
+```toml
+[db.lfs_tools_db]
+lfs_dir = "/media/lfs"
+```
+
 ## Where things are
 
 The runner keeps its working files in `/blfs_sources` (`sources_dir`), which also
@@ -78,7 +95,11 @@ A new system needs an empty `installed.json` before the first install; see
 
 `state_dir` in sol-pkg.toml, or `SOL_PKG_STATE=DIR`, makes every command use DIR
 instead, e.g. to look at the LFS system from the host:
-`SOL_PKG_STATE=/mnt/lfs/var/lib/sol-pkg`.
+`SOL_PKG_STATE=/mnt/lfs/var/lib/sol-pkg`. A database can keep its own records
+(`state_dir` in its settings.json or `[db.NAME]`): lfs_tools_db keeps them in
+`$LFS/sources/.sol-pkg-tools/`, since its glibc and bash are not chapter 8's. The
+runner's lock is in `state_dir` too, so it only keeps out installs that use the
+same records.
 
 `sol-pkg deps`, `sol-pkg validate` and `sol-pkg available` also take
 `--installed FILE`, which reads the installed packages from FILE instead, e.g.

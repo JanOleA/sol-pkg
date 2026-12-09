@@ -79,6 +79,8 @@ the package's other steps don't run.
 How steps run:
   * Every step is a separate `bash -eo pipefail` process with stdin from
     /dev/null. 'root:' steps run as root, 'user:' steps as the build user.
+    It starts from a fresh environment and sources the profile setting
+    (/etc/profile); with lfs_dir set, LFS is that directory.
   * The working directory and shell variables are saved after each step and
     restored before the next, so `cd build` or `export FOO=...` carry over
     regardless of which user runs the next step.
@@ -108,8 +110,8 @@ How steps run:
     the source tree is removed after the install.
   * Each step's output is shown and logged to LOGS_DIR/<pkg>-<ver>/; the logs of
     the 3 builds before are kept in <pkg>-<ver>.prev-1 (the last) to .prev-3.
-  * After the last step, every file whose ctime changed while the steps ran (not
-    while a failed build waited for --resume) is written to
+  * After the last step (unless file_lists = false), every file whose ctime changed
+    while the steps ran (not while a failed build waited for --resume) is written to
     /var/lib/sol-pkg/files/<pkg>.list, those of them that were there before the
     build (from a snapshot taken when it started) to <pkg>.modified, and the
     package is recorded in /var/lib/sol-pkg/installed.json (see installed_db.py).
@@ -153,10 +155,9 @@ from validate_db import validate_item  # each package is checked before it's bui
 DOWNLOAD_TIMEOUT = 60  # seconds without data before a mirror is given up on
 USER_AGENT = "blfs-package-runner/1"
 BASE_PATH = "/usr/bin:/usr/sbin"  # until /etc/profile sets its own
-# Sourced at the start of every step, so steps see the same environment as a
-# login shell: BLFS's /etc/profile and /etc/profile.d/*.sh (e.g. /opt/rustc/bin
-# in PATH from rustc.sh, XORG_PREFIX, JAVA_HOME).
-PROFILE_PATH = "/etc/profile"
+# Every step starts by sourcing the profile setting: /etc/profile, so steps see
+# the same environment as a login shell; lfs_tools_db's profile.sh, the lfs
+# user's environment from LFS chapter 4.
 # parallel_make = true (lfs_db's settings.json) gives every step these, set to
 # -j{build_jobs}, as LFS's chroot command does: its make check and autotest
 # suites then run in parallel too. A -j1 on a command line still wins.
@@ -542,8 +543,10 @@ def make_env(role: str, user: pwd.struct_passwd, state_dir: Path, jobs: int | No
         "LOGNAME": "root" if role == "root" else user.pw_name,
         "SHELL": "/bin/bash",
         "__RUNNER_STATE": str(state_dir),
-        "__RUNNER_PROFILE": PROFILE_PATH,
+        "__RUNNER_PROFILE": str(settings.get().profile),
     }
+    if settings.get().lfs_dir:
+        env["LFS"] = str(settings.get().lfs_dir)
     for k in ("TERM", "LANG", "LC_ALL") + (GRAPHICAL_VARS if graphical else ()):
         if k in os.environ:
             env[k] = os.environ[k]
@@ -1114,7 +1117,9 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
     built = [c for c in components.built(data) if not c.option or option_on(opts.get("values", {}), c.option)]
     if built:
         installed["components"] = {c.name: c.version for c in built}
-    if windows is None:
+    if not settings.get().file_lists:
+        print(f"No file list (file_lists = false for {settings.get().db_name})")
+    elif windows is None:
         print("warning: this build was started by an older runner without a start time; no file list written")
     else:
         print("\nScanning for installed files ...", flush=True)
@@ -1713,7 +1718,7 @@ def main() -> int:
             # Files changed while the build waited (e.g. a dependency installed to fix it)
             # aren't this build's, but they were there before it touched them.
             paused = windows[-1][1] + 1
-            if existing_path.exists():
+            if existing_path.exists() and settings.get().file_lists:
                 print("Noting the files changed while the build was paused ...", flush=True)
                 gap = installed_db.scan_changed_during([[paused, None]], scan_excludes())
                 with existing_path.open("a") as f:
@@ -1754,8 +1759,9 @@ def main() -> int:
         (state_dir / "vars.sh").write_text("")
         write_baseline(state_dir, user)
         keep_old_logs(log_dir)
-        print("Noting the files already installed ...", flush=True)
-        existing_path.write_text("".join(p + "\n" for p in installed_db.scan_existing(scan_excludes())))
+        if settings.get().file_lists:
+            print("Noting the files already installed ...", flush=True)
+            existing_path.write_text("".join(p + "\n" for p in installed_db.scan_existing(scan_excludes())))
         # 1 s of slack: file ctimes come from the kernel's coarse clock
         windows = [[time.time_ns() - 1_000_000_000, None]]
         build_seconds = 0.0

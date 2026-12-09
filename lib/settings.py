@@ -18,15 +18,20 @@ SOL_PKG_SETTINGS=FILE reads FILE instead of /etc/sol-pkg/sol-pkg.toml
 
     default_db = "install_db" # the database used without --db
     db_dir = "/srv/sol-pkg"   # where databases given by name are (default: db/ in the sol-pkg directory)
-    state_dir = "/var/lib/sol-pkg"   # installed.json, the file lists and the lock
     sbu_minutes = 5           # how long one SBU takes on this machine
     # these can also be set by a database's settings.json:
+    state_dir = "/var/lib/sol-pkg"   # installed.json, the file lists and the lock
     sources_dir = "/blfs_sources"    # downloads and build trees
     logs_dir = "/var/log/sol-pkg"    # default: .logs in sources_dir
     build_user = "builder"           # who runs the user: steps
     config = "system.toml"           # the package choices (see system_config.py);
                                      # a relative name is looked for in /etc/sol-pkg/, then in the sol-pkg directory
     parallel_make = false            # MAKEFLAGS etc. for every step (lfs_db)
+    profile = "/etc/profile"         # sourced at the start of every step; a relative
+                                     # path is in the database's directory
+    file_lists = true                # record the files each package installs
+    lfs_dir = "/mnt/lfs"             # the LFS partition: $LFS in every step, and
+                                     # {lfs_dir} in the paths above (lfs_tools_db)
 
     [db.lfs_db]               # only for lfs_db
     sources_dir = "/sources"
@@ -60,10 +65,13 @@ def settings_path(env=None) -> Path:
 
 # keys a database's settings.json may have
 SETTINGS_KEYS = {"description": str, "book": str, "sources_dir": str, "logs_dir": str, "build_user": str,
-                 "config": str, "parallel_make": bool, "chapters": list}
+                 "config": str, "parallel_make": bool, "chapters": list, "state_dir": str,
+                 "profile": str, "file_lists": bool, "lfs_dir": str}
 # of those, the ones sol-pkg.toml may set too (the others describe the database)
 PER_DB_KEYS = {k: t for k, t in SETTINGS_KEYS.items() if k not in ("description", "book", "chapters")}
-MACHINE_KEYS = {"default_db": str, "db_dir": str, "state_dir": str, "sbu_minutes": (int, float)}
+MACHINE_KEYS = {"default_db": str, "db_dir": str, "sbu_minutes": (int, float)}
+# paths that may use {lfs_dir}
+LFS_DIR_PATHS = ("sources_dir", "logs_dir", "state_dir", "profile")
 
 DEFAULTS = {
     "default_db": "install_db",
@@ -74,6 +82,10 @@ DEFAULTS = {
     "build_user": "builder",
     "config": "system.toml",
     "parallel_make": False,
+    # BLFS's /etc/profile and /etc/profile.d/*.sh: steps see the same environment
+    # as a login shell (/opt/rustc/bin in PATH from rustc.sh, XORG_PREFIX, JAVA_HOME)
+    "profile": "/etc/profile",
+    "file_lists": True,
 }
 
 
@@ -168,19 +180,31 @@ class Settings:
         layers = [(f"{where} [db.{db_key}]", per_db.get(db_key)),
                   (f"{self.db_root.name}/settings.json", self.db_settings),
                   (where, top)]
-        self.sources_dir = Path(pick("sources_dir", layers))
-        logs = pick("logs_dir", layers)
+        lfs_dir = pick("lfs_dir", layers)
+        self.lfs_dir = Path(lfs_dir) if lfs_dir else None
+        def path(key, layers=layers):
+            value = pick(key, layers)
+            if value and "{lfs_dir}" in value:
+                if self.lfs_dir is None:
+                    raise SettingsError(f"{key} = \"{value}\" ({self.origin[key]}) uses {{lfs_dir}}, "
+                                        "but lfs_dir is not set")
+                value = value.replace("{lfs_dir}", str(self.lfs_dir))
+            return value
+        self.sources_dir = Path(path("sources_dir"))
+        logs = path("logs_dir")
         self.logs_dir = Path(logs) if logs else self.sources_dir / ".logs"
         if not logs:
             self.origin["logs_dir"] = "default: .logs in sources_dir"
         self.build_user = pick("build_user", layers)
         self.parallel_make = bool(pick("parallel_make", layers))
+        self.file_lists = bool(pick("file_lists", layers))
+        self.profile = self.db_root / path("profile")  # a relative path: in the database's directory
         config = pick("config", [("SOL_PKG_CONFIG", {"config": env["SOL_PKG_CONFIG"]}
                                   if env.get("SOL_PKG_CONFIG") else None)] + layers)
         self.config_path = config_path(config)
-        self.state_dir = Path(pick("state_dir", [(var, {"state_dir": env[var]} if env.get(var) else None)
+        self.state_dir = Path(path("state_dir", [(var, {"state_dir": env[var]} if env.get(var) else None)
                                                  for var in ("SOL_PKG_STATE", "LFS_INSTALLER_STATE")]
-                                   + [(where, top)]))
+                                   + layers))
         self.sbu_minutes = pick("sbu_minutes", [(where, top)])
 
     # where things are, from the settings above
@@ -201,7 +225,8 @@ class Settings:
 
     @property
     def lock_path(self) -> Path:
-        """Only one install at a time, whichever database it is from."""
+        """Only one install at a time, whichever database it is from (that keeps
+        its records here: lfs_tools_db has its own)."""
         return self.state_dir / "runner.lock"
 
     @property
@@ -219,7 +244,8 @@ class Settings:
         values = {"default_db": self.db_name, "db_dir": self.db_dir, "sources_dir": self.sources_dir,
                   "logs_dir": self.logs_dir, "build_user": self.build_user, "config": self.config_path,
                   "parallel_make": str(self.parallel_make).lower(), "state_dir": self.state_dir,
-                  "sbu_minutes": f"{self.sbu_minutes:g}"}
+                  "sbu_minutes": f"{self.sbu_minutes:g}", "profile": self.profile,
+                  "file_lists": str(self.file_lists).lower(), "lfs_dir": self.lfs_dir or "-"}
         return [(k, str(v), self.origin.get(k, "default")) for k, v in values.items()]
 
 

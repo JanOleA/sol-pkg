@@ -37,11 +37,11 @@
         "root: ln -sfvr $(gcc -print-prog-name=liblto_plugin.so) /usr/lib/bfd-plugins/",
         "root: echo 'int main(){}' | cc -x c - -v -Wl,--verbose &> dummy.log",
         "root: readelf -l a.out | grep ': /lib'",
-        "root: grep -E -o '/usr/lib.*/S?crt[1in].*succeeded' dummy.log",
+        "root: grep -E -o '/usr/lib.*/S?crt[1in].*succeeded' dummy.log\ntest \"$(grep -E -o '/usr/lib.*/S?crt[1in].*succeeded' dummy.log | wc -l)\" -eq 3  # Scrt1.o, crti.o and crtn.o",
         "root: grep -B4 '^ /usr/include' dummy.log",
-        "root: grep 'SEARCH.*/usr/lib' dummy.log |sed 's|; |\\n|g'",
-        "root: grep \"/lib.*/libc.so.6 \" dummy.log",
-        "root: grep found dummy.log",
+        "root: grep 'SEARCH.*/usr/lib' dummy.log |sed 's|; |\\n|g'\ngrep -q -F 'SEARCH_DIR(\"/usr/lib\")' dummy.log\nif grep -q 'SEARCH_DIR(\"[^\"]*/tools' dummy.log; then echo 'the linker still searches /tools'; exit 1; fi",
+        "root: grep \"attempt to open /usr/lib/libc.so.6 succeeded\" dummy.log",
+        "root: grep -E 'found ld-linux[^ ]*\\.so\\.[0-9] at /usr/lib/' dummy.log",
         "root: rm -v a.out dummy.log",
         "root: mkdir -pv /usr/share/gdb/auto-load/usr/lib",
         "root: mv -v /usr/lib/*gdb.py /usr/share/gdb/auto-load/usr/lib"
@@ -90,6 +90,7 @@
         "/usr/share/gcc-{version}"
     ],
     "notes": [
-        "The book calls this package's test suite critical: it always runs (--skip-tests doesn't skip it); look at its results if it failed."
+        "The book calls this package's test suite critical: it always runs (--skip-tests doesn't skip it); look at its results if it failed.",
+        "The book's sanity checks fail the build when their output differs from what the book shows: the three crt*.o start files, the linker's search paths (/usr/lib, nothing from /tools), libc and the dynamic linker from /usr/lib. The book asks you to compare them by eye."
     ]
 }
