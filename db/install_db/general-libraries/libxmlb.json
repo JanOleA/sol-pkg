@@ -26,10 +26,20 @@
             "glib2": "GObject Introspection recommended"
         }
     },
+    "options": {
+        "docs": {
+            "description": "the API documentation, with GTK-Doc",
+            "needs": [
+                "gtk-doc"
+            ],
+            "off": "-D gtkdoc=false",
+            "default": false
+        }
+    },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release -D gtkdoc=false ..",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:docs} ..",
         "user: ninja",
         "user[test]: ninja test",
         "root: ninja install"
