@@ -369,6 +369,62 @@ are in `/blfs_sources`, unpacks the source and runs the steps.
     failed attempts) and the file list.
   - prints the package's notes.
 
+### Steps as a script
+
+`sol-pkg steps PKG --script` prints what the runner would run as a shell script
+to run by hand (or to read), with the options, `{setting:...}` values and
+placeholders filled in as for an install on this machine. `--script-dir DIR`
+writes one file per package instead, numbered in build order (`01-NAME.sh`, ...),
+and `--with-deps` gives the whole plan (the plan itself goes to stderr):
+
+```
+sol-pkg steps zsh --script > zsh.sh
+sol-pkg --db lfs_tools_db steps gcc-pass2 --with-deps --script-dir /mnt/lfs/scripts
+```
+
+Each script looks like hand-written LFS notes:
+
+```
+PACKAGE=glibc-2.44
+time (
+    set -eo pipefail
+    JOBS=${JOBS:-8}
+    [ "$(id -un)" = lfs ] || { echo "run this as lfs"; exit 1; }
+    cd "$LFS/sources"
+    rm -rf -- "${PACKAGE:?PACKAGE is not set}"
+    tar xvf glibc-2.44.tar.xz
+    cd "$PACKAGE"
+    ...the steps...
+    echo "$PACKAGE OK"
+)
+if [ $? -eq 0 ]; then
+    cd "$LFS/sources" &&
+    rm -rf -- "${PACKAGE:?PACKAGE is not set}" && echo "sources removed"
+fi
+unset PACKAGE
+```
+
+- The steps run in one subshell with `set -eo pipefail`, as each runner step does:
+  the first failure stops the build and leaves the source tree. An `exit` in a step
+  ends only the subshell, so a script can be run (`bash glibc.sh`) or pasted into a
+  shell. `cd` and variables carry from step to step, as in the runner.
+- It runs as the build user, or as root when every step is a root step. In a build
+  user's script the root steps run through `as_root` (sudo), which reads them from a
+  heredoc; root steps in a row share one.
+- `make -j$JOBS`: `JOBS` is this machine's `build_jobs` unless set when the script
+  runs (`JOBS=4 bash glibc.sh` on a smaller machine). With `parallel_make`,
+  `MAKEFLAGS` and `TESTSUITEFLAGS` too.
+- Steps the runner would skip (options off, `--skip-tests`, `if:` tags against
+  this machine's `installed.json`) are left in as comments. `[may-fail]` steps
+  report a failure and go on; `[matches-fail]` and `[session-bus]` work as in the
+  runner. Config files are written with a heredoc.
+- A profile other than `/etc/profile` (lfs_tools_db's `profile.sh`) is copied in
+  at the top, and with `lfs_dir` set the script stops unless `LFS` is set and
+  `SOURCES_DIR` is written as `$LFS/sources`.
+- The directory a tarball unpacks to comes from the tarball when it is in
+  `/blfs_sources`; when it isn't, it is a guess, and the script's header says so.
+- Loop pages (x7lib, frameworks6, plasma-all) aren't written as scripts.
+
 ## Rebuilds
 
 Some packages add features to ones built before them, and the book says to

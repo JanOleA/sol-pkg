@@ -83,6 +83,9 @@ sol-pkg --db lfs_tools_db import chapter05 chapter06 chapter07   # -> dev/drafts
 sol-pkg --db lfs_tools_db bookdiff
 ```
 
+- binutils-pass1 builds with one job (`"max_build_jobs": 1`, in scripts too): the
+  book's SBU is its build time on one core, so `sol-pkg --db lfs_tools_db info
+  binutils-pass1` shows this machine's `sbu_minutes`.
 - The chain runs across the chapters: m4 (chapter 6) requires gcc-libstdc++
   (chapter 5), and `cleanup` at the end requires everything before it.
 - Chapters 5 and 6 are `user:` steps (the lfs user, on the host), chapter 7
@@ -130,5 +133,14 @@ sol-pkg --db lfs_tools_db install gcc-pass2 --with-deps   # chapters 5 and 6
 It only needs `sbu_minutes`, and `lfs_dir` in `[db.lfs_tools_db]` if LFS isn't
 at `/mnt/lfs`; leave `default_db` alone, so it is right for the finished system too.
 
-Not yet: the runner doesn't enter the chroot for chapter 7. Until it does, read
-those steps with `sol-pkg --db lfs_tools_db steps PKG`.
+Chapters 5 and 6 as scripts to run by hand, one per package, in the style of
+hand-written notes (see [Steps as a script](using.md#steps-as-a-script)):
+
+```
+sol-pkg --db lfs_tools_db steps gcc-pass2 --with-deps --script-dir $LFS/scripts
+```
+
+Not yet: the runner doesn't enter the chroot for chapter 7, and chapter 7's
+scripts are written for the host too (`$LFS/sources`, the lfs user's profile),
+so they don't fit the chroot yet. Until then, read those steps with
+`sol-pkg --db lfs_tools_db steps PKG`.

@@ -20,6 +20,7 @@ lib/                        the tool: what install.sh installs, with db/
     generate_index.py       list every package and its file (sol-pkg index)
     validate_db.py          check every package (sol-pkg validate)
     runner.py               build and install one package (sol-pkg install, steps, download)
+    stepscript.py           a package's steps as a script to run by hand (sol-pkg steps --script)
     installed_db.py         list, info, files, owner, add, forget, unmark, available
     system_config.py        the system's build choices in system.toml (sol-pkg choices)
     options.py              package options: the book's choices for one package

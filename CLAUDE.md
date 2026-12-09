@@ -18,7 +18,7 @@ package or the tools.
   - `packages.py`: reading package files and the index
   - `completion.py` (with `completion/`): shell completion; a test checks it
     knows every flag the scripts' usage texts name
-  - `runner.py`, `deps.py`, `options.py`, `components.py`, `installed_db.py`,
+  - `runner.py` (with `stepscript.py`, for `steps --script`), `deps.py`, `options.py`, `components.py`, `installed_db.py`,
     `system_config.py`, `validate_db.py`, `status.py`, `version.py` (with `VERSION`), `update.py` (`sync` in an
     installed copy: the latest release)
 - `db/install_db/<category>/<pkg>.json`: one package. `db/install_db/<category>/<pkg>/`

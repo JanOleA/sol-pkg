@@ -13,7 +13,9 @@ Installing (runner.py; run as root):
                               --no-config, --only COMPONENT,... (a loop page: just
                               those components again), --downgrade (install_db has
                               an older version than the installed one)
-  steps PKG... [OPTIONS]      show which steps would run and which sources are present
+  steps PKG... [OPTIONS]      show which steps would run and which sources are present;
+                              --script: as a shell script to run by hand (--script-dir
+                              DIR: one file per package, 01-NAME.sh, ...)
   download PKG [--optional]   only download PKG's sources (no root needed)
   status [--all]              the install running now (or the last one), e.g. from
                               another terminal: its plan, what's done, the step

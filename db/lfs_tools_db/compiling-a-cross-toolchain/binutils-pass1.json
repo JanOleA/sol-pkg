@@ -10,6 +10,7 @@
     "dl_size": 27.7,
     "inst_size": 691.0,
     "sbu": 1,
+    "max_build_jobs": 1,
     "meta": {
         "version": "2.47",
         "dependencies": {
@@ -24,5 +25,8 @@
         "user: ../configure --prefix=$LFS/tools --with-sysroot=$LFS --target=$LFS_TGT --disable-nls --enable-gprofng=no --disable-werror --enable-new-dtags --enable-default-hash-style=gnu",
         "user: make -j{build_jobs}",
         "user: make install"
+    ],
+    "notes": [
+        "Built with one job, as the book measures it: its build time is this machine's SBU (LFS 4.5). 'sol-pkg --db lfs_tools_db info binutils-pass1' shows it; put it in sol-pkg.toml as sbu_minutes."
     ]
 }

@@ -44,7 +44,8 @@ _RUNNER = {"--opt": OPTIONS, "--optional": None, "--skip-tests": None, "--resume
            "--only": COMPONENTS, "--downgrade": None}
 COMMANDS = {
     "install": ("build and install packages", _RUNNER, PACKAGE),
-    "steps": ("what would run, with placeholders filled in", _RUNNER, PACKAGE),
+    "steps": ("what would run, with placeholders filled in",
+              {**_RUNNER, "--script": None, "--script-dir": DIR}, PACKAGE),
     "download": ("only fetch the sources", {"--optional": None, "--opt": OPTIONS, "--insecure-tls": None},
                  PACKAGE),
     "status": ("the install running now, or the last one", {"-a": None, "--all": None}, NONE),

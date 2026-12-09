@@ -3,7 +3,7 @@
 
 Usage:
     runner.py PACKAGE... [--opt NAME[=off],...] [--optional] [--skip-tests] [--resume] [--step] [--keep] [--dry-run]
-                      [--show-output] [--only COMPONENT,...]
+                      [--script | --script-dir DIR] [--show-output] [--only COMPONENT,...]
                       [--user NAME] [--download-only | --no-download] [--insecure-tls]
                       [--with-deps [--yes] [--no-recommended] [--with PKG,...] [--without PKG,...]
                                    [--rebuilds]] [--no-config] [--downgrade]
@@ -52,6 +52,12 @@ Usage:
                  its installed dependencies; others are only marked
                  (--rebuilds: rebuild those too).
     --dry-run    print the steps (with placeholders filled in) and exit
+    --script     print the steps as a shell script to run by hand instead (see
+                 stepscript.py), with the options and placeholders filled in as
+                 for an install here; with --with-deps or several packages, one
+                 after another, in build order (the plan goes to stderr)
+    --script-dir DIR
+                 the same, one script per package in DIR: 01-NAME.sh, 02-...
     --no-config  ignore system.toml (system_config.py): its with/without for
                  the plan, and its optional/skip_tests, which otherwise switch
                  on --optional / --skip-tests for the packages it names
@@ -145,6 +151,7 @@ import installed_db
 import system_config
 import version
 import options as package_options
+import stepscript
 from deps import parse_opt_arg
 from packages import compare_versions, download_filename, expand_version, load_index, load_installed_names, load_json, package_files_dir
 import settings
@@ -945,7 +952,7 @@ def write_baseline(state_dir: Path, user: pwd.struct_passwd) -> None:
 
 def parse_args(argv: list[str]) -> dict:
     opts = {"optional": False, "opt": {}, "skip_tests": False, "resume": False, "step": False, "keep": False,
-            "dry_run": False, "show_output": False,
+            "dry_run": False, "show_output": False, "script": False, "script_dir": None,
             "download_only": False, "no_download": False, "insecure_tls": False,
             "user": settings.get().build_user, "package": None, "packages": [],
             "with_deps": False, "yes": False, "no_recommended": False, "with": set(), "rebuilds": False,
@@ -977,6 +984,11 @@ def parse_args(argv: list[str]) -> dict:
             opts["show_output"] = True
         elif a == "--dry-run":
             opts["dry_run"] = True
+        elif a == "--script":
+            opts["script"] = opts["dry_run"] = True
+        elif a == "--script-dir":
+            opts["script_dir"] = Path(next(it, None) or sys.exit("--script-dir needs a directory"))
+            opts["script"] = opts["dry_run"] = True
         elif a == "--download-only":
             opts["download_only"] = True
         elif a == "--no-download":
@@ -1279,21 +1291,23 @@ def fill_settings(body: str, config_settings: dict, needed_by: str) -> str:
     return SETTING_RE.sub(value, body)
 
 
-def filled_steps(data: dict, options: dict | None = None,
-                 config_settings: dict | None = None) -> tuple[dict[str, int | str], list[Step]]:
+def filled_steps(data: dict, options: dict | None = None, config_settings: dict | None = None,
+                 jobs_text: str | None = None) -> tuple[dict[str, int | str], list[Step]]:
     """The placeholder values for this machine, and the steps with them filled in:
     {opt:NAME} switches first (their text may hold {version}), {setting:NAME} from
-    the config's [settings], then the rest."""
+    the config's [settings], then the rest. jobs_text: {build_jobs} becomes this
+    instead of the number (--script: $JOBS)."""
     nproc, mem_gb = system_nproc(), system_mem_gb()
     values = {"nproc": nproc, "mem_gb": mem_gb, "version": data["meta"]["version"],
               "build_jobs": build_jobs(data.get("max_build_jobs"), nproc, mem_gb)}
+    fill = {**values, "build_jobs": jobs_text} if jobs_text else values
     defs = package_options.definitions(data)
     out = []
     for s in parse_steps(data):
         body = package_options.fill(s.body, options or {}, defs)
         if config_settings is not None and SETTING_RE.search(body) and skip_reason_for_settings(s, options) is None:
             body = fill_settings(body, config_settings, f"step {s.idx}")
-        out.append(s._replace(body=fill_placeholders(body, values)))
+        out.append(s._replace(body=fill_placeholders(body, fill)))
     return values, out
 
 
@@ -1457,6 +1471,8 @@ def install_with_deps(opts: dict) -> int:
     # a step that uses {setting:NAME} without a value would stop the run when that
     # package's turn comes, maybe hours in: say so before anything starts
     unset = missing_settings(plan.order, packages, wants_optional, cfg.settings)
+    if opts["script"]:
+        return write_scripts(plan.order, opts, cfg, will_have, wants_optional)
     if opts["dry_run"]:
         for line in unset:
             print(f"note: {line}")
@@ -1596,8 +1612,121 @@ def install_with_deps(opts: dict) -> int:
     return 0
 
 
+# ---------------------------------------------------------------- --script
+
+SCRIPT_OUT = sys.stdout  # where --script writes (stdout; everything else goes to stderr then)
+
+
+def script_sources_text() -> str:
+    """SOURCES_DIR for a script: $LFS/sources when it is in lfs_dir."""
+    s = settings.get()
+    sources = str(s.sources_dir)
+    if s.lfs_dir and (sources == str(s.lfs_dir) or sources.startswith(str(s.lfs_dir) + "/")):
+        return "$LFS" + sources[len(str(s.lfs_dir)):]
+    return sources
+
+
+ARCHIVE_EXT_RE = re.compile(r"\.(tar(\.\w+)?|tgz|tbz2?|txz|zip)$")
+
+
+def script_package(name: str, data: dict, files_dir: Path, option_values: dict, shown: list[str],
+                   skip_tests: bool, installed: set[str], cfg: system_config.SystemConfig,
+                   user: str, keep: bool) -> str:
+    """The package's steps as a script (stepscript.py), as this machine's runner would run them."""
+    if components.components(data):
+        raise RunnerError(f"{name} builds components (a loop page); --script doesn't do those")
+    s = settings.get()
+    full = f"{name}-{data['meta']['version']}"
+    values, steps = filled_steps(data, option_values, cfg.settings, jobs_text="$JOBS")
+    header = list(shown)
+    if skip_tests:
+        header.append("[test] steps skipped")
+    if any(conditional_tag(t) for st in steps for t in st.tags):
+        header.append(f"if:/if-not: steps chosen by what {s.installed_path} lists")
+    script_steps = []
+    for st in steps:
+        config = None
+        m = CONFIG_FILE_RE.fullmatch(st.body.strip())
+        if m:
+            src, dest, mode = parse_config_file_args(m.group(1))
+            config = (dest, mode, (files_dir / src).read_text())
+        script_steps.append(stepscript.ScriptStep(st.idx, st.role, st.tags, st.body,
+                                                  skip_reason(st, option_values, skip_tests, installed), config))
+    downloads = all_downloads(data)
+    if not downloads:
+        src_dir, unpack_cmds = full, ['mkdir -v "$PACKAGE"']
+    else:
+        archive = source_path(downloads[0])
+        tool = "python3 -m zipfile -e {f} {d}" if archive.name.endswith(".zip") else "tar xvf {f}{d}"
+        if archive.exists():
+            tree, into = source_layout(archive, full)
+            own_dir = into != s.sources_dir  # no top directory: unpacked into NAME-VERSION
+        else:
+            stem = ARCHIVE_EXT_RE.sub("", archive.name)
+            # cups-2.4.19-source.tar.gz unpacks to cups-2.4.19
+            tree, own_dir = s.sources_dir / (full if stem.startswith(full + "-") else stem), False
+            header.append(f"{archive.name} isn't in {s.sources_dir} yet: "
+                          "the name of the directory it unpacks to is a guess")
+        src_dir = tree.name
+        if own_dir:
+            dest = ' "$PACKAGE"' if archive.name.endswith(".zip") else ' -C "$PACKAGE"'
+            unpack_cmds = ['mkdir -v "$PACKAGE"', tool.format(f=archive.name, d=dest)]
+        else:
+            unpack_cmds = [tool.format(f=archive.name, d=" ." if archive.name.endswith(".zip") else "")]
+    environment = None
+    if s.profile != Path("/etc/profile"):
+        if s.profile.is_file():
+            environment = s.profile.read_text()
+        else:
+            header.append(f"the runner would source {s.profile} first, which isn't here")
+    run = [st for st in script_steps if st.skip is None]
+    return stepscript.render(stepscript.ScriptPackage(
+        full=full, db=s.db_label, user=user if any(st.role == "user" for st in run) else "root",
+        sources=script_sources_text(), src_dir=src_dir, unpack=unpack_cmds, steps=script_steps, keep=keep,
+        header=header, environment=environment, jobs=values["build_jobs"], parallel_make=s.parallel_make,
+        max_jobs=values["build_jobs"] if data.get("max_build_jobs") is not None else None,
+        needs_lfs=s.lfs_dir is not None))
+
+
+def write_scripts(order: list[str], opts: dict, cfg: system_config.SystemConfig, installed: set[str],
+                  decided: dict[str, dict] | None = None) -> int:
+    """--script / --script-dir: each package's script, in this order. decided: the
+    options a --with-deps plan worked out for each; else they are decided here, as
+    for an install of that package alone."""
+    texts = []
+    for name in order:
+        data, files_dir = load_package(name)
+        o = dict(opts)  # apply_config may switch --skip-tests on for one package
+        if decided is not None:
+            values = decided[name]
+            o["skip_tests"] = opts["skip_tests"] or cfg.skip_tests(name)
+            shown = [f"option {k}: {'on' if on else 'off'} ({why})" for k, (on, why) in sorted(values.items())]
+        else:
+            values, shown = apply_config(o, cfg, name, data, installed)
+        texts.append((name, script_package(name, data, files_dir, values, shown, o["skip_tests"], installed,
+                                           cfg, opts["user"], opts["keep"])))
+    if opts["script_dir"]:
+        opts["script_dir"].mkdir(parents=True, exist_ok=True)
+        width = max(2, len(str(len(texts))))
+        for i, (name, text) in enumerate(texts, 1):
+            path = opts["script_dir"] / f"{i:0{width}d}-{name}.sh"
+            path.write_text(text)
+            path.chmod(0o755)
+            print(path)
+    else:
+        SCRIPT_OUT.write("\n".join(text for _, text in texts))
+        SCRIPT_OUT.flush()
+    return 0
+
+
 def main() -> int:
     opts = parse_args(sys.argv[1:])
+    if opts["script"] and not opts["script_dir"]:
+        # the script on stdout; the plan and notes to stderr
+        global SCRIPT_OUT
+        SCRIPT_OUT, sys.stdout = sys.stdout, sys.stderr
+    if opts["script"] and not opts["with_deps"]:
+        return write_scripts(order_targets(opts["packages"]), opts, load_config(opts), load_installed_names([]))
     if len(opts["packages"]) > 1 and opts["dry_run"] and not opts["with_deps"]:
         # `sol-pkg steps a b`: each one's steps
         status = 0
