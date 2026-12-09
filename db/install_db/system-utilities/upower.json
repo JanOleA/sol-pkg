@@ -38,10 +38,28 @@
             "umockdev": "for part of the test suite"
         }
     },
+    "options": {
+        "docs": {
+            "description": "the API documentation, with GTK-Doc",
+            "needs": [
+                "gtk-doc"
+            ],
+            "off": "-D gtk-doc=false",
+            "default": false
+        },
+        "man": {
+            "description": "the manual pages, made with xsltproc and the DocBook stylesheets",
+            "needs": [
+                "libxslt",
+                "docbook-xsl"
+            ],
+            "off": "-D man=false"
+        }
+    },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup .. --prefix=/usr --buildtype=release -D gtk-doc=false -D man=false",
+        "user: meson setup .. --prefix=/usr --buildtype=release {opt:docs} {opt:man}",
         "user: ninja",
         "user[test,may-fail,session-bus,if:python-dbusmock]: LC_ALL=C ninja test",
         "root: ninja install"

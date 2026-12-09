@@ -37,12 +37,23 @@
             "valgrind": "for the test suite"
         }
     },
+    "options": {
+        "gnutls": {
+            "description": "SSL with GnuTLS instead of OpenSSL",
+            "needs": [
+                "gnutls"
+            ],
+            "on": "--with-ssl=gnutls",
+            "off": "--with-ssl=openssl",
+            "default": false
+        }
+    },
     "installation": [
         "user: NEW_LINE='#if !defined OPENSSL_NO_SSL3_METHOD '",
         "user: NEW_LINE+='&& OPENSSL_VERSION_NUMBER < 0x40000000L'",
         "user: sed -i \"/SSL3/c $NEW_LINE\" src/openssl.c",
         "user: unset NEW_LINE",
-        "user: ./configure --prefix=/usr --sysconfdir=/etc --with-ssl=openssl",
+        "user: ./configure --prefix=/usr --sysconfdir=/etc {opt:gnutls}",
         "user: make -j{build_jobs}",
         "user[test,if:perl-http-daemon,if:perl-io-socket-ssl]: make check",
         "root: make install"

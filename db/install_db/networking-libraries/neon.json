@@ -31,8 +31,19 @@
             "xmlto": "to regenerate the documentation"
         }
     },
+    "options": {
+        "gnutls": {
+            "description": "SSL with GnuTLS instead of OpenSSL",
+            "needs": [
+                "gnutls"
+            ],
+            "on": "--with-ssl=gnutls --with-ca-bundle=/etc/pki/tls/certs/ca-bundle.crt",
+            "off": "--with-ssl",
+            "default": false
+        }
+    },
     "installation": [
-        "user: ./configure --prefix=/usr --with-ssl --enable-shared --disable-static",
+        "user: ./configure --prefix=/usr {opt:gnutls} --enable-shared --disable-static",
         "user: make -j{build_jobs}",
         "user[test]: make check",
         "user[opt:docs]: make docs",

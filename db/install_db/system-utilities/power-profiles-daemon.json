@@ -34,7 +34,7 @@
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup --prefix=/usr --buildtype=release -D gtk_doc=false -D tests=false ..",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:docs} -D tests=false ..",
         "user: ninja",
         "user[test]: ninja test",
         "root: ninja install",
@@ -42,6 +42,14 @@
         "root[opt:performance,may-fail]: powerprofilesctl set performance"
     ],
     "options": {
+        "docs": {
+            "description": "the documentation, with GTK-Doc",
+            "needs": [
+                "gtk-doc"
+            ],
+            "off": "-D gtk_doc=false",
+            "default": false
+        },
         "performance": {
             "description": "activate the performance profile (the book's example of selecting a power profile; not every machine has it, and the choice is kept in /var/lib/power-profiles-daemon/state.ini)",
             "default": false
