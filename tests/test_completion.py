@@ -81,14 +81,22 @@ class Candidates(unittest.TestCase):
         self.assertEqual(self.words("help se"), ["settings"])
 
     def test_packages_and_options(self):
-        self.assertIn("fastfetch", self.words("install fastf"))
-        self.assertEqual(self.words("install fastfetch --opt con"), ["config", "config=off"])
-        # a list: the names before the last comma stay, and aren't offered again
-        found = self.words("install fastfetch --opt config=off,")
-        self.assertIn("config=off,lua", found)
-        self.assertFalse(any(f.endswith((",config", ",config=off")) for f in found))
-        self.assertEqual(self.words("install plasma-all --only disc"), ["discover"])
-        self.assertIn("gtk3,gtk-doc", self.words("deps git --with gtk3,gtk"))
+        from tests.test_deps import FakeDB, pkg
+        app = pkg()
+        app["options"] = {o: {"description": o} for o in ("config", "lua", "colour")}
+        loop = pkg()
+        loop["components"] = {"url": "https://example.org/{file}", "steps": ["user: make"], "list": [
+            {"name": "discover", "md5sum": "a" * 32}, {"name": "discord", "md5sum": "b" * 32},
+            {"name": "disc-icons", "md5sum": "c" * 32, "skip": "a package of its own"}]}
+        with FakeDB({"app": app, "loop": loop, "gtk3": pkg(), "gtk-doc": pkg(), "git": pkg()}):
+            self.assertEqual(self.words("install ap"), ["app"])
+            self.assertEqual(self.words("install app --opt con"), ["config", "config=off"])
+            # a list: the names before the last comma stay, and aren't offered again
+            found = self.words("install app --opt config=off,")
+            self.assertIn("config=off,lua", found)
+            self.assertFalse(any(f.endswith((",config", ",config=off")) for f in found))
+            self.assertEqual(self.words("install loop --only disc"), ["discord", "discover"])  # not a skipped one
+            self.assertEqual(self.words("deps git --with gtk3,gtk"), ["gtk3,gtk-doc"])
 
     def test_paths_and_users_left_to_the_shell(self):
         self.assertEqual(completion.candidates(["owner", "/us"]), ("files", []))

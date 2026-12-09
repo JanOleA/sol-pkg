@@ -573,9 +573,11 @@ class DownloadOnly(unittest.TestCase):
     def test_several_without_root_or_install_records(self):
         """sol-pkg download A B on a machine without installed.json (a dev machine,
         filling a sources copy) fetches, without asking for root."""
+        from tests.test_deps import FakeDB, pkg
         opts = runner.parse_args(["--download-only", "zsh", "tree"])
         fetched = []
         with tempfile.TemporaryDirectory() as d, \
+                FakeDB({"zsh": pkg(), "tree": pkg()}), \
                 settings.override(state_dir=Path(d)), \
                 mock.patch.object(runner.os, "geteuid", return_value=1000), \
                 mock.patch.object(runner, "fetch_sources", lambda full, *a: fetched.append(full)), \

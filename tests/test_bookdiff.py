@@ -1,7 +1,6 @@
 """bookdiff.py: switches, the comparison of a package file with the draft from
 its book page, accepted differences, and a few real pages (skipped when the
 book isn't in books/)."""
-import json
 import sys
 import unittest
 from pathlib import Path
@@ -11,7 +10,6 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "lib"), str(ROOT / "dev")]
 
 import bookdiff as bd  # noqa: E402
-import settings  # noqa: E402
 from tests.test_import import book  # noqa: E402
 
 
@@ -142,15 +140,6 @@ class Accepted(unittest.TestCase):
 
 
 class RealPages(unittest.TestCase):
-    def diff(self, name: str) -> dict[str, str]:
-        roots = {"blfs": book("blfs")}
-        found = bd.book_draft(name, roots)
-        self.assertIsNotNone(found)
-        _, _, draft, conv = found
-        rel = bd.load_index()[name]
-        data = json.loads((settings.get().db_root / rel).read_text())
-        return keys(bd.compare(data, draft, conv, {n.lower() for n in bd.load_index()}))
-
     def test_switch_tied_to_a_dependency(self):
         # "The loader is useless when gdk-pixbuf is built with ... glycin": named, not linked.
         # The book's own commands as the package file, so an option added to libavif doesn't matter
@@ -159,9 +148,14 @@ class RealPages(unittest.TestCase):
         self.assertIn("gdk-pixbuf", got["tied:AVIF_BUILD_GDK_PIXBUF"])
 
     def test_options_cover_the_books_choices(self):
-        # appstream's switches are all options now: nothing about them is reported
-        got = self.diff("appstream")
-        self.assertFalse([k for k in got if k.startswith(("switch:", "choice:", "tied:"))], got)
+        # appstream offers -D qt=true and -D man=false; the importer's options for them
+        # count as covering them. The book's own commands as the package file, so a
+        # change to appstream's package file doesn't matter
+        _, _, draft, conv = bd.book_draft("appstream", {"blfs": book("blfs")})
+        self.assertLessEqual({"qt", "man"}, set(bd.offered(conv)))
+        self.assertLessEqual(set(bd.offered(conv)), set(bd.option_switches(draft.get("options"))))
+        got = keys(bd.compare(draft, draft, conv, {n.lower() for n in bd.load_index()}))
+        self.assertFalse([k for k in got if k.startswith(("switch:", "choice:"))], got)
 
 
 if __name__ == "__main__":
