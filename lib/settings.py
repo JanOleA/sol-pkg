@@ -60,9 +60,9 @@ def settings_path(env=None) -> Path:
 
 # keys a database's settings.json may have
 SETTINGS_KEYS = {"description": str, "book": str, "sources_dir": str, "logs_dir": str, "build_user": str,
-                 "config": str, "parallel_make": bool}
+                 "config": str, "parallel_make": bool, "chapters": list}
 # of those, the ones sol-pkg.toml may set too (the others describe the database)
-PER_DB_KEYS = {k: t for k, t in SETTINGS_KEYS.items() if k not in ("description", "book")}
+PER_DB_KEYS = {k: t for k, t in SETTINGS_KEYS.items() if k not in ("description", "book", "chapters")}
 MACHINE_KEYS = {"default_db": str, "db_dir": str, "state_dir": str, "sbu_minutes": (int, float)}
 
 DEFAULTS = {

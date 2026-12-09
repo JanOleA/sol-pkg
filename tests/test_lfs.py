@@ -1,4 +1,4 @@
-"""LFS chapter 8 (lfs_db): {setting:NAME} values, a package database's
+"""LFS chapter 8 (lfs_db) and chapters 5 to 7 (lfs_tools_db): {setting:NAME} values, a package database's
 settings.json, the runner without Python's compression modules, the importer on
 the LFS book (skipped when it isn't in books/), and bookdiff's chain."""
 import json
@@ -54,8 +54,12 @@ class Settings(unittest.TestCase):
     def test_database_settings(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(settings.db_settings(Path(d)), {})
-            Path(d, "settings.json").write_text('{"book": "lfs", "sources_dir": "/sources"}')
+            Path(d, "settings.json").write_text('{"book": "lfs", "sources_dir": "/sources", "chapters": ["chapter08"]}')
             self.assertEqual(settings.db_settings(Path(d))["sources_dir"], "/sources")
+            Path(d, "settings.json").write_text('{"chapters": "chapter08"}')
+            with self.assertRaises(settings.SettingsError):
+                settings.db_settings(Path(d))
+        self.assertNotIn("chapters", settings.PER_DB_KEYS)  # it describes the database
 
     def test_parallel_make(self):
         import pwd
@@ -160,6 +164,77 @@ class LfsBook(unittest.TestCase):
     def test_bookdiff_adds_the_chain(self):
         _, _, draft, _ = bd.book_draft("zlib", {"lfs": book("lfs")})
         self.assertEqual(draft["meta"]["dependencies"]["required"][:1], ["glibc"])
+
+
+TOOLS_DB = {"book": "lfs", "chapters": ["chapter05", "chapter06", "chapter07"]}
+
+
+class LfsTemporaryTools(unittest.TestCase):
+    """Chapters 5 to 7 (lfs_tools_db): the cross toolchain and the temporary tools."""
+
+    def convert(self, page: str) -> tuple[str, dict]:
+        root = book("lfs")
+        with settings.override(db_settings=TOOLS_DB):
+            path, _ = b.find_page(root, page, b.db_chapters("lfs"))
+        conv = b.converters(path, root, b.parse_html(path.read_text()), [])[0]
+        return conv, conv.convert()[1]
+
+    def test_pages_of_the_databases_chapters(self):
+        root = book("lfs")
+        self.assertEqual(b.find_page(root, "glibc", ["chapter05"])[0].parent.name, "chapter05")
+        self.assertEqual(b.find_page(root, "glibc")[0].parent.name, "chapter08")  # lfs_db's
+        with self.assertRaises(LookupError):
+            b.find_page(root, "shadow", TOOLS_DB["chapters"])
+        with settings.override(db_settings={"book": "blfs", "chapters": ["chapter05"]}):
+            self.assertIsNone(b.db_chapters("lfs"))  # only for the database's book
+
+    def test_chain_across_the_chapters(self):
+        root = book("lfs")
+        chain = [n for _, n in b.lfs_chain(root, TOOLS_DB["chapters"])]
+        self.assertEqual((chain[0], chain[-1]), ("binutils-pass1", "cleanup"))
+        for page in ("introduction", "kernfs", "chroot", "chapter07"):
+            self.assertNotIn(page, chain)
+        self.assertLess(chain.index("changingowner"), chain.index("creatingdirs"))
+        self.assertEqual(len(chain), len(set(chain)))
+        m4 = root / "chapter06" / "m4.html"
+        self.assertEqual(b.lfs_previous(root, m4, TOOLS_DB["chapters"]), "gcc-libstdc++")
+        self.assertIsNone(b.lfs_previous(root, m4, ["chapter08"]))  # its own chapter's chain: the first
+        self.assertEqual(b.lfs_previous(root, root / "chapter08" / "zlib.html", None), "glibc")
+        with settings.override(db_settings=TOOLS_DB):
+            _, _, draft, _ = bd.book_draft("m4", {"lfs": root})
+        self.assertEqual(draft["meta"]["dependencies"]["required"][:1], ["gcc-libstdc++"])
+
+    def test_user_steps_in_chapters_5_and_6(self):
+        conv, d = self.convert("gcc-pass1")
+        self.assertIsInstance(conv, b.LfsConverter)
+        self.assertTrue(all(s.startswith("user: ") for s in d["installation"]), d["installation"])
+        files = [Path(i["urls"][0]).name for i in d["download"]]
+        self.assertTrue(any(f.startswith("mpfr") for f in files), files)
+        _, d = self.convert("gcc-pass2")
+        # "If you are building on x86_64, ..." is about the machine, not a choice
+        self.assertNotIn("options", d)
+        self.assertTrue(any("lib64" in s and s.startswith("user: ") for s in d["installation"]))
+        _, d = self.convert("perl")
+        self.assertTrue(all(s.startswith("root: ") for s in d["installation"]))
+
+    def test_setup_pages(self):
+        conv, d = self.convert("cleanup")
+        self.assertIsInstance(conv, b.LfsSetupConverter)
+        self.assertEqual(d["download"], [])
+        self.assertRegex(d["meta"]["version"], r"^\d+\.\d+$")
+        steps = d["installation"]
+        self.assertIn("root: rm -rf /tools", steps)
+        # "remove the documentation" is no choice; leaving the chroot and the backup are yours
+        self.assertFalse([s for s in steps if "[" in s.partition(":")[0]], steps)
+        self.assertFalse([s for s in steps if "umount" in s or "tar -c" in s or s == "root: exit"], steps)
+        conv, d = self.convert("createfiles")
+        self.assertFalse([s for s in d["installation"] if "exec /usr/bin/bash" in s])
+        self.assertIn("root: {config-file:etc/passwd}", d["installation"])
+        self.assertIn("etc/group", conv.files)
+        _, d = self.convert("creatingdirs")  # its FHS section is a note, not the commands
+        self.assertTrue(any(s.startswith("root: mkdir -pv /{boot") for s in d["installation"]))
+        _, d = self.convert("changingowner")
+        self.assertTrue(d["installation"][0].startswith("root: chown --from lfs"))
 
 
 if __name__ == "__main__":

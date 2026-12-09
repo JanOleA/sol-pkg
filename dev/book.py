@@ -58,7 +58,7 @@ def locate(name: str, books: dict[str, Path]) -> tuple[str, Path, Path, str | No
         for page in dict.fromkeys((lfs_pages.get(name, name), name, name.lower())):
             try:
                 with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-                    path, only = b.find_page(root, page)
+                    path, only = b.find_page(root, page, b.db_chapters(book_name))
             except (LookupError, SystemExit):
                 continue
             anchor = only

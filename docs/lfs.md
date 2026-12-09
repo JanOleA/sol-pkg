@@ -2,11 +2,13 @@
 
 `db/lfs_db/` holds the base system: LFS chapter 8, one package per section, built
 in the chroot after chapter 7. `sol-pkg --db lfs_db ...` (or `SOL_PKG_DB=lfs_db`)
-makes every command use it instead of install_db.
+makes every command use it instead of install_db. Chapters 5 to 7 are in
+`db/lfs_tools_db/` ([below](#chapters-5-to-7-lfs_tools_db)).
 
 Its `settings.json` says what differs from install_db:
 
-- the LFS book (for import and bookdiff);
+- the LFS book and its chapter (`"chapters": ["chapter08"]`), for import, bookdiff
+  and `sol-pkg book`: `glibc` is chapter 8's glibc, not chapter 5's;
 - the sources in `/sources`, and root as the build user;
 - `lfs.toml` as the config file instead of system.toml;
 - `"parallel_make": true`: every step gets `MAKEFLAGS` and `TESTSUITEFLAGS` set to
@@ -67,3 +69,35 @@ Each package gets its own install record and file list, so BLFS on top of it
 version by version. After a failure, fix it and continue with
 `--with-deps --resume`. At the end, run `passwd root` (and `tzselect` if you
 want to choose the timezone interactively) and go on with chapter 9.
+
+## Chapters 5 to 7 (lfs_tools_db)
+
+`db/lfs_tools_db/` holds the cross toolchain and the temporary tools, LFS
+chapters 5 to 7, as package files like lfs_db's. Its `settings.json` names the
+LFS book and `"chapters": ["chapter05", "chapter06", "chapter07"]`, so a page
+name means the page in those chapters (`glibc` is chapter 5's, `gcc-pass1`), the
+lfs user as the build user and `/mnt/lfs/sources` as the sources.
+
+```
+sol-pkg --db lfs_tools_db import chapter05 chapter06 chapter07   # -> dev/drafts/lfs_tools_db/
+sol-pkg --db lfs_tools_db bookdiff
+```
+
+- The chain runs across the chapters: m4 (chapter 6) requires gcc-libstdc++
+  (chapter 5), and `cleanup` at the end requires everything before it.
+- Chapters 5 and 6 are `user:` steps (the lfs user, on the host), chapter 7
+  `root:` steps (in the chroot, apart from `changingowner`). Tests are not
+  `may-fail` here; these chapters have none.
+- Names are the page names: `binutils-pass1`, `gcc-pass2`, `linux-headers`,
+  `gcc-libstdc++`, `Python`. They only need to be unique in this database.
+- The pages that set up the chroot are packages without sources, at the book's
+  version: `changingowner`, `creatingdirs`, `createfiles` (its `/etc/passwd` and
+  `/etc/group` as config files) and `cleanup` (only "Cleaning": leaving the
+  chroot and the backup are yours). `kernfs` and `chroot` (mounting the virtual
+  file systems and entering the chroot) are not packages either; they are left
+  to you.
+
+Not yet: the runner gives each step a fresh environment, without the lfs user's
+`LFS`, `LFS_TGT`, `PATH` and `CONFIG_SITE` from chapter 4's `.bashrc`, and it
+doesn't enter the chroot. Until it does, read the steps with `sol-pkg --db
+lfs_tools_db steps PKG`.

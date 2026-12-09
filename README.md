@@ -15,7 +15,7 @@ chroot, where Python has no ssl, zlib, bz2 or lzma modules.
 | [docs/using.md](docs/using.md) | installing packages: settings, system.toml, options, plans, running and resuming, rebuilds, the install records |
 | [docs/packages.md](docs/packages.md) | writing a package file: the format, steps, tags, placeholders, config files, options, rebuilds, loop pages |
 | [docs/maintaining.md](docs/maintaining.md) | keeping the databases in step with the books: importing drafts, bookdiff, the repository layout, tests |
-| [docs/lfs.md](docs/lfs.md) | lfs_db: building LFS chapter 8 in the chroot |
+| [docs/lfs.md](docs/lfs.md) | lfs_db: building LFS chapter 8 in the chroot; lfs_tools_db: chapters 5 to 7 |
 
 ## Installing
 

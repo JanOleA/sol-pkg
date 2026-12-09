@@ -23,7 +23,8 @@ setting is taken from the first of:
 
 1. the environment: `SOL_PKG_DB` (or `--db`), `SOL_PKG_CONFIG`, `SOL_PKG_STATE`;
 2. a `[db.NAME]` table in sol-pkg.toml, for that database only;
-3. the database's own `settings.json` (lfs_db's `/sources` and root);
+3. the database's own `settings.json` (lfs_db's `/sources` and root; its
+   `description`, `book` and `chapters` describe the database and are only set there);
 4. the top level of sol-pkg.toml, for every database;
 5. the defaults: the paths below, `builder`, 3 minutes per SBU.
 

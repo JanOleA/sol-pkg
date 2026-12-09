@@ -38,6 +38,7 @@ db/                         the package databases (db_dir)
         <category>/<pkg>/       the package's config files (optional), e.g.
                                 security/linux-pam/etc/pam.d/system-auth
     lfs_db/                 LFS chapter 8 (see lfs.md)
+    lfs_tools_db/           LFS chapters 5 to 7 (see lfs.md)
 dev/                        for maintaining the databases; not installed (install.sh --with-dev: the scripts)
     blfs_import.py          draft a package from a BLFS, SLFS or LFS book page (sol-pkg import)
     promote.py              move finished drafts into the database (sol-pkg promote)
