@@ -35,9 +35,10 @@ class FakeDB:
     """A temporary install_db that every module reads instead of the real one
     while in the with block (settings.override(db_root=...))."""
 
-    def __init__(self, packages: dict[str, dict]):
+    def __init__(self, packages: dict[str, dict], name: str = "install_db"):
         self.dir = tempfile.TemporaryDirectory()
-        self.root = Path(self.dir.name)
+        self.root = Path(self.dir.name) / name
+        self.root.mkdir()
         for name, data in packages.items():
             (self.root / "cat").mkdir(exist_ok=True)
             (self.root / "cat" / f"{name}.json").write_text(json.dumps(data))
@@ -418,5 +419,10 @@ class Downgrades(unittest.TestCase):
         with FakeDB(db), redirect_stdout(out):
             deps.print_plan(["app"], plan)
         self.assertIn("DOWNGRADE: lib 2.0 is installed, and install_db has the older 1.0", out.getvalue())
+        out = io.StringIO()
+        with FakeDB(db, "lfs_tools_db"), redirect_stdout(out):  # named after the database in use
+            deps.print_plan(["app"], plan)
+            self.assertEqual(settings.get().db_label, "lfs_tools_db")
+        self.assertIn("DOWNGRADE: lib 2.0 is installed, and lfs_tools_db has the older 1.0", out.getvalue())
         # a newer one in install_db is an update, not a downgrade
         self.assertEqual(plan_for(db, ["app"], {"lib": {"version": "0.9"}}, rebuild_installed=True).downgrades, {})

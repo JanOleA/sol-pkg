@@ -25,7 +25,8 @@ SOL_PKG_SETTINGS=FILE reads FILE instead of /etc/sol-pkg/sol-pkg.toml
     logs_dir = "/var/log/sol-pkg"    # default: .logs in sources_dir
     build_user = "builder"           # who runs the user: steps
     config = "system.toml"           # the package choices (see system_config.py);
-                                     # a relative name is looked for in /etc/sol-pkg/, then in the sol-pkg directory
+                                     # a relative name is looked for next to this file, then in
+                                     # /etc/sol-pkg/, then in the sol-pkg directory
     parallel_make = false            # MAKEFLAGS etc. for every step (lfs_db)
     profile = "/etc/profile"         # sourced at the start of every step; a relative
                                      # path is in the database's directory
@@ -201,11 +202,16 @@ class Settings:
         self.profile = self.db_root / path("profile")  # a relative path: in the database's directory
         config = pick("config", [("SOL_PKG_CONFIG", {"config": env["SOL_PKG_CONFIG"]}
                                   if env.get("SOL_PKG_CONFIG") else None)] + layers)
-        self.config_path = config_path(config)
+        self.config_path = config_path(config, Path(where).parent)
         self.state_dir = Path(path("state_dir", [(var, {"state_dir": env[var]} if env.get(var) else None)
                                                  for var in ("SOL_PKG_STATE", "LFS_INSTALLER_STATE")]
                                    + layers))
         self.sbu_minutes = pick("sbu_minutes", [(where, top)])
+
+    @property
+    def db_label(self) -> str:
+        """The database's name for messages: install_db, lfs_db, lfs_tools_db."""
+        return self.db_root.name
 
     # where things are, from the settings above
     @property
@@ -254,12 +260,17 @@ def db_path(name: str, db_dir: Path) -> Path:
     return Path(name) if os.path.isabs(name) else db_dir / name
 
 
-def config_path(config: str) -> Path:
-    """An absolute path as it is; a name: /etc/sol-pkg/NAME if it exists, else in the sol-pkg directory."""
+def config_path(config: str, settings_dir: Path | None = None) -> Path:
+    """An absolute path as it is; a name: NAME next to sol-pkg.toml (the LFS
+    partition's etc/sol-pkg/, when SOL_PKG_SETTINGS points there from the host),
+    else in /etc/sol-pkg/, else in the sol-pkg directory."""
     p = Path(config)
     if p.is_absolute():
         return p
-    return ETC_DIR / p if (ETC_DIR / p).is_file() else ROOT / p
+    for d in (settings_dir, ETC_DIR):
+        if d is not None and (d / p).is_file():
+            return d / p
+    return ROOT / p
 
 
 def load(env=None, path: Path | None = None) -> Settings:

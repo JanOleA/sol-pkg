@@ -185,7 +185,7 @@ def check(cfg: SystemConfig, packages: dict[str, dict]) -> tuple[list[str], list
     recommended_anywhere = {d for m in metas.values() for d in m["dependencies"].get("recommended", [])}
     for d in cfg.defaults.get("with", []):
         if d not in metas:
-            warnings.append(f"[defaults] with: '{d}' is not in install_db; plans that pull it in will "
+            warnings.append(f"[defaults] with: '{d}' is not in {settings.get().db_label}; plans that pull it in will "
                             "report it missing")
         elif d not in optional_anywhere:
             warnings.append(f"[defaults] with: no package lists '{d}' as optional; it has no effect")
@@ -195,7 +195,7 @@ def check(cfg: SystemConfig, packages: dict[str, dict]) -> tuple[list[str], list
     for name, table in cfg.packages.items():
         where = f"[packages.{name}]"
         if name not in metas:
-            warnings.append(f"{where}: '{name}' is not in install_db")
+            warnings.append(f"{where}: '{name}' is not in {settings.get().db_label}")
             continue
         deps = metas[name]["dependencies"]
         groups = group_of(deps)
@@ -213,7 +213,7 @@ def check(cfg: SystemConfig, packages: dict[str, dict]) -> tuple[list[str], list
                 warnings.append(f"{where} with: '{d}' is not one of {name}'s optional dependencies; "
                                 "it has no effect")
             elif d not in metas:
-                warnings.append(f"{where} with: '{d}' is not in install_db; plans for {name} will "
+                warnings.append(f"{where} with: '{d}' is not in {settings.get().db_label}; plans for {name} will "
                                 "report it missing")
         for d in table.get("without", []):
             if d in groups and any(a not in table.get("without", []) for a in groups[d]):
@@ -367,7 +367,7 @@ def main(argv: list[str]) -> int:
     status = 0
     for i, name in enumerate(names):
         if name not in index:
-            print(f"error: {name} is not in install_db", file=sys.stderr)
+            print(f"error: {name} is not in {settings.get().db_label}", file=sys.stderr)
             status = 1
             continue
         if i:

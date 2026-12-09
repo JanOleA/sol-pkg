@@ -45,9 +45,11 @@ steps still run a plain `make`, and each step starts with a fresh environment,
 so a `MAKEFLAGS` set in your shell doesn't reach them. `max_build_jobs` still
 caps the number of jobs, and a step's own `make -j1` wins.
 
-A config file given by name (`system.toml`, `lfs.toml`) is read from
-`/etc/sol-pkg/` when it's there, and otherwise from the sol-pkg directory (above
-`lib/`).
+A config file given by name (`system.toml`, `lfs.toml`) is read from the
+directory of sol-pkg.toml, then from `/etc/sol-pkg/`, and otherwise from the
+sol-pkg directory (above `lib/`). So on the LFS host,
+`SOL_PKG_SETTINGS=$LFS/etc/sol-pkg/sol-pkg.toml` finds the `lfs.toml` beside it,
+and the same files are `/etc/sol-pkg/` once you are in the chroot.
 
 `profile` is the file every step sources first (`/etc/profile`). A relative path
 is in the database's directory: lfs_tools_db's `profile.sh` gives its steps the

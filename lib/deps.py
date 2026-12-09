@@ -576,12 +576,12 @@ def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False) -> None
         print(f"\nAlready installed ({len(names)}): {', '.join(names)}")
     for n, (have, db) in sorted(plan.outdated.items()):
         older = " (older)" if compare_versions(db, have) < 0 else ""
-        print(f"note: {n} {have} is installed; install_db has {db}{older} (not rebuilt)")
+        print(f"note: {n} {have} is installed; {settings.get().db_label} has {db}{older} (not rebuilt)")
     for n, (have, db) in sorted(plan.downgrades.items()):
-        print(f"DOWNGRADE: {n} {have} is installed, and install_db has the older {db}: the plan builds "
+        print(f"DOWNGRADE: {n} {have} is installed, and {settings.get().db_label} has the older {db}: the plan builds "
               f"{db} over it (install takes it only with --downgrade)")
     if plan.missing:
-        print("\nNot in install_db (write a package, or record it with 'sol-pkg add NAME=VERSION'):")
+        print(f"\nNot in {settings.get().db_label} (write a package, or record it with 'sol-pkg add NAME=VERSION'):")
         for n, why in sorted(plan.missing.items()):
             print(f"  {n:<20} {'; '.join(why)}")
 
@@ -666,7 +666,7 @@ def main(argv: list[str]) -> int:
     index = load_index()
     unknown = [t for t in targets if t not in index and t not in installed]
     if unknown:
-        print(f"error: not in install_db: {', '.join(unknown)}", file=sys.stderr)
+        print(f"error: not in {settings.get().db_label}: {', '.join(unknown)}", file=sys.stderr)
         return 1
 
     import system_config

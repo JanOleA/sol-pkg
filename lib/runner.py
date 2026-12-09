@@ -1059,7 +1059,7 @@ def load_package(name: str) -> tuple[dict, Path]:
     """Returns (package data, package files directory)."""
     index = load_index()
     if name not in index:
-        raise RunnerError(f"package '{name}' is not in install_db")
+        raise RunnerError(f"package '{name}' is not in {settings.get().db_label}")
     errors: list[str] = []
     path = settings.get().db_root / index[name]
     data = validate_item(name, path, set(index), errors, [])
@@ -1218,7 +1218,7 @@ def check_installed_version(name: str, version: str) -> None:
         raise RunnerError(f"--only rebuilds components of an installed {name}, and {name} is not installed; "
                           f"install all of it first")
     if entry.get("version") != version:
-        raise RunnerError(f"{name} {entry.get('version')} is installed and install_db has {version}; "
+        raise RunnerError(f"{name} {entry.get('version')} is installed and {settings.get().db_label} has {version}; "
                           f"--only would mix the two, so install all of {name} instead")
 
 
@@ -1228,7 +1228,7 @@ def check_downgrade(name: str, version: str, opts: dict) -> None:
         return
     have = installed_db.load_db().get("installed_packages", {}).get(name, {}).get("version")
     if have and compare_versions(version, have) < 0:
-        raise RunnerError(f"{name} {have} is installed, and install_db has the older {version}; "
+        raise RunnerError(f"{name} {have} is installed, and {settings.get().db_label} has the older {version}; "
                           f"add --downgrade to install {version} over it")
 
 
@@ -1568,7 +1568,7 @@ def install_with_deps(opts: dict) -> int:
         older = {p: v for p, v in older.items()
                  if not opts["downgrade"] and compare_versions(v, now[p].get("version", v)) < 0}
         for p, v in older.items():
-            print(f"note: {p} is not rebuilt after {n}: {now[p]['version']} is installed and install_db has "
+            print(f"note: {p} is not rebuilt after {n}: {now[p]['version']} is installed and {settings.get().db_label} has "
                   f"the older {v} (--downgrade); it stays marked as needing a rebuild")
         triggered = [p for p in triggered if p not in older]
         new = []

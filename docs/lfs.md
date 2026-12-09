@@ -119,5 +119,16 @@ The sanity checks after chapter 5's glibc (and chapter 8's gcc) fail the build
 when their output differs from what the book shows, instead of leaving you to
 compare it by eye.
 
+On the host, keep sol-pkg.toml (and lfs.toml) on the LFS partition, where they
+outlast a live ISO's reboot and are already in place in the chroot:
+
+```
+export SOL_PKG_SETTINGS=$LFS/etc/sol-pkg/sol-pkg.toml
+sol-pkg --db lfs_tools_db install gcc-pass2 --with-deps   # chapters 5 and 6
+```
+
+It only needs `sbu_minutes`, and `lfs_dir` in `[db.lfs_tools_db]` if LFS isn't
+at `/mnt/lfs`; leave `default_db` alone, so it is right for the finished system too.
+
 Not yet: the runner doesn't enter the chroot for chapter 7. Until it does, read
 those steps with `sol-pkg --db lfs_tools_db steps PKG`.

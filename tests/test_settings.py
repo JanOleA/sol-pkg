@@ -67,6 +67,17 @@ class Lookup(unittest.TestCase):
         expected = st.ETC_DIR / "no-such.toml" if (st.ETC_DIR / "no-such.toml").is_file() else st.ROOT / "no-such.toml"
         self.assertEqual(st.config_path("no-such.toml"), expected)
 
+    def test_config_next_to_the_settings_file(self):
+        # SOL_PKG_SETTINGS=$LFS/etc/sol-pkg/sol-pkg.toml on the host: lfs.toml is found beside it
+        (self.dir / "lfs.toml").write_text("")
+        s = self.load('config = "lfs.toml"\n')
+        self.assertEqual(s.config_path, self.dir / "lfs.toml")
+        s = self.load('config = "other.toml"\n')  # not there: as before
+        expected = st.ETC_DIR / "other.toml" if (st.ETC_DIR / "other.toml").is_file() else st.ROOT / "other.toml"
+        self.assertEqual(s.config_path, expected)
+        s = self.load(SOL_PKG_CONFIG="lfs.toml")
+        self.assertEqual(s.config_path, self.dir / "lfs.toml")
+
     def test_bad_files(self):
         for toml, msg in (('sbu_minutes = "five"\n', "'sbu_minutes' must be"),
                           ('build_user = true\n', "'build_user' must be"),
