@@ -58,6 +58,9 @@
             "libdrm": "for one example and libcamera support",
             "sdl2": "for some examples",
             "graphviz": "for documentation"
+        },
+        "book_differences": {
+            "tied:session-managers": "not a choice: the empty list keeps meson from downloading a session manager to build as a subproject; WirePlumber is its own package, built after PipeWire"
         }
     },
     "installation": [
