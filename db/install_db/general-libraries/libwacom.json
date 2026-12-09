@@ -31,13 +31,25 @@
             ]
         },
         "dependency_notes": {
-            "valgrind": "optional for some tests"
+            "valgrind": "optional for some tests",
+            "pytest": "with python-libevdev and pyudev, for the more advanced tests (the more-tests option)"
+        }
+    },
+    "options": {
+        "more-tests": {
+            "description": "the more advanced tests (ninja test runs the basic ones either way), with pytest, python-libevdev and pyudev",
+            "needs": [
+                "pytest",
+                "python-libevdev",
+                "pyudev"
+            ],
+            "off": "-D tests=disabled"
         }
     },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup .. --prefix=/usr --buildtype=release -D tests=disabled",
+        "user: meson setup .. --prefix=/usr --buildtype=release {opt:more-tests}",
         "user: ninja",
         "user[test]: ninja test",
         "root: rm -rf /usr/share/libwacom",
