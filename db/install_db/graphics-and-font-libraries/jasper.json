@@ -31,10 +31,20 @@
             "texlive": "needed to regenerate the pdf documentation"
         }
     },
+    "options": {
+        "docs": {
+            "description": "the API documentation in HTML, made with Doxygen (and as a PDF manual when texlive is installed too), and the JPEG-2000 tutorial paper",
+            "needs": [
+                "doxygen"
+            ],
+            "off": "-D JAS_ENABLE_DOC=NO",
+            "default": false
+        }
+    },
     "installation": [
         "user: mkdir BUILD",
         "user: cd    BUILD",
-        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_SKIP_INSTALL_RPATH=ON -D JAS_ENABLE_DOC=NO -D ALLOW_IN_SOURCE_BUILD=YES -D CMAKE_INSTALL_DOCDIR=/usr/share/doc/jasper-{version} ..",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_SKIP_INSTALL_RPATH=ON {opt:docs} -D ALLOW_IN_SOURCE_BUILD=YES -D CMAKE_INSTALL_DOCDIR=/usr/share/doc/jasper-{version} ..",
         "user: make -j{build_jobs}",
         "user[test]: make test",
         "root: make install"
