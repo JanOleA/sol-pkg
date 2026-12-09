@@ -20,8 +20,17 @@
             ]
         }
     },
+    "options": {
+        "tester": {
+            "description": "sbctester, the SBC tester, which needs libsndfile",
+            "needs": [
+                "libsndfile"
+            ],
+            "off": "--disable-tester"
+        }
+    },
     "installation": [
-        "user: ./configure --prefix=/usr --disable-static --disable-tester",
+        "user: ./configure --prefix=/usr --disable-static {opt:tester}",
         "user: make -j{build_jobs}",
         "root: make install"
     ],
