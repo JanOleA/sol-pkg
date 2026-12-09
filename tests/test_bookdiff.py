@@ -152,8 +152,10 @@ class RealPages(unittest.TestCase):
         return keys(bd.compare(data, draft, conv, {n.lower() for n in bd.load_index()}))
 
     def test_switch_tied_to_a_dependency(self):
-        # "The loader is useless when gdk-pixbuf is built with ... glycin": named, not linked
-        got = self.diff("libavif")
+        # "The loader is useless when gdk-pixbuf is built with ... glycin": named, not linked.
+        # The book's own commands as the package file, so an option added to libavif doesn't matter
+        _, _, draft, conv = bd.book_draft("libavif", {"blfs": book("blfs")})
+        got = keys(bd.compare(draft, draft, conv, {n.lower() for n in bd.load_index()}))
         self.assertIn("gdk-pixbuf", got["tied:AVIF_BUILD_GDK_PIXBUF"])
 
     def test_options_cover_the_books_choices(self):

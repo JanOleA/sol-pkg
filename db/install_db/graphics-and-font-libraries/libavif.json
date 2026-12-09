@@ -35,7 +35,7 @@
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D AVIF_CODEC_AOM=SYSTEM -D AVIF_CODEC_DAV1D=SYSTEM -D AVIF_CODEC_SVT=SYSTEM -D AVIF_BUILD_GDK_PIXBUF=OFF {opt:libyuv} {opt:rav1e} -G Ninja ..",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D AVIF_CODEC_AOM=SYSTEM -D AVIF_CODEC_DAV1D=SYSTEM -D AVIF_CODEC_SVT=SYSTEM {opt:gdk-pixbuf-loader} {opt:libyuv} {opt:rav1e} -G Ninja ..",
         "user: ninja",
         "user[test]: cmake .. -D AVIF_GTEST=LOCAL -D AVIF_BUILD_TESTS=ON",
         "user[test]: ninja && ninja test",
@@ -49,6 +49,15 @@
         "/usr/lib/cmake/libavif"
     ],
     "options": {
+        "gdk-pixbuf-loader": {
+            "description": "the AVIF loader for gdk-pixbuf, for a gdk-pixbuf built without glycin (with glycin, gdk-pixbuf reads AVIF through it and the loader is useless)",
+            "needs": [
+                "gdk-pixbuf"
+            ],
+            "on": "-D AVIF_BUILD_GDK_PIXBUF=ON",
+            "off": "-D AVIF_BUILD_GDK_PIXBUF=OFF",
+            "default": false
+        },
         "libyuv": {
             "description": "libyuv for faster colour conversion",
             "needs": [
