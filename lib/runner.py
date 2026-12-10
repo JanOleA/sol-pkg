@@ -327,10 +327,11 @@ def _html_hint(path: Path) -> str:
     return ""
 
 
-def download(item: dict, insecure_tls: bool) -> Path:
-    """Fetch item into SOURCES_DIR, trying each mirror until one gives a file with the right checksum."""
+def download(item: dict, insecure_tls: bool, dest_dir: Path | None = None) -> Path:
+    """Fetch item into SOURCES_DIR (or dest_dir), trying each mirror until one gives
+    a file with the right checksum."""
     import ssl  # here: chapter 7's Python, which runs LFS chapter 8, has no ssl module yet
-    path = source_path(item)
+    path = dest_dir / download_filename(item["urls"][0]) if dest_dir else source_path(item)
     tmp = path.with_name(f".{path.name}.part{os.getpid()}")
     ctx = ssl.create_default_context()
     if insecure_tls:  # integrity still comes from the checksum

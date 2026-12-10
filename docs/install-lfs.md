@@ -13,7 +13,9 @@ details behind the commands are in [lfs.md](lfs.md).
 > **Note:** In the commands, `#` is a root shell on the live system and
 > `(lfs chroot) #` a root shell in the chroot. Anything in `<angle brackets>`,
 > and every path under `/mnt/usb`, is yours to fill in; see
-> [Paths to adjust](#12-paths-to-adjust).
+> [Paths to adjust](#12-paths-to-adjust). Where the way depends on the machine
+> (wired or wireless network, UEFI or BIOS), the guide says so; take the parts
+> that fit yours.
 
 ## Contents
 
@@ -38,21 +40,29 @@ details behind the commands are in [lfs.md](lfs.md).
 
 - **An Arch Linux live medium**, booted on the machine LFS goes on (or on another
   machine, with the target disk attached).
+- **Network on the live system**, wired or wireless: for the build tools
+  (pacman) and the sources.
 - **A second medium** (a USB disk, say), with:
-  - `sources/`: the LFS sources, the book's
-    [wget-list-systemd](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/wget-list-systemd)
-    and patches (chapter 3);
-  - `blfs_sources/`: the sources of the BLFS packages to build before the first
-    boot (see [9](#9-the-first-blfs-packages)); `sol-pkg download @firstboot.txt
-    --with-deps`, on any machine with network, fetches them;
   - `sol-pkg/`: a checkout or an unpacked release of sol-pkg;
   - `machine/`: the machine's sol-pkg files: `sol-pkg.toml`, `lfs.toml`,
     `system.toml`, `lfs-host.toml`, `firstboot.txt` and `packages.txt`;
-  - room for the backup after chapter 7 (about 1 GB), if you want one.
+  - optionally, copies of the sources, which save downloading them again on
+    every install: `sources/`, the LFS sources (the book's
+    [wget-list-systemd](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/wget-list-systemd)
+    and patches), and `blfs_sources/`, those of the BLFS packages for before the
+    first boot (see [9](#9-the-first-blfs-packages));
+  - optionally, room for the backup after chapter 7 (about 1 GB).
 - **A partition for LFS**, and an EFI system partition if the machine boots with
   UEFI.
 - **Time.** At 3 minutes per SBU: about 1 hour for chapters 5 to 7, and 5 to 6
   hours for chapter 8.
+
+> **Note:** You don't need any sources beforehand: `sol-pkg lfs prepare`
+> downloads whatever isn't on the medium, and checks every file against the
+> book's md5 sums. It has to happen on the live system, though. From chapter 8 on,
+> builds run in the chroot, which can't download (no CA certificates, no name
+> resolution), so `prepare` fetches all the sources up front: chapters 5 to 8, and
+> the packages of [9](#9-the-first-blfs-packages).
 
 ### 1.2 Paths to adjust
 
@@ -60,13 +70,14 @@ details behind the commands are in [lfs.md](lfs.md).
 |---|---|---|
 | The LFS partition | your commands | `/dev/<xxx>`, mounted at `/mnt/lfs` |
 | Its mount point, if not `/mnt/lfs` | `lfs_dir` in `[db.lfs_tools_db]` of sol-pkg.toml, and `LFS` | `/mnt/lfs` |
-| The medium with the sources | your commands | `/dev/<usb>`, mounted at `/mnt/usb` |
-| The LFS sources on it | `sources_from` in lfs-host.toml | `/mnt/usb/sources` |
-| The BLFS sources for the first boot | `blfs_sources_from` in lfs-host.toml | `/mnt/usb/blfs_sources` |
-| Where the backup goes | `backup_dir` in lfs-host.toml | `/mnt/usb/backup` |
+| The second medium | your commands | `/dev/<usb>`, mounted at `/mnt/usb` |
 | sol-pkg and the machine's files on it | your commands | `/mnt/usb/sol-pkg`, `/mnt/usb/machine` |
-| The EFI system partition | your commands, `/etc/fstab` | `/dev/<esp>` |
-| Firmware the kernel needs (wifi) | your commands | `/mnt/usb/firmware` |
+| The copy of the LFS sources, if any | `sources_from` in lfs-host.toml | `/mnt/usb/sources` |
+| The copy of the first BLFS sources, if any | `blfs_sources_from` in lfs-host.toml | `/mnt/usb/blfs_sources` |
+| Where the backup goes, if anywhere | `backup_dir` in lfs-host.toml | `/mnt/usb/backup` |
+| The EFI system partition (UEFI) | your commands, `/etc/fstab` | `/dev/<esp>` |
+| Firmware the kernel needs, if any | your commands | `/mnt/usb/firmware` |
+| The network interface | wired: a `.network` file; wireless: wpa_supplicant's | `<iface>` |
 
 ## 2 Preparing the live system (chapter 2)
 
@@ -79,8 +90,7 @@ lfs-host.toml and let sol-pkg enlarge it.
 
 Connect to the network, as the
 [Arch installation guide](https://wiki.archlinux.org/title/Installation_guide#Connect_to_the_internet)
-describes; for wifi, with `iwctl`. It is only needed to install the build tools
-with pacman (2.2).
+describes. A wired connection works by itself; for wireless, use `iwctl`:
 
 ```
 # iwctl station <wlan0> connect <SSID>
@@ -151,10 +161,10 @@ The settings go on the LFS partition too, in `$LFS/etc/sol-pkg/`, which is
 | File | Used by | For |
 |---|---|---|
 | `sol-pkg.toml` | everything | `sbu_minutes`, `parallel_make`, and `lfs_dir` if `$LFS` isn't `/mnt/lfs` |
-| `lfs-host.toml` | `sol-pkg lfs` | the live system: lfs's uid, host packages, where the sources and backup are |
-| `lfs.toml` | chapter 8 (lfs_db) | the book's choices and settings: timezone, locales, GRUB's target |
+| `lfs-host.toml` | `sol-pkg lfs` | the live system: lfs's uid, host packages, the overlay, where copies of the sources are, where the backup goes |
+| `lfs.toml` | chapter 8 (lfs_db) | the book's choices and settings: timezone, locales, GRUB for UEFI or BIOS |
 | `system.toml` | BLFS (install_db) | which optional dependencies and options to build with |
-| `firstboot.txt` | `sol-pkg lfs prepare`, then you | the BLFS packages for before the first boot |
+| `firstboot.txt` | `sol-pkg lfs prepare`, then you | the BLFS packages to build in the chroot (see [9](#9-the-first-blfs-packages)) |
 | `packages.txt` | you | everything else, after the first boot |
 
 See [lfs-host.toml.example](../lfs-host.toml.example) and
@@ -201,9 +211,9 @@ Then let it:
 | The `lfs` user and group with a fixed uid, its `.bash_profile` and `.bashrc` | [4.3](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter04/addinguser.html), [4.4](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter04/settingenvironment.html) |
 | `$LFS`'s directories, owned by lfs | [4.2](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter04/creatingminlayout.html), [4.3](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter04/addinguser.html) |
 | `$LFS/sources`, writable by all and sticky | [3.1](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter03/introduction.html) |
-| The LFS sources, from `sources_from`, checked against the book's md5 sums | [3.2](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter03/packages.html), [3.3](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter03/patches.html) |
+| The LFS sources: copied from `sources_from` or downloaded, and checked against the book's md5 sums | [3.2](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter03/packages.html), [3.3](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter03/patches.html) |
 | The install records for chapters 5 to 7 | |
-| The BLFS sources for the first boot, from `blfs_sources_from` | |
+| The sources for [9](#9-the-first-blfs-packages): copied from `blfs_sources_from` or downloaded, into `$LFS/blfs_sources` | |
 
 Each task is skipped when it's already done, so `prepare` is safe to run again,
 and it has to be after every reboot of the live system (see
@@ -215,9 +225,9 @@ and it has to be after every reboot of the live system (see
 ## 5 The cross toolchain (chapter 5)
 
 From here on, sol-pkg builds the book's packages, one command per section. It
-runs as root, and runs the steps of chapters 5 and 6 as the lfs user, in the
-environment of 4.4. Each install shows what it runs, keeps a log of each step,
-and records the package when it's done.
+runs as root on the live system, and runs the steps of chapters 5 and 6 as the
+lfs user, in the environment of 4.4. Each install shows what it runs, keeps a log
+of each step, and records the package when it's done.
 
 Before a build, you can see what it will run, with the placeholders filled in:
 
@@ -287,19 +297,31 @@ From now on, `sol-pkg lfs prepare` leaves the ownership of `$LFS` alone.
 
 ### 7.2 The virtual file systems and the chroot
 
-The rest of the chapter runs in the chroot: sol-pkg stays on the live system and
-runs each step through `chroot $LFS`, as root, with the book's environment
+The rest of the chapter runs in the chroot, but you don't enter it: you go on
+running `sol-pkg install` on the live system, and sol-pkg runs each step through
+`chroot $LFS`, as root, with the book's environment
 ([7.4](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter07/chroot.html)).
 Before the first such step it mounts the virtual file systems
 ([7.3](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter07/kernfs.html)),
-and they stay mounted. There's nothing to do here, but you can do both yourself:
+and they stay mounted.
+
+So there's nothing to do for 7.3 and 7.4. To look around in the chroot, or to do
+them by hand anyway:
 
 ```
 # sol-pkg lfs mount                  # 7.3 only
-# sol-pkg lfs chroot                 # 7.3 and 7.4: a shell in the chroot; exit leaves it
+# sol-pkg lfs chroot                 # 7.3 and 7.4: a shell in the chroot
+(lfs chroot) # exit                  # back to the live system
 ```
 
+> **Warning:** Leave the chroot shell (`exit`) before going on. The commands in
+> the rest of this chapter run on the live system: the chroot has no `sol-pkg`
+> command until [8.1](#81-sol-pkg-in-the-new-system), and chapters 5 to 7 are
+> built from outside it.
+
 ### 7.3 Directories, essential files and the last tools
+
+On the live system:
 
 ```
 # sol-pkg install creatingdirs       # 7.5  Creating directories
@@ -369,7 +391,7 @@ them. Chapters 5 to 7 keep theirs on the side, in `$LFS/sources/.sol-pkg-tools`.
 
 ### 8.2 Build the chapter
 
-Enter the chroot:
+This time, enter the chroot and work in it:
 
 ```
 # sol-pkg lfs chroot
@@ -383,7 +405,8 @@ files of 11.1):
 (lfs chroot) # sol-pkg --db lfs_db deps sollinux-release
 ```
 
-And build it (about 106 SBU):
+And build it (about 106 SBU). Its sources are in `/sources` already
+(`prepare` put them there):
 
 ```
 (lfs chroot) # sol-pkg --db lfs_db install sollinux-release --with-deps
@@ -419,31 +442,39 @@ is optional and left to you. The
 
 ## 9 The first BLFS packages
 
-The new system has no network until its wifi works, and it can't download with
-TLS until it has CA certificates. `firstboot.txt` lists the BLFS packages for
-that (for example efibootmgr, libnl, wpa_supplicant, iw and make-ca), and
-`sol-pkg lfs prepare` has put their sources, with their dependencies', in
-`/blfs_sources`.
+The new system can't download with TLS until it has CA certificates
+([make-ca](https://www.linuxfromscratch.org/blfs/view/13.1-systemd/postlfs/make-ca.html)),
+and a wireless-only machine has no network at all until its wifi packages are
+in. So a few BLFS packages are built in the chroot, from sources `prepare` has
+put in `/blfs_sources`. `firstboot.txt` lists them; what belongs there depends on
+the machine:
 
-[make-ca](https://www.linuxfromscratch.org/blfs/view/13.1-systemd/postlfs/make-ca.html)
-downloads Mozilla's certificates as it installs, so it needs name resolution. The
-chroot has the live system's network, but not its resolver. Copy that in, on the
-live system:
+| Machine | `firstboot.txt` |
+|---|---|
+| any | `make-ca`, so sol-pkg can download over HTTPS after the first boot |
+| UEFI | `efibootmgr`, for the boot entry (see [11.3](#113-grub)) |
+| wireless | `wpa_supplicant`, `libnl`, `iw` |
+| wired | nothing more: systemd-networkd, from chapter 8, does it ([10](#10-system-configuration-chapter-9)) |
+
+make-ca downloads Mozilla's certificates as it installs, so it needs name
+resolution. The chroot has the live system's network, but not its resolver. Copy
+that in, on the live system:
 
 ```
 # cp -L /etc/resolv.conf $LFS/etc/
 ```
 
-Then, in the chroot, create the build user BLFS packages are built as, and
-build the list:
+Then, in the chroot, create the user BLFS packages are built as, and build the
+list:
 
 ```
 (lfs chroot) # useradd -m builder
 (lfs chroot) # sol-pkg install @/etc/sol-pkg/firstboot.txt --with-deps
 ```
 
-> **Note:** Without the resolver, take make-ca out of the list and install it
-> after the first boot, once the wifi works; its sources are there already.
+> **Tip:** On a machine with wired network, make-ca can also wait until after the
+> first boot: leave it out here, and install it then (its sources are already
+> there). Then nothing in this section needs the resolver.
 
 ## 10 System configuration (chapter 9)
 
@@ -460,14 +491,23 @@ the book shows:
 | [9.9](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter09/etcshells.html) | `/etc/shells` |
 | [9.10](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter09/systemd-custom.html) | systemd's own settings |
 
-For wifi with wpa_supplicant (from [9](#9-the-first-blfs-packages)), with
-`<iface>` the interface (`ls /sys/class/net` on the live system):
+### 10.1 The network
+
+systemd-networkd takes a `.network` file per connection (9.2). Matching by type
+instead of by name means you don't need to know the interface's name yet:
+
+**Wired:**
 
 ```
+(lfs chroot) # printf '[Match]\nType=ether\n\n[Network]\nDHCP=yes\n' > /etc/systemd/network/20-wired.network
+```
+
+**Wireless**, with wpa_supplicant (from [9](#9-the-first-blfs-packages)):
+
+```
+(lfs chroot) # printf '[Match]\nType=wlan\n\n[Network]\nDHCP=yes\n' > /etc/systemd/network/25-wireless.network
 (lfs chroot) # wpa_passphrase '<SSID>' '<passphrase>' > /etc/wpa_supplicant/wpa_supplicant-<iface>.conf
 (lfs chroot) # chmod 600 /etc/wpa_supplicant/wpa_supplicant-<iface>.conf
-(lfs chroot) # systemctl enable wpa_supplicant@<iface>
-(lfs chroot) # printf '[Match]\nType=wlan\n\n[Network]\nDHCP=yes\n' > /etc/systemd/network/25-wireless.network
 ```
 
 `wpa_passphrase` leaves the passphrase in the file as a comment (`#psk=`);
@@ -475,23 +515,45 @@ delete that line. See BLFS's
 [wpa_supplicant](https://www.linuxfromscratch.org/blfs/view/13.1-systemd/basicnet/wpa_supplicant.html)
 for more.
 
+> **Note:** wpa_supplicant's file and service are named after the interface,
+> and only the new system's first boot shows its name for certain: `ip link`
+> on the live system usually shows the same one (`wlp3s0`, say), but not always.
+> So enable the service on the first boot (see [13](#13-after-the-first-boot)),
+> and rename the file then if the name differs. It needs no network to do that.
+
 ## 11 Making the system bootable (chapter 10)
 
 ### 11.1 fstab
 
 Write `/etc/fstab` as in
 [10.2](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter10/fstab.html),
-with the EFI system partition at `/boot/efi` if the machine boots with UEFI.
-`blkid` (on the live system) gives the UUIDs, which survive a change of disk
-order better than `/dev/` names.
+and on a UEFI machine, add the EFI system partition at `/boot/efi`. `blkid` (on
+the live system) gives the UUIDs, which survive a change of disk order better
+than `/dev/` names.
 
 ### 11.2 The kernel
 
 The kernel is configured and built by hand,
-[10.3](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter10/kernel.html),
-from its tarball in `/sources`. Firmware that has to be built in, or that a
-driver loads (wifi, mostly), goes into `$LFS/lib/firmware` first, from the live
-system:
+[10.3](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter10/kernel.html).
+
+> **Note:** Which version: the book uses 7.1.8, but the kernel is updated often,
+> many times for security fixes, and the book says that "the latest available
+> stable kernel version may be used, unless the errata page says otherwise"
+> ([3.2](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter03/packages.html)).
+> Generally go for the latest stable or longterm (LTS) release on
+> [kernel.org](https://www.kernel.org/), and check the book's
+> [errata](https://www.linuxfromscratch.org/lfs/errata/13.1-systemd/). Only the
+> book's version is among the sources `prepare` fetched; download another one on
+> the live system:
+>
+> ```
+> # cd $LFS/sources && curl -LO https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-<version>.tar.xz
+> ```
+>
+> (The API headers of 5.4 stay the book's version; they needn't match.)
+
+Firmware that has to be built into the kernel, or that a driver loads (wifi,
+mostly), goes into `$LFS/lib/firmware` first, from the live system:
 
 ```
 # cp -rv /mnt/usb/firmware/. $LFS/lib/firmware/
@@ -514,8 +576,10 @@ configuration options systemd needs):
 
 Chapter 8 built GRUB for the target `lfs.toml` chose (`efi64` or `bios`).
 [10.4](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter10/grub.html)
-installs it. With UEFI (10.4.4.2), mount the EFI system partition from the live
-system, and `efivarfs` in the chroot:
+installs it.
+
+**UEFI** (10.4.4.2): mount the EFI system partition from the live system, and
+`efivarfs` in the chroot:
 
 ```
 # mkdir -pv $LFS/boot/efi && mount -v /dev/<esp> $LFS/boot/efi
@@ -528,12 +592,17 @@ adds its own boot entry, under a name you choose:
 ```
 (lfs chroot) # grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=<name>
 (lfs chroot) # efibootmgr -v
+(lfs chroot) # umount -v /sys/firmware/efi/efivars
 ```
 
 Without it, the book's `grub-install --target=x86_64-efi --removable` puts GRUB
-where most firmware looks by itself. Then write `/boot/grub/grub.cfg` as in
-10.4.5, with the kernel's name from [11.2](#112-the-kernel) and the root
-partition (its UUID, from `blkid`, is the safer choice).
+where most firmware looks by itself.
+
+**BIOS** (10.4.4.1): `grub-install /dev/<disk> --target=i386-pc`.
+
+Either way, write `/boot/grub/grub.cfg` as in 10.4.5, with the kernel's name from
+[11.2](#112-the-kernel) and the root partition (its UUID, from `blkid`, is the
+safer choice).
 
 ## 12 Rebooting (chapter 11)
 
@@ -543,22 +612,31 @@ Leave the chroot and unmount everything
 ([11.3](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter11/reboot.html)):
 
 ```
-(lfs chroot) # umount -v /sys/firmware/efi/efivars     # if you mounted it (11.3)
 (lfs chroot) # exit
 # sol-pkg lfs umount
-# umount -v $LFS/boot/efi
+# umount -v $LFS/boot/efi                 # UEFI
 # umount -v $LFS
 # reboot
 ```
 
 ## 13 After the first boot
 
-Log in as root and check the network:
+Log in as root. On a wireless machine, find the interface's name, and enable
+wpa_supplicant for it (renaming its file from [10.1](#101-the-network) if the
+name differs):
 
 ```
-# iw dev
+# ip link
+# mv -v /etc/wpa_supplicant/wpa_supplicant-<old>.conf /etc/wpa_supplicant/wpa_supplicant-<iface>.conf   # if it differs
+# systemctl enable --now wpa_supplicant@<iface>
 # wpa_cli status
+```
+
+Check the network either way:
+
+```
 # networkctl
+# ping -c 3 linuxfromscratch.org
 ```
 
 If make-ca waited, install it now (`sol-pkg install make-ca --with-deps`).
@@ -599,7 +677,7 @@ let `prepare` bring the rest back:
 # export LFS=/mnt/lfs SOL_PKG_DB=lfs_tools_db SOL_PKG_SETTINGS=/mnt/lfs/etc/sol-pkg/sol-pkg.toml
 # umask 022
 # mount -v -t ext4 /dev/<xxx> $LFS
-# mount -v /dev/<usb> /mnt/usb
+# mount -v /dev/<usb> /mnt/usb                        # if lfs-host.toml uses it
 # ln -sfv $LFS/sources/sol-pkg/lib/sol-pkg /usr/local/bin/sol-pkg
 # sol-pkg lfs prepare
 ```

@@ -21,11 +21,11 @@ Usage:
                                         # on $LFS keep their owner after a reboot
         host_packages = ["base-devel"]  # installed with pacman when version-check.sh fails
         cowspace = "8G"                 # Arch live ISO: the size of its writable overlay
-        sources_from = "/mnt/usb/lfs"   # copy the sources from here (chapter 3)
+        sources_from = "/mnt/usb/lfs"   # copy the sources from here (chapter 3), not download them
         backup_dir = "/mnt/usb/backup"  # where backup writes (outside $LFS)
         firstboot = "firstboot.txt"     # a package list (@FILE) to install after chapter 8, before
                                         # there is network; relative: next to lfs-host.toml
-        blfs_sources_from = "/mnt/usb/blfs_sources"  # copy its plan's sources from here
+        blfs_sources_from = "/mnt/usb/blfs_sources"  # copy its plan's sources from here, not download them
 
 prepare is safe to run again, e.g. after the live system rebooted: each task is
 skipped when it's done. In order:
@@ -42,12 +42,12 @@ skipped when it's done. In order:
      has given it to root
   7. $LFS/sources, writable by all and sticky (3.1)
   8. the sources of lfs_tools_db and lfs_db: checked against their md5 sums,
-     copied from sources_from when missing or wrong (3.1)
+     copied from sources_from when missing or wrong, or else downloaded (3.1)
   9. lfs_tools_db's install records: an empty installed.json in its state_dir
  10. the sources the firstboot list's packages and their dependencies will need in
      the chroot after chapter 8 (planned with the finished system's settings and records),
-     in its sources_dir inside $LFS: copied from blfs_sources_from; missing ones
-     are only a warning
+     in its sources_dir inside $LFS: copied from blfs_sources_from, or else
+     downloaded; one that can't be had is only a warning
 
 Partitioning, mkfs, mounting, `passwd lfs` and the kernel stay yours.
 
@@ -158,6 +158,16 @@ class Host:
 
     def owner(self, path: Path) -> int:
         return path.stat().st_uid
+
+    def fetch(self, item: dict, dest_dir: Path) -> bool:
+        """Download item into dest_dir (its checksum checked); False if no mirror had it."""
+        from runner import RunnerError, download
+        try:
+            download(item, False, dest_dir=dest_dir)
+            return True
+        except RunnerError as e:
+            print(f"  warn  {e}")
+            return False
 
     # -- reporting
     def ok(self, msg: str) -> None:
@@ -335,8 +345,8 @@ class Host:
             src.chmod(src.stat().st_mode | 0o1777)
 
     def wanted_sources(self) -> dict[str, tuple[dict, bool]]:
-        """file name -> (checksums, needed: not only for an option) of the sources
-        of lfs_tools_db and lfs_db."""
+        """file name -> (its download item, needed: not only for an option) of the
+        sources of lfs_tools_db and lfs_db."""
         from packages import build_index, download_filename, expand_version, load_json
         out: dict[str, tuple[dict, bool]] = {}
         for db in SOURCE_DBS:
@@ -348,24 +358,25 @@ class Host:
                     name = download_filename(item["urls"][0])
                     needed = not item.get("option")
                     old = out.get(name)
-                    out[name] = (item["sums"], needed or (old[1] if old else False))
+                    out[name] = (item, needed or (old[1] if old else False))
         return out
 
     def check_sources(self) -> None:
-        self.copy_sources(self.wanted_sources(), self.s.sources_dir, "sources_from",
-                          "sol-pkg --db lfs_tools_db download PKG (and --db lfs_db)", missing_is_error=True)
+        self.copy_sources(self.wanted_sources(), self.s.sources_dir, "sources_from", missing_is_error=True)
 
     def copy_sources(self, wanted: dict[str, tuple[dict, bool]], dest_dir: Path, origin_key: str,
-                     fetch: str, missing_is_error: bool) -> None:
-        """The wanted files in dest_dir with the right checksums, copied from the
-        directory origin_key names when they aren't. fetch: how to get missing ones."""
+                     missing_is_error: bool) -> None:
+        """The wanted files (name -> (download item, needed)) in dest_dir with the right
+        checksums: copied from the directory origin_key names, or else downloaded
+        (3.1's wget, with the md5 sums checked), when they aren't."""
         from runner import ChecksumError, verify_checksum
         origin = Path(self.cfg[origin_key]) if self.cfg[origin_key] else None
         if origin is not None and not origin.is_dir():
             raise PrepareError(f"{origin_key}: {origin} is not a directory (mount the media first)")
-        good, to_copy, missing, bad = 0, [], [], []
+        good, to_copy, to_fetch, bad = 0, [], [], []
         print(f"        checking {len(wanted)} sources in {dest_dir} ...", flush=True)
-        for name, (sums, needed) in sorted(wanted.items()):
+        for name, (item, needed) in sorted(wanted.items()):
+            sums = item["sums"]
             dest = dest_dir / name
             if dest.is_file():
                 try:
@@ -382,10 +393,8 @@ class Host:
                     bad.append(f"{src} (its checksum doesn't match)")
                     continue
                 to_copy.append(name)
-            elif dest.exists():
-                bad.append(f"{dest} (its checksum doesn't match)")
-            elif needed:
-                missing.append(name)
+            elif needed or dest.exists():  # missing, or a broken download: fetch it (again)
+                to_fetch.append(name)
         self.ok(f"{good} of {len(wanted)} sources there with the right checksums")
         if to_copy and self.todo(f"copy {len(to_copy)} sources from {origin}: {', '.join(to_copy[:5])}"
                                  + (", ..." if len(to_copy) > 5 else "")):
@@ -394,11 +403,15 @@ class Host:
                 self.chown(dest_dir / name, 0, 0)  # 3.1: chown root:root $LFS/sources/*
         if bad:
             raise PrepareError("wrong files:\n  " + "\n  ".join(bad) + "\ndelete them, or put the right ones there")
+        missing = []
+        if to_fetch and self.todo(f"download {len(to_fetch)} sources" + (f" (not in {origin})" if origin else "")
+                                  + f": {', '.join(to_fetch[:5])}" + (", ..." if len(to_fetch) > 5 else "")):
+            missing = [n for n in to_fetch if not self.fetch(wanted[n][0], dest_dir)]
         if missing:
-            msg = (f"{len(missing)} sources are missing" + (f" (not in {origin} either)" if origin else "")
-                   + ": " + ", ".join(missing[:8]) + (", ..." if len(missing) > 8 else "")
-                   + f"\n  with network: {fetch}")
-            if self.dry or not missing_is_error:
+            msg = (f"{len(missing)} sources could not be downloaded: " + ", ".join(missing[:8])
+                   + (", ..." if len(missing) > 8 else "")
+                   + f"\n  is the network up? Or put them in {dest_dir} or {origin_key}")
+            if not missing_is_error:
                 print(f"  warn  {msg}")
                 self.problems.append(msg)
             else:
@@ -418,9 +431,7 @@ class Host:
         self.ok(f"{listed.name}: {len(order)} packages of {db} to install after chapter 8: {', '.join(order)}")
         if not dest_dir.is_dir() and self.todo(f"mkdir -p {dest_dir}"):
             dest_dir.mkdir(parents=True)
-        self.copy_sources(wanted, dest_dir, "blfs_sources_from",
-                          f"sol-pkg download @{listed.name} --with-deps, then copy them to blfs_sources_from",
-                          missing_is_error=False)
+        self.copy_sources(wanted, dest_dir, "blfs_sources_from", missing_is_error=False)
         inside = in_lfs(listed, self.lfs)
         print(f"        after chapter 8, in the chroot: sol-pkg install @{inside or listed.name} --with-deps")
 
@@ -616,7 +627,7 @@ def firstboot_sources(names: list[str], lfs: Path) -> tuple[str, dict[str, tuple
             values = package_options.decide(data, n, will_have, cfg,
                                             {o: True for o in plan.required_options.get(n, {})})
             for item in runner.needed_downloads(data, values):
-                wanted[download_filename(item["urls"][0])] = (item["sums"], True)
+                wanted[download_filename(item["urls"][0])] = (item, True)
         return system.db_label, wanted, lfs / str(system.sources_dir).lstrip("/"), plan.order
 
 

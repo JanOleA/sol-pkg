@@ -11,12 +11,15 @@ Everything here is explained, section by section, in
 
 ## What you need
 
-- the Arch live medium, booted with network (`iwctl`), on the target machine;
+- the Arch live medium, booted on the target machine, with network (wired, or
+  `iwctl` for wireless);
 - a partition for LFS (and an EFI system partition for UEFI);
-- a medium with the LFS sources (`sources/`), the BLFS sources for the first
-  boot (`blfs_sources/`), sol-pkg (`sol-pkg/`) and the machine's settings
-  (`machine/`: sol-pkg.toml, lfs.toml, system.toml, lfs-host.toml, firstboot.txt,
-  packages.txt);
+- a medium with sol-pkg (`sol-pkg/`) and the machine's settings (`machine/`:
+  sol-pkg.toml, lfs.toml, system.toml, lfs-host.toml, firstboot.txt,
+  packages.txt), and optionally copies of the sources (→
+  [1.1](install-lfs.md#11-what-you-need)); what isn't there is downloaded;
+- `firstboot.txt` to suit the machine: make-ca, plus efibootmgr for UEFI and
+  wpa_supplicant, libnl and iw for wireless (→ [9](install-lfs.md#9-the-first-blfs-packages));
 - about 7 hours at 3 minutes per SBU, most of it unattended.
 
 ## 1 The live system (→ 2 to 4)
@@ -37,8 +40,8 @@ partition:
 # ln -sfv $LFS/sources/sol-pkg/lib/sol-pkg /usr/local/bin/sol-pkg
 ```
 
-Prepare the host: the build tools, the lfs user, `$LFS`'s layout, and the
-sources, checked:
+Prepare the host: the build tools, the lfs user, `$LFS`'s layout, and every
+source the install needs, copied or downloaded, and checked:
 
 ```
 # sol-pkg lfs prepare
@@ -46,8 +49,9 @@ sources, checked:
 
 ## 2 Chapters 5 to 7 (→ 5 to 7)
 
-One plan, about 18 SBU: chapters 5 and 6 as the lfs user, `changingowner` as
-root, and the rest of chapter 7 in the chroot, which sol-pkg enters by itself:
+One plan, about 18 SBU, run from the live system: chapters 5 and 6 as the lfs
+user, `changingowner` as root, and the rest of chapter 7 in the chroot, which
+sol-pkg mounts and enters for each step by itself:
 
 ```
 # sol-pkg --db lfs_tools_db install cleanup --with-deps
@@ -73,34 +77,38 @@ chapter in the chroot, about 106 SBU:
 
 ## 4 The first BLFS packages (→ 9)
 
-Wifi, the boot entry and CA certificates, from `firstboot.txt`. make-ca needs
-name resolution, so the live system's resolver goes in first:
+The packages of `firstboot.txt`. make-ca needs name resolution, so the live
+system's resolver goes in first:
 
 ```
 # cp -L /etc/resolv.conf $LFS/etc/
-# sol-pkg lfs chroot /usr/sbin/useradd -m builder
+# sol-pkg lfs chroot useradd -m builder
 # sol-pkg lfs chroot sol-pkg install @/etc/sol-pkg/firstboot.txt --with-deps --yes
 ```
 
 ## 5 Configure and boot (→ 8.3, 10 to 12)
 
-These are yours, in the chroot. Mount the EFI system partition first:
+These are yours. On the live system, bring in the firmware the kernel needs (if
+any) and a newer kernel's tarball (if you want one, → [11.2](install-lfs.md#112-the-kernel)),
+mount the EFI system partition (UEFI), and enter the chroot:
 
 ```
+# cp -rv /mnt/usb/firmware/. $LFS/lib/firmware/
+# cd $LFS/sources && curl -LO https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-<version>.tar.xz
 # mkdir -pv $LFS/boot/efi && mount -v /dev/<esp> $LFS/boot/efi
-# cp -rv /mnt/usb/firmware/. $LFS/lib/firmware/          # firmware the kernel needs, if any
 # sol-pkg lfs chroot
 ```
 
 In the chroot:
 
 1. `passwd root`.
-2. Chapter 9's configuration files: network, `/etc/resolv.conf`, hostname,
-   hosts, locale, inputrc, shells (→ [10](install-lfs.md#10-system-configuration-chapter-9)),
-   and the wifi (wpa_supplicant).
-3. `/etc/fstab` (→ [11.1](install-lfs.md#111-fstab)).
-4. The kernel (→ [11.2](install-lfs.md#112-the-kernel)).
-5. GRUB (→ [11.3](install-lfs.md#113-grub)):
+2. Chapter 9's configuration files: `/etc/resolv.conf`, hostname, hosts, clock,
+   console, locale, inputrc, shells (→ [10](install-lfs.md#10-system-configuration-chapter-9)).
+3. The network: a `.network` file for wired or wireless, and for wireless
+   wpa_supplicant's configuration (→ [10.1](install-lfs.md#101-the-network)).
+4. `/etc/fstab` (→ [11.1](install-lfs.md#111-fstab)).
+5. The kernel (→ [11.2](install-lfs.md#112-the-kernel)).
+6. GRUB and `/boot/grub/grub.cfg` (→ [11.3](install-lfs.md#113-grub)); for UEFI:
 
    ```
    (lfs chroot) # mountpoint /sys/firmware/efi/efivars || mount -v -t efivarfs efivarfs /sys/firmware/efi/efivars
@@ -108,18 +116,26 @@ In the chroot:
    (lfs chroot) # umount -v /sys/firmware/efi/efivars
    ```
 
-   and `/boot/grub/grub.cfg`.
-
 Then leave the chroot, unmount and reboot:
 
 ```
 (lfs chroot) # exit
 # sol-pkg lfs umount
-# umount -v $LFS/boot/efi $LFS
+# umount -v $LFS/boot/efi                 # UEFI
+# umount -v $LFS
 # reboot
 ```
 
 ## 6 After the first boot (→ 13)
+
+On a wireless machine, enable wpa_supplicant for the interface `ip link` shows
+(renaming its configuration file if the name differs from the one you guessed):
+
+```
+# systemctl enable --now wpa_supplicant@<iface>
+```
+
+Then:
 
 ```
 # networkctl
@@ -131,6 +147,6 @@ Then leave the chroot, unmount and reboot:
 - **A build failed:** fix the cause, then run the same command again with
   `--resume` added. The logs are in `.logs/` in the sources directory
   (→ [14.1](install-lfs.md#141-a-build-failed)).
-- **The live system rebooted:** mount both partitions again, `export` the two
+- **The live system rebooted:** mount the partitions again, `export` the two
   variables and `umask 022`, link sol-pkg again, run `sol-pkg lfs prepare`, and
   go on (→ [14.2](install-lfs.md#142-the-live-system-rebooted)).

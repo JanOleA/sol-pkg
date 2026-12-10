@@ -21,6 +21,11 @@ import lfs_host as lh  # noqa: E402
 import settings  # noqa: E402
 
 
+def item(name: str, contents: bytes) -> dict:
+    """A download item for name, whose file has these contents."""
+    return {"urls": [f"https://example.org/{name}"], "sums": {"md5sum": hashlib.md5(contents).hexdigest()}}
+
+
 class FakeHost(lh.Host):
     def __init__(self, *a, home: Path, uid: int, **kw):
         super().__init__(*a, **kw)
@@ -28,6 +33,7 @@ class FakeHost(lh.Host):
         self.home, self.uid, self.user = home, uid, None
         self.errors = []  # what version-check.sh reports, in turn
         self.owners = {}  # path -> uid, where it isn't the file's own (root's)
+        self.remote, self.fetched = {}, []  # what the mirrors have (name -> contents); what was downloaded
 
     def run(self, argv, **kw):
         self.commands.append(argv)
@@ -44,6 +50,14 @@ class FakeHost(lh.Host):
 
     def owner(self, path):
         return self.owners.get(Path(path), Path(path).stat().st_uid)
+
+    def fetch(self, item, dest_dir):
+        name = Path(item["urls"][0]).name
+        if name not in self.remote:
+            return False
+        (dest_dir / name).write_bytes(self.remote[name])
+        self.fetched.append(name)
+        return True
 
     def version_check(self):
         return self.errors.pop(0) if self.errors else []
@@ -77,8 +91,7 @@ class Prepare(unittest.TestCase):
         h = FakeHost({**lh.DEFAULTS, "lfs_uid": os.getuid(), "sources_from": str(self.origin), **cfg},
                      settings.get(), dry, home=self.home, uid=cfg.get("lfs_uid", os.getuid()))
         h.bash_bashrc = self.bashrc
-        h.wanted_sources = lambda: {n: ({"md5sum": hashlib.md5(c).hexdigest()}, needed)
-                                    for n, (c, needed) in self.sources.items()}
+        h.wanted_sources = lambda: {n: (item(n, c), needed) for n, (c, needed) in self.sources.items()}
         return h
 
     def go(self, h) -> tuple[int, str]:
@@ -177,12 +190,28 @@ class Prepare(unittest.TestCase):
         (self.lfs / "sources" / "a-1.tar.xz").write_bytes(b"truncated")  # a broken download
         (self.origin / "a-1.tar.xz").write_bytes(b"a")
         h = self.host()
-        with self.assertRaisesRegex(lh.PrepareError, "1 sources are missing.*b-2.patch"):
+        with self.assertRaisesRegex(lh.PrepareError, "1 sources could not be downloaded: b-2.patch"):
             self.go(h)
-        (self.origin / "b-2.patch").write_bytes(b"b")
-        status, out = self.go(self.host())
+        # neither here nor on the media: downloaded (3.1's wget)
+        h = self.host()
+        h.remote = {"b-2.patch": b"b"}
+        status, out = self.go(h)
         self.assertEqual(status, 0, out)
+        self.assertEqual(h.fetched, ["b-2.patch"])
         self.assertEqual((self.lfs / "sources" / "a-1.tar.xz").read_bytes(), b"a")
+        # a broken download with no copy on the media: downloaded again
+        (self.lfs / "sources" / "b-2.patch").write_bytes(b"trunc")
+        h = self.host(sources_from=None)
+        h.remote = {"b-2.patch": b"b"}
+        self.go(h)
+        self.assertEqual((self.lfs / "sources" / "b-2.patch").read_bytes(), b"b")
+        # check only says so
+        (self.lfs / "sources" / "b-2.patch").unlink()
+        h = self.host(dry=True)
+        h.remote = {"b-2.patch": b"b"}
+        status, out = self.go(h)
+        self.assertIn("would download 1 sources", out)
+        self.assertEqual(h.fetched, [])
         # a wrong file on the media is not copied
         self.sources["c-3.tar.xz"] = (b"c", True)
         (self.origin / "c-3.tar.xz").write_bytes(b"not c")
@@ -254,7 +283,7 @@ class Prepare(unittest.TestCase):
         self.assertIn("glibc-2.44.tar.xz", wanted)
         self.assertTrue(any(n.startswith("binutils-") for n in wanted))
         self.assertTrue(any(n.endswith(".patch") for n in wanted))
-        self.assertTrue(all(sums.get("md5sum") for sums, _ in wanted.values()))
+        self.assertTrue(all(item["sums"].get("md5sum") and item["urls"] for item, _ in wanted.values()))
 
 
     def test_firstboot(self):
@@ -265,7 +294,7 @@ class Prepare(unittest.TestCase):
         blfs, dest = d / "usb-blfs", self.lfs / "blfs_sources"
         blfs.mkdir()
         (blfs / "iw-6.tar.xz").write_bytes(b"iw")
-        wanted = {n: ({"md5sum": hashlib.md5(c).hexdigest()}, True) for n, c in
+        wanted = {n: (item(n, c), True) for n, c in
                   (("iw-6.tar.xz", b"iw"), ("libnl-3.tar.gz", b"nl"))}
         planned = []
         def plan(names, lfs):
@@ -276,8 +305,7 @@ class Prepare(unittest.TestCase):
         self.assertEqual(status, 0, out)  # a missing one is only a warning: it isn't needed for a while
         self.assertEqual(planned, [(["iw"], self.lfs)])
         self.assertEqual((dest / "iw-6.tar.xz").read_bytes(), b"iw")
-        self.assertIn("1 sources are missing", out)
-        self.assertIn("sol-pkg download @firstboot.txt --with-deps", out)
+        self.assertIn("1 sources could not be downloaded: libnl-3.tar.gz", out)
         self.assertIn("2 packages of install_db", out)
         status, out = self.go(self.host())
         self.assertIn("no firstboot list", out)
