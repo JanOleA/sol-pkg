@@ -161,7 +161,7 @@ sol-pkg.toml first. With `--config FILE`, another one.
 
 ```
 mount /dev/<xxx> /mnt/lfs                  # yours: partition, mkfs, mount (2.4 to 2.7)
-mount /dev/<usb> /mnt/usb                  # the sources
+mount /dev/disk/by-label/lfsdata /mnt/usb  # the sources (install-lfs.md 1.3)
 export SOL_PKG_SETTINGS=/mnt/lfs/etc/sol-pkg/sol-pkg.toml
 sol-pkg lfs check                          # what prepare would do
 sol-pkg lfs prepare                        # do it

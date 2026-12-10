@@ -38,11 +38,10 @@ details behind the commands are in [lfs.md](lfs.md).
 
 ### 1.1 What you need
 
-- **An Arch Linux live medium**, booted on the machine LFS goes on (or on another
-  machine, with the target disk attached).
-- **Network on the live system**, wired or wireless: for the build tools
-  (pacman) and the sources.
-- **A second medium** (a USB disk, say), with:
+- **A USB drive** of 8 GB or more, prepared as in
+  [1.3](#13-preparing-the-usb-drive), which boots the Arch Linux live system on
+  the machine LFS goes on (or on another machine, with the target disk attached)
+  and holds, on its data partition `lfsdata`:
   - `sol-pkg/`: a checkout or an unpacked release of sol-pkg;
   - `machine/`: the machine's sol-pkg files: `sol-pkg.toml`, `lfs.toml`,
     `system.toml`, `lfs-host.toml`, `firstboot.txt` and `packages.txt`;
@@ -52,6 +51,11 @@ details behind the commands are in [lfs.md](lfs.md).
     and patches), and `blfs_sources/`, those of the BLFS packages for before the
     first boot (see [9](#9-the-first-blfs-packages));
   - optionally, room for the backup after chapter 7 (about 1 GB).
+
+  Two separate media (the Arch ISO written to one, the files on another) work
+  just as well: mount the one with the files at `/mnt/usb`.
+- **Network on the live system**, wired or wireless: for the build tools
+  (pacman) and the sources.
 - **A partition for LFS**, and an EFI system partition if the machine boots with
   UEFI.
 - **Time.** At 3 minutes per SBU: about 1 hour for chapters 5 to 7, and 5 to 6
@@ -70,7 +74,8 @@ details behind the commands are in [lfs.md](lfs.md).
 |---|---|---|
 | The LFS partition | your commands | `/dev/<xxx>`, mounted at `/mnt/lfs` |
 | Its mount point, if not `/mnt/lfs` | `lfs_dir` in `[db.lfs_tools_db]` of sol-pkg.toml, and `LFS` | `/mnt/lfs` |
-| The second medium | your commands | `/dev/<usb>`, mounted at `/mnt/usb` |
+| The USB drive, while you prepare it | your commands in [1.3](#13-preparing-the-usb-drive) | `/dev/<sdX>` |
+| Its data partition | its label, given in [1.3](#13-preparing-the-usb-drive) | `/dev/disk/by-label/lfsdata`, mounted at `/mnt/usb` |
 | sol-pkg and the machine's files on it | your commands | `/mnt/usb/sol-pkg`, `/mnt/usb/machine` |
 | The copy of the LFS sources, if any | `sources_from` in lfs-host.toml | `/mnt/usb/sources` |
 | The copy of the first BLFS sources, if any | `blfs_sources_from` in lfs-host.toml | `/mnt/usb/blfs_sources` |
@@ -79,11 +84,87 @@ details behind the commands are in [lfs.md](lfs.md).
 | Firmware the kernel needs, if any | your commands | `/mnt/usb/firmware` |
 | The network interface | wired: a `.network` file; wireless: wpa_supplicant's | `<iface>` |
 
+### 1.3 Preparing the USB drive
+
+One drive can both boot the live system and hold the files.
+[Ventoy](https://www.ventoy.net/) boots the Arch ISO as a plain file from its own
+partition, on legacy BIOS and on UEFI alike, and leaves space at the end of the
+drive for a data partition of your own. That partition is ext4, so permissions
+and symlinks survive (a git checkout of sol-pkg works as it is), and there's no
+4 GB limit on the backup.
+
+Do this as root on any Linux computer. **It erases the whole drive.**
+
+Find the drive, and work out how much to leave for the data partition: all of it
+but 4 GiB, which is room for Ventoy and the ISO:
+
+```
+# lsblk -o NAME,SIZE,MODEL,TRAN               # the USB drive: TRAN is usb
+# echo $(( $(lsblk -bdno SIZE /dev/<sdX>) / 1048576 - 4096 ))
+```
+
+That's the size in MiB to reserve: about 26400 for a 32 GB drive, 11100 for a
+16 GB one, 3500 for an 8 GB one. Leave more than 4 GiB for Ventoy if you want
+other ISOs on the drive too. The data partition needs about 3 GB: the sources,
+the backup, and room to spare; more if you keep firmware there.
+
+Download `ventoy-<version>-linux.tar.gz` from
+[Ventoy's releases](https://github.com/ventoy/Ventoy/releases), unpack it, and
+install Ventoy with that much space left free at the end (it asks twice before it
+erases the drive):
+
+```
+# tar -xf ventoy-<version>-linux.tar.gz
+# cd ventoy-<version>
+# sh Ventoy2Disk.sh -i -r <MiB> /dev/<sdX>
+```
+
+Ventoy makes two partitions: 1, labelled `Ventoy`, for the ISOs, and 2, its own
+boot partition. Make the data partition in the free space after them, and format
+it with the label `lfsdata`:
+
+```
+# fdisk /dev/<sdX>                            # n, p, 3, Enter, Enter, w
+# mkfs -v -t ext4 -L lfsdata /dev/<sdX>3
+```
+
+Copy the Arch ISO onto Ventoy's partition, and sol-pkg and the machine's files
+onto the data partition:
+
+```
+# mkdir -pv /mnt/ventoy /mnt/usb
+# mount -v /dev/disk/by-label/Ventoy /mnt/ventoy
+# cp -v archlinux-<YYYY.MM.DD>-x86_64.iso /mnt/ventoy/
+# umount -v /mnt/ventoy
+# mount -v /dev/disk/by-label/lfsdata /mnt/usb
+# mkdir -pv /mnt/usb/{machine,sources,blfs_sources,backup,firmware}
+# git clone <sol-pkg repository> /mnt/usb/sol-pkg    # or unpack a release there
+# cp -v <the machine's files> /mnt/usb/machine/
+# cp -rv <the machine's firmware>/. /mnt/usb/firmware/  # if any, laid out as under /lib/firmware
+```
+
+Optionally, put the LFS sources there too, as the book's
+[3.1](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter03/introduction.html)
+downloads them; otherwise `sol-pkg lfs prepare` downloads them on the live system
+([4](#4-the-host-the-sources-and-the-lfs-user-chapters-2-to-4)):
+
+```
+# wget --input-file=https://www.linuxfromscratch.org/lfs/view/13.1-systemd/wget-list-systemd \
+       --continue --directory-prefix=/mnt/usb/sources
+# umount -v /mnt/usb
+```
+
+> **Note:** Turn Secure Boot off in the firmware settings: the Arch ISO doesn't
+> support it. To update Ventoy later, use `Ventoy2Disk.sh -u`, which leaves the
+> data partition alone; `-i` again would erase it. A newer Arch ISO only needs
+> copying onto the `Ventoy` partition (delete the old one).
+
 ## 2 Preparing the live system (chapter 2)
 
 ### 2.1 Boot the live system
 
-Boot the Arch live medium. Its writable overlay is only 256 MB, which is too
+Boot from the USB drive and pick the Arch ISO in Ventoy's menu (in normal mode,
+if it asks). Its writable overlay is only 256 MB, which is too
 small for the build tools that come later. Either boot it with
 `cow_spacesize=8G` added to the kernel command line, or set `cowspace = "8G"` in
 lfs-host.toml and let sol-pkg enlarge it.
@@ -124,11 +205,13 @@ Set `LFS` and the umask, and mount the partition
 > **Note:** Leave the ownership and mode of `$LFS` to sol-pkg: `sol-pkg lfs
 > prepare` makes it root's with mode 755, as 2.7 asks.
 
-### 2.4 Mount the medium
+### 2.4 Mount the data partition
+
+The label saves working out which `/dev/sdX` the drive is on this machine:
 
 ```
 # mkdir -pv /mnt/usb
-# mount -v /dev/<usb> /mnt/usb
+# mount -v /dev/disk/by-label/lfsdata /mnt/usb
 ```
 
 ## 3 sol-pkg on the live system
@@ -137,11 +220,11 @@ Set `LFS` and the umask, and mount the partition
 
 Copy sol-pkg onto the LFS partition, where it outlasts a reboot of the live
 system and is at `/sources/sol-pkg` in the chroot later, and put it in the
-`PATH`:
+`PATH`. The copy is root's, whoever owned the files on the drive:
 
 ```
 # mkdir -pv $LFS/sources
-# cp -a /mnt/usb/sol-pkg $LFS/sources/
+# cp -a --no-preserve=ownership /mnt/usb/sol-pkg $LFS/sources/
 # ln -sfv $LFS/sources/sol-pkg/lib/sol-pkg /usr/local/bin/sol-pkg
 ```
 
@@ -677,7 +760,7 @@ let `prepare` bring the rest back:
 # export LFS=/mnt/lfs SOL_PKG_DB=lfs_tools_db SOL_PKG_SETTINGS=/mnt/lfs/etc/sol-pkg/sol-pkg.toml
 # umask 022
 # mount -v -t ext4 /dev/<xxx> $LFS
-# mount -v /dev/<usb> /mnt/usb                        # if lfs-host.toml uses it
+# mount -v /dev/disk/by-label/lfsdata /mnt/usb        # if lfs-host.toml uses it
 # ln -sfv $LFS/sources/sol-pkg/lib/sol-pkg /usr/local/bin/sol-pkg
 # sol-pkg lfs prepare
 ```

@@ -11,10 +11,11 @@ Everything here is explained, section by section, in
 
 ## What you need
 
-- the Arch live medium, booted on the target machine, with network (wired, or
-  `iwctl` for wireless);
+- a USB drive of 8 GB or more, with Ventoy and the Arch ISO, and an ext4 data
+  partition labelled `lfsdata` (see [0](#0-the-usb-drive--13)), booted on the target machine, with
+  network (wired, or `iwctl` for wireless);
 - a partition for LFS (and an EFI system partition for UEFI);
-- a medium with sol-pkg (`sol-pkg/`) and the machine's settings (`machine/`:
+- on `lfsdata`: sol-pkg (`sol-pkg/`) and the machine's settings (`machine/`:
   sol-pkg.toml, lfs.toml, system.toml, lfs-host.toml, firstboot.txt,
   packages.txt), and optionally copies of the sources (→
   [1.1](install-lfs.md#11-what-you-need)); what isn't there is downloaded;
@@ -22,9 +23,31 @@ Everything here is explained, section by section, in
   wpa_supplicant, libnl and iw for wireless (→ [9](install-lfs.md#9-the-first-blfs-packages));
 - about 7 hours at 3 minutes per SBU, most of it unattended.
 
+## 0 The USB drive (→ 1.3)
+
+On any Linux computer, as root. This **erases the drive**. Ventoy boots the ISO on
+BIOS and UEFI; `-r` leaves all but 4 GiB free for the data partition, partition 3:
+
+```
+# lsblk -o NAME,SIZE,MODEL,TRAN                     # find the drive
+# cd ventoy-<version> && sh Ventoy2Disk.sh -i -r $(( $(lsblk -bdno SIZE /dev/<sdX>) / 1048576 - 4096 )) /dev/<sdX>
+# fdisk /dev/<sdX>                                  # n, p, 3, Enter, Enter, w
+# mkfs -v -t ext4 -L lfsdata /dev/<sdX>3
+# mkdir -pv /mnt/ventoy /mnt/usb
+# mount -v /dev/disk/by-label/Ventoy /mnt/ventoy
+# cp -v archlinux-<YYYY.MM.DD>-x86_64.iso /mnt/ventoy/ && umount -v /mnt/ventoy
+# mount -v /dev/disk/by-label/lfsdata /mnt/usb
+# mkdir -pv /mnt/usb/{machine,sources,blfs_sources,backup,firmware}
+# git clone <sol-pkg repository> /mnt/usb/sol-pkg
+# cp -v <the machine's files> /mnt/usb/machine/
+# cp -rv <the machine's firmware>/. /mnt/usb/firmware/ && umount -v /mnt/usb
+```
+
+Turn Secure Boot off, boot from the drive, and pick the Arch ISO in Ventoy's menu.
+
 ## 1 The live system (→ 2 to 4)
 
-Format and mount the LFS partition, mount the medium, and set sol-pkg up on the
+Format and mount the LFS partition, mount the data partition, and set sol-pkg up on the
 partition:
 
 ```
@@ -33,9 +56,9 @@ partition:
 # umask 022
 # mkdir -pv $LFS /mnt/usb
 # mount -v -t ext4 /dev/<xxx> $LFS
-# mount -v /dev/<usb> /mnt/usb
+# mount -v /dev/disk/by-label/lfsdata /mnt/usb
 # mkdir -pv $LFS/sources $LFS/etc/sol-pkg
-# cp -a /mnt/usb/sol-pkg $LFS/sources/
+# cp -a --no-preserve=ownership /mnt/usb/sol-pkg $LFS/sources/
 # cp -v /mnt/usb/machine/{sol-pkg.toml,lfs.toml,system.toml,lfs-host.toml,firstboot.txt,packages.txt} $LFS/etc/sol-pkg/
 # ln -sfv $LFS/sources/sol-pkg/lib/sol-pkg /usr/local/bin/sol-pkg
 ```
