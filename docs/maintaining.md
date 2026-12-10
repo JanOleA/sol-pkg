@@ -54,10 +54,19 @@ dev/                        for maintaining the databases; not installed (instal
 docs/                       this documentation
 tests/                      the tools' own tests (sol-pkg test)
 install.sh                  install lib/, db/ and docs/
+LICENSE                     sol-pkg's license (MIT)
+NOTICE.md                   the books' copyright and licenses, and what in db/ comes from them
 system.toml.example         the system's choices (optional deps wanted, recommended ones left out,
 lfs.toml.example            options, ...); the real ones go in /etc/sol-pkg/
 lfs-host.toml.example       the host for LFS chapters 5 to 7 (sol-pkg lfs prepare, backup)
 ```
+
+The package files are adapted from the books, so they carry the books'
+licenses: their commands and config files the MIT License, their text and data
+CC BY-NC-SA 2.0. [NOTICE.md](../NOTICE.md) says which is which. Keep it in step
+with the books: a new book version changes its version and copyright years, and
+a new book (one the importer reads) needs its own row and copyright line. The
+tests check both.
 
 ## Drafting packages from the book
 

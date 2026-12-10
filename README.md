@@ -131,6 +131,15 @@ Pretty much every build step in this repo comes straight from their books. sol-p
 The effort the book teams put in, release after release, is a lot of work, and the books are all extremely good.
 I've learned more about how a Linux system fits together from them, than from anything else. Thanks!
 
+## License
+
+sol-pkg is under the [MIT License](LICENSE). The package databases are adapted
+from the LFS, BLFS and SLFS books: their build steps and configuration files are
+under the books' MIT License, and their text and data under the books' Creative
+Commons Attribution-NonCommercial-ShareAlike 2.0 License. [NOTICE.md](NOTICE.md)
+has the details and the books' copyright notices. sol-pkg is not part of the
+Linux From Scratch project, nor endorsed by it.
+
 ## AI usage disclaimer
 Claude has been of immense help in producing this project.
 

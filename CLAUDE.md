@@ -33,6 +33,9 @@ package or the tools.
   - `books/`, `.book-cache/` and `drafts/` are not in git.
 - `docs/`: the documentation (README.md only gives an overview).
 - `tests/`: unittest, standard library only.
+- `LICENSE` (MIT) and `NOTICE.md`: the books' copyright and licenses. Package
+  files' commands are under the books' MIT License, their text and data under
+  CC BY-NC-SA 2.0. A new book or book version means updating NOTICE.md.
 
 The runtime uses only Python's standard library (3.11+, for tomllib). It also
 has to work in the LFS chroot, where Python has no ssl, zlib, bz2 or lzma
