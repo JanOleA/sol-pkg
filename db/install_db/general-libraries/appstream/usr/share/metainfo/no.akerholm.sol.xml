@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="operating-system">
-  <id>no.akerholm.sollinux</id>
-  <name>SolLinux</name>
+  <id>no.akerholm.sol</id>
+  <name>Sol</name>
   <summary>A personal Linux system built from source</summary>
   <description>
     <p>
-      SolLinux is a custom Linux system built entirely from source,
+      Sol is a custom Linux system built entirely from source,
       based on Linux From Scratch and Beyond Linux From Scratch
       (systemd edition). It is named after Sol, the cat.
     </p>

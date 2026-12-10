@@ -481,18 +481,18 @@ This time, enter the chroot and work in it:
 ```
 
 The settings are `/etc/sol-pkg/` there, so nothing needs to be exported. See the
-plan: the book's 79 packages in order, then `sollinux-release` (the release
+plan: the book's 79 packages in order, then `sol-release` (the release
 files of 11.1):
 
 ```
-(lfs chroot) # sol-pkg --db lfs_db deps sollinux-release
+(lfs chroot) # sol-pkg --db lfs_db deps sol-release
 ```
 
 And build it (about 106 SBU). Its sources are in `/sources` already
 (`prepare` put them there):
 
 ```
-(lfs chroot) # sol-pkg --db lfs_db install sollinux-release --with-deps
+(lfs chroot) # sol-pkg --db lfs_db install sol-release --with-deps
 ```
 
 - The choices the book leaves to you (GRUB for UEFI or BIOS, extra locales, the
@@ -689,7 +689,7 @@ safer choice).
 
 ## 12 Rebooting (chapter 11)
 
-`sollinux-release` has written the release files of
+`sol-release` has written the release files of
 [11.1](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter11/theend.html).
 Leave the chroot and unmount everything
 ([11.3](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter11/reboot.html)):

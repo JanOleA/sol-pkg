@@ -43,7 +43,7 @@
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: cmake -G Ninja -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_PREFIX_PATH=$QT6DIR -D CMAKE_BUILD_TYPE=RelWithDebInfo -D CMAKE_SKIP_INSTALL_RPATH=ON -D DISTRIBUTOR=SolLinux -D CRASH_HANDLER=OFF -D INSTALL_QMLDIR=$QT6DIR/qml {opt:jemalloc} ..",
+        "user: cmake -G Ninja -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_PREFIX_PATH=$QT6DIR -D CMAKE_BUILD_TYPE=RelWithDebInfo -D CMAKE_SKIP_INSTALL_RPATH=ON -D DISTRIBUTOR=Sol -D CRASH_HANDLER=OFF -D INSTALL_QMLDIR=$QT6DIR/qml {opt:jemalloc} ..",
         "user: ninja -j{build_jobs}",
         "root: ninja install"
     ],

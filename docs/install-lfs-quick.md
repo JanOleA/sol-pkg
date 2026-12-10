@@ -95,7 +95,7 @@ chapter in the chroot, about 106 SBU:
 # DESTDIR=$LFS $LFS/sources/sol-pkg/install.sh
 # mkdir -pv $LFS/var/lib/sol-pkg
 # echo '{"installed_groups": [], "installed_packages": {}}' > $LFS/var/lib/sol-pkg/installed.json
-# sol-pkg lfs chroot sol-pkg --db lfs_db install sollinux-release --with-deps --yes
+# sol-pkg lfs chroot sol-pkg --db lfs_db install sol-release --with-deps --yes
 ```
 
 ## 4 The first BLFS packages (→ 9)

@@ -31,9 +31,9 @@ sol-pkg --db lfs_db bookdiff             # compare with the book
 - Each package requires the one before it in the book, so a plan for the last
   (`e2fsprogs`) builds the whole chapter in order. Names are the ones base-lfs
   uses (`elfutils` for "Libelf from Elfutils", `flit_core`).
-- `sollinux-release` (in `the-end/`) comes after them: LFS 11.1's
+- `sol-release` (in `the-end/`) comes after them: LFS 11.1's
   `/etc/lfs-release`, with `/etc/lsb-release` and `/etc/os-release` describing
-  SolLinux instead of LFS (config files in `the-end/sollinux-release/etc/`). It
+  Sol instead of LFS (config files in `the-end/sol-release/etc/`). It
   requires e2fsprogs, so a plan for it builds the whole chapter and writes these
   files last; systemd's tests leave a placeholder `/etc/os-release` before that.
   It isn't in the book, so bookdiff lists it as such.
@@ -65,7 +65,7 @@ without the ssl, zlib, bz2 and lzma modules.
 5. Build the chapter:
 
    ```
-   ./lib/sol-pkg --db lfs_db install sollinux-release --with-deps --yes --no-download
+   ./lib/sol-pkg --db lfs_db install sol-release --with-deps --yes --no-download
    ```
 
 Each package gets its own install record and file list, so BLFS on top of it

@@ -19,7 +19,7 @@
         "root: {config-file:etc/os-release}"
     ],
     "notes": [
-        "LFS 11.1 (The End), for SolLinux: /etc/lfs-release as the book has it, and /etc/lsb-release and /etc/os-release describing SolLinux instead of LFS. It requires e2fsprogs, the last package of chapter 8, so a plan for it builds the whole chapter and writes these last (systemd's tests leave a placeholder /etc/os-release).",
-        "os-release: a rolling release, so no VERSION or VERSION_ID, and BUILD_ID=rolling as Arch has it; RELEASE_TYPE=stable is what os-release(5) gives for rolling releases meant for everyday use. SOLLINUX_LFS_VERSION records the LFS book the base came from (os-release(5) asks for an OS-specific prefix on new fields). Update it and /etc/lfs-release when the base moves to a new LFS book."
+        "LFS 11.1 (The End), for Sol: /etc/lfs-release as the book has it, and /etc/lsb-release and /etc/os-release describing Sol instead of LFS. It requires e2fsprogs, the last package of chapter 8, so a plan for it builds the whole chapter and writes these last (systemd's tests leave a placeholder /etc/os-release).",
+        "os-release: a rolling release, so no VERSION or VERSION_ID, and BUILD_ID=rolling as Arch has it; RELEASE_TYPE=stable is what os-release(5) gives for rolling releases meant for everyday use. SOL_LFS_VERSION records the LFS book the base came from (os-release(5) asks for an OS-specific prefix on new fields). Update it and /etc/lfs-release when the base moves to a new LFS book."
     ]
 }
