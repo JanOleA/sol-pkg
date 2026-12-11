@@ -42,8 +42,8 @@
         "user: meson setup --prefix=/usr --buildtype=release -D update-mimedb=true -D build-tests=false {opt:docs} ..",
         "user: ninja",
         "root: ninja install",
-        "user[test]: meson configure -D build-tests=true",
-        "user[test]: ninja test"
+        "user[test,if:git]: meson configure -D build-tests=true",
+        "user[test,if:git]: ninja test"
     ],
     "installed_programs": [
         "update-mime-database"

@@ -57,7 +57,7 @@
         "user: cd       build",
         "user: cmake -G \"Unix Makefiles\" -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_PREFIX=/usr {opt:build-wizard} -W no-author ..",
         "user: make -j{build_jobs}",
-        "user[test,may-fail]: make tests",
+        "user[test,may-fail,if:libxml2]: make tests",
         "user[opt:docs,if:texlive,if:gs]: cmake  -D build_doc=ON -D DOC_INSTALL_DIR=share/doc/doxygen-{version} ..",
         "user[opt:docs,if:texlive,if:gs]: make docs",
         "root: make install",
