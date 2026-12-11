@@ -1,4 +1,0 @@
-DISTRIB_ID="SolLinux"
-DISTRIB_RELEASE="rolling"
-DISTRIB_CODENAME="solcat"
-DISTRIB_DESCRIPTION="SolLinux (based on Linux From Scratch)"

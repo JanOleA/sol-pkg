@@ -1,0 +1,31 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://astron.com/pub/file/file-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "423686e97f731d8c24e9cd1a22b03dec"}
+        }
+    ],
+    "dl_size": 2.6,
+    "inst_size": 46.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "5.48",
+        "dependencies": {
+            "required": [
+                "diffutils"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: pushd build\n../configure --disable-bzlib --disable-libseccomp --disable-xzlib --disable-zlib\nmake -j{build_jobs}\npopd",
+        "user: ./configure --prefix=/usr --host=$LFS_TGT --build=$(./config.guess)",
+        "user: make FILE_COMPILE=$(pwd)/build/src/file",
+        "user: make DESTDIR=$LFS install",
+        "user: rm -v $LFS/usr/lib/libmagic.la"
+    ]
+}

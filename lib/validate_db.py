@@ -47,11 +47,13 @@ OPTIONAL_TOP_KEYS = {
     "sbu": (int, float),
     "sbu_tests": (int, float),
     "max_build_jobs": (int, str),
+    "chroot": bool,  # the steps run in lfs_dir's chroot (LFS chapter 7 after changingowner)
     "notes": list,
     "installed_programs": list,
     "installed_libraries": list,
     "installed_directories": list,
     "options": dict,   # the book's choices for this package; see options.py
+    "settings": dict,  # defaults for the {setting:NAME} values its steps use; see step_settings.py
     "components": dict,  # a list of tarballs built in one loop (x7lib, frameworks6); see components.py
 }
 
@@ -102,6 +104,7 @@ ALLOWED_PLACEHOLDERS = {"nproc", "mem_gb", "build_jobs", "version"}
 # An absolute path, or one under an environment variable the book uses for a
 # prefix, e.g. $XORG_PREFIX/share/util-macros or ${QT6DIR}/bin
 ABS_DIR_RE = re.compile(r"^(/|\$[A-Za-z_]\w*/|\$\{[A-Za-z_]\w*\}/)")
+LFS_VAR_RE = re.compile(r"\$\{?LFS\b")
 # max_build_jobs as a string: placeholders, numbers and simple arithmetic only
 BUILD_JOBS_EXPR_RE = re.compile(r"^[\s\d+\-*/()]*$")
 
@@ -358,6 +361,17 @@ def validate_item(name: str, path: Path, known_packages: set[str],
         if not BUILD_JOBS_EXPR_RE.match(expr):
             errors.append(f"[{name}] max_build_jobs '{mbj}' may only use numbers, + - * / ( ), {{nproc}} and {{mem_gb}}")
 
+    # chroot: as root, in the chroot, where there is no $LFS (its / is $LFS)
+    if data.get("chroot") is True and isinstance(data.get("installation"), list):
+        for i, cmd in enumerate(data["installation"]):
+            step = parse_step(cmd) if isinstance(cmd, str) else None
+            if step and step[0] != "root":
+                errors.append(f"[{name}] installation[{i}] is a {step[0]} step, but the steps in the chroot "
+                              "run as root")
+            if step and LFS_VAR_RE.search(step[2]):
+                errors.append(f"[{name}] installation[{i}] uses $LFS, which the chroot doesn't have "
+                              "(its / is $LFS)")
+
     # download
     total_urls = 0
     if isinstance(data.get("download"), list):
@@ -366,6 +380,8 @@ def validate_item(name: str, path: Path, known_packages: set[str],
     _check_optional_downloads(name, data, warnings)
     import options  # the same module as option_tag above; check() reads steps with parse_step
     options.check(name, data, errors, warnings)
+    import step_settings
+    step_settings.check(name, data, errors, warnings)
 
     # installation, and the config files in the package's files directory
     files_dir = package_files_dir(path)

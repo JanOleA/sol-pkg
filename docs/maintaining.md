@@ -20,9 +20,12 @@ lib/                        the tool: what install.sh installs, with db/
     generate_index.py       list every package and its file (sol-pkg index)
     validate_db.py          check every package (sol-pkg validate)
     runner.py               build and install one package (sol-pkg install, steps, download)
+    stepscript.py           a package's steps as a script to run by hand (sol-pkg steps --script)
+    lfs_host.py             the host for LFS chapters 5 to 7 (sol-pkg lfs prepare, chroot, backup)
     installed_db.py         list, info, files, owner, add, forget, unmark, available
     system_config.py        the system's build choices in system.toml (sol-pkg choices)
     options.py              package options: the book's choices for one package
+    step_settings.py        {setting:NAME} values: --set, [settings], the package's defaults
     components.py           loop pages: several tarballs built in one package
     deps.py                 dependencies of packages, in build order (sol-pkg deps)
     status.py               the install running now, or the last one (sol-pkg status)
@@ -38,6 +41,7 @@ db/                         the package databases (db_dir)
         <category>/<pkg>/       the package's config files (optional), e.g.
                                 security/linux-pam/etc/pam.d/system-auth
     lfs_db/                 LFS chapter 8 (see lfs.md)
+    lfs_tools_db/           LFS chapters 5 to 7 (see lfs.md)
 dev/                        for maintaining the databases; not installed (install.sh --with-dev: the scripts)
     blfs_import.py          draft a package from a BLFS, SLFS or LFS book page (sol-pkg import)
     promote.py              move finished drafts into the database (sol-pkg promote)
@@ -51,9 +55,19 @@ dev/                        for maintaining the databases; not installed (instal
 docs/                       this documentation
 tests/                      the tools' own tests (sol-pkg test)
 install.sh                  install lib/, db/ and docs/
+LICENSE                     sol-pkg's license (MIT)
+NOTICE.md                   the books' copyright and licenses, and what in db/ comes from them
 system.toml.example         the system's choices (optional deps wanted, recommended ones left out,
 lfs.toml.example            options, ...); the real ones go in /etc/sol-pkg/
+lfs-host.toml.example       the host for LFS chapters 5 to 7 (sol-pkg lfs prepare, backup)
 ```
+
+The package files are adapted from the books, so they carry the books'
+licenses: their commands and config files the MIT License, their text and data
+CC BY-NC-SA 2.0. [NOTICE.md](../NOTICE.md) says which is which. Keep it in step
+with the books: a new book version changes its version and copyright years, and
+a new book (one the importer reads) needs its own row and copyright line. The
+tests check both.
 
 ## Drafting packages from the book
 

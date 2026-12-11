@@ -110,7 +110,7 @@
             "intel-onevpl": "Broadwell/5000+"
         },
         "book_differences": {
-            "dep:zimg": "SolLinux addition. Required for the zimg option for HDR conversion of screenshots."
+            "dep:zimg": "Sol addition. Required for the zimg option for HDR conversion of screenshots."
         }
     },
     "installation": [

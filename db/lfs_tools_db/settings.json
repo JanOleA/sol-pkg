@@ -1,0 +1,13 @@
+{
+    "description": "LFS chapters 5 to 7: the cross toolchain and the temporary tools (sol-pkg --db lfs_tools_db ...)",
+    "book": "lfs",
+    "chapters": ["chapter05", "chapter06", "chapter07"],
+    "lfs_dir": "/mnt/lfs",
+    "sources_dir": "{lfs_dir}/sources",
+    "state_dir": "{lfs_dir}/sources/.sol-pkg-tools",
+    "build_user": "lfs",
+    "config": "lfs.toml",
+    "profile": "profile.sh",
+    "file_lists": false,
+    "parallel_make": true
+}

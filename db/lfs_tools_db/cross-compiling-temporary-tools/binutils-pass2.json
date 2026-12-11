@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://sourceware.org/pub/binutils/releases/binutils-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d772acfbd55a81644e9fe7b8189cd2a5"}
+        }
+    ],
+    "dl_size": 27.7,
+    "inst_size": 560.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "2.47",
+        "dependencies": {
+            "required": [
+                "xz"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: sed '6031s/$add_dir//' -i ltmain.sh",
+        "user: mkdir -v build",
+        "user: cd       build",
+        "user: ../configure --prefix=/usr --build=$(../config.guess) --host=$LFS_TGT --disable-nls --enable-shared --enable-gprofng=no --disable-werror --enable-64-bit-bfd --enable-new-dtags --enable-default-hash-style=gnu",
+        "user: make -j{build_jobs}",
+        "user: make DESTDIR=$LFS install",
+        "user: rm -v $LFS/usr/lib/lib{bfd,ctf,ctf-nobfd,opcodes,sframe}.{a,la}"
+    ]
+}

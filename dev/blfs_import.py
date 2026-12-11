@@ -8,7 +8,8 @@ Usage:
                   A page with several packages (x7driver, python-modules, perl-modules,
                   ...) gives one draft per package, named after its anchor in the book;
                   for just one of them use x7driver#libinput, or the anchor alone:
-                  libinput
+                  libinput. With an LFS database (lfs_db, lfs_tools_db): a page of
+                  its chapters, or a whole chapter (chapter05) in the book's order
     --book        look in this book only (default: BLFS, then SLFS for pages BLFS doesn't have)
     --category    category directory for the draft (default: from the book's chapter title)
     --force       overwrite an existing draft
@@ -86,7 +87,8 @@ def drafts_dir() -> Path:
 VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
 # The text before a command block that suggests the block is optional
 # ("The GCC documentation recommends building GCC in a dedicated build directory" is not a choice)
-OPTIONAL_HINT_RE = re.compile(r"\b(if you|if desired|optional(ly)?|you (can|may)|documentation(?! recommends))\b", re.I)
+# (not "If you are building on x86_64", which is about the machine)
+OPTIONAL_HINT_RE = re.compile(r"\b(if you(?! are building on\b)|if desired|optional(ly)?|you (can|may)|documentation(?! recommends))\b", re.I)
 DOC_HINT_RE = re.compile(r"\b(doc|docs|documentation|doxygen|gtk-?doc|gi-docgen|sphinx|api|manual|man[ -]?pages?|"
                          r"html|pdf|postscript|texi\w*|dvi)\b|/share/doc/|\bdoc/", re.I)
 TEST_HINT_RE = re.compile(r"\b(to test|test suite|run the tests?|tests?,? (issue|run))\b", re.I)
@@ -295,10 +297,18 @@ def find_section(book: Path, name: str) -> Path | None:
     return None
 
 
-def find_page(book: Path, page: str) -> tuple[Path, str | None]:
+def db_chapters(book_name: str) -> list[str] | None:
+    """The chapters the package database comes from, if it is from that book
+    (lfs_db: LFS chapter08, lfs_tools_db: chapter05 to chapter07)."""
+    db = settings.get().db_settings
+    return db.get("chapters") if db.get("book") == book_name else None
+
+
+def find_page(book: Path, page: str, chapters: list[str] | None = None) -> tuple[Path, str | None]:
     """(page, the one package section to convert, or None for all of them).
     page: wget, basicnet/wget, wget.html, x7driver#libinput, or a section's
-    anchor alone (libinput), looked up when no page has that name."""
+    anchor alone (libinput), looked up when no page has that name. chapters: look
+    only in these (LFS: glibc is in chapter 5 and chapter 8)."""
     page, _, section = page.removesuffix(".html").partition("#")
     page = page.removesuffix(".html")
     if "/" in page:
@@ -307,6 +317,10 @@ def find_page(book: Path, page: str) -> tuple[Path, str | None]:
             return path, section or None
         raise LookupError(f"no page {page}.html")
     hits = sorted(book.glob(f"*/{page}.html"))
+    if chapters is not None:
+        hits = [h for h in hits if h.parent.name in chapters]
+        if not hits:
+            raise LookupError(f"no page {page}.html in {', '.join(chapters)}")
     if not hits and not section:
         path = find_section(book, page)
         if path is not None:
@@ -1572,7 +1586,8 @@ def converters(path: Path, book: Path, doc: "Node", sections: list) -> list["Con
     if sections:
         return [Converter(path, book, doc, sec) for sec in sections]
     if (book / "wget-list-systemd").exists():  # the LFS book
-        conv = LfsConverter(path, book, doc)
+        conv = (LfsSetupConverter if path.parent.name == "chapter07" and path.stem in LFS_SETUP_PAGES
+                else LfsConverter)(path, book, doc)
         conv.name = LFS_NAMES.get(conv.name, conv.name)
         return [conv]
     return [(LoopConverter if is_loop_page(doc) else Converter)(path, book, doc)]
@@ -1696,12 +1711,21 @@ class LoopConverter(Converter):
         return chapter, draft
 
 
-# ---------------------------------------------------------------- the LFS book (chapter 8)
+# ---------------------------------------------------------------- the LFS book
 
 # LFS pages whose package name differs from the page's (the names base-lfs uses)
 LFS_NAMES = {"libelf": "elfutils", "flit-core": "flit_core"}
-# chapter 8 pages that aren't packages
-LFS_NOT_PACKAGES = {"chapter08", "introduction", "pkgmgt", "aboutdebug", "stripping", "cleanup"}
+# pages of a chapter that aren't packages (besides its introduction): chapter 7's
+# kernfs and chroot mount and enter the chroot, which is left to you
+LFS_NOT_PACKAGES = {"chapter07": {"kernfs", "chroot"},
+                    "chapter08": {"pkgmgt", "aboutdebug", "stripping", "cleanup"}}
+# chapter 7 pages that set up the chroot instead of building a package: their
+# steps, without sources (LfsSetupConverter)
+LFS_SETUP_PAGES = {"changingowner", "creatingdirs", "createfiles", "cleanup"}
+# chapters built as the lfs user (the build user), on the host; the others as root
+LFS_USER_CHAPTERS = {"chapter05", "chapter06"}
+# chapter 7 runs in the chroot ("chroot": true), apart from these pages, on the host
+LFS_CHROOT_CHAPTER, LFS_HOST_PAGES = "chapter07", {"changingowner"}
 
 
 def lfs_sources(book: Path) -> tuple[dict[str, str], dict[str, str], dict[str, float]]:
@@ -1726,10 +1750,10 @@ def lfs_sources(book: Path) -> tuple[dict[str, str], dict[str, str], dict[str, f
 
 
 class LfsConverter(Converter):
-    """A chapter 8 page of the LFS book. Its package block has only the build time
-    and disk space; the sources are in the book's lists (chapter 3): the package's
-    tarball, found by name and version, and every other listed file its commands
-    use (patches, tzdata, the systemd man pages)."""
+    """A package page of the LFS book (chapters 5 to 8). Its package block has only
+    the build time and disk space; the sources are in the book's lists (chapter 3):
+    the package's tarball, found by name and version, and every other listed file
+    its commands use (patches, tzdata, the systemd man pages)."""
 
     def downloads(self, package: Node) -> tuple[list[dict], float | None, float | None]:
         text = " ".join(package.text().split())
@@ -1761,13 +1785,30 @@ class LfsConverter(Converter):
 
     def convert(self) -> tuple[str, dict]:
         chapter, draft = super().convert()
+        self.lfs_steps(draft)
+        # a source only steps of one option use (tcl's HTML docs: docs) is only needed then
+        for item in draft["download"][1:]:
+            name = download_filename(item["urls"][0])
+            name_v = name.replace(draft["meta"]["version"], "{version}")
+            users = [parse_step(s)[1] for s in draft["installation"] if name in s or name_v in s]
+            opts = {t for tags in users for t in tags if t.startswith("opt:")}
+            if users and len(opts) == 1 and all(next(iter(opts)) in tags for tags in users):
+                item["option"] = next(iter(opts))[4:]
+        return chapter, draft
+
+    def lfs_steps(self, draft: dict) -> None:
+        """Every step runs as the chapter's user: chapters 5 and 6 as the lfs user (the
+        book's blocks don't say), 7 and 8 as root; chapter 7's in the chroot, which
+        the runner enters for them (chapter 8 runs in there itself)."""
+        chapter = self.page.parent.name
         steps, notes = [], []
         for s in draft["installation"]:
             role, tags, body = parse_step(s)
-            # chapter 8 runs as root; a failed test is reported, not the end of an unattended run
-            if "test" in tags and "may-fail" not in tags:
+            # chapter 8: a failed test is reported, not the end of an unattended run
+            if chapter == "chapter08" and "test" in tags and "may-fail" not in tags:
                 tags = tags + ["may-fail"]
-            s = f"root{'[' + ','.join(tags) + ']' if tags else ''}: {body}"
+            role = "user" if chapter in LFS_USER_CHAPTERS else "root"
+            s = f"{role}{'[' + ','.join(tags) + ']' if tags else ''}: {body}"
             body = body.strip()
             if body.startswith("exec /usr/bin/bash"):
                 continue  # every step is a new shell, which is the new bash already
@@ -1776,17 +1817,61 @@ class LfsConverter(Converter):
                 continue
             steps.append(rerunnable(s))
         draft["installation"] = steps
+        if chapter == LFS_CHROOT_CHAPTER and self.name not in LFS_HOST_PAGES:
+            draft["chroot"] = True
         if notes:
             draft["notes"] = draft.get("notes", []) + notes
-        # a source only steps of one option use (tcl's HTML docs: docs) is only needed then
-        for item in draft["download"][1:]:
-            name = download_filename(item["urls"][0])
-            name_v = name.replace(draft["meta"]["version"], "{version}")
-            users = [parse_step(s)[1] for s in steps if name in s or name_v in s]
-            opts = {t for tags in users for t in tags if t.startswith("opt:")}
-            if users and len(opts) == 1 and all(next(iter(opts)) in tags for tags in users):
-                item["option"] = next(iter(opts))[4:]
-        return chapter, draft
+
+
+def lfs_book_version(book: Path) -> str:
+    """13.1 for LFS 13.1-systemd (index.html's subtitle)."""
+    m = re.search(r'class="subtitle"[^>]*>\s*Version\s+(\d[\w.]*?)(?:-systemd)?\s*<',
+                  (book / "index.html").read_text(encoding="utf-8", errors="replace"))
+    if not m:
+        sys.exit(f"error: no version in {book / 'index.html'}")
+    return m.group(1)
+
+
+class LfsSetupConverter(LfsConverter):
+    """A chapter 7 page that sets up the chroot (changingowner, creatingdirs,
+    createfiles, cleanup): its commands as a package without sources, at the book's
+    version. Of cleanup, only "Cleaning": leaving the chroot and the backup are yours."""
+
+    def check_page(self) -> Node:
+        if not PACKAGE_NAME_RE.match(self.name):
+            sys.exit(f"error: '{self.name}' is not a valid package name")
+        sect = self.scope.find("div", "sect1")
+        if sect is None:
+            sys.exit(f"error: {self.page.relative_to(self.book)} has no section")
+        for part in sect.find_all("div", "sect2"):
+            h = part.find("h2")
+            if h and re.search(r"\bCleaning\b", h.text()):
+                return part  # cleanup: not the backup and restore after it
+        return sect
+
+    def convert(self) -> tuple[str, dict]:
+        section = self.check_page()
+        steps: list[str] = []
+        self.steps(section, "installation", steps)
+        if not steps:
+            self.note("no commands found")
+        draft = {
+            "download": [], "dl_size": 0, "inst_size": 0, "sbu": 0,
+            "meta": {"version": lfs_book_version(self.book),
+                     "dependencies": {"required": [], "recommended": [], "optional": []}},
+            "installation": [rerunnable(s) for s in steps],
+        }
+        self.lfs_steps(draft)
+        # these pages have no choices: "remove the documentation" read as one
+        for i, s in enumerate(draft["installation"]):
+            role, tags, body = parse_step(s)
+            opts = [x for x in tags if x.startswith("opt:")]
+            if opts:
+                tags = [x for x in tags if x not in opts]
+                draft["installation"][i] = f"{role}{'[' + ','.join(tags) + ']' if tags else ''}: {body}"
+                self.review = [r for r in self.review if f"[{opts[0]}]" not in r]
+        draft["_review"] = self.review
+        return self.chapter(), draft
 
 
 LN_NO_FORCE_RE = re.compile(r"^(\s*ln -)([a-eg-z]*s[a-eg-z]*)(?= )", re.M)
@@ -1810,17 +1895,40 @@ def rerunnable(step: str) -> str:
     return head + sep + body
 
 
-def lfs_chapter8(book: Path) -> list[tuple[Path, str]]:
-    """(page, package name) for each package of chapter 8, in the book's order."""
-    toc = parse_html((book / "chapter08" / "chapter08.html").read_text())
+def lfs_chapter(book: Path, chapter: str) -> list[tuple[Path, str]]:
+    """(page, package name) for each package of an LFS chapter (chapter05), in the
+    book's order."""
+    toc = parse_html((book / chapter / f"{chapter}.html").read_text())
+    skip = {chapter, "introduction"} | LFS_NOT_PACKAGES.get(chapter, set())
     out = []
     for a in toc.find_all("a"):
         href = a.attrs.get("href", "")
         stem = Path(href.partition("#")[0]).stem
-        if not href or "/" in href.partition("#")[0] or stem in LFS_NOT_PACKAGES or any(p.stem == stem for p, _ in out):
+        if not href or "/" in href.partition("#")[0] or stem in skip or any(p.stem == stem for p, _ in out):
             continue
-        out.append((book / "chapter08" / f"{stem}.html", LFS_NAMES.get(stem, stem)))
+        out.append((book / chapter / f"{stem}.html", LFS_NAMES.get(stem, stem)))
     return out
+
+
+def lfs_chapter8(book: Path) -> list[tuple[Path, str]]:
+    return lfs_chapter(book, "chapter08")
+
+
+def lfs_chain(book: Path, chapters: list[str]) -> list[tuple[Path, str]]:
+    """The packages of the chapters, in the book's order: each one is built after
+    (requires) the one before it, across the chapters too (chapter 6's m4 after
+    chapter 5's gcc-libstdc++)."""
+    return [x for ch in chapters for x in lfs_chapter(book, ch)]
+
+
+def lfs_previous(book: Path, path: Path, chapters: list[str] | None) -> str | None:
+    """The package before the page's in its chain: of the database's chapters, or
+    of its own chapter when the database doesn't have it."""
+    chapter = path.parent.name
+    chain = lfs_chain(book, chapters if chapters and chapter in chapters else [chapter])
+    pages = [p for p, _ in chain]
+    i = pages.index(path) if path in pages else 0
+    return chain[i - 1][1] if i else None
 
 
 # ---------------------------------------------------------------- output
@@ -1914,14 +2022,11 @@ def main(argv: list[str]) -> int:
     status = 0
     jobs = []
     for page in pages:
-        if page == "chapter08" and "lfs" in names and root_of("lfs"):
-            # every package of LFS chapter 8, in the book's order, each requiring the one before
-            previous = None
-            for path, pkg in lfs_chapter8(root_of("lfs")):
-                conv = LfsConverter(path, root_of("lfs"), parse_html(path.read_text(encoding="utf-8")))
-                conv.name, conv.requires = pkg, previous
-                jobs.append(conv)
-                previous = pkg
+        if re.fullmatch(r"chapter\d\d", page) and "lfs" in names and root_of("lfs"):
+            # every package of an LFS chapter, in the book's order, each requiring the one
+            # before (the last of the chapter before, of the database's chapters)
+            for path, pkg in lfs_chapter(root_of("lfs"), page):
+                jobs += converters(path, root_of("lfs"), parse_html(path.read_text(encoding="utf-8")), [])
             continue
         found, misses = None, []
         for name in names:
@@ -1930,7 +2035,7 @@ def main(argv: list[str]) -> int:
                 misses.append(f"{name}: not in {BOOKS_DIR.relative_to(ROOT)}/")
                 continue
             try:
-                found = (name, book, *find_page(book, page))
+                found = (name, book, *find_page(book, page, db_chapters(name)))
                 break
             except LookupError as e:
                 misses.append(f"{name}: {e}")
@@ -1954,8 +2059,10 @@ def main(argv: list[str]) -> int:
 
     for conv in jobs:
         chapter, draft = conv.convert()
-        if getattr(conv, "requires", None):  # the LFS chapter 8 chain
-            draft["meta"]["dependencies"]["required"].insert(0, conv.requires)
+        if isinstance(conv, LfsConverter):  # the LFS chain: built after the package before it
+            previous = lfs_previous(conv.book, conv.page, db_chapters("lfs"))
+            if previous:
+                draft["meta"]["dependencies"]["required"].insert(0, previous)
         if sums:
             fetch_sums(draft)
         cat = category or chapter

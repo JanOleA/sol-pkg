@@ -1,0 +1,29 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/gettext/gettext-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "dc8b2911535929cec1e263706b0a13a1"}
+        }
+    ],
+    "dl_size": 10.2,
+    "inst_size": 531.0,
+    "sbu": 1.5,
+    "meta": {
+        "version": "1.0",
+        "dependencies": {
+            "required": [
+                "createfiles"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --disable-shared",
+        "root: make -j{build_jobs}",
+        "root: cp -v gettext-tools/src/{msgfmt,msgmerge,xgettext} /usr/bin"
+    ],
+    "chroot": true
+}

@@ -1,0 +1,14 @@
+# Begin /etc/systemd/network/20-wired.network
+# (sol-pkg's system-setup, option dhcp-ether.) Every wired interface gets
+# an IPv4 address by DHCP: LFS 9.2.1.3, matched by type instead of by name.
+
+[Match]
+Type=ether
+
+[Network]
+DHCP=ipv4
+
+[DHCPv4]
+UseDomains=true
+
+# End /etc/systemd/network/20-wired.network

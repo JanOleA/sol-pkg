@@ -1,6 +1,7 @@
 {
     "description": "LFS chapter 8: the base system, built in the chroot (sol-pkg --db lfs_db ...)",
     "book": "lfs",
+    "chapters": ["chapter08"],
     "sources_dir": "/sources",
     "build_user": "root",
     "config": "lfs.toml",

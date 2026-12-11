@@ -15,7 +15,9 @@ chroot, where Python has no ssl, zlib, bz2 or lzma modules.
 | [docs/using.md](docs/using.md) | installing packages: settings, system.toml, options, plans, running and resuming, rebuilds, the install records |
 | [docs/packages.md](docs/packages.md) | writing a package file: the format, steps, tags, placeholders, config files, options, rebuilds, loop pages |
 | [docs/maintaining.md](docs/maintaining.md) | keeping the databases in step with the books: importing drafts, bookdiff, the repository layout, tests |
-| [docs/lfs.md](docs/lfs.md) | lfs_db: building LFS chapter 8 in the chroot |
+| [docs/lfs.md](docs/lfs.md) | lfs_db: building LFS chapter 8 in the chroot; lfs_tools_db: chapters 5 to 7 |
+| [docs/install-lfs.md](docs/install-lfs.md) | a guide: installing LFS from a live system, following the book section by section |
+| [docs/install-lfs-quick.md](docs/install-lfs-quick.md) | the same in as few commands as possible |
 
 ## Installing
 
@@ -128,6 +130,15 @@ The people behind [LFS and BLFS](https://www.linuxfromscratch.org/) and [SLFS](h
 Pretty much every build step in this repo comes straight from their books. sol-pkg just helps me automate the installation, resolve dependencies, and track changes.
 The effort the book teams put in, release after release, is a lot of work, and the books are all extremely good.
 I've learned more about how a Linux system fits together from them, than from anything else. Thanks!
+
+## License
+
+sol-pkg is under the [MIT License](LICENSE). The package databases are adapted
+from the LFS, BLFS and SLFS books: their build steps and configuration files are
+under the books' MIT License, and their text and data under the books' Creative
+Commons Attribution-NonCommercial-ShareAlike 2.0 License. [NOTICE.md](NOTICE.md)
+has the details and the books' copyright notices. sol-pkg is not part of the
+Linux From Scratch project, nor endorsed by it.
 
 ## AI usage disclaimer
 Claude has been of immense help in producing this project.

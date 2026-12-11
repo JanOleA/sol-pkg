@@ -1,0 +1,29 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com//tukaani-project/xz/releases/download/v{version}/xz-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "a02753f34e5546d20213b87f876a0933"}
+        }
+    ],
+    "dl_size": 1.5,
+    "inst_size": 24.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "5.8.3",
+        "dependencies": {
+            "required": [
+                "tar"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --host=$LFS_TGT --build=$(build-aux/config.guess) --disable-static --docdir=/usr/share/doc/xz-{version}",
+        "user: make -j{build_jobs}",
+        "user: make DESTDIR=$LFS install",
+        "user: rm -v $LFS/usr/lib/liblzma.la"
+    ]
+}

@@ -47,7 +47,7 @@
     "installation": [
         "user: ./configure --prefix=/usr {opt:valadoc}",
         "user: make -j{build_jobs}",
-        "user[test]: make check",
+        "user[test,if:dbus]: make check",
         "root: make install"
     ],
     "installed_programs": [

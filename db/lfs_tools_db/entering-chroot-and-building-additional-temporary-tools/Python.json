@@ -1,0 +1,29 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.python.org/ftp/python/{version}/Python-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "a4c4c2991b4126e227073c2d9445f432"}
+        }
+    ],
+    "dl_size": 23.4,
+    "inst_size": 603.0,
+    "sbu": 0.5,
+    "meta": {
+        "version": "3.14.7",
+        "dependencies": {
+            "required": [
+                "mpdecimal"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr --enable-shared --without-ensurepip --without-static-libpython",
+        "root: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "chroot": true
+}

@@ -116,6 +116,8 @@ class Plan:
     # pkg -> the package whose meta.provides covers it, installed or earlier in this
     # plan (plasma-activities: plasma-all); such a pkg counts as installed
     provided: dict[str, str] = field(default_factory=dict)
+    # those of provided whose provider is in this plan, not installed: not "already installed"
+    provided_in_plan: set[str] = field(default_factory=set)
     # internal: B -> A for (A, B) in deferred: B was placed right after A, which is
     # built without it first
     after_of: dict[str, str] = field(default_factory=dict)
@@ -438,6 +440,7 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
         if by:  # placed earlier in this plan, and it builds name too
             plan.installed.setdefault(name, why)
             plan.provided[name] = f"{by} (earlier in this plan)"
+            plan.provided_in_plan.add(name)
             state[name] = "done"
             return
         if state.get(name) == "visiting":
@@ -571,17 +574,22 @@ def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False) -> None
                   "installed and will be marked as needing a rebuild (--rebuilds: rebuild in this run)")
     else:
         print(f"Nothing to install: {', '.join(targets)} {'is' if len(targets) == 1 else 'are'} installed.")
-    names = sorted(n for n in plan.installed if n not in targets)
+    names = sorted(n for n in plan.installed if n not in targets and n not in plan.provided_in_plan)
     if names:
         print(f"\nAlready installed ({len(names)}): {', '.join(names)}")
+    # requested, but installed: left out of a plan that builds others (alone, "Nothing to install" says it)
+    requested = sorted(n for n in targets if n in plan.installed and n not in plan.provided_in_plan)
+    if plan.order and requested:
+        print(f"Requested, already installed ({len(requested)}): {', '.join(requested)} (not built again; "
+              f"install {'it' if len(requested) == 1 else 'them'} without --with-deps to rebuild)")
     for n, (have, db) in sorted(plan.outdated.items()):
         older = " (older)" if compare_versions(db, have) < 0 else ""
-        print(f"note: {n} {have} is installed; install_db has {db}{older} (not rebuilt)")
+        print(f"note: {n} {have} is installed; {settings.get().db_label} has {db}{older} (not rebuilt)")
     for n, (have, db) in sorted(plan.downgrades.items()):
-        print(f"DOWNGRADE: {n} {have} is installed, and install_db has the older {db}: the plan builds "
+        print(f"DOWNGRADE: {n} {have} is installed, and {settings.get().db_label} has the older {db}: the plan builds "
               f"{db} over it (install takes it only with --downgrade)")
     if plan.missing:
-        print("\nNot in install_db (write a package, or record it with 'sol-pkg add NAME=VERSION'):")
+        print(f"\nNot in {settings.get().db_label} (write a package, or record it with 'sol-pkg add NAME=VERSION'):")
         for n, why in sorted(plan.missing.items()):
             print(f"  {n:<20} {'; '.join(why)}")
 
@@ -666,7 +674,7 @@ def main(argv: list[str]) -> int:
     index = load_index()
     unknown = [t for t in targets if t not in index and t not in installed]
     if unknown:
-        print(f"error: not in install_db: {', '.join(unknown)}", file=sys.stderr)
+        print(f"error: not in {settings.get().db_label}: {', '.join(unknown)}", file=sys.stderr)
         return 1
 
     import system_config

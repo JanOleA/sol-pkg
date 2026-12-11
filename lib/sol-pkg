@@ -13,11 +13,20 @@ Installing (runner.py; run as root):
                               --no-config, --only COMPONENT,... (a loop page: just
                               those components again), --downgrade (install_db has
                               an older version than the installed one)
-  steps PKG... [OPTIONS]      show which steps would run and which sources are present
+  steps PKG... [OPTIONS]      show which steps would run and which sources are present;
+                              --script: as a shell script to run by hand (--script-dir
+                              DIR: one file per package, 01-NAME.sh, ...)
   download PKG [--optional]   only download PKG's sources (no root needed)
   status [--all]              the install running now (or the last one), e.g. from
                               another terminal: its plan, what's done, the step
                               running now with the time left, what's still to come
+  lfs check|prepare [--config FILE]
+                              set up the host for LFS chapters 5 to 7 (lfs_host.py):
+                              the book's chapters 2 to 4 after you have mounted $LFS;
+                              check says what prepare (as root) would do
+  lfs mount|umount            the virtual file systems in $LFS (7.3)
+  lfs chroot [COMMAND...]     enter the chroot (7.4), or run COMMAND in it
+  lfs backup [FILE] [--force] unmount them and pack $LFS outside it (7.15.2)
 
 Installed packages (installed_db.py):
   list [PATTERN...]           installed packages; PATTERN: a glob (py*) or part of a name
@@ -117,6 +126,7 @@ COMMANDS = {
     "forget":   ("lib/installed_db.py", ["forget"]),
     "unmark":   ("lib/installed_db.py", ["unmark"]),
     "status":   ("lib/status.py", []),
+    "lfs":      ("lib/lfs_host.py", []),
     "deps":     ("lib/deps.py", []),
     "choices":  ("lib/system_config.py", []),
     "validate": ("lib/validate_db.py", []),
@@ -222,6 +232,9 @@ def main(argv: list[str]) -> int:
         print(f"sol-pkg: unknown command '{cmd}' (sol-pkg --help lists them)", file=sys.stderr)
         return 2
     script, pre = COMMANDS[cmd]
+    if cmd == "lfs" and args[:1] == ["chroot"]:
+        # the command to run in the chroot, as it is: an @FILE there is the chroot's file
+        run(script, pre + args)
     run(script, pre + expand_lists(args))
     return 0  # not reached
 

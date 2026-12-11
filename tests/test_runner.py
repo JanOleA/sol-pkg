@@ -569,6 +569,23 @@ class ParentLock(unittest.TestCase):
                 self.assertEqual(out.strip(), expected)
 
 
+class Download(unittest.TestCase):
+    def test_into_another_directory(self):
+        """sol-pkg lfs prepare fetches into $LFS/blfs_sources, not the database's sources_dir;
+        a mirror with a wrong file is passed over."""
+        import hashlib
+        item = {"urls": ["https://a.example/x-1.tar.xz", "https://b.example/x-1.tar.xz"],
+                "sums": {"md5sum": hashlib.md5(b"right").hexdigest()}}
+        def fetch(url, dest, ctx):
+            dest.write_bytes(b"wrong" if "a.example" in url else b"right")
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(runner, "_fetch", fetch), \
+                settings.override(sources_dir=Path(d) / "elsewhere"), \
+                mock.patch("sys.stdout", io.StringIO()), mock.patch("sys.stderr", io.StringIO()):
+            path = runner.download(item, False, dest_dir=Path(d))
+            self.assertEqual((path, path.read_bytes()), (Path(d) / "x-1.tar.xz", b"right"))
+            self.assertEqual(sorted(p.name for p in Path(d).iterdir()), ["x-1.tar.xz"])
+
+
 class DownloadOnly(unittest.TestCase):
     def test_several_without_root_or_install_records(self):
         """sol-pkg download A B on a machine without installed.json (a dev machine,
@@ -584,6 +601,19 @@ class DownloadOnly(unittest.TestCase):
                 mock.patch("sys.stdout", io.StringIO()):
             self.assertEqual(runner.install_with_deps(opts), 0)
         self.assertEqual(sorted(f.rsplit("-", 1)[0] for f in fetched), ["tree", "zsh"])
+
+
+    def test_a_plan_without_install_records(self):
+        """sol-pkg steps PKG --with-deps (or --script-dir) on a machine without
+        installed.json, e.g. lfs_tools_db before `sol-pkg lfs prepare`: no root needed."""
+        from tests.test_deps import FakeDB, pkg
+        opts = runner.parse_args(["--dry-run", "--with-deps", "zsh"])
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as d, FakeDB({"zsh": pkg()}), \
+                settings.override(state_dir=Path(d)), \
+                mock.patch.object(runner.os, "geteuid", return_value=1000), mock.patch("sys.stdout", out):
+            self.assertEqual(runner.install_with_deps(opts), 0)
+        self.assertIn("planned as if nothing is installed", out.getvalue())
 
 
 if __name__ == "__main__":

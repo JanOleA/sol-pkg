@@ -23,7 +23,8 @@ setting is taken from the first of:
 
 1. the environment: `SOL_PKG_DB` (or `--db`), `SOL_PKG_CONFIG`, `SOL_PKG_STATE`;
 2. a `[db.NAME]` table in sol-pkg.toml, for that database only;
-3. the database's own `settings.json` (lfs_db's `/sources` and root);
+3. the database's own `settings.json` (lfs_db's `/sources` and root; its
+   `description`, `book` and `chapters` describe the database and are only set there);
 4. the top level of sol-pkg.toml, for every database;
 5. the defaults: the paths below, `builder`, 3 minutes per SBU.
 
@@ -44,9 +45,28 @@ steps still run a plain `make`, and each step starts with a fresh environment,
 so a `MAKEFLAGS` set in your shell doesn't reach them. `max_build_jobs` still
 caps the number of jobs, and a step's own `make -j1` wins.
 
-A config file given by name (`system.toml`, `lfs.toml`) is read from
-`/etc/sol-pkg/` when it's there, and otherwise from the sol-pkg directory (above
-`lib/`).
+A config file given by name (`system.toml`, `lfs.toml`) is read from the
+directory of sol-pkg.toml, then from `/etc/sol-pkg/`, and otherwise from the
+sol-pkg directory (above `lib/`). So on the LFS host,
+`SOL_PKG_SETTINGS=$LFS/etc/sol-pkg/sol-pkg.toml` finds the `lfs.toml` beside it,
+and the same files are `/etc/sol-pkg/` once you are in the chroot.
+
+`profile` is the file every step sources first (`/etc/profile`). A relative path
+is in the database's directory: lfs_tools_db's `profile.sh` gives its steps the
+lfs user's environment from LFS chapter 4.
+
+`file_lists = false` skips the scans before and after each build, so no file list
+is recorded (lfs_tools_db: the temporary tools are replaced in chapter 8, and a
+scan from the host would cover the host).
+
+`lfs_dir` is the LFS partition (lfs_tools_db: `/mnt/lfs`). Every step gets it as
+`LFS`, and `sources_dir`, `logs_dir`, `state_dir` and `profile` may use
+`{lfs_dir}`, so one line moves them all:
+
+```toml
+[db.lfs_tools_db]
+lfs_dir = "/media/lfs"
+```
 
 ## Where things are
 
@@ -77,7 +97,11 @@ A new system needs an empty `installed.json` before the first install; see
 
 `state_dir` in sol-pkg.toml, or `SOL_PKG_STATE=DIR`, makes every command use DIR
 instead, e.g. to look at the LFS system from the host:
-`SOL_PKG_STATE=/mnt/lfs/var/lib/sol-pkg`.
+`SOL_PKG_STATE=/mnt/lfs/var/lib/sol-pkg`. A database can keep its own records
+(`state_dir` in its settings.json or `[db.NAME]`): lfs_tools_db keeps them in
+`$LFS/sources/.sol-pkg-tools/`, since its glibc and bash are not chapter 8's. The
+runner's lock is in `state_dir` too, so it only keeps out installs that use the
+same records.
 
 `sol-pkg deps`, `sol-pkg validate` and `sol-pkg available` also take
 `--installed FILE`, which reads the installed packages from FILE instead, e.g.
@@ -121,9 +145,14 @@ reason = "sshd at boot"
 - `[settings]` holds what the book leaves to you, such as a user name. A step
   uses it as `{setting:NAME}` (a list goes in space-separated). `desktop_user`,
   the user (or users) of the desktop: networkmanager adds them to the netdev
-  group, and the dotfiles package sets up their home directory. A step that
-  needs a setting the file doesn't have is an error; `install --with-deps`
-  checks the whole plan for that before it starts, and `--dry-run` notes it.
+  group, and the dotfiles package sets up their home directory. system-setup
+  (LFS chapter 9's files) takes `hostname`, `domain`, `host_address`, `keymap`,
+  `console_font`, `locale` and `timezone`. `--set NAME=VALUE` on the command line
+  (install, steps) overrides the file, for every package of the run, and a
+  package may have a default of its own (its `settings`); `sol-pkg choices PKG`
+  shows each setting's value and where it comes from. A step that needs a
+  setting none of these gives is an error; `install --with-deps` checks the
+  whole plan for that before it starts, and `--dry-run` notes it.
 - `--no-config` (deps, install) ignores the file; `SOL_PKG_CONFIG=FILE` reads
   another one.
 - `sol-pkg choices PKG` shows, before installing, everything there is to decide:
@@ -344,6 +373,62 @@ are in `/blfs_sources`, unpacks the source and runs the steps.
     flags, failed `may-fail` steps, build time (time spent in steps, including
     failed attempts) and the file list.
   - prints the package's notes.
+
+### Steps as a script
+
+`sol-pkg steps PKG --script` prints what the runner would run as a shell script
+to run by hand (or to read), with the options, `{setting:...}` values and
+placeholders filled in as for an install on this machine. `--script-dir DIR`
+writes one file per package instead, numbered in build order (`01-NAME.sh`, ...),
+and `--with-deps` gives the whole plan (the plan itself goes to stderr):
+
+```
+sol-pkg steps zsh --script > zsh.sh
+sol-pkg --db lfs_tools_db steps gcc-pass2 --with-deps --script-dir /mnt/lfs/scripts
+```
+
+Each script looks like hand-written LFS notes:
+
+```
+PACKAGE=glibc-2.44
+time (
+    set -eo pipefail
+    JOBS=${JOBS:-8}
+    [ "$(id -un)" = lfs ] || { echo "run this as lfs"; exit 1; }
+    cd "$LFS/sources"
+    rm -rf -- "${PACKAGE:?PACKAGE is not set}"
+    tar xvf glibc-2.44.tar.xz
+    cd "$PACKAGE"
+    ...the steps...
+    echo "$PACKAGE OK"
+)
+if [ $? -eq 0 ]; then
+    cd "$LFS/sources" &&
+    rm -rf -- "${PACKAGE:?PACKAGE is not set}" && echo "sources removed"
+fi
+unset PACKAGE
+```
+
+- The steps run in one subshell with `set -eo pipefail`, as each runner step does:
+  the first failure stops the build and leaves the source tree. An `exit` in a step
+  ends only the subshell, so a script can be run (`bash glibc.sh`) or pasted into a
+  shell. `cd` and variables carry from step to step, as in the runner.
+- It runs as the build user, or as root when every step is a root step. In a build
+  user's script the root steps run through `as_root` (sudo), which reads them from a
+  heredoc; root steps in a row share one.
+- `make -j$JOBS`: `JOBS` is this machine's `build_jobs` unless set when the script
+  runs (`JOBS=4 bash glibc.sh` on a smaller machine). With `parallel_make`,
+  `MAKEFLAGS` and `TESTSUITEFLAGS` too.
+- Steps the runner would skip (options off, `--skip-tests`, `if:` tags against
+  this machine's `installed.json`) are left in as comments. `[may-fail]` steps
+  report a failure and go on; `[matches-fail]` and `[session-bus]` work as in the
+  runner. Config files are written with a heredoc.
+- A profile other than `/etc/profile` (lfs_tools_db's `profile.sh`) is copied in
+  at the top, and with `lfs_dir` set the script stops unless `LFS` is set and
+  `SOURCES_DIR` is written as `$LFS/sources`.
+- The directory a tarball unpacks to comes from the tarball when it is in
+  `/blfs_sources`; when it isn't, it is a guess, and the script's header says so.
+- Loop pages (x7lib, frameworks6, plasma-all) aren't written as scripts.
 
 ## Rebuilds
 

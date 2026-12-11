@@ -1,9 +1,9 @@
-NAME="SolLinux"
-PRETTY_NAME="SolLinux (based on Linux From Scratch)"
-ID=sollinux
+NAME="Sol"
+PRETTY_NAME="Sol (based on Linux From Scratch)"
+ID=sol
 BUILD_ID=rolling
 VERSION_CODENAME=solcat
 RELEASE_TYPE=stable
 ANSI_COLOR="38;2;214;160;110"
 HOME_URL="https://akerholm.no/"
-SOLLINUX_LFS_VERSION="13.1-systemd"
+SOL_LFS_VERSION="13.1-systemd"

@@ -1,0 +1,29 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/bash/bash-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "977c8c0c5ae6309191e7768e28ebc951"}
+        }
+    ],
+    "dl_size": 10.8,
+    "inst_size": 73.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "5.3",
+        "dependencies": {
+            "required": [
+                "ncurses"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --build=$(sh support/config.guess) --host=$LFS_TGT --without-bash-malloc --docdir=/usr/share/doc/bash-{version}",
+        "user: make -j{build_jobs}",
+        "user: make DESTDIR=$LFS install",
+        "user: ln -sfnv bash $LFS/bin/sh"
+    ]
+}

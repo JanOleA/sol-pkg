@@ -1,0 +1,28 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/findutils/findutils-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "512c6875ed84034dca240c4bc9380b96"}
+        }
+    ],
+    "dl_size": 2.3,
+    "inst_size": 51.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "4.11.0",
+        "dependencies": {
+            "required": [
+                "file"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --localstatedir=/var/lib/locate --host=$LFS_TGT --build=$(build-aux/config.guess)",
+        "user: make -j{build_jobs}",
+        "user: make DESTDIR=$LFS install"
+    ]
+}

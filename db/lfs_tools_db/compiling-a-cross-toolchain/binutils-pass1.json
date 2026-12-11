@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://sourceware.org/pub/binutils/releases/binutils-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d772acfbd55a81644e9fe7b8189cd2a5"}
+        }
+    ],
+    "dl_size": 27.7,
+    "inst_size": 691.0,
+    "sbu": 1,
+    "max_build_jobs": 1,
+    "meta": {
+        "version": "2.47",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir -v build",
+        "user: cd       build",
+        "user: ../configure --prefix=$LFS/tools --with-sysroot=$LFS --target=$LFS_TGT --disable-nls --enable-gprofng=no --disable-werror --enable-new-dtags --enable-default-hash-style=gnu",
+        "user: make -j{build_jobs}",
+        "user: make install"
+    ],
+    "notes": [
+        "Built with one job, as the book measures it: its build time is this machine's SBU (LFS 4.5). 'sol-pkg --db lfs_tools_db info binutils-pass1' shows it; put it in sol-pkg.toml as sbu_minutes."
+    ]
+}

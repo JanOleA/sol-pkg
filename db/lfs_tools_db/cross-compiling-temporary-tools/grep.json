@@ -1,0 +1,28 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/grep/grep-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "5d9301ed9d209c4a88c8d3a6fd08b9ac"}
+        }
+    ],
+    "dl_size": 1.8,
+    "inst_size": 32.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "3.12",
+        "dependencies": {
+            "required": [
+                "gawk"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --host=$LFS_TGT --build=$(./build-aux/config.guess)",
+        "user: make -j{build_jobs}",
+        "user: make DESTDIR=$LFS install"
+    ]
+}

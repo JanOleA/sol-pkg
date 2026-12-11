@@ -1,0 +1,15 @@
+# Begin /etc/systemd/network/25-wireless.network
+# (sol-pkg's system-setup, option dhcp-wlan.) Every wireless interface gets an
+# IPv4 address by DHCP, once wpa_supplicant has connected it: LFS 9.2.1.3,
+# matched by type instead of by name.
+
+[Match]
+Type=wlan
+
+[Network]
+DHCP=ipv4
+
+[DHCPv4]
+UseDomains=true
+
+# End /etc/systemd/network/25-wireless.network

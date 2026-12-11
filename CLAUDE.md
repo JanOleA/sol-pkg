@@ -6,7 +6,7 @@ runner that builds and installs them, recording what was installed and which
 files each package owns. The documentation is in docs/: using.md (settings,
 system.toml, options, plans, how an install runs), packages.md (the package
 format, steps, tags, options, loop pages), maintaining.md (import, bookdiff,
-layout, tests) and lfs.md (lfs_db). Read the relevant section before changing a
+layout, tests) and lfs.md (lfs_db, lfs_tools_db). Read the relevant section before changing a
 package or the tools.
 
 ## Layout
@@ -18,12 +18,12 @@ package or the tools.
   - `packages.py`: reading package files and the index
   - `completion.py` (with `completion/`): shell completion; a test checks it
     knows every flag the scripts' usage texts name
-  - `runner.py`, `deps.py`, `options.py`, `components.py`, `installed_db.py`,
-    `system_config.py`, `validate_db.py`, `status.py`, `version.py` (with `VERSION`), `update.py` (`sync` in an
+  - `runner.py` (with `stepscript.py`, for `steps --script`), `deps.py`, `options.py`, `components.py`, `installed_db.py`,
+    `system_config.py`, `step_settings.py` (`{setting:NAME}`: defaults, `--set`), `validate_db.py`, `status.py`, `lfs_host.py` (`sol-pkg lfs prepare|chroot|backup`), `version.py` (with `VERSION`), `update.py` (`sync` in an
     installed copy: the latest release)
 - `db/install_db/<category>/<pkg>.json`: one package. `db/install_db/<category>/<pkg>/`
   holds its config files, if it has any. `db/lfs_db/` is LFS chapter 8, built
-  in the chroot.
+  in the chroot; `db/lfs_tools_db/` is chapters 5 to 7.
 - `dev/`: the maintainer tools. It isn't installed by default.
   - `blfs_import.py` drafts packages from the books.
   - `promote.py` moves finished drafts into the database (`sol-pkg promote`).
@@ -33,6 +33,9 @@ package or the tools.
   - `books/`, `.book-cache/` and `drafts/` are not in git.
 - `docs/`: the documentation (README.md only gives an overview).
 - `tests/`: unittest, standard library only.
+- `LICENSE` (MIT) and `NOTICE.md`: the books' copyright and licenses. Package
+  files' commands are under the books' MIT License, their text and data under
+  CC BY-NC-SA 2.0. A new book or book version means updating NOTICE.md.
 
 The runtime uses only Python's standard library (3.11+, for tomllib). It also
 has to work in the LFS chroot, where Python has no ssl, zlib, bz2 or lzma

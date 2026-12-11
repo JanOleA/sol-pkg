@@ -1,0 +1,4 @@
+DISTRIB_ID="Sol"
+DISTRIB_RELEASE="rolling"
+DISTRIB_CODENAME="solcat"
+DISTRIB_DESCRIPTION="Sol (based on Linux From Scratch)"

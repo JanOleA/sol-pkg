@@ -376,13 +376,13 @@ def cmd_add(args: list[str]) -> int:
         if name in index:
             meta = dict(load_json(settings.get().db_root / index[name])["meta"])
             if version and version != meta["version"]:
-                print(f"note: {name}: recording version {version}; install_db has {meta['version']}")
+                print(f"note: {name}: recording version {version}; {settings.get().db_label} has {meta['version']}")
                 meta["version"] = version
         elif version:
             meta = {"version": version,
                     "dependencies": {"required": [], "recommended": [], "optional": []}}
         else:
-            print(f"error: '{name}' is not in install_db; give its version: {name}=VERSION",
+            print(f"error: '{name}' is not in {settings.get().db_label}; give its version: {name}=VERSION",
                   file=sys.stderr)
             return 1
         metas[name] = meta
@@ -651,14 +651,14 @@ def cmd_info(names: list[str]) -> int:
         entry = db["installed_packages"].get(name)
         in_db = load_json(settings.get().db_root / index[name])["meta"]["version"] if name in index else None
         if entry is None:
-            print(f"{name}: not installed" + (f" (install_db has {in_db})" if in_db else ""))
+            print(f"{name}: not installed" + (f" ({settings.get().db_label} has {in_db})" if in_db else ""))
             status = 1
             continue
         print(f"{name}-{entry['version']}")
         if in_db is None:
-            print("  install_db:   no package file")
+            print(f"  {settings.get().db_label + ':':<14}no package file")
         else:
-            print(f"  install_db:   {index[name]} ({in_db}{', differs' if in_db != entry['version'] else ''})")
+            print(f"  {settings.get().db_label + ':':<14}{index[name]} ({in_db}{', differs' if in_db != entry['version'] else ''})")
         for kind, deps in entry.get("dependencies", {}).items():
             if deps:
                 print(f"  {kind + ':':<13} {', '.join(deps)}")
@@ -744,7 +744,7 @@ def cmd_available(args: list[str]) -> int:
             continue
         rows.append((name, meta["version"], rel.split("/")[0], ", ".join(missing) or "-"))
     if not rows:
-        print("no matching packages" if (patterns or ready_only) else "everything in install_db is installed")
+        print("no matching packages" if (patterns or ready_only) else f"everything in {settings.get().db_label} is installed")
         return 1
     head = ("NAME", "VERSION", "CATEGORY", "MISSING REQUIRED DEPENDENCIES")
     widths = [max(len(r[i]) for r in rows + [head]) for i in range(3)]

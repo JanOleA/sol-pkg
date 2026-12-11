@@ -67,6 +67,17 @@ class Lookup(unittest.TestCase):
         expected = st.ETC_DIR / "no-such.toml" if (st.ETC_DIR / "no-such.toml").is_file() else st.ROOT / "no-such.toml"
         self.assertEqual(st.config_path("no-such.toml"), expected)
 
+    def test_config_next_to_the_settings_file(self):
+        # SOL_PKG_SETTINGS=$LFS/etc/sol-pkg/sol-pkg.toml on the host: lfs.toml is found beside it
+        (self.dir / "lfs.toml").write_text("")
+        s = self.load('config = "lfs.toml"\n')
+        self.assertEqual(s.config_path, self.dir / "lfs.toml")
+        s = self.load('config = "other.toml"\n')  # not there: as before
+        expected = st.ETC_DIR / "other.toml" if (st.ETC_DIR / "other.toml").is_file() else st.ROOT / "other.toml"
+        self.assertEqual(s.config_path, expected)
+        s = self.load(SOL_PKG_CONFIG="lfs.toml")
+        self.assertEqual(s.config_path, self.dir / "lfs.toml")
+
     def test_bad_files(self):
         for toml, msg in (('sbu_minutes = "five"\n', "'sbu_minutes' must be"),
                           ('build_user = true\n', "'build_user' must be"),
@@ -100,10 +111,43 @@ class Lookup(unittest.TestCase):
         s = self.load(LFS_INSTALLER_STATE="/old", SOL_PKG_STATE="/new")
         self.assertEqual(s.state_dir, Path("/new"))
 
+    def test_records_per_database(self):
+        # lfs_tools_db keeps its own installed.json: its glibc is not chapter 8's
+        (self.dir / "lfs_db" / "settings.json").write_text('{"state_dir": "/mnt/lfs/tools-state"}')
+        s = self.load('state_dir = "/var/lib/x"\n', SOL_PKG_DB="lfs_db")
+        self.assertEqual(s.state_dir, Path("/mnt/lfs/tools-state"))
+        self.assertEqual(s.installed_path, Path("/mnt/lfs/tools-state/installed.json"))
+        s = self.load('state_dir = "/var/lib/x"\n[db.lfs_db]\nstate_dir = "/srv/s"\n', SOL_PKG_DB="lfs_db")
+        self.assertEqual(s.state_dir, Path("/srv/s"))
+        s = self.load('[db.lfs_db]\nstate_dir = "/srv/s"\n', SOL_PKG_DB="lfs_db", SOL_PKG_STATE="/e")
+        self.assertEqual(s.state_dir, Path("/e"))
+        self.assertEqual(self.load('state_dir = "/var/lib/x"\n').state_dir, Path("/var/lib/x"))
+
+    def test_lfs_dir(self):
+        (self.dir / "lfs_db" / "settings.json").write_text(
+            '{"lfs_dir": "/mnt/lfs", "sources_dir": "{lfs_dir}/sources", "state_dir": "{lfs_dir}/sources/.st",'
+            ' "profile": "profile.sh", "file_lists": false}')
+        s = self.load(SOL_PKG_DB="lfs_db")
+        self.assertEqual((s.lfs_dir, s.sources_dir, s.state_dir, s.logs_dir),
+                         (Path("/mnt/lfs"), Path("/mnt/lfs/sources"), Path("/mnt/lfs/sources/.st"),
+                          Path("/mnt/lfs/sources/.logs")))
+        self.assertEqual(s.profile, self.dir / "lfs_db" / "profile.sh")  # in the database's directory
+        self.assertFalse(s.file_lists)
+        # another partition: the paths follow
+        s = self.load('[db.lfs_db]\nlfs_dir = "/media/lfs"\n', SOL_PKG_DB="lfs_db")
+        self.assertEqual((s.sources_dir, s.state_dir), (Path("/media/lfs/sources"), Path("/media/lfs/sources/.st")))
+        # and the defaults for everyone else
+        s = self.load()
+        self.assertEqual((s.lfs_dir, s.profile, s.file_lists), (None, Path("/etc/profile"), True))
+        with self.assertRaises(st.SettingsError) as cm:
+            self.load('sources_dir = "{lfs_dir}/sources"\n')
+        self.assertIn("lfs_dir is not set", str(cm.exception))
+
     def test_rows(self):
         rows = {k: (v, o) for k, v, o in self.load('sbu_minutes = 4.5\n').rows()}
         self.assertEqual(rows["sbu_minutes"], ("4.5", str(self.toml)))
         self.assertEqual(rows["build_user"], ("builder", "default"))
+        self.assertEqual((rows["lfs_dir"][0], rows["file_lists"][0]), ("-", "true"))
 
 
 class InEffect(unittest.TestCase):

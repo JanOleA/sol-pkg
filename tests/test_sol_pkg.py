@@ -1,6 +1,7 @@
 """lib/sol-pkg: @FILE package lists."""
 import importlib.machinery
 import importlib.util
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -28,6 +29,17 @@ class PackageLists(unittest.TestCase):
 
     def test_a_lone_at_is_left(self):
         self.assertEqual(sol_pkg.expand_lists(["@", "zsh"]), ["@", "zsh"])
+
+
+    def test_not_in_a_command_for_the_chroot(self):
+        """sol-pkg lfs chroot sol-pkg install @/etc/sol-pkg/firstboot.txt: the list is
+        the chroot's, read by the sol-pkg in there."""
+        from unittest import mock
+        ran = []
+        with mock.patch.object(sol_pkg, "run", lambda script, args: ran.append(args) or sys.exit(0)):
+            with self.assertRaises(SystemExit):
+                sol_pkg.main(["lfs", "chroot", "sol-pkg", "install", "@/nonexistent/firstboot.txt"])
+        self.assertEqual(ran, [["chroot", "sol-pkg", "install", "@/nonexistent/firstboot.txt"]])
 
 
 if __name__ == "__main__":

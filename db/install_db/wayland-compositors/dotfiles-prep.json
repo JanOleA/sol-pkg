@@ -47,12 +47,12 @@
         "user: echo 'Everything the dotfiles need is installed; the dotfiles package sets them up (sol-pkg install dotfiles).'"
     ],
     "notes": [
-        "This package installs nothing itself: it pulls in what the dotfiles' README lists (sol-pkg install dotfiles-prep --with-deps), with SolLinux package names. Bump the version when the list changes. The dotfiles package (which requires this one) clones and stows the dotfiles.",
+        "This package installs nothing itself: it pulls in what the dotfiles' README lists (sol-pkg install dotfiles-prep --with-deps), with sol-pkg's package names. Bump the version when the list changes. The dotfiles package (which requires this one) clones and stows the dotfiles.",
         "Sway: swayfx instead of sway (it reads the same config; the README notes it has no HDR support).",
         "KDE integration: polkit-kde-agent, kwallet-pam, plasma-workspace (the plasma- application menu) and plasma-integration (QT_QPA_PLATFORMTHEME=kde) are part of the hand-built Plasma, recorded as plasma-all (`sol-pkg add plasma-all <version>`). socat is needed by pam_kwallet_init to unlock the wallet at login.",
         "Scripts: grim, slurp and wl-clipboard for screenshots; ffmpeg with zimg for the zscale filter (HDR screenshots; ffmpeg is rebuilt after zimg); pulseaudio (built without the daemon) gives pactl, which talks to pipewire-pulse; swayidle for after-resume.sh.",
         "Shell: zsh and bat. Oh My Zsh and Powerlevel10k are per-user git clones (README, Deploying step 2), which the dotfiles package makes; the MesloLGS NF font is the meslolgs-nf-font package, which it requires.",
         "Not packaged: kdeconnect (optional in the README; not in BLFS), kate, and the apps from other sources (LibreWolf, VS Code, Discord, Signal, 1Password, Steam, Cinny via Flatpak). Dolphin and Gwenview are recommended (key bindings and default applications).",
-        "The sway config starts the polkit agent and pam_kwallet_init through run-first.sh, which also tries the SolLinux paths ($KF6_PREFIX/libexec: /opt/kf6/libexec/...)."
+        "The sway config starts the polkit agent and pam_kwallet_init through run-first.sh, which also tries Sol's paths ($KF6_PREFIX/libexec: /opt/kf6/libexec/...)."
     ]
 }

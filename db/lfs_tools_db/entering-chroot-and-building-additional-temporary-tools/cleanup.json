@@ -1,0 +1,22 @@
+{
+    "download": [],
+    "dl_size": 0,
+    "inst_size": 0,
+    "sbu": 0,
+    "meta": {
+        "version": "13.1",
+        "dependencies": {
+            "required": [
+                "util-linux"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: rm -rf /usr/share/{info,man,doc}/*",
+        "root: find /usr/{lib,libexec} -name \\*.la -delete",
+        "root: rm -rf /tools"
+    ],
+    "chroot": true
+}

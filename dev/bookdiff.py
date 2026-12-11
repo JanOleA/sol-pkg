@@ -323,7 +323,7 @@ def book_draft(name: str, roots: dict[str, Path]) -> tuple[str, Path, dict, "b.C
         for page in dict.fromkeys((lfs_pages.get(name, name), name, name.lower())):
             try:
                 with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-                    path, only = b.find_page(root, page)
+                    path, only = b.find_page(root, page, b.db_chapters(book_name))
             except (LookupError, SystemExit):
                 continue
             doc = b.parse_html(path.read_text(encoding="utf-8"))
@@ -341,11 +341,11 @@ def book_draft(name: str, roots: dict[str, Path]) -> tuple[str, Path, dict, "b.C
                     _, draft = conv.convert()
             except SystemExit:
                 return None
-            if book_name == "lfs" and path.parent.name == "chapter08":
-                # chapter 8 is built in the book's order: each package requires the one before
-                chain = [n for _, n in b.lfs_chapter8(root)]
-                if name in chain and chain.index(name):
-                    draft["meta"]["dependencies"]["required"].insert(0, chain[chain.index(name) - 1])
+            if isinstance(conv, b.LfsConverter):
+                # LFS is built in the book's order: each package requires the one before
+                previous = b.lfs_previous(root, path, b.db_chapters(book_name))
+                if previous:
+                    draft["meta"]["dependencies"]["required"].insert(0, previous)
             return book_name, path.relative_to(root), draft, conv
     return None
 

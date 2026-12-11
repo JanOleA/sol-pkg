@@ -45,7 +45,7 @@
         "/var/lib/plasmalogin"
     ],
     "notes": [
-        "-D INSTALL_PAM_CONFIGURATION=OFF: upstream only ships PAM files for Fedora, SUSE, Arch, Debian and KDE Linux, picked from /etc/os-release, and stops with an error for any other ID (lfs, sollinux). The PAM files here follow BLFS's SDDM page (which this is a fork of), plus kwallet-pam's lines so the wallet is unlocked at login (the leading - skips them if pam_kwallet5.so is missing).",
+        "-D INSTALL_PAM_CONFIGURATION=OFF: upstream only ships PAM files for Fedora, SUSE, Arch, Debian and KDE Linux, picked from /etc/os-release, and stops with an error for any other ID (lfs, sol). The PAM files here follow BLFS's SDDM page (which this is a fork of), plus kwallet-pam's lines so the wallet is unlocked at login (the leading - skips them if pam_kwallet5.so is missing).",
         "-D CMAKE_INSTALL_SYSCONFDIR=/etc and -D CMAKE_INSTALL_LOCALSTATEDIR=/var: otherwise with the /opt/kf6 prefix the config (plasmalogin.conf), state directory (the plasmalogin user's home) and log would be under /opt/kf6/etc and /opt/kf6/var.",
         "The sysusers.d and tmpfiles.d files are installed relative to the prefix, where systemd doesn't look; they're moved to /usr/lib, and systemd-tmpfiles creates /var/lib/plasmalogin and /run/plasmalogin from the tmpfiles one.",
         "The plasmalogin user and group are made with groupadd/useradd as BLFS does for SDDM (uid/gid 64): LFS builds systemd with -D sysusers=false, so there is no systemd-sysusers. 66 is unused in BLFS's list of reserved IDs (postlfs/users.html: 64 sddm, 65 lightdm, 70 scanner). The getent checks let the steps be rerun. The sysusers.d file is kept for reference, but nothing reads it.",

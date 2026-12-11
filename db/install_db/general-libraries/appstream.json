@@ -43,7 +43,7 @@
         "root: ninja install",
         "root: mv -v /usr/share/doc/appstream{,-{version}}",
         "root: install -vdm755 /usr/share/metainfo",
-        "root: {config-file:usr/share/metainfo/no.akerholm.sollinux.xml}"
+        "root: {config-file:usr/share/metainfo/no.akerholm.sol.xml}"
     ],
     "installed_programs": [
         "appstreamcli"

@@ -1,0 +1,28 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/sed/sed-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "c70dc5372db95c816442ffedf77a0d0f"}
+        }
+    ],
+    "dl_size": 1.7,
+    "inst_size": 27.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "4.10",
+        "dependencies": {
+            "required": [
+                "patch"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --host=$LFS_TGT --build=$(./build-aux/config.guess)",
+        "user: make -j{build_jobs}",
+        "user: make DESTDIR=$LFS install"
+    ]
+}

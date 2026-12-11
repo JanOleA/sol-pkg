@@ -69,6 +69,16 @@ class ValidateItem(unittest.TestCase):
         errors, _ = self.check(package(_review=["check this"]))
         self.assertTrue(any("_review" in e for e in errors), errors)
 
+    def test_chroot(self):
+        self.assertEqual(self.check(package(installation=["root: make install"], chroot=True)), ([], []))
+        errors, _ = self.check(package(installation=["user: make"], chroot=True))
+        self.assertTrue(any("as root" in e for e in errors), errors)
+        errors, _ = self.check(package(installation=["root: chown -R root $LFS/usr"], chroot=True))
+        self.assertTrue(any("$LFS" in e for e in errors), errors)
+        self.assertEqual(self.check(package(installation=["root: echo $LFS_TGT ${LFS}x"]))[0], [])
+        errors, _ = self.check(package(chroot="yes"))
+        self.assertTrue(errors)
+
     def test_trailing_and_is_an_error(self):
         errors, _ = self.check(package(installation=["user: make &&"]))
         self.assertTrue(errors)

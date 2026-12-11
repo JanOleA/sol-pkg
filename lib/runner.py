@@ -2,8 +2,9 @@
 """Run the installation steps of one package from install_db/.
 
 Usage:
-    runner.py PACKAGE... [--opt NAME[=off],...] [--optional] [--skip-tests] [--resume] [--step] [--keep] [--dry-run]
-                      [--show-output] [--only COMPONENT,...]
+    runner.py PACKAGE... [--opt NAME[=off],...] [--optional] [--set NAME=VALUE] [--skip-tests] [--resume] [--step]
+                      [--keep] [--dry-run]
+                      [--script | --script-dir DIR] [--show-output] [--only COMPONENT,...]
                       [--user NAME] [--download-only | --no-download] [--insecure-tls]
                       [--with-deps [--yes] [--no-recommended] [--with PKG,...] [--without PKG,...]
                                    [--rebuilds]] [--no-config] [--downgrade]
@@ -18,6 +19,10 @@ Usage:
                  what an option needs is pulled in by --with-deps (see
                  options.py; `sol-pkg choices PACKAGE` lists them)
     --optional   switch every option of the package on
+    --set NAME=VALUE
+                 a value for the steps' {setting:NAME}, for every package of the
+                 run; it overrides [settings] in system.toml and the package's
+                 default (see step_settings.py). Give it once per setting
     --skip-tests skip steps tagged [test]
     --resume     continue from the step that failed last time (uses the step
                  selection of the original run)
@@ -52,6 +57,12 @@ Usage:
                  its installed dependencies; others are only marked
                  (--rebuilds: rebuild those too).
     --dry-run    print the steps (with placeholders filled in) and exit
+    --script     print the steps as a shell script to run by hand instead (see
+                 stepscript.py), with the options and placeholders filled in as
+                 for an install here; with --with-deps or several packages, one
+                 after another, in build order (the plan goes to stderr)
+    --script-dir DIR
+                 the same, one script per package in DIR: 01-NAME.sh, 02-...
     --no-config  ignore system.toml (system_config.py): its with/without for
                  the plan, and its optional/skip_tests, which otherwise switch
                  on --optional / --skip-tests for the packages it names
@@ -79,6 +90,8 @@ the package's other steps don't run.
 How steps run:
   * Every step is a separate `bash -eo pipefail` process with stdin from
     /dev/null. 'root:' steps run as root, 'user:' steps as the build user.
+    It starts from a fresh environment and sources the profile setting
+    (/etc/profile); with lfs_dir set, LFS is that directory.
   * The working directory and shell variables are saved after each step and
     restored before the next, so `cd build` or `export FOO=...` carry over
     regardless of which user runs the next step.
@@ -108,8 +121,8 @@ How steps run:
     the source tree is removed after the install.
   * Each step's output is shown and logged to LOGS_DIR/<pkg>-<ver>/; the logs of
     the 3 builds before are kept in <pkg>-<ver>.prev-1 (the last) to .prev-3.
-  * After the last step, every file whose ctime changed while the steps ran (not
-    while a failed build waited for --resume) is written to
+  * After the last step (unless file_lists = false), every file whose ctime changed
+    while the steps ran (not while a failed build waited for --resume) is written to
     /var/lib/sol-pkg/files/<pkg>.list, those of them that were there before the
     build (from a snapshot taken when it started) to <pkg>.modified, and the
     package is recorded in /var/lib/sol-pkg/installed.json (see installed_db.py).
@@ -143,9 +156,11 @@ import installed_db
 import system_config
 import version
 import options as package_options
+import stepscript
 from deps import parse_opt_arg
 from packages import compare_versions, download_filename, expand_version, load_index, load_installed_names, load_json, package_files_dir
 import settings
+import step_settings
 from settings import ROOT, how_to_run
 from steps import CONFIG_FILE_RE, PLACEHOLDER_NAME_RE, conditional_tag, parse_config_file_args, parse_step
 from validate_db import validate_item  # each package is checked before it's built
@@ -153,14 +168,18 @@ from validate_db import validate_item  # each package is checked before it's bui
 DOWNLOAD_TIMEOUT = 60  # seconds without data before a mirror is given up on
 USER_AGENT = "blfs-package-runner/1"
 BASE_PATH = "/usr/bin:/usr/sbin"  # until /etc/profile sets its own
-# Sourced at the start of every step, so steps see the same environment as a
-# login shell: BLFS's /etc/profile and /etc/profile.d/*.sh (e.g. /opt/rustc/bin
-# in PATH from rustc.sh, XORG_PREFIX, JAVA_HOME).
-PROFILE_PATH = "/etc/profile"
+# Every step starts by sourcing the profile setting: /etc/profile, so steps see
+# the same environment as a login shell; lfs_tools_db's profile.sh, the lfs
+# user's environment from LFS chapter 4.
 # parallel_make = true (lfs_db's settings.json) gives every step these, set to
 # -j{build_jobs}, as LFS's chroot command does: its make check and autotest
 # suites then run in parallel too. A -j1 on a command line still wins.
 JOB_VARS = ("MAKEFLAGS", "TESTSUITEFLAGS")
+# A package with "chroot": true (LFS chapter 7 after changingowner) runs its steps
+# in lfs_dir with this, as root, in the book's chroot environment (7.4): no host
+# profile, LFS or locale. The runner stays on the host: its sources, records and
+# logs are where they are, and a path it hands a step is the chroot's view of it.
+CHROOT = "chroot"
 
 # Run before every step's command.
 #  - /etc/profile may fail harmlessly (a last `[ ... ] && ...`), so it's sourced
@@ -314,10 +333,11 @@ def _html_hint(path: Path) -> str:
     return ""
 
 
-def download(item: dict, insecure_tls: bool) -> Path:
-    """Fetch item into SOURCES_DIR, trying each mirror until one gives a file with the right checksum."""
+def download(item: dict, insecure_tls: bool, dest_dir: Path | None = None) -> Path:
+    """Fetch item into SOURCES_DIR (or dest_dir), trying each mirror until one gives
+    a file with the right checksum."""
     import ssl  # here: chapter 7's Python, which runs LFS chapter 8, has no ssl module yet
-    path = source_path(item)
+    path = dest_dir / download_filename(item["urls"][0]) if dest_dir else source_path(item)
     tmp = path.with_name(f".{path.name}.part{os.getpid()}")
     ctx = ssl.create_default_context()
     if insecure_tls:  # integrity still comes from the checksum
@@ -522,29 +542,76 @@ def select_steps(steps: list[Step], values: dict, skip_tests: bool, installed: s
     return [s for s in steps if skip_reason(s, values, skip_tests, installed) is None]
 
 
-def install_config_file(body: str, files_dir: Path, role: str, user: pwd.struct_passwd) -> None:
+def install_config_file(body: str, files_dir: Path, role: str, user: pwd.struct_passwd,
+                        chroot: Path | None = None) -> None:
+    """chroot: the destination is in there (createfiles' /etc/passwd is $LFS/etc/passwd)."""
     src, dest, mode = parse_config_file_args(CONFIG_FILE_RE.fullmatch(body.strip()).group(1))
-    src_path, dest_path = files_dir / src, Path(dest)
+    src_path, dest_path = files_dir / src, on_host(dest, chroot) if chroot else Path(dest)
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src_path, dest_path)
     dest_path.chmod(mode)
     if role == "user":
         os.chown(dest_path, user.pw_uid, user.pw_gid)
-    print(f"Installed {files_dir.name}/{src} -> {dest} (mode {mode:o})")
+    print(f"Installed {files_dir.name}/{src} -> {dest_path} (mode {mode:o})")
+
+
+def chroot_root(data: dict) -> Path | None:
+    """lfs_dir, for a package whose steps run in the chroot ("chroot": true); else None."""
+    if not data.get("chroot"):
+        return None
+    lfs = settings.get().lfs_dir
+    if lfs is None or lfs == Path("/"):
+        raise RunnerError(f"its steps run in the chroot, but lfs_dir is "
+                          f"{'/' if lfs else 'not set'} for {settings.get().db_label}")
+    return lfs
+
+
+def in_chroot(path: Path, root: Path) -> Path:
+    """A path on the host, in root, as the chroot sees it."""
+    try:
+        return Path("/") / Path(path).relative_to(root)
+    except ValueError:
+        raise RunnerError(f"{path} is outside {root}, where the chroot can't see it "
+                          "(sources_dir and the build state go in lfs_dir)") from None
+
+
+def on_host(path: Path | str, root: Path) -> Path:
+    """A path in the chroot, as the host sees it."""
+    return root / str(path).lstrip("/")
+
+
+def mount_kernfs(root: Path) -> None:
+    """The virtual file systems in root (7.3), for the steps in the chroot; they stay
+    mounted (sol-pkg lfs umount)."""
+    import lfs_host
+    if not (root / "usr/bin/bash").exists():
+        raise RunnerError(f"no {root}/usr/bin/bash: chapter 6 (bash) comes first")
+    try:
+        lfs_host.Chroot(root).mount()
+    except lfs_host.PrepareError as e:
+        raise RunnerError(str(e)) from None
+    except subprocess.CalledProcessError as e:
+        raise RunnerError(f"{' '.join(e.cmd)} failed (exit status {e.returncode})") from None
 
 
 def make_env(role: str, user: pwd.struct_passwd, state_dir: Path, jobs: int | None = None,
-             graphical: bool = False) -> dict[str, str]:
+             graphical: bool = False, chroot: Path | None = None) -> dict[str, str]:
+    """chroot: the steps run in there (lfs_dir), as root, with the chroot's own
+    /etc/profile (none yet in chapter 7) and only TERM from outside."""
+    root = role == "root" or chroot is not None
     env = {
         "PATH": BASE_PATH,
-        "HOME": "/root" if role == "root" else user.pw_dir,
-        "USER": "root" if role == "root" else user.pw_name,
-        "LOGNAME": "root" if role == "root" else user.pw_name,
+        "HOME": "/root" if root else user.pw_dir,
+        "USER": "root" if root else user.pw_name,
+        "LOGNAME": "root" if root else user.pw_name,
         "SHELL": "/bin/bash",
-        "__RUNNER_STATE": str(state_dir),
-        "__RUNNER_PROFILE": PROFILE_PATH,
+        "__RUNNER_STATE": str(in_chroot(state_dir, chroot) if chroot else state_dir),
+        "__RUNNER_PROFILE": "/etc/profile" if chroot else str(settings.get().profile),
     }
-    for k in ("TERM", "LANG", "LC_ALL") + (GRAPHICAL_VARS if graphical else ()):
+    if settings.get().lfs_dir and chroot is None:
+        env["LFS"] = str(settings.get().lfs_dir)
+    passed = ("TERM",) if chroot else ("TERM", "LANG", "LC_ALL") + (GRAPHICAL_VARS if graphical else ())
+    for k in passed:
         if k in os.environ:
             env[k] = os.environ[k]
     if jobs is not None:
@@ -714,16 +781,29 @@ def keep_output_files(body: str, cwd: Path | None, log_path: Path, log) -> list[
 
 def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
                    state_dir: Path, log_path: Path, jobs: int | None = None,
-                   show_output: bool = False, tags: list[str] | tuple = ()) -> int:
+                   show_output: bool = False, tags: list[str] | tuple = (),
+                   chroot: Path | None = None) -> int:
     """Run one step, its output into log_path. show_output: also to the terminal,
     as it comes; else a status line, and the log's last lines if the step fails.
     tags: [graphical] passes the session's display variables on, [session-bus]
-    runs the step under dbus-run-session."""
+    runs the step under dbus-run-session. chroot: run it in there, as root (the
+    working directory in $__RUNNER_STATE/cwd is the chroot's view while it runs)."""
     script = state_dir / "step.sh"
+    cwd_file = state_dir / "cwd"
     try:
-        start_cwd = Path((state_dir / "cwd").read_text().strip())
+        start_cwd = Path(cwd_file.read_text().strip())
     except OSError:
         start_cwd = None
+    if chroot is not None:
+        if role != "root":
+            raise RunnerError(f"step {idx} is a {role} step, but the steps in the chroot run as root")
+        if "session-bus" in tags:
+            raise RunnerError(f"step {idx} is [session-bus], which the chroot doesn't have")
+        if start_cwd is not None:
+            if start_cwd == chroot or chroot in start_cwd.parents:
+                cwd_file.write_text(f"{in_chroot(start_cwd, chroot)}\n")
+            else:  # left in the chroot's view by a run that was stopped during a step
+                start_cwd = on_host(start_cwd, chroot)
     script.write_text(f"{STEP_PROLOGUE}\n{body}\n{STEP_EPILOGUE}")
     script.chmod(0o644)
     kwargs = {}
@@ -737,7 +817,9 @@ def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
         log.write(f"# step {idx} ({role}): {body}\n")
         log.flush()
         argv = ["/bin/bash", str(script)]
-        if "session-bus" in tags:
+        if chroot is not None:
+            argv = [CHROOT, str(chroot), "/bin/bash", str(in_chroot(script, chroot))]
+        elif "session-bus" in tags:
             # a bus of the step's own: the build user can't use the desktop user's
             dbus_run = shutil.which("dbus-run-session", path=BASE_PATH)
             if dbus_run is None:
@@ -746,7 +828,7 @@ def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
         proc = subprocess.Popen(
             argv,
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            env=make_env(role, user, state_dir, jobs, "graphical" in tags), cwd="/", **kwargs,
+            env=make_env(role, user, state_dir, jobs, "graphical" in tags, chroot), cwd="/", **kwargs,
         )
         fd = proc.stdout.fileno()
         try:
@@ -768,6 +850,8 @@ def run_shell_step(idx: int, role: str, body: str, user: pwd.struct_passwd,
                 progress.save()
             log.write(decoder.decode(b"", final=True))
             status = proc.wait()
+            if chroot is not None:
+                cwd_file.write_text(f"{on_host(cwd_file.read_text().strip(), chroot)}\n")
         finally:
             proc.stdout.close()  # our end of the pipe; left open, it lingers until garbage collection
             progress.save(force=True, ended=True)
@@ -927,10 +1011,12 @@ def chown_tree(path: Path, user: pwd.struct_passwd) -> None:
     subprocess.run(["chown", "-R", f"{user.pw_uid}:{user.pw_gid}", str(path)], check=True)
 
 
-def write_baseline(state_dir: Path, user: pwd.struct_passwd) -> None:
-    """Names of the variables a fresh bash has, so they aren't carried between steps."""
+def write_baseline(state_dir: Path, user: pwd.struct_passwd, chroot: Path | None = None) -> None:
+    """Names of the variables a fresh bash has, so they aren't carried between steps
+    (chroot: the chroot's bash)."""
+    argv = ["/bin/bash", "-c", "compgen -v"]
     out = subprocess.run(
-        ["/bin/bash", "-c", "compgen -v"], env=make_env("root", user, state_dir),
+        [CHROOT, str(chroot)] + argv if chroot else argv, env=make_env("root", user, state_dir, chroot=chroot),
         capture_output=True, text=True, check=True,
     ).stdout.split()
     # PATH is carried, so steps may extend it; JOB_VARS come with every step
@@ -941,8 +1027,8 @@ def write_baseline(state_dir: Path, user: pwd.struct_passwd) -> None:
 # ---------------------------------------------------------------- main
 
 def parse_args(argv: list[str]) -> dict:
-    opts = {"optional": False, "opt": {}, "skip_tests": False, "resume": False, "step": False, "keep": False,
-            "dry_run": False, "show_output": False,
+    opts = {"optional": False, "opt": {}, "set": {}, "skip_tests": False, "resume": False, "step": False, "keep": False,
+            "dry_run": False, "show_output": False, "script": False, "script_dir": None,
             "download_only": False, "no_download": False, "insecure_tls": False,
             "user": settings.get().build_user, "package": None, "packages": [],
             "with_deps": False, "yes": False, "no_recommended": False, "with": set(), "rebuilds": False,
@@ -960,6 +1046,12 @@ def parse_args(argv: list[str]) -> dict:
                 opts["opt"].update(parse_opt_arg(next(it, None) or ""))
             except ValueError as e:
                 sys.exit(str(e))
+        elif a == "--set":
+            try:
+                name, value = step_settings.parse_set_arg(next(it, None) or "")
+            except ValueError as e:
+                sys.exit(str(e))
+            opts["set"][name] = value
         elif a == "--skip-tests":
             opts["skip_tests"] = True
         elif a == "--resume":
@@ -974,6 +1066,11 @@ def parse_args(argv: list[str]) -> dict:
             opts["show_output"] = True
         elif a == "--dry-run":
             opts["dry_run"] = True
+        elif a == "--script":
+            opts["script"] = opts["dry_run"] = True
+        elif a == "--script-dir":
+            opts["script_dir"] = Path(next(it, None) or sys.exit("--script-dir needs a directory"))
+            opts["script"] = opts["dry_run"] = True
         elif a == "--download-only":
             opts["download_only"] = True
         elif a == "--no-download":
@@ -1022,10 +1119,13 @@ def parse_args(argv: list[str]) -> dict:
 
 
 def load_config(opts: dict) -> system_config.SystemConfig:
+    """system.toml, with --set's values in its settings (they win over the file's)."""
     try:
-        return system_config.load(enabled=not opts["no_config"])
+        cfg = system_config.load(enabled=not opts["no_config"])
     except system_config.ConfigError as e:
         raise RunnerError(str(e)) from None
+    cfg.settings = {**cfg.settings, **opts.get("set", {})}
+    return cfg
 
 
 def apply_config(opts: dict, cfg: system_config.SystemConfig, name: str, data: dict,
@@ -1056,7 +1156,7 @@ def load_package(name: str) -> tuple[dict, Path]:
     """Returns (package data, package files directory)."""
     index = load_index()
     if name not in index:
-        raise RunnerError(f"package '{name}' is not in install_db")
+        raise RunnerError(f"package '{name}' is not in {settings.get().db_label}")
     errors: list[str] = []
     path = settings.get().db_root / index[name]
     data = validate_item(name, path, set(index), errors, [])
@@ -1114,7 +1214,11 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
     built = [c for c in components.built(data) if not c.option or option_on(opts.get("values", {}), c.option)]
     if built:
         installed["components"] = {c.name: c.version for c in built}
-    if windows is None:
+    if not settings.get().file_lists:
+        print(f"No file list (file_lists = false for {settings.get().db_name})")
+    elif data.get("chroot"):
+        print("No file list (built in the chroot; the scan looks at the host's files)")
+    elif windows is None:
         print("warning: this build was started by an older runner without a start time; no file list written")
     else:
         print("\nScanning for installed files ...", flush=True)
@@ -1213,7 +1317,7 @@ def check_installed_version(name: str, version: str) -> None:
         raise RunnerError(f"--only rebuilds components of an installed {name}, and {name} is not installed; "
                           f"install all of it first")
     if entry.get("version") != version:
-        raise RunnerError(f"{name} {entry.get('version')} is installed and install_db has {version}; "
+        raise RunnerError(f"{name} {entry.get('version')} is installed and {settings.get().db_label} has {version}; "
                           f"--only would mix the two, so install all of {name} instead")
 
 
@@ -1223,7 +1327,7 @@ def check_downgrade(name: str, version: str, opts: dict) -> None:
         return
     have = installed_db.load_db().get("installed_packages", {}).get(name, {}).get("version")
     if have and compare_versions(version, have) < 0:
-        raise RunnerError(f"{name} {have} is installed, and install_db has the older {version}; "
+        raise RunnerError(f"{name} {have} is installed, and {settings.get().db_label} has the older {version}; "
                           f"add --downgrade to install {version} over it")
 
 
@@ -1260,35 +1364,38 @@ def check_can_install(opts: dict, name: str) -> None:
                           f"  echo '{{\"installed_groups\": [], \"installed_packages\": {{}}}}' > {s.installed_path}")
 
 
-SETTING_RE = re.compile(r"(?<!\$)\{setting:([a-z][a-z0-9_-]*)\}")
+SETTING_RE = step_settings.SETTING_RE
 
 
 def fill_settings(body: str, config_settings: dict, needed_by: str) -> str:
-    """{setting:NAME} -> the config's [settings] NAME (a list: space-separated)."""
+    """{setting:NAME} -> its value (a list: space-separated). config_settings: the
+    package's defaults, the config's [settings] and --set together."""
     def value(m: re.Match) -> str:
         if m.group(1) not in config_settings:
             raise RunnerError(f"{needed_by} needs a value for '{m.group(1)}': set it in [settings] of "
-                              f"{settings.get().config_path.name}")
+                              f"{settings.get().config_path.name}, or with --set {m.group(1)}=VALUE")
         v = config_settings[m.group(1)]
         return " ".join(v) if isinstance(v, list) else v
     return SETTING_RE.sub(value, body)
 
 
-def filled_steps(data: dict, options: dict | None = None,
-                 config_settings: dict | None = None) -> tuple[dict[str, int | str], list[Step]]:
+def filled_steps(data: dict, options: dict | None = None, config_settings: dict | None = None,
+                 jobs_text: str | None = None) -> tuple[dict[str, int | str], list[Step]]:
     """The placeholder values for this machine, and the steps with them filled in:
     {opt:NAME} switches first (their text may hold {version}), {setting:NAME} from
-    the config's [settings], then the rest."""
+    --set, the config's [settings] or the package's default, then the rest. jobs_text: {build_jobs} becomes this
+    instead of the number (--script: $JOBS)."""
     nproc, mem_gb = system_nproc(), system_mem_gb()
     values = {"nproc": nproc, "mem_gb": mem_gb, "version": data["meta"]["version"],
               "build_jobs": build_jobs(data.get("max_build_jobs"), nproc, mem_gb)}
+    fill = {**values, "build_jobs": jobs_text} if jobs_text else values
     defs = package_options.definitions(data)
     out = []
     for s in parse_steps(data):
         body = package_options.fill(s.body, options or {}, defs)
         if config_settings is not None and SETTING_RE.search(body) and skip_reason_for_settings(s, options) is None:
-            body = fill_settings(body, config_settings, f"step {s.idx}")
-        out.append(s._replace(body=fill_placeholders(body, values)))
+            body = fill_settings(body, step_settings.values(data, config_settings), f"step {s.idx}")
+        out.append(s._replace(body=fill_placeholders(body, fill)))
     return values, out
 
 
@@ -1403,6 +1510,9 @@ def install_with_deps(opts: dict) -> int:
         installed = installed_db.load_db()["installed_packages"]
     elif opts["download_only"]:  # fetching needs neither root nor install records
         installed = {}
+    elif opts["dry_run"]:  # nor does a plan, its steps or scripts (before `sol-pkg lfs prepare`)
+        print(f"note: no {settings.get().installed_path}: planned as if nothing is installed")
+        installed = {}
     else:
         check_can_install(opts, targets[0])  # explains how to create it
     unknown = [t for t in targets if t not in load_index()]
@@ -1452,6 +1562,8 @@ def install_with_deps(opts: dict) -> int:
     # a step that uses {setting:NAME} without a value would stop the run when that
     # package's turn comes, maybe hours in: say so before anything starts
     unset = missing_settings(plan.order, packages, wants_optional, cfg.settings)
+    if opts["script"]:
+        return write_scripts(plan.order, opts, cfg, will_have, wants_optional)
     if opts["dry_run"]:
         for line in unset:
             print(f"note: {line}")
@@ -1527,6 +1639,8 @@ def install_with_deps(opts: dict) -> int:
             args.append("--optional")
         if cli:
             args += ["--opt", ",".join(f"{o}={'on' if v else 'off'}" for o, v in cli.items())]
+        for k, v in opts["set"].items():
+            args += ["--set", f"{k}={v}"]
         if opts["without"]:
             args += ["--without", ",".join(sorted(opts["without"]))]
         if opts["resume"] and n in resumable and not is_rebuild:
@@ -1563,7 +1677,7 @@ def install_with_deps(opts: dict) -> int:
         older = {p: v for p, v in older.items()
                  if not opts["downgrade"] and compare_versions(v, now[p].get("version", v)) < 0}
         for p, v in older.items():
-            print(f"note: {p} is not rebuilt after {n}: {now[p]['version']} is installed and install_db has "
+            print(f"note: {p} is not rebuilt after {n}: {now[p]['version']} is installed and {settings.get().db_label} has "
                   f"the older {v} (--downgrade); it stays marked as needing a rebuild")
         triggered = [p for p in triggered if p not in older]
         new = []
@@ -1591,8 +1705,126 @@ def install_with_deps(opts: dict) -> int:
     return 0
 
 
+# ---------------------------------------------------------------- --script
+
+SCRIPT_OUT = sys.stdout  # where --script writes (stdout; everything else goes to stderr then)
+
+
+def script_sources_text() -> str:
+    """SOURCES_DIR for a script: $LFS/sources when it is in lfs_dir."""
+    s = settings.get()
+    sources = str(s.sources_dir)
+    if s.lfs_dir and (sources == str(s.lfs_dir) or sources.startswith(str(s.lfs_dir) + "/")):
+        return "$LFS" + sources[len(str(s.lfs_dir)):]
+    return sources
+
+
+ARCHIVE_EXT_RE = re.compile(r"\.(tar(\.\w+)?|tgz|tbz2?|txz|zip)$")
+
+
+def script_package(name: str, data: dict, files_dir: Path, option_values: dict, shown: list[str],
+                   skip_tests: bool, installed: set[str], cfg: system_config.SystemConfig,
+                   user: str, keep: bool) -> str:
+    """The package's steps as a script (stepscript.py), as this machine's runner would run them."""
+    if components.components(data):
+        raise RunnerError(f"{name} builds components (a loop page); --script doesn't do those")
+    s = settings.get()
+    full = f"{name}-{data['meta']['version']}"
+    chroot = chroot_root(data)
+    values, steps = filled_steps(data, option_values, cfg.settings, jobs_text="$JOBS")
+    header = list(shown)
+    if skip_tests:
+        header.append("[test] steps skipped")
+    if any(conditional_tag(t) for st in steps for t in st.tags):
+        header.append(f"if:/if-not: steps chosen by what {s.installed_path} lists")
+    script_steps = []
+    for st in steps:
+        config = None
+        m = CONFIG_FILE_RE.fullmatch(st.body.strip())
+        if m:
+            src, dest, mode = parse_config_file_args(m.group(1))
+            config = (dest, mode, (files_dir / src).read_text())
+        script_steps.append(stepscript.ScriptStep(st.idx, st.role, st.tags, st.body,
+                                                  skip_reason(st, option_values, skip_tests, installed), config))
+    downloads = all_downloads(data)
+    if not downloads:
+        src_dir, unpack_cmds = full, ['mkdir -v "$PACKAGE"']
+    else:
+        archive = source_path(downloads[0])
+        tool = "python3 -m zipfile -e {f} {d}" if archive.name.endswith(".zip") else "tar xvf {f}{d}"
+        if archive.exists():
+            tree, into = source_layout(archive, full)
+            own_dir = into != s.sources_dir  # no top directory: unpacked into NAME-VERSION
+        else:
+            stem = ARCHIVE_EXT_RE.sub("", archive.name)
+            # cups-2.4.19-source.tar.gz unpacks to cups-2.4.19
+            tree, own_dir = s.sources_dir / (full if stem.startswith(full + "-") else stem), False
+            header.append(f"{archive.name} isn't in {s.sources_dir} yet: "
+                          "the name of the directory it unpacks to is a guess")
+        src_dir = tree.name
+        if own_dir:
+            dest = ' "$PACKAGE"' if archive.name.endswith(".zip") else ' -C "$PACKAGE"'
+            unpack_cmds = ['mkdir -v "$PACKAGE"', tool.format(f=archive.name, d=dest)]
+        else:
+            unpack_cmds = [tool.format(f=archive.name, d=" ." if archive.name.endswith(".zip") else "")]
+    environment = None
+    if s.profile != Path("/etc/profile") and not chroot:
+        if s.profile.is_file():
+            environment = s.profile.read_text()
+        else:
+            header.append(f"the runner would source {s.profile} first, which isn't here")
+    run = [st for st in script_steps if st.skip is None]
+    other = next((st.role for st in run if st.role != "root"), None)
+    if chroot and other:
+        raise RunnerError(f"{name}'s steps run in the chroot, as root, but it has {other} steps")
+    return stepscript.render(stepscript.ScriptPackage(
+        full=full, db=s.db_label, user=user if any(st.role == "user" for st in run) else "root",
+        sources=str(in_chroot(s.sources_dir, chroot)) if chroot else script_sources_text(),
+        src_dir=src_dir, unpack=unpack_cmds, steps=script_steps, keep=keep,
+        header=header, environment=environment, jobs=values["build_jobs"], parallel_make=s.parallel_make,
+        max_jobs=values["build_jobs"] if data.get("max_build_jobs") is not None else None,
+        needs_lfs=s.lfs_dir is not None and not chroot, chroot=chroot is not None))
+
+
+def write_scripts(order: list[str], opts: dict, cfg: system_config.SystemConfig, installed: set[str],
+                  decided: dict[str, dict] | None = None) -> int:
+    """--script / --script-dir: each package's script, in this order. decided: the
+    options a --with-deps plan worked out for each; else they are decided here, as
+    for an install of that package alone."""
+    texts = []
+    for name in order:
+        data, files_dir = load_package(name)
+        o = dict(opts)  # apply_config may switch --skip-tests on for one package
+        if decided is not None:
+            values = decided[name]
+            o["skip_tests"] = opts["skip_tests"] or cfg.skip_tests(name)
+            shown = [f"option {k}: {'on' if on else 'off'} ({why})" for k, (on, why) in sorted(values.items())]
+        else:
+            values, shown = apply_config(o, cfg, name, data, installed)
+        texts.append((name, script_package(name, data, files_dir, values, shown, o["skip_tests"], installed,
+                                           cfg, opts["user"], opts["keep"])))
+    if opts["script_dir"]:
+        opts["script_dir"].mkdir(parents=True, exist_ok=True)
+        width = max(2, len(str(len(texts))))
+        for i, (name, text) in enumerate(texts, 1):
+            path = opts["script_dir"] / f"{i:0{width}d}-{name}.sh"
+            path.write_text(text)
+            path.chmod(0o755)
+            print(path)
+    else:
+        SCRIPT_OUT.write("\n".join(text for _, text in texts))
+        SCRIPT_OUT.flush()
+    return 0
+
+
 def main() -> int:
     opts = parse_args(sys.argv[1:])
+    if opts["script"] and not opts["script_dir"]:
+        # the script on stdout; the plan and notes to stderr
+        global SCRIPT_OUT
+        SCRIPT_OUT, sys.stdout = sys.stdout, sys.stderr
+    if opts["script"] and not opts["with_deps"]:
+        return write_scripts(order_targets(opts["packages"]), opts, load_config(opts), load_installed_names([]))
     if len(opts["packages"]) > 1 and opts["dry_run"] and not opts["with_deps"]:
         # `sol-pkg steps a b`: each one's steps
         status = 0
@@ -1624,6 +1856,8 @@ def main() -> int:
         print(f"{name}: {line}")
 
     values, steps = filled_steps(data, option_values, cfg.settings)
+    chroot = chroot_root(data)
+    file_lists = settings.get().file_lists and chroot is None
 
     if opts["dry_run"]:
         if not opts["only"]:
@@ -1634,6 +1868,8 @@ def main() -> int:
         selected = select_steps(steps, option_values, opts["skip_tests"], installed)
         print(f"{full}: {len(selected)} of {len(steps)} steps selected, build_jobs={values['build_jobs']}"
               + (f" (also MAKEFLAGS, TESTSUITEFLAGS=-j{values['build_jobs']})" if settings.get().parallel_make else ""))
+        if chroot:
+            print(f"In the chroot: the steps run in {chroot}, as root (it mounts the virtual file systems first)")
         reasons = [skip_reason(s, option_values, opts["skip_tests"], installed) for s in steps]
         shown = set()
         for step, reason in zip(steps, reasons):
@@ -1677,9 +1913,14 @@ def main() -> int:
     if record:
         record.start(record.data["packages"][0])
     try:
-        user = pwd.getpwnam(opts["user"])
+        # in the chroot everything is root's (changingowner): no build user
+        user = pwd.getpwuid(0) if chroot else pwd.getpwnam(opts["user"])
     except KeyError:
         raise RunnerError(f"build user '{opts['user']}' does not exist; create it with: useradd -m {opts['user']}")
+    if chroot:
+        in_chroot(settings.get().sources_dir, chroot)
+        in_chroot(state_dir, chroot)
+        mount_kernfs(chroot)
 
     log_dir = settings.get().logs_dir / full
     progress_path = state_dir / "progress.json"
@@ -1713,7 +1954,7 @@ def main() -> int:
             # Files changed while the build waited (e.g. a dependency installed to fix it)
             # aren't this build's, but they were there before it touched them.
             paused = windows[-1][1] + 1
-            if existing_path.exists():
+            if existing_path.exists() and file_lists:
                 print("Noting the files changed while the build was paused ...", flush=True)
                 gap = installed_db.scan_changed_during([[paused, None]], scan_excludes())
                 with existing_path.open("a") as f:
@@ -1752,10 +1993,11 @@ def main() -> int:
         state_dir.mkdir(parents=True)
         (state_dir / "cwd").write_text(f"{src_dir}\n")
         (state_dir / "vars.sh").write_text("")
-        write_baseline(state_dir, user)
+        write_baseline(state_dir, user, chroot)
         keep_old_logs(log_dir)
-        print("Noting the files already installed ...", flush=True)
-        existing_path.write_text("".join(p + "\n" for p in installed_db.scan_existing(scan_excludes())))
+        if file_lists:
+            print("Noting the files already installed ...", flush=True)
+            existing_path.write_text("".join(p + "\n" for p in installed_db.scan_existing(scan_excludes())))
         # 1 s of slack: file ctimes come from the kernel's coarse clock
         windows = [[time.time_ns() - 1_000_000_000, None]]
         build_seconds = 0.0
@@ -1803,7 +2045,7 @@ def main() -> int:
                 asking = False
         save_progress(pos, running=True)
         if CONFIG_FILE_RE.fullmatch(step.body.strip()):
-            install_config_file(step.body, files_dir, step.role, user)
+            install_config_file(step.body, files_dir, step.role, user, chroot)
             continue
         if components.INTERNAL_RE.fullmatch(step.body.strip()):
             comp_dir = component_step(step, data, src_dir, state_dir, user, opts["keep"])
@@ -1813,7 +2055,7 @@ def main() -> int:
         t0 = time.monotonic()
         status = run_shell_step(step.idx, step.role, step.body, user, state_dir, log_path,
                                 values["build_jobs"] if settings.get().parallel_make else None, opts["show_output"],
-                                step.tags)
+                                step.tags, chroot)
         # time spent in steps only, so a pause before --resume isn't counted
         build_seconds += time.monotonic() - t0
         save_progress(pos)

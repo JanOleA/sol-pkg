@@ -1,0 +1,56 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/gcc/gcc-{version}/gcc-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "19b777fb19ea4982731392481306f0d3"}
+        },
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/gmp/gmp-6.3.0.tar.xz"
+            ],
+            "sums": {"md5sum": "956dc04e864001a9c22429f761f2c283"}
+        },
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/mpc/mpc-1.4.1.tar.xz"
+            ],
+            "sums": {"md5sum": "40c5fba305125279ea46041160e81daf"}
+        },
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/mpfr/mpfr-4.2.2.tar.xz"
+            ],
+            "sums": {"md5sum": "7c32c39b8b6e3ae85f25156228156061"}
+        }
+    ],
+    "dl_size": 106.1,
+    "inst_size": 6553.6,
+    "sbu": 5.2,
+    "meta": {
+        "version": "16.2.0",
+        "dependencies": {
+            "required": [
+                "binutils-pass2"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: tar -xf ../mpfr-4.2.2.tar.xz",
+        "user: mv -v mpfr-4.2.2 mpfr",
+        "user: tar -xf ../gmp-6.3.0.tar.xz",
+        "user: mv -v gmp-6.3.0 gmp",
+        "user: tar -xf ../mpc-1.4.1.tar.xz",
+        "user: mv -v mpc-1.4.1 mpc",
+        "user: case $(uname -m) in\n  x86_64)\n    sed -e '/m64=/s/lib64/lib/' \\\n        -i.orig gcc/config/i386/t-linux64\n  ;;\nesac",
+        "user: mkdir -v build",
+        "user: cd       build",
+        "user: ../configure --build=$(../config.guess) --host=$LFS_TGT --target=$LFS_TGT --prefix=/usr --with-build-sysroot=$LFS --enable-default-pie --enable-default-ssp --disable-fixincludes --disable-nls --disable-multilib --disable-libatomic --disable-libgomp --disable-libquadmath --disable-libsanitizer --disable-libssp --disable-libvtv --enable-languages=c,c++ CXX_FOR_TARGET=\"$LFS_TGT-gcc -nostdinc++\" LDFLAGS_FOR_TARGET=-L$PWD/$LFS_TGT/libgcc target_configargs=gcc_cv_target_thread_file=posix",
+        "user: make -j{build_jobs}",
+        "user: make DESTDIR=$LFS install",
+        "user: ln -sfnv gcc $LFS/usr/bin/cc"
+    ]
+}

@@ -4,7 +4,7 @@
             "urls": [
                 "https://hg.sr.ht/~scoopta/wofi/archive/v{version}.tar.gz"
             ],
-            "sums": {"md5sum": "c05210fd9ba3ffacfe274a1cbc59c96b"}
+            "sums": {"md5sum": "4117a885a142a8b6db8d572844942752"}
         }
     ],
     "dl_size": 0.08,
@@ -41,6 +41,7 @@
         "/usr/include/wofi-1"
     ],
     "notes": [
-        "The build time (sbu) is an estimate; the book gives none."
+        "The build time (sbu) is an estimate; the book gives none.",
+        "SLFS gives no checksum: the md5sum is of a download. sourcehut makes the tarball when it is asked for, and the bytes have changed once with the same contents (December 2026: c05210fd... became 4117a885...). If the checksum fails again, check that .hg_archival.txt in the new download names the commit of upstream's tag (v1.5.3: node b85063f5d38b0082dbf4df8e9c4e9c39ab049ab0; https://hg.sr.ht/~scoopta/wofi/rev/v{version}) before taking its md5sum."
     ]
 }

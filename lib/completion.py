@@ -28,23 +28,28 @@ PACKAGE = "package"          # a package in the database
 INSTALLED = "installed"      # an installed package
 PACKAGES = "packages"        # PKG,PKG,... (--with, --without)
 OPTIONS = "options"          # NAME[=off],... of the packages on the line (--opt)
+SETTINGS = "settings"        # NAME= of the settings the packages on the line use (--set)
 COMPONENTS = "components"    # COMPONENT,... of the loop page on the line (--only)
 COMMAND = "command"          # a sol-pkg command (help)
 SECTION = "section"          # a part of a book page (book -s)
 DRAFT = "draft"              # a draft in dev/drafts/ (promote)
+LFS_ACTION = "lfs-action"    # check, prepare, mount, umount, chroot, backup (lfs)
 FILE, DIR, USER = "file", "dir", "user"
 BOOK, CATEGORY, DB = "book", "category", "db"
 NONE = None                  # nothing to offer
 
 # command: (description, its flags: {flag: kind of its value, or None}, kind of its arguments)
-_RUNNER = {"--opt": OPTIONS, "--optional": None, "--skip-tests": None, "--resume": None, "--step": None,
+_RUNNER = {"--opt": OPTIONS, "--optional": None, "--set": SETTINGS, "--skip-tests": None, "--resume": None, "--step": None,
            "--keep": None, "--show-output": None, "--with-deps": None, "--yes": None,
            "--no-recommended": None, "--with": PACKAGES, "--without": PACKAGES, "--rebuilds": None,
            "--no-download": None, "--insecure-tls": None, "--user": USER, "--no-config": None,
            "--only": COMPONENTS, "--downgrade": None}
 COMMANDS = {
     "install": ("build and install packages", _RUNNER, PACKAGE),
-    "steps": ("what would run, with placeholders filled in", _RUNNER, PACKAGE),
+    "lfs": ("the host for LFS chapters 5 to 7: prepare it, the chroot, the backup",
+            {"--config": FILE, "--force": None}, LFS_ACTION),
+    "steps": ("what would run, with placeholders filled in",
+              {**_RUNNER, "--script": None, "--script-dir": DIR}, PACKAGE),
     "download": ("only fetch the sources", {"--optional": None, "--opt": OPTIONS, "--insecure-tls": None},
                  PACKAGE),
     "status": ("the install running now, or the last one", {"-a": None, "--all": None}, NONE),
@@ -154,6 +159,8 @@ def _values(kind, cur: str, named: list[str], db: str | None) -> list[str]:
         return _filter(BOOKS, cur)
     if kind == SECTION:
         return _filter(SECTIONS, cur)
+    if kind == LFS_ACTION:
+        return _filter(("check", "prepare", "mount", "umount", "chroot", "backup"), cur)
     if kind == DB:
         return _filter(_databases(), cur)
     import packages
@@ -175,6 +182,11 @@ def _values(kind, cur: str, named: list[str], db: str | None) -> list[str]:
         except (OSError, ValueError, KeyError):
             installed = {}
         return _filter(installed, cur)
+    if kind == SETTINGS:  # one NAME=VALUE: offer the names
+        import step_settings
+        datas = [packages.load_json(root / index[n]) for n in named if n in index]
+        return _filter({f"{s}=" for d in datas for s in step_settings.used_names(d) | set(d.get("settings") or {})},
+                       cur)
     # comma lists: complete the part after the last comma, keep the rest
     head, _, last = cur.rpartition(",")
     head = head + "," if head else ""

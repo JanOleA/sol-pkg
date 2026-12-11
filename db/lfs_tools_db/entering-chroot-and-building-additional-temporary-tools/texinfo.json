@@ -1,0 +1,29 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://ftpmirror.gnu.org/texinfo/texinfo-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "915a09fcdfc2bf0f5ecf9e556d5698ff"}
+        }
+    ],
+    "dl_size": 6.6,
+    "inst_size": 147.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "7.3",
+        "dependencies": {
+            "required": [
+                "Python"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: ./configure --prefix=/usr",
+        "root: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "chroot": true
+}
