@@ -1,0 +1,31 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://releases.pagure.org/libaio/libaio-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "7d5be185f20eeaae15e267419950aaf7"}
+        }
+    ],
+    "dl_size": 0.05,
+    "inst_size": 1.1,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.3.113",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: sed -i '/install.*libaio.a/s/^/#/' src/Makefile",
+        "user[test]: case \"$(uname -m)\" in\n  i?86) sed -e \"s/off_t/off64_t/\" -i harness/cases/23.t ;;\nesac",
+        "user: make -j{build_jobs}",
+        "user[test]: make partcheck",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libaio.so"
+    ]
+}

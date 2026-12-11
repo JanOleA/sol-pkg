@@ -1,0 +1,33 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/lxqt-about/releases/download/{version}/lxqt-about-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "12336bf5f198694c8a9736c4565c9a80"}
+        }
+    ],
+    "dl_size": 0.05,
+    "inst_size": 4.1,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.4.0",
+        "dependencies": {
+            "required": [
+                "liblxqt"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "lxqt-about"
+    ]
+}

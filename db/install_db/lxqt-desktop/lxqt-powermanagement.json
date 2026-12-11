@@ -1,0 +1,37 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/lxqt-powermanagement/releases/download/{version}/lxqt-powermanagement-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "3a2ed6c122e16e9c16b92009395ac397"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 9.8,
+    "sbu": 0.5,
+    "meta": {
+        "version": "2.4.0",
+        "dependencies": {
+            "required": [
+                "liblxqt",
+                "lxqt-kidletime",
+                "lxqt-solid",
+                "upower"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "lxqt-config-powermanagement",
+        "lxqt-powermanagement"
+    ]
+}

@@ -1,0 +1,44 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/xdg-desktop-portal-lxqt/releases/download/{version}/xdg-desktop-portal-lxqt-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "e624e0c130c2210a7e3a08ab6d9b6e04"}
+        }
+    ],
+    "dl_size": 0.02,
+    "inst_size": 3.3,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.4.0",
+        "dependencies": {
+            "required": [
+                "libfm-qt",
+                "lxqt-kwindowsystem",
+                "xdg-desktop-portal"
+            ],
+            "recommended": [],
+            "optional": [],
+            "runtime": [
+                "xdg-desktop-portal"
+            ]
+        },
+        "dependency_notes": {
+            "xdg-desktop-portal": "at runtime"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "xdg-desktop-portal-lxqt"
+    ],
+    "installed_directories": [
+        "/usr/share/xdg-desktop-portal"
+    ]
+}

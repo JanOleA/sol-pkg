@@ -1,0 +1,37 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/libsysstat/releases/download/{version}/libsysstat-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "b21e0facd325c1d8e177121e2ac71e78"}
+        }
+    ],
+    "dl_size": 0.02,
+    "inst_size": 1.9,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.1.0",
+        "dependencies": {
+            "required": [
+                "lxqt-build-tools"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libsysstat-qt6.so"
+    ],
+    "installed_directories": [
+        "/usr/include/sysstat-qt6",
+        "/usr/share/cmake/sysstat-qt6"
+    ]
+}

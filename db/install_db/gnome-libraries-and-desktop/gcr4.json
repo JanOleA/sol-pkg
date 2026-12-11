@@ -1,0 +1,73 @@
+{
+    "download": [
+        {
+            "urls": ["https://download.gnome.org/sources/gcr/4.4/gcr-{version}.tar.xz"],
+            "sums": {"md5sum": "01da4445b5b16801c6dcc7d8945b4cc4"}
+        }
+    ],
+    "dl_size": 0.7,
+    "inst_size": 26.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "4.4.0.1",
+        "dependencies": {
+            "required": [
+                "glib2",
+                "libgcrypt",
+                "p11-kit"
+            ],
+            "recommended": [
+                "gnupg",
+                "gtk4",
+                "libsecret",
+                "libxslt",
+                "vala"
+            ],
+            "optional": [
+                "gi-docgen",
+                "gnutls",
+                "openssh",
+                "valgrind"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "GObject Introspection recommended"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D gtk_doc=false {opt:gtk4} {opt:crypto} {opt:ssh-agent} ..",
+        "user: ninja",
+        "user[opt:docs,if:gi-docgen]: sed -e \"/install_dir/s@,\\$@ / 'gcr-{version}'&@\" -i ../docs/*/meson.build",
+        "user[opt:docs,if:gi-docgen]: meson configure -D gtk_doc=true",
+        "user[opt:docs,if:gi-docgen]: ninja",
+        "user[test,may-fail,graphical,session-bus]: ninja test",
+        "root: ninja install"
+    ],
+    "options": {
+        "gtk4": {
+            "description": "the GTK-4 library and gcr-viewer-gtk4",
+            "needs": ["gtk4"],
+            "off": "-D gtk4=false"
+        },
+        "crypto": {
+            "description": "use GnuTLS instead of libgcrypt (the book: if you have GnuTLS installed and wish to use it)",
+            "needs": ["gnutls"],
+            "on": "-D crypto=gnutls",
+            "default": false
+        },
+        "ssh-agent": {
+            "description": "gcr's ssh-agent (gcr-ssh-agent, with its systemd user socket), which needs libsecret and OpenSSH. Not a choice the book offers: gcr builds it by default and the book has no switch for it, though it lists OpenSSH only as optional; without OpenSSH (ssh-add, ssh-agent) or libsecret, meson setup fails",
+            "needs": ["libsecret", "openssh"],
+            "off": "-D ssh_agent=false"
+        }
+    },
+    "installed_programs": ["gcr-viewer-gtk4"],
+    "installed_libraries": ["libgck-2.so", "libgcr-4.so"],
+    "installed_directories": [
+        "/usr/include/gck-2",
+        "/usr/include/gcr-4",
+        "/usr/share/gtk-doc/html/{gcr,gck}"
+    ]
+}

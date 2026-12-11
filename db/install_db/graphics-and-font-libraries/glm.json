@@ -1,0 +1,29 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/g-truc/glm/archive/{version}/glm-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "2192069d8d0091ff1cca041cdcdc85fe"}
+        }
+    ],
+    "dl_size": 4.4,
+    "inst_size": 25.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.0.3",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: cp -r glm /usr/include/",
+        "root: cp -r doc /usr/share/doc/glm-{version}"
+    ],
+    "installed_directories": [
+        "/usr/include/glm",
+        "/usr/share/doc/glm-{version}"
+    ]
+}

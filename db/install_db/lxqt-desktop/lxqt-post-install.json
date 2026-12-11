@@ -1,0 +1,85 @@
+{
+    "download": [],
+    "dl_size": 0,
+    "inst_size": 0,
+    "sbu": 0,
+    "meta": {
+        "version": "13.1",
+        "dependencies": {
+            "required": [
+                "lxqt-kwindowsystem",
+                "lxqt-kconfig",
+                "lxqt-solid",
+                "lxqt-kidletime",
+                "lxqt-kwayland",
+                "lxqt-libkscreen",
+                "lxqt-layer-shell-qt",
+                "muparser",
+                "lxqt-build-tools",
+                "libdbusmenu-lxqt",
+                "libqtxdg",
+                "lxqt-menu-data",
+                "liblxqt",
+                "libsysstat",
+                "qtxdg-tools",
+                "libfm-extra",
+                "menu-cache",
+                "libfm-qt",
+                "lxqt-globalkeys",
+                "lxqt-qtplugin",
+                "lxqt-panel",
+                "pcmanfm-qt",
+                "lxqt-powermanagement",
+                "lxqt-runner",
+                "lxqt-themes",
+                "lxqt-admin",
+                "lxqt-about",
+                "lxqt-config",
+                "lxqt-policykit",
+                "lxqt-sudo",
+                "lxqt-openssh-askpass",
+                "lxqt-session",
+                "xdg-desktop-portal-lxqt"
+            ],
+            "recommended": [
+                "openbox",
+                "obconf-qt",
+                "lxqt-wayland-session",
+                "wayfire",
+                "breeze-icons",
+                "desktop-file-utils",
+                "qterminal"
+            ],
+            "optional": ["lightdm", "sddm", "xscreensaver", "xinit"]
+        },
+        "dependency_notes": {
+            "openbox": "for the Xorg session, or another window manager (xfwm4, kwin; not IceWM)",
+            "obconf-qt": "Openbox's settings, for the Xorg session",
+            "lxqt-wayland-session": "for the Wayland session",
+            "wayfire": "the Wayland session's compositor (lxqt-wayland-session's lxqt_compositor setting)",
+            "qterminal": "the pre-install page: as a minimum, qterminal is recommended",
+            "lightdm": "or another display manager",
+            "xinit": "to start the Xorg session with startx"
+        }
+    },
+    "settings": {
+        "desktop_user": {
+            "description": "the user (or users) the xinitrc option writes ~/.xinitrc for"
+        }
+    },
+    "installation": [
+        "root: ldconfig",
+        "root[if:shared-mime-info]: update-mime-database /usr/share/mime",
+        "root[if:xdg-utils]: xdg-icon-resource forceupdate",
+        "root[if:desktop-file-utils]: update-desktop-database -q",
+        "root[opt:xinitrc]: for u in {setting:desktop_user}; do\n    h=$(getent passwd \"$u\" | cut -d: -f6)\n    if [ -z \"$h\" ] || [ ! -d \"$h\" ]; then\n        echo \"lxqt-post-install: no user $u with a home directory (desktop_user in system.toml's [settings]); create the user first\" >&2\n        exit 1\n    fi\n    if [ -e \"$h/.xinitrc\" ]; then\n        echo \"$h/.xinitrc exists; left as it is\"\n        continue\n    fi\n    su \"$u\" -s /bin/bash -c 'echo \"exec startlxqt\" > ~/.xinitrc'\ndone"
+    ],
+    "options": {
+        "xinitrc": {
+            "description": "a ~/.xinitrc that starts LXQt (exec startlxqt), for starting the Xorg session with startx, for the desktop_user setting's users; a user who has a ~/.xinitrc keeps it",
+            "needs": ["xinit"],
+            "default": false
+        }
+    },
+    "notes": ["Not a package page: BLFS's LXQt Desktop Final Instructions (lxqt/post-install.html). Installing it pulls in the LXQt core (the book's pages from lxqt-kwindowsystem to obconf-qt) and runs the final database updates; install it again after adding LXQt packages.", "Starting LXQt: startlxqtwayland from a TTY (Wayland; lxqt-wayland-session sets the compositor), or startx with a ~/.xinitrc that runs exec startlxqt (Xorg; the xinitrc option writes one). The first Xorg start asks for a window manager: openbox. If the panel's widget icons are missing, set icon_theme=oxygen (or breeze) in ~/.config/lxqt/lxqt.conf."]
+}

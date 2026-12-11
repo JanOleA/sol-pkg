@@ -1,0 +1,56 @@
+{
+    "download": [
+        {
+            "urls": ["https://ftpmirror.gnu.org/libcdio/libcdio-{version}.tar.bz2"],
+            "sums": {"md5sum": "aa7629e8f73662a762f64c444b901055"}
+        },
+        {
+            "urls": ["https://ftpmirror.gnu.org/libcdio/libcdio-paranoia-10.2+2.0.2.tar.bz2"],
+            "sums": {"md5sum": "02af739e2f0c33cb4fd9480bab690548"}
+        }
+    ],
+    "dl_size": 1.7,
+    "inst_size": 53.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "2.1.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": ["libcddb"]
+        }
+    },
+    "installation": [
+        "user: case $(uname -m) in\n   i?86)\n      sed '/CDIO_LSEEK/s/lseek64/lseek/'  -i lib/driver/_cdio_generic.c &&\n      sed '/CDIO_FSEEK/s/fseeko64/fseek/' -i lib/driver/_cdio_stdio.c   ;;\nesac",
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "user[test,may-fail]: make check -k",
+        "root: make install",
+        "user: tar -xf ../libcdio-paranoia-10.2+2.0.2.tar.bz2",
+        "user: cd libcdio-paranoia-10.2+2.0.2",
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "cdda-player",
+        "cd-drive",
+        "cd-info",
+        "cd-paranoia",
+        "cd-read",
+        "iso-info",
+        "iso-read",
+        "mmc-tool"
+    ],
+    "installed_libraries": [
+        "libcdio.so",
+        "libcdio++.so",
+        "libcdio_cdda.so",
+        "libcdio_paranoia.so",
+        "libiso9660.so",
+        "libiso9660++.so",
+        "libudf.so"
+    ],
+    "installed_directories": ["/usr/include/cdio", "/usr/include/cdio++"]
+}

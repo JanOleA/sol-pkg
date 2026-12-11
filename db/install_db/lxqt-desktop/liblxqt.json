@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/liblxqt/releases/download/{version}/liblxqt-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "daa81b9deda0ac4c37ab3ec914bae82b"}
+        }
+    ],
+    "dl_size": 0.09,
+    "inst_size": 7.9,
+    "sbu": 0.4,
+    "meta": {
+        "version": "2.4.0",
+        "dependencies": {
+            "required": [
+                "libqtxdg",
+                "lxqt-kwindowsystem",
+                "polkit-qt"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "lxqt-backlight_backend"
+    ],
+    "installed_libraries": [
+        "liblxqt.so"
+    ],
+    "installed_directories": [
+        "/usr/include/lxqt",
+        "/usr/share/cmake/lxqt",
+        "/usr/share/lxqt/liblxqt"
+    ]
+}

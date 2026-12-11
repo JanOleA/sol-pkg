@@ -1,0 +1,109 @@
+{
+    "download": [
+        {
+            "urls": ["https://github.com/storaged-project/libblockdev/releases/download/{version}/libblockdev-{version}.tar.gz"],
+            "sums": {"md5sum": "68448042ea0a2073098fc4ae37b01cbf"}
+        }
+    ],
+    "dl_size": 1.2,
+    "inst_size": 19.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "3.5.0",
+        "dependencies": {
+            "required": ["glib2"],
+            "recommended": [
+                "cryptsetup",
+                "keyutils",
+                "libatasmart",
+                "libbytesize",
+                "libnvme",
+                "lvm2"
+            ],
+            "optional": [
+                "btrfs-progs",
+                "gtk-doc",
+                "json-glib",
+                "mdadm",
+                "parted",
+                "smartmontools",
+                "volume-key",
+                "ndctl",
+                "targetcli"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "GObject Introspection required for GNOME",
+            "targetcli": "for tests"
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --with-python3 {opt:escrow} --without-gtk-doc {opt:lvm} {opt:nvdimm} {opt:smartmontools} {opt:btrfs} {opt:crypto} {opt:dm} {opt:nvme}",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "options": {
+        "escrow": {
+            "description": "the escrow support of the crypto plugin, which needs volume_key",
+            "needs": ["volume-key"],
+            "off": "--without-escrow"
+        },
+        "lvm": {
+            "description": "the LVM plugins (logical volume support) and the lvm-cache-stats and vfat-resize tools, which need parted (the book: --without-lvm --without-lvm_dbus --without-tools, removed once parted is installed)",
+            "needs": ["parted"],
+            "off": "--without-lvm --without-lvm_dbus --without-tools"
+        },
+        "nvdimm": {
+            "description": "the NVDIMM plugin, which needs ndctl",
+            "needs": ["ndctl"],
+            "off": "--without-nvdimm"
+        },
+        "smartmontools": {
+            "description": "the smartmontools plugin, which needs json-glib and smartmontools",
+            "needs": ["json-glib", "smartmontools"],
+            "off": "--without-smartmontools"
+        },
+        "btrfs": {
+            "description": "the btrfs and mdraid plugins and the tools, which need libbytesize. Without mdraid UDisks doesn't work",
+            "needs": ["libbytesize"],
+            "off": "--without-btrfs --without-mdraid --without-tools"
+        },
+        "crypto": {
+            "description": "the crypto plugin, which needs cryptsetup and keyutils. Without it UDisks doesn't work",
+            "needs": ["cryptsetup", "keyutils"],
+            "off": "--without-crypto"
+        },
+        "dm": {
+            "description": "the device mapper, multipath and LVM plugins, which need LVM2",
+            "needs": ["lvm2"],
+            "off": "--without-dm --without-lvm --without-lvm_dbus --without-mpath"
+        },
+        "nvme": {
+            "description": "the NVMe plugin, which needs libnvme. Without it UDisks doesn't work",
+            "needs": ["libnvme"],
+            "off": "--without-nvme"
+        }
+    },
+    "installed_programs": ["lvm-cache-stats", "vfat-resize"],
+    "installed_libraries": [
+        "libbd_btrfs.so",
+        "libbd_crypto.so",
+        "libbd_dm.so",
+        "libbd_fs.so",
+        "libbd_loop.so",
+        "libbd_lvm.so",
+        "libbd_lvm-dbus.so",
+        "libbd_mdraid.so",
+        "libbd_mpath.so",
+        "libbd_nvme.so",
+        "libbd_part.so",
+        "libbd_swap.so",
+        "libbd_utils.so",
+        "libblockdev.so"
+    ],
+    "installed_directories": [
+        "/etc/libblockdev",
+        "/usr/include/blockdev",
+        "/usr/share/gtk-doc/html/libblockdev"
+    ]
+}

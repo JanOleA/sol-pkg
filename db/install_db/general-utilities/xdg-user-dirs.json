@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/xdg/xdg-user-dirs/-/archive/v{version}/xdg-user-dirs-v{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "a80c6f2cc9fd3d9870fcda76d73ce3e6"}
+        }
+    ],
+    "dl_size": 0.07,
+    "inst_size": 3.6,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.20",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "docbook",
+                "docbook-xsl",
+                "libxslt"
+            ]
+        },
+        "dependency_notes": {
+            "libxslt": "all three for building the man pages"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D docs=false ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "xdg-user-dir",
+        "xdg-user-dirs-update"
+    ]
+}

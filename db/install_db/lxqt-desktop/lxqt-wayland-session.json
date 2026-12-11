@@ -1,0 +1,40 @@
+{
+    "download": [
+        {
+            "urls": ["https://github.com/lxqt/lxqt-wayland-session/releases/download/{version}/lxqt-wayland-session-{version}.tar.xz"],
+            "sums": {"md5sum": "677cb8d34f2c2b7e16d5c7c62e0cea37"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 2.1,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.4.1",
+        "dependencies": {
+            "required": ["lxqt-session", "lxqt-layer-shell-qt", "qtxdg-tools"],
+            "recommended": ["wayfire"],
+            "optional": [],
+            "runtime": ["wayfire"]
+        },
+        "dependency_notes": {
+            "wayfire": "runtime"
+        }
+    },
+    "settings": {
+        "lxqt_compositor": {
+            "description": "the Wayland compositor startlxqtwayland starts (the compositor= line of /etc/xdg/lxqt/session.conf): wayfire (the book's), labwc, sway, hyprland, niri or river; a user's own ~/.config/lxqt/session.conf (LXQt's Session Settings) overrides it",
+            "default": "wayfire"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "root: f=/etc/xdg/lxqt/session.conf\ninstall -vdm755 /etc/xdg/lxqt\n[ -e \"$f\" ] || cp -v /usr/share/lxqt/session.conf \"$f\"\nif grep -q '^compositor[[:space:]]*=' \"$f\"; then\n    sed -i 's/^compositor[[:space:]]*=.*/compositor={setting:lxqt_compositor}/' \"$f\"\nelif grep -q '^\\[Environment\\]' \"$f\"; then\n    sed -i '/^\\[Environment\\]/a compositor={setting:lxqt_compositor}' \"$f\"\nelse\n    printf '\\n[Environment]\\ncompositor=%s\\n' {setting:lxqt_compositor} >> \"$f\"\nfi\ngrep -H '^compositor' \"$f\""
+    ],
+    "notes": ["The compositor is set system-wide, in /etc/xdg/lxqt/session.conf (a copy of /usr/share/lxqt/session.conf with compositor= added), instead of in each user's ~/.config/lxqt/session.conf as the book does: startlxqtwayland reads $XDG_CONFIG_HOME, then $XDG_CONFIG_DIRS (/etc/xdg), so every user gets a working session, and one who picks another compositor in LXQt's Session Settings keeps that. Without a compositor line the session falls back to labwc.", "Under LXQt, wayfire reads ~/.config/lxqt/wayland/lxqt-wayfire.ini (copied from /usr/share/lxqt/wayland on the first start), not ~/.config/wayfire.ini."],
+    "installed_programs": ["lxqt-qdbus", "startlxqtwayland"],
+    "installed_directories": ["/usr/share/lxqt/wayland", "/usr/share/themes/Vent{,dark}"]
+}

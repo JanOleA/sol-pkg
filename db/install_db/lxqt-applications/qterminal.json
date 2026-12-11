@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/qterminal/releases/download/{version}/qterminal-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d381d0aad8d9eb44368c5ddcd22dade5"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 12.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "2.4.0",
+        "dependencies": {
+            "required": [
+                "qtermwidget"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "qterminal"
+    ],
+    "installed_directories": [
+        "/usr/share/qterminal"
+    ]
+}

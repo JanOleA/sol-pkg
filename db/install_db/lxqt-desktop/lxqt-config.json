@@ -1,0 +1,48 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/lxqt-config/releases/download/{version}/lxqt-config-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "7bb4cc66ce5fc8cd5bc53127643888a1"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 27.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "2.4.0",
+        "dependencies": {
+            "required": [
+                "liblxqt",
+                "lxqt-kconfig",
+                "lxqt-libkscreen",
+                "xorg-libinput-driver"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "lxqt-config",
+        "lxqt-config-appearance",
+        "lxqt-config-brightness",
+        "lxqt-config-file-associations",
+        "lxqt-config-input",
+        "lxqt-config-locale",
+        "lxqt-config-monitor"
+    ],
+    "installed_libraries": [
+        "liblxqt-config-cursor.so"
+    ],
+    "installed_directories": [
+        "/usr/lib/lxqt-config"
+    ]
+}

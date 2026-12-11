@@ -1,0 +1,35 @@
+{
+    "download": [
+        {
+            "urls": ["https://github.com/nlohmann/json/archive/v{version}/json-{version}.tar.gz"],
+            "sums": {"md5sum": "c2528c3e04faccaaee44f1f8f3d30d99"}
+        }
+    ],
+    "dl_size": 9.3,
+    "inst_size": 21.0,
+    "sbu": 0.1,
+    "sbu_tests": 5.8,
+    "meta": {
+        "version": "3.12.0",
+        "dependencies": {
+            "required": ["cmake"],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release {opt:tests} -G Ninja ..",
+        "user[opt:tests,test,may-fail]: ninja && ninja test",
+        "root: ninja install"
+    ],
+    "options": {
+        "tests": {
+            "description": "build and run the test suite (5.8 SBU and 477 MB; the book turns it off with -D JSON_BuildTests=OFF). 4 tests that fetch contents are known to fail: they need a Git repository of the project",
+            "off": "-D JSON_BuildTests=OFF",
+            "default": false
+        }
+    },
+    "installed_directories": ["/usr/include/nlohmann", "/usr/share/cmake/nlohmann_json"]
+}

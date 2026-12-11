@@ -1,0 +1,44 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxde/menu-cache/archive/{version}/menu-cache-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "a15e0de38188622a6b9e63433a6d616f"}
+        }
+    ],
+    "dl_size": 0.07,
+    "inst_size": 3.8,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.1.1",
+        "dependencies": {
+            "required": [
+                "gtk-doc",
+                "libfm-extra"
+            ],
+            "recommended": [],
+            "optional": [
+                "xdg-utils"
+            ]
+        }
+    },
+    "installation": [
+        "user: sh autogen.sh",
+        "user: ./configure --prefix=/usr --disable-static {opt:gtk-doc}",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "options": {
+        "gtk-doc": {
+            "description": "Use this option if GTK-Doc is installed and you wish to build and install the API documentation.",
+            "on": "--enable-gtk-doc"
+        }
+    },
+    "installed_libraries": [
+        "libmenu-cache.so"
+    ],
+    "installed_directories": [
+        "/usr/{include,libexec,share/gtk-doc/html}/menu-cache"
+    ]
+}

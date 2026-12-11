@@ -1,0 +1,44 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/linux-nvme/libnvme/archive/v{version}/libnvme-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "a6554fb50022d762021fc1e949e01520"}
+        }
+    ],
+    "dl_size": 0.8,
+    "inst_size": 34.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.16.2",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "json-c",
+                "keyutils",
+                "swig"
+            ]
+        },
+        "dependency_notes": {
+            "swig": "to generate the Python bindings"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D libdbus=auto ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libnvme.so",
+        "libnvme-mi.so"
+    ],
+    "installed_directories": [
+        "/usr/include/nvme",
+        "/usr/lib/python3.14/site-packages/libnvme"
+    ]
+}

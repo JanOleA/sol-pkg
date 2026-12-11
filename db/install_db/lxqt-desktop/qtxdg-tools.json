@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/qtxdg-tools/releases/download/{version}/qtxdg-tools-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "e5d4680526ed7751eb2ee8068c14cf50"}
+        }
+    ],
+    "dl_size": 0.02,
+    "inst_size": 2.1,
+    "sbu": 0.1,
+    "meta": {
+        "version": "4.4.0",
+        "dependencies": {
+            "required": [
+                "libqtxdg"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "qtxdg-mat"
+    ],
+    "installed_directories": [
+        "/usr/share/cmake/qtxdg-tools"
+    ]
+}

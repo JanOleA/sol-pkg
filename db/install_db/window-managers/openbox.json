@@ -1,0 +1,80 @@
+{
+    "download": [
+        {
+            "urls": ["http://openbox.org/dist/openbox/openbox-{version}.tar.gz"],
+            "sums": {"md5sum": "b72794996c6a3ad94634727b95f9d204"}
+        },
+        {
+            "urls": ["https://www.linuxfromscratch.org/patches/blfs/13.1/openbox-{version}-py3-1.patch"],
+            "sums": {"md5sum": "6fe54d2523935bea4ed1209b4f9b7f18"}
+        }
+    ],
+    "dl_size": 0.9,
+    "inst_size": 19.0,
+    "sbu": 0.3,
+    "meta": {
+        "version": "3.6.1",
+        "dependencies": {
+            "required": ["x7lib", "libxml2", "pango", "xorg-server"],
+            "recommended": [],
+            "optional": [
+                "dbus",
+                "imlib2",
+                "imagemagick",
+                "pyxdg",
+                "startup-notification",
+                "librsvg"
+            ],
+            "runtime": ["xorg-server", "dbus"]
+        },
+        "dependency_notes": {
+            "pango": "compiled with support for libXft",
+            "dbus": "runtime",
+            "imlib2": "to enable icons in the right click menu",
+            "imagemagick": "to show desktop backgrounds as seen in the Configuration Information section below",
+            "xorg-server": "runtime: the X server Openbox manages windows on"
+        },
+        "book_differences": {
+            "dep:x7lib": "the book requires \"a graphical environment\" (a link to the chapter, not a package); configure needs the X libraries (libX11, libXext, libXrender, libXrandr, libXft for pangoxft)",
+            "dep:xorg-server": "the book's \"a graphical environment\": Openbox is an X window manager and needs an X server to run (runtime)",
+            "dep:libxml2": "not in the book's list: configure requires libxml-2.0 (PKG_CHECK_MODULES without a fallback)"
+        }
+    },
+    "settings": {
+        "desktop_user": {
+            "description": "the user (or users) the user-config and xinitrc options write to"
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../openbox-{version}-py3-1.patch",
+        "user: autoreconf -fi",
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --disable-static --docdir=/usr/share/doc/openbox-{version}",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "root: rm -v /usr/share/xsessions/openbox-{gnome,kde}.desktop",
+        "root[opt:user-config]: for u in {setting:desktop_user}; do\n    h=$(getent passwd \"$u\" | cut -d: -f6)\n    if [ -z \"$h\" ] || [ ! -d \"$h\" ]; then\n        echo \"openbox: no user $u with a home directory (desktop_user in system.toml's [settings]); create the user first\" >&2\n        exit 1\n    fi\n    if [ -e \"$h/.config/openbox\" ]; then\n        echo \"$h/.config/openbox exists; left as it is\"\n        continue\n    fi\n    su \"$u\" -s /bin/bash -c 'mkdir -p ~/.config && cp -rv /etc/xdg/openbox ~/.config'\ndone",
+        "root[opt:xinitrc]: for u in {setting:desktop_user}; do\n    h=$(getent passwd \"$u\" | cut -d: -f6)\n    if [ -z \"$h\" ] || [ ! -d \"$h\" ]; then\n        echo \"openbox: no user $u with a home directory (desktop_user in system.toml's [settings]); create the user first\" >&2\n        exit 1\n    fi\n    if [ -e \"$h/.xinitrc\" ]; then\n        echo \"$h/.xinitrc exists; left as it is\"\n        continue\n    fi\n    su \"$u\" -s /bin/bash -c 'echo openbox > ~/.xinitrc'\ndone"
+    ],
+    "options": {
+        "user-config": {
+            "description": "copy the default configuration (/etc/xdg/openbox: menu.xml, rc.xml, autostart) to ~/.config/openbox of the desktop_user setting's users, to edit there; a user who has ~/.config/openbox keeps it. Openbox uses the files in /etc/xdg/openbox without it",
+            "default": false
+        },
+        "xinitrc": {
+            "description": "a ~/.xinitrc that starts Openbox (for startx/xinit) for the desktop_user setting's users; a user who has a ~/.xinitrc keeps it",
+            "default": false
+        }
+    },
+    "notes": ["The themes for window decorations (set in rc.xml): ls -d /usr/share/themes/*/openbox-3 | sed 's#.*es/##;s#/o.*##'. The book's page has ~/.xinitrc examples that also set a desktop background with ImageMagick's display (sol-pkg book openbox -s 'Starting Openbox')."],
+    "installed_programs": [
+        "gdm-control",
+        "gnome-panel-control",
+        "obxprop",
+        "openbox",
+        "openbox-gnome-session",
+        "openbox-kde-session",
+        "openbox-session"
+    ],
+    "installed_libraries": ["libobrender.so", "libobt.so"],
+    "installed_directories": ["/etc/xdg/openbox", "/usr/include/openbox", "/usr/share/doc/openbox-{version}", "/usr/share/themes"]
+}
