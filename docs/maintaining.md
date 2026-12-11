@@ -25,6 +25,7 @@ lib/                        the tool: what install.sh installs, with db/
     installed_db.py         list, info, files, owner, add, forget, unmark, available
     system_config.py        the system's build choices in system.toml (sol-pkg choices)
     options.py              package options: the book's choices for one package
+    step_settings.py        {setting:NAME} values: --set, [settings], the package's defaults
     components.py           loop pages: several tarballs built in one package
     deps.py                 dependencies of packages, in build order (sol-pkg deps)
     status.py               the install running now, or the last one (sol-pkg status)

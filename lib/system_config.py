@@ -44,6 +44,7 @@ import options as package_options
 from options import NAME_RE as OPTION_NAME_RE
 from packages import PACKAGE_NAME_RE, JSONLoadError, group_of, load_index, load_json, one_of_groups
 import settings
+import step_settings
 from steps import conditional_tag, parse_step
 
 # key: (type, applies to [defaults], applies to [packages.X])
@@ -108,6 +109,30 @@ class SystemConfig:
             if val:
                 rec[key] = val
         return rec
+
+
+def show_settings(data: dict, cfg: SystemConfig) -> None:
+    """The settings ({setting:NAME}) the package's steps use: value, and where it comes from."""
+    used = step_settings.used_names(data)
+    if not used:
+        return
+    defs = data.get("settings") or {}
+    defaults = step_settings.defaults(data)
+    fmt = lambda v: " ".join(v) if isinstance(v, list) else v
+    rows = []
+    for n in sorted(used):
+        if n in cfg.settings:
+            state = f"{fmt(cfg.settings[n])!r} ({cfg.path.name if cfg.path else 'system.toml'} [settings])"
+        elif n in defaults:
+            state = f"{fmt(defaults[n])!r} (default)"
+        else:
+            state = "not set: steps that use it stop"
+        rows.append((n, state, defs.get(n, {}).get("description", "")))
+    nw, sw = max(len(r[0]) for r in rows), max(len(r[1]) for r in rows)
+    for i, (n, state, desc) in enumerate(rows):
+        print(f"  {'settings' if i == 0 else '':<12} {n:<{nw}}  {state:<{sw}}  {desc}".rstrip())
+    print(f"  {'':<12} set with [settings] NAME = \"VALUE\" in {cfg.path.name if cfg.path else 'system.toml'}, "
+          "or --set NAME=VALUE")
 
 
 def structure_errors(data: dict) -> list[str]:
@@ -311,6 +336,7 @@ def show_choices(name: str, data: dict, cfg: SystemConfig, installed: dict) -> N
             print(f"  {'options' if i == 0 else '':<12} {o:<{ow}}  {state:<{sw}}  {d.get('description', '')}"
                   + (f" [{what}]" if what else "") + (f"; needs {', '.join(d['needs'])}" if d.get("needs") else ""))
         print(f"  {'':<12} switch with --opt NAME / --opt NAME=off, or options = {{ NAME = true }} in system.toml")
+    show_settings(data, cfg)
     tests = [s for s in steps if s and "test" in s[1]]
     conds = sorted({t for s in steps if s for t in s[1] if conditional_tag(t)})
     if tests:

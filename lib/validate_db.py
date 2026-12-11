@@ -53,6 +53,7 @@ OPTIONAL_TOP_KEYS = {
     "installed_libraries": list,
     "installed_directories": list,
     "options": dict,   # the book's choices for this package; see options.py
+    "settings": dict,  # defaults for the {setting:NAME} values its steps use; see step_settings.py
     "components": dict,  # a list of tarballs built in one loop (x7lib, frameworks6); see components.py
 }
 
@@ -379,6 +380,8 @@ def validate_item(name: str, path: Path, known_packages: set[str],
     _check_optional_downloads(name, data, warnings)
     import options  # the same module as option_tag above; check() reads steps with parse_step
     options.check(name, data, errors, warnings)
+    import step_settings
+    step_settings.check(name, data, errors, warnings)
 
     # installation, and the config files in the package's files directory
     files_dir = package_files_dir(path)

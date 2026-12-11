@@ -145,9 +145,14 @@ reason = "sshd at boot"
 - `[settings]` holds what the book leaves to you, such as a user name. A step
   uses it as `{setting:NAME}` (a list goes in space-separated). `desktop_user`,
   the user (or users) of the desktop: networkmanager adds them to the netdev
-  group, and the dotfiles package sets up their home directory. A step that
-  needs a setting the file doesn't have is an error; `install --with-deps`
-  checks the whole plan for that before it starts, and `--dry-run` notes it.
+  group, and the dotfiles package sets up their home directory. system-setup
+  (LFS chapter 9's files) takes `hostname`, `domain`, `host_address`, `keymap`,
+  `console_font`, `locale` and `timezone`. `--set NAME=VALUE` on the command line
+  (install, steps) overrides the file, for every package of the run, and a
+  package may have a default of its own (its `settings`); `sol-pkg choices PKG`
+  shows each setting's value and where it comes from. A step that needs a
+  setting none of these gives is an error; `install --with-deps` checks the
+  whole plan for that before it starts, and `--dry-run` notes it.
 - `--no-config` (deps, install) ignores the file; `SOL_PKG_CONFIG=FILE` reads
   another one.
 - `sol-pkg choices PKG` shows, before installing, everything there is to decide:

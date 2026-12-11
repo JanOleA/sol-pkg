@@ -561,34 +561,57 @@ list:
 
 ## 10 System configuration (chapter 9)
 
-Chapter 9 is configuration files, which are yours to write, in the chroot, as
-the book shows:
+Chapter 9 is mostly configuration files with values the book leaves to you.
+The system-setup package writes them from settings: put yours in
+`/etc/sol-pkg/system.toml` (the machine's copy from [3.2](#32-the-machines-settings)),
+and leave out what the default suits:
 
-| Book | What |
-|---|---|
-| [9.2](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter09/network.html) | the network (systemd-networkd), `/etc/resolv.conf` (it replaces the copy from [9](#9-the-first-blfs-packages)), `/etc/hostname`, `/etc/hosts` |
-| [9.5](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter09/clock.html) | the system clock |
-| [9.6](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter09/console.html) | the console: keymap, font |
-| [9.7](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter09/locale.html) | `/etc/locale.conf`, `/etc/profile` |
-| [9.8](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter09/inputrc.html) | `/etc/inputrc` |
-| [9.9](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter09/etcshells.html) | `/etc/shells` |
-| [9.10](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter09/systemd-custom.html) | systemd's own settings |
+```toml
+[settings]
+hostname = "<name>"            # default: lfs
+keymap = "<keymap>"            # default: us (localectl list-keymaps, after the first boot)
+console_font = "<font>"        # default: Lat2-Terminus16
+locale = "<ll>_<CC>.UTF-8"     # default: en_US.UTF-8; must be installed (locale -a)
+timezone = "<Area>/<City>"     # default: none, /etc/localtime stays as glibc set it
+
+[packages.system-setup]
+options = { dhcp-ether = true, dhcp-wlan = false }   # wired network by DHCP (default), wireless
+```
+
+Check what it will do, and install it:
+
+```
+(lfs chroot) # sol-pkg choices system-setup
+(lfs chroot) # sol-pkg install system-setup
+```
+
+`--set NAME=VALUE` overrides a setting for one install
+(`sol-pkg install system-setup --set hostname=test`). Change a setting later and
+install it again: it rewrites every file it owns.
+
+| Book | What | How |
+|---|---|---|
+| [9.2](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter09/network.html) | the network (systemd-networkd), `/etc/hostname`, `/etc/hosts` | system-setup: `hostname`, `domain`, `host_address`; the `dhcp-ether` and `dhcp-wlan` options ([10.1](#101-the-network)) |
+| 9.2 | `/etc/resolv.conf` | by hand: before the reboot, `rm /etc/resolv.conf`, the copy from [9](#9-the-first-blfs-packages), so that systemd-resolved makes its own |
+| [9.5](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter09/clock.html) | the system clock | by hand, if the hardware clock isn't in UTC |
+| [9.6](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter09/console.html) | the console: keymap, font | system-setup: `keymap`, `console_font` |
+| [9.7](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter09/locale.html) | `/etc/locale.conf`, `/etc/profile` | system-setup: `locale`; `/etc/profile` is bash-startup-files' ([9](#9-the-first-blfs-packages), or later) |
+| [9.8](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter09/inputrc.html) | `/etc/inputrc` | system-setup: the book's |
+| [9.9](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter09/etcshells.html) | `/etc/shells` | system-setup: the book's, plus zsh if it's installed |
+| [9.10](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter09/systemd-custom.html) | systemd's own settings | by hand, if you want any |
+| | the timezone | system-setup: `timezone`, with timedatectl on a running system |
 
 ### 10.1 The network
 
-systemd-networkd takes a `.network` file per connection (9.2). Matching by type
-instead of by name means you don't need to know the interface's name yet:
+system-setup writes a `.network` file for each kind of connection you switch on
+(9.2): `20-wired.network` with `dhcp-ether` (on by default), `25-wireless.network`
+with `dhcp-wlan`. They match by type instead of by name, so you don't need to
+know the interface's name yet.
 
-**Wired:**
-
-```
-(lfs chroot) # printf '[Match]\nType=ether\n\n[Network]\nDHCP=yes\n' > /etc/systemd/network/20-wired.network
-```
-
-**Wireless**, with wpa_supplicant (from [9](#9-the-first-blfs-packages)):
+**Wireless** also needs wpa_supplicant (from [9](#9-the-first-blfs-packages)) to
+connect:
 
 ```
-(lfs chroot) # printf '[Match]\nType=wlan\n\n[Network]\nDHCP=yes\n' > /etc/systemd/network/25-wireless.network
 (lfs chroot) # wpa_passphrase '<SSID>' '<passphrase>' > /etc/wpa_supplicant/wpa_supplicant-<iface>.conf
 (lfs chroot) # chmod 600 /etc/wpa_supplicant/wpa_supplicant-<iface>.conf
 ```

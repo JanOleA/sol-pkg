@@ -2,7 +2,8 @@
 """Run the installation steps of one package from install_db/.
 
 Usage:
-    runner.py PACKAGE... [--opt NAME[=off],...] [--optional] [--skip-tests] [--resume] [--step] [--keep] [--dry-run]
+    runner.py PACKAGE... [--opt NAME[=off],...] [--optional] [--set NAME=VALUE] [--skip-tests] [--resume] [--step]
+                      [--keep] [--dry-run]
                       [--script | --script-dir DIR] [--show-output] [--only COMPONENT,...]
                       [--user NAME] [--download-only | --no-download] [--insecure-tls]
                       [--with-deps [--yes] [--no-recommended] [--with PKG,...] [--without PKG,...]
@@ -18,6 +19,10 @@ Usage:
                  what an option needs is pulled in by --with-deps (see
                  options.py; `sol-pkg choices PACKAGE` lists them)
     --optional   switch every option of the package on
+    --set NAME=VALUE
+                 a value for the steps' {setting:NAME}, for every package of the
+                 run; it overrides [settings] in system.toml and the package's
+                 default (see step_settings.py). Give it once per setting
     --skip-tests skip steps tagged [test]
     --resume     continue from the step that failed last time (uses the step
                  selection of the original run)
@@ -155,6 +160,7 @@ import stepscript
 from deps import parse_opt_arg
 from packages import compare_versions, download_filename, expand_version, load_index, load_installed_names, load_json, package_files_dir
 import settings
+import step_settings
 from settings import ROOT, how_to_run
 from steps import CONFIG_FILE_RE, PLACEHOLDER_NAME_RE, conditional_tag, parse_config_file_args, parse_step
 from validate_db import validate_item  # each package is checked before it's built
@@ -1021,7 +1027,7 @@ def write_baseline(state_dir: Path, user: pwd.struct_passwd, chroot: Path | None
 # ---------------------------------------------------------------- main
 
 def parse_args(argv: list[str]) -> dict:
-    opts = {"optional": False, "opt": {}, "skip_tests": False, "resume": False, "step": False, "keep": False,
+    opts = {"optional": False, "opt": {}, "set": {}, "skip_tests": False, "resume": False, "step": False, "keep": False,
             "dry_run": False, "show_output": False, "script": False, "script_dir": None,
             "download_only": False, "no_download": False, "insecure_tls": False,
             "user": settings.get().build_user, "package": None, "packages": [],
@@ -1040,6 +1046,12 @@ def parse_args(argv: list[str]) -> dict:
                 opts["opt"].update(parse_opt_arg(next(it, None) or ""))
             except ValueError as e:
                 sys.exit(str(e))
+        elif a == "--set":
+            try:
+                name, value = step_settings.parse_set_arg(next(it, None) or "")
+            except ValueError as e:
+                sys.exit(str(e))
+            opts["set"][name] = value
         elif a == "--skip-tests":
             opts["skip_tests"] = True
         elif a == "--resume":
@@ -1107,10 +1119,13 @@ def parse_args(argv: list[str]) -> dict:
 
 
 def load_config(opts: dict) -> system_config.SystemConfig:
+    """system.toml, with --set's values in its settings (they win over the file's)."""
     try:
-        return system_config.load(enabled=not opts["no_config"])
+        cfg = system_config.load(enabled=not opts["no_config"])
     except system_config.ConfigError as e:
         raise RunnerError(str(e)) from None
+    cfg.settings = {**cfg.settings, **opts.get("set", {})}
+    return cfg
 
 
 def apply_config(opts: dict, cfg: system_config.SystemConfig, name: str, data: dict,
@@ -1349,15 +1364,16 @@ def check_can_install(opts: dict, name: str) -> None:
                           f"  echo '{{\"installed_groups\": [], \"installed_packages\": {{}}}}' > {s.installed_path}")
 
 
-SETTING_RE = re.compile(r"(?<!\$)\{setting:([a-z][a-z0-9_-]*)\}")
+SETTING_RE = step_settings.SETTING_RE
 
 
 def fill_settings(body: str, config_settings: dict, needed_by: str) -> str:
-    """{setting:NAME} -> the config's [settings] NAME (a list: space-separated)."""
+    """{setting:NAME} -> its value (a list: space-separated). config_settings: the
+    package's defaults, the config's [settings] and --set together."""
     def value(m: re.Match) -> str:
         if m.group(1) not in config_settings:
             raise RunnerError(f"{needed_by} needs a value for '{m.group(1)}': set it in [settings] of "
-                              f"{settings.get().config_path.name}")
+                              f"{settings.get().config_path.name}, or with --set {m.group(1)}=VALUE")
         v = config_settings[m.group(1)]
         return " ".join(v) if isinstance(v, list) else v
     return SETTING_RE.sub(value, body)
@@ -1367,7 +1383,7 @@ def filled_steps(data: dict, options: dict | None = None, config_settings: dict 
                  jobs_text: str | None = None) -> tuple[dict[str, int | str], list[Step]]:
     """The placeholder values for this machine, and the steps with them filled in:
     {opt:NAME} switches first (their text may hold {version}), {setting:NAME} from
-    the config's [settings], then the rest. jobs_text: {build_jobs} becomes this
+    --set, the config's [settings] or the package's default, then the rest. jobs_text: {build_jobs} becomes this
     instead of the number (--script: $JOBS)."""
     nproc, mem_gb = system_nproc(), system_mem_gb()
     values = {"nproc": nproc, "mem_gb": mem_gb, "version": data["meta"]["version"],
@@ -1378,7 +1394,7 @@ def filled_steps(data: dict, options: dict | None = None, config_settings: dict 
     for s in parse_steps(data):
         body = package_options.fill(s.body, options or {}, defs)
         if config_settings is not None and SETTING_RE.search(body) and skip_reason_for_settings(s, options) is None:
-            body = fill_settings(body, config_settings, f"step {s.idx}")
+            body = fill_settings(body, step_settings.values(data, config_settings), f"step {s.idx}")
         out.append(s._replace(body=fill_placeholders(body, fill)))
     return values, out
 
@@ -1623,6 +1639,8 @@ def install_with_deps(opts: dict) -> int:
             args.append("--optional")
         if cli:
             args += ["--opt", ",".join(f"{o}={'on' if v else 'off'}" for o, v in cli.items())]
+        for k, v in opts["set"].items():
+            args += ["--set", f"{k}={v}"]
         if opts["without"]:
             args += ["--without", ",".join(sorted(opts["without"]))]
         if opts["resume"] and n in resumable and not is_rebuild:

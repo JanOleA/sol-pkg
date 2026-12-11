@@ -21,6 +21,15 @@
 # error until it's set (install --with-deps checks its whole plan first).
 # desktop_user = "me"   # the desktop's user (or a list): networkmanager adds it to
 #                       # the netdev group; the dotfiles package sets up its home
+#
+# system-setup (LFS chapter 9's files) has defaults for these:
+# hostname = "lfs"                 # /etc/hostname
+# domain = "localdomain"           # /etc/hosts, with host_address
+# host_address = ""                # a static address for /etc/hosts (empty: none, for DHCP)
+# keymap = "us"                    # /etc/vconsole.conf
+# console_font = "Lat2-Terminus16" # /etc/vconsole.conf
+# locale = "en_US.UTF-8"           # /etc/locale.conf (installed: locale -a)
+# timezone = ""                    # e.g. "Europe/Oslo" (empty: /etc/localtime stays)
 
 # Examples:
 #

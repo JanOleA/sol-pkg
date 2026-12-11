@@ -28,6 +28,7 @@ PACKAGE = "package"          # a package in the database
 INSTALLED = "installed"      # an installed package
 PACKAGES = "packages"        # PKG,PKG,... (--with, --without)
 OPTIONS = "options"          # NAME[=off],... of the packages on the line (--opt)
+SETTINGS = "settings"        # NAME= of the settings the packages on the line use (--set)
 COMPONENTS = "components"    # COMPONENT,... of the loop page on the line (--only)
 COMMAND = "command"          # a sol-pkg command (help)
 SECTION = "section"          # a part of a book page (book -s)
@@ -38,7 +39,7 @@ BOOK, CATEGORY, DB = "book", "category", "db"
 NONE = None                  # nothing to offer
 
 # command: (description, its flags: {flag: kind of its value, or None}, kind of its arguments)
-_RUNNER = {"--opt": OPTIONS, "--optional": None, "--skip-tests": None, "--resume": None, "--step": None,
+_RUNNER = {"--opt": OPTIONS, "--optional": None, "--set": SETTINGS, "--skip-tests": None, "--resume": None, "--step": None,
            "--keep": None, "--show-output": None, "--with-deps": None, "--yes": None,
            "--no-recommended": None, "--with": PACKAGES, "--without": PACKAGES, "--rebuilds": None,
            "--no-download": None, "--insecure-tls": None, "--user": USER, "--no-config": None,
@@ -181,6 +182,11 @@ def _values(kind, cur: str, named: list[str], db: str | None) -> list[str]:
         except (OSError, ValueError, KeyError):
             installed = {}
         return _filter(installed, cur)
+    if kind == SETTINGS:  # one NAME=VALUE: offer the names
+        import step_settings
+        datas = [packages.load_json(root / index[n]) for n in named if n in index]
+        return _filter({f"{s}=" for d in datas for s in step_settings.used_names(d) | set(d.get("settings") or {})},
+                       cur)
     # comma lists: complete the part after the last comma, keep the rest
     head, _, last = cur.rpartition(",")
     head = head + "," if head else ""

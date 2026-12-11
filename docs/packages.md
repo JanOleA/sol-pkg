@@ -35,6 +35,7 @@ feature, and `sol-pkg validate` checks all of this.
 | `max_build_jobs` | no | number, or an expression like `"{mem_gb} / 2"`; default and upper limit is nproc + 1 |
 | `chroot` | no | `true`: the steps run in the chroot of the database's `lfs_dir`, as root (LFS chapter 7 after changingowner; see [lfs.md](lfs.md#chapter-7-in-the-chroot)) |
 | `options` | no | the book's choices for the package (see [Options](#options)) |
+| `settings` | no | defaults for the `{setting:NAME}` values its steps use, by name: `{"hostname": {"description": "the computer's name", "default": "lfs"}}` (a string or a list); `--set` and the config file's `[settings]` override them (see [using.md](using.md#choices-systemtoml)) |
 | `components` | no | the tarballs a loop page builds (x7lib, frameworks6, plasma-all; see [Loop pages](#loop-pages)) |
 | `notes` | no | printed after a successful install |
 | `installed_programs`, `installed_libraries`, `installed_directories` | no | from the book's "Contents" section |
@@ -126,7 +127,7 @@ importer adds both from the book's sentence.
 | `{version}` | `meta.version` | steps, notes, download URLs, `installed_*` |
 | `{build_jobs}` | from `max_build_jobs` and the machine | steps, notes |
 | `{nproc}`, `{mem_gb}` | CPU count, memory in GB | steps, notes, `max_build_jobs` |
-| `{setting:NAME}` | `NAME` in the config file's `[settings]` (a list: space-separated); a step that runs without one is an error | steps |
+| `{setting:NAME}` | `--set NAME=VALUE`, else `NAME` in the config file's `[settings]`, else the package's `settings` default (a list: space-separated, unquoted); a step that runs without any is an error | steps |
 | `{opt:NAME}` | the option's `on` or `off` text (see [Options](#options)) | steps |
 
 Shell variables such as `${FOO}` and brace expansions like `zsh.{html,txt}` are left

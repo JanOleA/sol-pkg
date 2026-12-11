@@ -1,0 +1,76 @@
+{
+    "download": [],
+    "dl_size": 0,
+    "inst_size": 0,
+    "sbu": 0,
+    "meta": {
+        "version": "13.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "settings": {
+        "hostname": {
+            "description": "the computer's name, without a domain (/etc/hostname; LFS 9.2.3)",
+            "default": "lfs"
+        },
+        "domain": {
+            "description": "the domain for the computer's fully qualified name in /etc/hosts, with host_address (LFS 9.2.4)",
+            "default": "localdomain"
+        },
+        "host_address": {
+            "description": "a static IP address for the computer's line in /etc/hosts; empty (with DHCP): no such line, as LFS 9.2.4 allows, since nss-myhostname resolves the hostname",
+            "default": ""
+        },
+        "keymap": {
+            "description": "the console keymap (/etc/vconsole.conf; localectl list-keymaps lists them; LFS 9.6)",
+            "default": "us"
+        },
+        "console_font": {
+            "description": "the console font (/etc/vconsole.conf; one in /usr/share/consolefonts that has the C.UTF-8 locale's characters; LFS 9.6)",
+            "default": "Lat2-Terminus16"
+        },
+        "locale": {
+            "description": "the system locale, LANG in /etc/locale.conf; it must be installed (locale -a; LFS 9.7)",
+            "default": "en_US.UTF-8"
+        },
+        "timezone": {
+            "description": "the timezone, a name under /usr/share/zoneinfo (Europe/Oslo); set with timedatectl on a running system, as the /etc/localtime link in the chroot; empty: left as it is (lfs_db's glibc set it from lfs.toml)",
+            "default": ""
+        }
+    },
+    "options": {
+        "dhcp-ether": {
+            "description": "wired network by DHCP: /etc/systemd/network/20-wired.network matches every wired interface (LFS 9.2.1.3, by type instead of by name)",
+            "default": true
+        },
+        "dhcp-wlan": {
+            "description": "wireless network by DHCP: /etc/systemd/network/25-wireless.network matches every wireless interface, once wpa_supplicant (BLFS) has connected it",
+            "default": false
+        }
+    },
+    "installation": [
+        "root: echo '{setting:hostname}' > /etc/hostname",
+        "root: address='{setting:host_address}'\n{\n  echo '# Begin /etc/hosts'\n  echo\n  [ -z \"$address\" ] || echo \"$address {setting:hostname}.{setting:domain} {setting:hostname}\"\n  cat << \"EOF\"\n::1       ip6-localhost ip6-loopback\nff02::1   ip6-allnodes\nff02::2   ip6-allrouters\n\n# End /etc/hosts\nEOF\n} > /etc/hosts",
+        "root: cat > /etc/vconsole.conf << \"EOF\"\nKEYMAP={setting:keymap}\nFONT={setting:console_font}\nEOF",
+        "root: l='{setting:locale}'\nlocale -a | sed 's/-//g' | grep -qixF \"${l//-/}\" ||\n  { echo \"locale $l is not installed (locale -a lists those that are): add it to glibc's extra_locales, or make it with localedef\"; exit 1; }",
+        "root: cat > /etc/locale.conf << \"EOF\"\nLANG={setting:locale}\nEOF",
+        "root: tz='{setting:timezone}'\nif [ -z \"$tz\" ]; then\n  echo \"timezone is not set: /etc/localtime stays $(readlink /etc/localtime || echo as it is)\"\nelif [ ! -f \"/usr/share/zoneinfo/$tz\" ]; then\n  echo \"no timezone $tz in /usr/share/zoneinfo\"; exit 1\nelif systemd-detect-virt --quiet --chroot; then\n  ln -sfv \"/usr/share/zoneinfo/$tz\" /etc/localtime\nelse\n  timedatectl set-timezone \"$tz\"\nfi",
+        "root: install --directory --mode=0755 /etc/systemd/network",
+        "root[opt:dhcp-ether]: {config-file:etc/systemd/network/20-wired.network}",
+        "root[opt-not:dhcp-ether]: rm -fv /etc/systemd/network/20-wired.network",
+        "root[opt:dhcp-wlan]: {config-file:etc/systemd/network/25-wireless.network}",
+        "root[opt-not:dhcp-wlan]: rm -fv /etc/systemd/network/25-wireless.network",
+        "root: {config-file:etc/inputrc}",
+        "root: {config-file:etc/shells}",
+        "root[if:zsh]: grep -qxF /bin/zsh /etc/shells || echo /bin/zsh >> /etc/shells"
+    ],
+    "notes": [
+        "Not a book package: LFS chapter 9's configuration files, with the values the book leaves to you as settings (sol-pkg choices system-setup lists them): from --set NAME=VALUE, [settings] in system.toml, or the defaults here. Install it again after changing one; it rewrites every file it owns.",
+        "It writes /etc/hostname, /etc/hosts, /etc/vconsole.conf, /etc/locale.conf, the .network files of its options, /etc/inputrc and /etc/shells (the book's, plus zsh if it's installed), replacing what is there, and sets the timezone if the timezone setting has one. /etc/profile is bash-startup-files'.",
+        "The hostname, the console's keymap and font, and the locale take effect at the next boot (or login, for the locale); the timezone and the network files at once (networkctl reload applies the latter). In the chroot, a hostname and locale already in place stay until then.",
+        "The book's 9.2.1.3 DHCP file matches one interface by name (Name=<network-device-name>). These match by type, so they need no interface name, which is often only certain after the first boot. Wireless also needs wpa_supplicant set up for the interface (BLFS)."
+    ]
+}

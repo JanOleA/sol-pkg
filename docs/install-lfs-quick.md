@@ -125,10 +125,12 @@ mount the EFI system partition (UEFI), and enter the chroot:
 In the chroot:
 
 1. `passwd root`.
-2. Chapter 9's configuration files: `/etc/resolv.conf`, hostname, hosts, clock,
-   console, locale, inputrc, shells (→ [10](install-lfs.md#10-system-configuration-chapter-9)).
-3. The network: a `.network` file for wired or wireless, and for wireless
-   wpa_supplicant's configuration (→ [10.1](install-lfs.md#101-the-network)).
+2. Chapter 9: put `hostname`, `keymap`, `locale` and `timezone` in `[settings]`
+   of `/etc/sol-pkg/system.toml`, and system-setup's `dhcp-ether`/`dhcp-wlan`
+   options (wired is on by default), then `sol-pkg install system-setup`
+   (→ [10](install-lfs.md#10-system-configuration-chapter-9)). Before the reboot,
+   `rm /etc/resolv.conf` (the copy for make-ca).
+3. Wireless: wpa_supplicant's configuration (→ [10.1](install-lfs.md#101-the-network)).
 4. `/etc/fstab` (→ [11.1](install-lfs.md#111-fstab)).
 5. The kernel (→ [11.2](install-lfs.md#112-the-kernel)).
 6. GRUB and `/boot/grub/grub.cfg` (→ [11.3](install-lfs.md#113-grub)); for UEFI:
