@@ -547,6 +547,17 @@ that in, on the live system:
 # cp -L /etc/resolv.conf $LFS/etc/
 ```
 
+> **Note:** This copy is only for the chroot. The new system uses
+> systemd-resolved (LFS's default,
+> [9.2.2.1](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter09/network.html)),
+> which makes `/etc/resolv.conf` itself, as a link to its own
+> `stub-resolv.conf`, but only if the file doesn't exist yet. A copy left in
+> place takes over from it: it names the live system's nameserver, and
+> resolved's DNS settings (from DHCP, `resolvectl`) never reach programs that
+> read the file. So remove it before the reboot ([12](#12-rebooting-chapter-11)).
+> If you use a static `/etc/resolv.conf` instead of systemd-resolved (9.2.2.2),
+> write your own then.
+
 Then, in the chroot, create the user BLFS packages are built as, and build the
 list:
 
@@ -714,10 +725,13 @@ safer choice).
 
 `sol-release` has written the release files of
 [11.1](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter11/theend.html).
-Leave the chroot and unmount everything
+Remove the resolver copy from [9](#9-the-first-blfs-packages), so that
+systemd-resolved makes its own on the first boot, then leave the chroot and
+unmount everything
 ([11.3](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter11/reboot.html)):
 
 ```
+(lfs chroot) # rm -v /etc/resolv.conf     # if you copied it in (and use systemd-resolved)
 (lfs chroot) # exit
 # sol-pkg lfs umount
 # umount -v $LFS/boot/efi                 # UEFI
@@ -742,8 +756,13 @@ Check the network either way:
 
 ```
 # networkctl
+# ls -l /etc/resolv.conf                  # -> /run/systemd/resolve/stub-resolv.conf
 # ping -c 3 linuxfromscratch.org
 ```
+
+If `/etc/resolv.conf` is a plain file rather than that link, it's the copy from
+[9](#9-the-first-blfs-packages). Replace it with the link:
+`ln -sfv /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf`.
 
 If make-ca waited, install it now (`sol-pkg install make-ca --with-deps`).
 Then sol-pkg can download, and everything else is one plan away:

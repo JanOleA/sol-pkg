@@ -236,7 +236,9 @@ make-ca's `make-ca -g` downloads Mozilla's certificates itself (over TLS, checke
 against a root that comes with make-ca). The chroot has the host's network but no
 name resolution: copy the live system's in first (`cp -L /etc/resolv.conf
 $LFS/etc/`), or install make-ca on the first boot once there is network; its
-sources are there already. Chapter 8's Python has `ssl` (OpenSSL comes before it); with
+sources are there already. Remove the copy again before the first boot: with
+systemd-resolved (LFS's default), `/etc/resolv.conf` should be the link
+resolved makes when there is none, and a leftover copy takes its place. Chapter 8's Python has `ssl` (OpenSSL comes before it); with
 make-ca's certificates, sol-pkg downloads everything else itself.
 
 ### The chroot and the backup

@@ -101,7 +101,9 @@ chapter in the chroot, about 106 SBU:
 ## 4 The first BLFS packages (→ 9)
 
 The packages of `firstboot.txt`. make-ca needs name resolution, so the live
-system's resolver goes in first:
+system's resolver goes in first. That copy is only for the chroot: remove it
+before the reboot (see 5), so that systemd-resolved makes its own
+(→ [9](install-lfs.md#9-the-first-blfs-packages)).
 
 ```
 # cp -L /etc/resolv.conf $LFS/etc/
@@ -128,8 +130,7 @@ In the chroot:
 2. Chapter 9: put `hostname`, `keymap`, `locale` and `timezone` in `[settings]`
    of `/etc/sol-pkg/system.toml`, and system-setup's `dhcp-ether`/`dhcp-wlan`
    options (wired is on by default), then `sol-pkg install system-setup`
-   (→ [10](install-lfs.md#10-system-configuration-chapter-9)). Before the reboot,
-   `rm /etc/resolv.conf` (the copy for make-ca).
+   (→ [10](install-lfs.md#10-system-configuration-chapter-9)).
 3. Wireless: wpa_supplicant's configuration (→ [10.1](install-lfs.md#101-the-network)).
 4. `/etc/fstab` (→ [11.1](install-lfs.md#111-fstab)).
 5. The kernel (→ [11.2](install-lfs.md#112-the-kernel)).
@@ -141,9 +142,11 @@ In the chroot:
    (lfs chroot) # umount -v /sys/firmware/efi/efivars
    ```
 
-Then leave the chroot, unmount and reboot:
+Then remove the resolver copy from 4 (systemd-resolved makes its own link on
+the first boot), leave the chroot, unmount and reboot:
 
 ```
+(lfs chroot) # rm -v /etc/resolv.conf     # if you copied it in (and use systemd-resolved)
 (lfs chroot) # exit
 # sol-pkg lfs umount
 # umount -v $LFS/boot/efi                 # UEFI
@@ -164,6 +167,7 @@ Then:
 
 ```
 # networkctl
+# ls -l /etc/resolv.conf     # a link to /run/systemd/resolve/stub-resolv.conf; if not: rm it and reboot
 # sol-pkg install @/etc/sol-pkg/packages.txt --with-deps
 ```
 
