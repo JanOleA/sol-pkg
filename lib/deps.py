@@ -116,6 +116,8 @@ class Plan:
     # pkg -> the package whose meta.provides covers it, installed or earlier in this
     # plan (plasma-activities: plasma-all); such a pkg counts as installed
     provided: dict[str, str] = field(default_factory=dict)
+    # those of provided whose provider is in this plan, not installed: not "already installed"
+    provided_in_plan: set[str] = field(default_factory=set)
     # internal: B -> A for (A, B) in deferred: B was placed right after A, which is
     # built without it first
     after_of: dict[str, str] = field(default_factory=dict)
@@ -438,6 +440,7 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
         if by:  # placed earlier in this plan, and it builds name too
             plan.installed.setdefault(name, why)
             plan.provided[name] = f"{by} (earlier in this plan)"
+            plan.provided_in_plan.add(name)
             state[name] = "done"
             return
         if state.get(name) == "visiting":
@@ -571,9 +574,14 @@ def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False) -> None
                   "installed and will be marked as needing a rebuild (--rebuilds: rebuild in this run)")
     else:
         print(f"Nothing to install: {', '.join(targets)} {'is' if len(targets) == 1 else 'are'} installed.")
-    names = sorted(n for n in plan.installed if n not in targets)
+    names = sorted(n for n in plan.installed if n not in targets and n not in plan.provided_in_plan)
     if names:
         print(f"\nAlready installed ({len(names)}): {', '.join(names)}")
+    # requested, but installed: left out of a plan that builds others (alone, "Nothing to install" says it)
+    requested = sorted(n for n in targets if n in plan.installed and n not in plan.provided_in_plan)
+    if plan.order and requested:
+        print(f"Requested, already installed ({len(requested)}): {', '.join(requested)} (not built again; "
+              f"install {'it' if len(requested) == 1 else 'them'} without --with-deps to rebuild)")
     for n, (have, db) in sorted(plan.outdated.items()):
         older = " (older)" if compare_versions(db, have) < 0 else ""
         print(f"note: {n} {have} is installed; {settings.get().db_label} has {db}{older} (not rebuilt)")

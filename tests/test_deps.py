@@ -380,6 +380,17 @@ class Provides(unittest.TestCase):
         self.assertEqual(plan.order, ["plasma-all", "kio-extras"])
         self.assertEqual(plan.provided, {"plasma-activities": "plasma-all (earlier in this plan)"})
 
+    def test_the_summary(self):
+        # one provided by a package of this plan isn't installed; requested ones that are, are named
+        import contextlib, io
+        plan = plan_for(self.DB, ["plasma-all", "kio-extras", "frameworks6"], self.installed("frameworks6"))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            deps.print_plan(["plasma-all", "kio-extras", "frameworks6"], plan)
+        text = out.getvalue()
+        self.assertNotIn("Already installed", text)
+        self.assertIn("Requested, already installed (1): frameworks6 (not built again; install it without", text)
+
     def test_without_the_provider_it_is_built(self):
         plan = plan_for(self.DB, ["kio-extras"], self.installed("frameworks6"))
         self.assertEqual(plan.order, ["plasma-activities", "kio-extras"])
