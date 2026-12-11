@@ -1,0 +1,42 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/lxqt-globalkeys/releases/download/{version}/lxqt-globalkeys-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "bc6d90bfaed073da2fa9c8aa976e7f79"}
+        }
+    ],
+    "dl_size": 0.08,
+    "inst_size": 12.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "2.4.0",
+        "dependencies": {
+            "required": [
+                "liblxqt"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "lxqt-config-globalkeyshortcuts",
+        "lxqt-globalkeysd"
+    ],
+    "installed_libraries": [
+        "liblxqt-globalkeys.so",
+        "liblxqt-globalkeys-ui.so"
+    ],
+    "installed_directories": [
+        "/usr/include/lxqt-globalkeys{,-ui}",
+        "/usr/share/cmake/lxqt-globalkeys{,-ui}"
+    ]
+}

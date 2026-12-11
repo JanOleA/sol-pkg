@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/libfm-qt/releases/download/{version}/libfm-qt-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d836e9732df22a1fc8a5b3d3919f4549"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 29.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "2.4.0",
+        "dependencies": {
+            "required": [
+                "cmake",
+                "libexif",
+                "menu-cache",
+                "qt6"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libfm-qt6.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libfm-qt6",
+        "/usr/share/cmake/fm-qt6",
+        "/usr/share/libfm-qt6"
+    ]
+}

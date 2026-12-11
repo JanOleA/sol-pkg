@@ -1,0 +1,58 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/lxqt-panel/releases/download/{version}/lxqt-panel-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "bd2273c99d752fe36a013993cd68d060"}
+        }
+    ],
+    "dl_size": 0.8,
+    "inst_size": 74.0,
+    "sbu": 0.9,
+    "meta": {
+        "version": "2.4.1",
+        "dependencies": {
+            "required": [
+                "lxqt-layer-shell-qt",
+                "libdbusmenu-lxqt",
+                "liblxqt",
+                "lxqt-globalkeys",
+                "lxqt-menu-data",
+                "lxqt-solid",
+                "menu-cache"
+            ],
+            "recommended": [
+                "pulseaudio",
+                "libstatgrab",
+                "libsysstat",
+                "libxkbcommon",
+                "lm-sensors"
+            ],
+            "optional": []
+        },
+        "dependency_notes": {
+            "libstatgrab": "network monitor and CPU load plugins",
+            "libsysstat": "CPU and network monitor plugins",
+            "libxkbcommon": "keyboard indicator plugin",
+            "lm-sensors": "sensors plugin"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "lxqt-panel"
+    ],
+    "installed_libraries": [
+        "/usr/lib/lxqt-panel"
+    ],
+    "installed_directories": [
+        "/usr/lib/lxqt-panel",
+        "/usr/share/lxqt/panel"
+    ]
+}

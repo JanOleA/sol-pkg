@@ -1,0 +1,74 @@
+{
+    "download": [
+        {
+            "urls": ["https://github.com/storaged-project/udisks/releases/download/udisks-{version}/udisks-{version}.tar.bz2"],
+            "sums": {"md5sum": "9e8e8c7f43257bc501b4896f43db9eb8"}
+        }
+    ],
+    "dl_size": 1.9,
+    "inst_size": 68.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "2.11.2",
+        "dependencies": {
+            "required": ["libblockdev", "libgudev", "polkit"],
+            "recommended": ["systemd"],
+            "optional": [
+                "glib2",
+                "dbus-python",
+                "gtk-doc",
+                "libxslt",
+                "lvm2",
+                "pygobject3",
+                "exfat",
+                "libiscsi",
+                "btrfs-progs",
+                "dosfstools",
+                "gptfdisk",
+                "mdadm",
+                "xfsprogs"
+            ],
+            "runtime": [
+                "systemd",
+                "btrfs-progs",
+                "dosfstools",
+                "gptfdisk",
+                "mdadm",
+                "xfsprogs"
+            ]
+        },
+        "dependency_notes": {
+            "systemd": "runtime",
+            "glib2": "with GObject Introspection",
+            "dbus-python": "for the integration tests",
+            "libxslt": "for the man pages",
+            "pygobject3": "for the integration tests"
+        },
+        "dependency_options": {
+            "libblockdev": ["btrfs", "crypto", "nvme"]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --enable-available-modules {opt:docs}",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "options": {
+        "docs": {
+            "description": "the API documentation, with GTK-Doc",
+            "needs": ["gtk-doc"],
+            "on": "--enable-gtk-doc",
+            "default": false
+        }
+    },
+    "installed_programs": ["udisksctl", "umount.udisks2"],
+    "installed_libraries": ["libudisks2.so"],
+    "installed_directories": [
+        "/etc/udisks2",
+        "/usr/include/udisks2",
+        "/usr/libexec/udisks2",
+        "/usr/share/gtk-doc/html/udisks2",
+        "/var/lib/udisks2"
+    ]
+}

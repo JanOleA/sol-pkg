@@ -1,0 +1,37 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/lxqt-policykit/releases/download/{version}/lxqt-policykit-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "407421121bd60292723424e7827fc45e"}
+        }
+    ],
+    "dl_size": 0.04,
+    "inst_size": 3.3,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.4.0",
+        "dependencies": {
+            "required": [
+                "liblxqt",
+                "polkit-qt"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "lxqt-policykit-agent"
+    ],
+    "installed_directories": [
+        "/usr/share/lxqt/translations/lxqt-policykit-agent"
+    ]
+}

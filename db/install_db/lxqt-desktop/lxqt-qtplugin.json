@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/lxqt-qtplugin/releases/download/{version}/lxqt-qtplugin-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "679a8472698a88556622c3a4d3c1a524"}
+        }
+    ],
+    "dl_size": 0.03,
+    "inst_size": 2.7,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.4.0",
+        "dependencies": {
+            "required": [
+                "libfm-qt",
+                "liblxqt",
+                "libdbusmenu-lxqt"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libqtlxqt.so"
+    ],
+    "installed_directories": [
+        "$QT6DIR/plugins/platformthemes"
+    ]
+}

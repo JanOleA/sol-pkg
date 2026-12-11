@@ -1,0 +1,33 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/lxqt-themes/releases/download/{version}/lxqt-themes-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "5f7a80bc279fc8063ecd077653f3731b"}
+        }
+    ],
+    "dl_size": 26.0,
+    "inst_size": 29.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.4.0",
+        "dependencies": {
+            "required": [
+                "lxqt-build-tools"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_directories": [
+        "/usr/share/lxqt/{graphics,themes,palettes,wallpapers}"
+    ]
+}

@@ -1,0 +1,42 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.mirrorservice.org/sites/ftp.i-scream.org/pub/i-scream/libstatgrab/libstatgrab-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "af685494e985229e0ac46365bc0cd50e"}
+        }
+    ],
+    "dl_size": 0.8,
+    "inst_size": 7.6,
+    "sbu": 0.1,
+    "sbu_tests": 1.5,
+    "meta": {
+        "version": "0.92.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "log4cplus"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/libstatgrab-{version}",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "saidar",
+        "statgrab",
+        "statgrab-make-mrtg-config",
+        "statgrab-make-mrtg-index"
+    ],
+    "installed_libraries": [
+        "libstatgrab.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/libstatgrab-{version}"
+    ]
+}

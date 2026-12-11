@@ -1,0 +1,35 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/lxqt-menu-data/releases/download/{version}/lxqt-menu-data-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "bfb146f255c3c670f2b2c56c2515ce3c"}
+        }
+    ],
+    "dl_size": 0.05,
+    "inst_size": 1.8,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.4.0",
+        "dependencies": {
+            "required": [
+                "lxqt-build-tools"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_directories": [
+        "/etc/xdg/menus",
+        "/usr/share/desktop-directories",
+        "/usr/share/cmake/lxqt-menu-data"
+    ]
+}

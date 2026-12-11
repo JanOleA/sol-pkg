@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/obconf-qt/releases/download/{version}/obconf-qt-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "24eb56d0aac8099cbceeff412d82c4c9"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 6.7,
+    "sbu": 0.2,
+    "meta": {
+        "version": "0.16.6",
+        "dependencies": {
+            "required": [
+                "hicolor-icon-theme",
+                "lxqt-build-tools",
+                "openbox",
+                "qt6"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "obconf-qt"
+    ]
+}

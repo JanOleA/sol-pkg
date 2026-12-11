@@ -1,0 +1,83 @@
+{
+    "download": [
+        {
+            "urls": ["https://sourceware.org/ftp/lvm2/LVM2.2.03.42.tgz"],
+            "sums": {"md5sum": "1cfc17fcbdc5103492b4504c5ddaa274"}
+        }
+    ],
+    "dl_size": 3.0,
+    "inst_size": 40.0,
+    "sbu": 0.4,
+    "sbu_tests": 48,
+    "meta": {
+        "version": "2.03.42",
+        "dependencies": {
+            "required": ["libaio"],
+            "recommended": [],
+            "optional": [
+                "btrfs-progs",
+                "dosfstools",
+                "jfsutils",
+                "mdadm",
+                "parted",
+                "valgrind",
+                "which",
+                "xfsprogs",
+                "reiserfsprogs",
+                "thin-provisioning-tools",
+                "vdo"
+            ]
+        }
+    },
+    "installation": [
+        "user: PATH+=:/usr/sbin ./configure --prefix=/usr --enable-cmdlib --enable-pkgconfig --enable-udev_sync {opt:dmeventd} {opt:no-thin-tools}",
+        "user: make -j{build_jobs}",
+        "root[opt:tests,test]: make -C tools install_tools_dynamic",
+        "root[opt:tests,test]: make -C udev  install",
+        "root[opt:tests,test]: make -C libdm install",
+        "root[opt:tests,test]: mount -o remount,dev /tmp",
+        "user[opt:tests,test]: rm test/shell/lvconvert-raid-reshape.sh",
+        "root[opt:tests,test,may-fail]: LC_ALL=en_US.UTF-8 make check_local",
+        "root: make install",
+        "root: make install_systemd_units",
+        "root: sed -e '/locking_dir =/{s/#//;s/var/run/}' -i /etc/lvm/lvm.conf"
+    ],
+    "options": {
+        "tests": {
+            "description": "the regression tests (about 48 SBU; some failures are expected upstream). They need the Device Mapper kernel options and Magic SysRq (see the notes), remount /tmp with dev, and install the tools, udev rules and libdevmapper first; lvconvert-raid-reshape.sh, which may hang, is removed",
+            "default": false
+        },
+        "dmeventd": {
+            "description": "the Device Mapper event daemon (dmeventd and the libdevmapper-event libraries)",
+            "on": "--enable-dmeventd",
+            "default": false
+        },
+        "no-thin-tools": {
+            "description": "configure with empty paths for the thin-provisioning and cache tools (--with-thin-check= ... --with-cache-restore=), which the book gives so that tests aren't flagged \"warned\" without thin-provisioning-tools; lvm then runs no thin_check/cache_check",
+            "on": "--with-thin-check= --with-thin-dump= --with-thin-repair= --with-thin-restore= --with-cache-check= --with-cache-dump= --with-cache-repair= --with-cache-restore=",
+            "default": false
+        }
+    },
+    "installed_programs": [
+        "blkdeactivate",
+        "dmeventd",
+        "dmsetup",
+        "fsadm",
+        "lvm",
+        "lvmdump",
+        "lvm_import_vdo"
+    ],
+    "installed_libraries": [
+        "libdevmapper.so",
+        "liblvm2cmd.so",
+        "libdevmapper-event.so",
+        "libdevmapper-event-lvm2.so",
+        "libdevmapper-event-lvm2mirror.so",
+        "libdevmapper-event-lvm2raid.so",
+        "libdevmapper-event-lvm2snapshot.so",
+        "libdevmapper-event-lvm2thin.so",
+        "libdevmapper-event-lvm2vdo.so"
+    ],
+    "installed_directories": ["/etc/lvm", "/usr/lib/device-mapper"],
+    "notes": ["The kernel needs Device mapper support (BLK_DEV_DM) and the targets you use: Crypt (DM_CRYPT), Snapshot, Thin provisioning, Cache, Mirror, Zero; the tests need all of those plus RAM block device support (BLK_DEV_RAM), the I/O delaying target (DM_DELAY) and Magic SysRq (MAGIC_SYSRQ), or they time out."]
+}

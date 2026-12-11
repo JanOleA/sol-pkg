@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://0pointer.de/public/libatasmart-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "53afe2b155c36f658e121fe6def33e77"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 3.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.19",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "root: make docdir=/usr/share/doc/libatasmart-{version} install"
+    ],
+    "installed_programs": [
+        "skdump",
+        "sktest"
+    ],
+    "installed_libraries": [
+        "libatasmart.so"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/libatasmart-{version}"
+    ]
+}

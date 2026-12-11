@@ -1,0 +1,42 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/lxqt-session/releases/download/{version}/lxqt-session-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "42a340dbb742c6afb872cb3bd5a6eeda"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 12.0,
+    "sbu": 0.5,
+    "meta": {
+        "version": "2.4.0",
+        "dependencies": {
+            "required": [
+                "liblxqt",
+                "qtxdg-tools",
+                "xdg-user-dirs"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: sed -e '/TryExec/s|=|=/usr/bin/|' -i xsession/lxqt.desktop.in",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "lxqt-config-session",
+        "lxqt-leave",
+        "lxqt-session",
+        "startlxqt"
+    ],
+    "installed_directories": [
+        "/usr/share/lxqt/translations/lxqt-{leave,config-session,session}"
+    ]
+}

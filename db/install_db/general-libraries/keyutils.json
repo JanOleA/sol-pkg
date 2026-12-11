@@ -1,0 +1,49 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://git.kernel.org/pub/scm/linux/kernel/git/dhowells/keyutils.git/snapshot/keyutils-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "6b70b2b381c1b6d9adfaf66d5d3e7c00"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 2.6,
+    "sbu": 0.1,
+    "sbu_tests": 0.4,
+    "meta": {
+        "version": "1.6.3",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "lsb-tools"
+            ]
+        },
+        "dependency_notes": {
+            "lsb-tools": "referred by the test suite"
+        }
+    },
+    "installation": [
+        "user: make -j{build_jobs}",
+        "root: make NO_ARLIB=1 LIBDIR=/usr/lib BINDIR=/usr/bin SBINDIR=/usr/sbin install",
+        "root[opt:tests,test,may-fail]: sed 's/\\$\\$/self/' -i tests/toolbox.inc.sh",
+        "root[opt:tests,test,may-fail]: make -k test"
+    ],
+    "installed_programs": [
+        "keyctl",
+        "key.dns_resolver",
+        "request-key"
+    ],
+    "installed_libraries": [
+        "libkeyutils.so"
+    ],
+    "installed_directories": [
+        "/etc/keyutils",
+        "/etc/request-key.d",
+        "/usr/share/keyutils"
+    ],
+    "notes": [
+        "The book has a kernel configuration section for features required for the tests; check your kernel if you wish to run the tests."
+    ]
+}

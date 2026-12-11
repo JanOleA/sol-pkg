@@ -1,0 +1,77 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/WayfireWM/wayfire/releases/download/v{version}/wayfire-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d4c4d782464f2a3def4848d8e727c27e"}
+        }
+    ],
+    "dl_size": 1.0,
+    "inst_size": 240.0,
+    "sbu": 0.6,
+    "meta": {
+        "version": "0.11.0",
+        "dependencies": {
+            "required": [
+                "glm",
+                "freetype2",
+                "libdrm",
+                "libevdev",
+                "libinput",
+                "libjpeg",
+                "libpng",
+                "libxkbcommon",
+                "mesa",
+                "nlohmann-json",
+                "pango",
+                "pixman",
+                "wayland",
+                "wayland-protocols",
+                "wlroots"
+            ],
+            "recommended": [
+                "x7lib",
+                "yyjson"
+            ],
+            "optional": [
+                "doxygen",
+                "libnotify",
+                "doctest",
+                "libinotify"
+            ]
+        },
+        "dependency_notes": {
+            "pango": "with Cairo",
+            "yyjson": "will be downloaded if not installed",
+            "doctest": "for tests"
+        }
+    },
+    "settings": {
+        "desktop_user": {"description": "the user (or users) to copy the default configuration to, as ~/.config/wayfire.ini; one who has that file already keeps it"}
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "root: ninja install",
+        "root: rm -vf /usr/lib/libwftouch.a /usr/lib/libwayfire-{move-drag-interface,workspace-wall}.a",
+        "root: cp -v ../wayfire.ini /usr/share/wayfire",
+        "root: for u in {setting:desktop_user}; do\n    h=$(getent passwd \"$u\" | cut -d: -f6)\n    if [ -z \"$h\" ] || [ ! -d \"$h\" ]; then\n        echo \"wayfire: no user $u with a home directory (desktop_user in system.toml's [settings]); create the user first\" >&2\n        exit 1\n    fi\n    if [ -e \"$h/.config/wayfire.ini\" ]; then\n        echo \"$h/.config/wayfire.ini exists; left as it is\"\n        continue\n    fi\n    su \"$u\" -s /bin/bash -c 'mkdir -p ~/.config && cp -v /usr/share/wayfire/wayfire.ini ~/.config'\ndone"
+    ],
+    "installed_programs": [
+        "wayfire",
+        "wayfire-plugin"
+    ],
+    "installed_libraries": [
+        "libwayfire-blur-base.so",
+        "libwf-config.so",
+        "libwf-utils.so"
+    ],
+    "installed_directories": [
+        "/usr/include/wayfire",
+        "/usr/lib/wayfire",
+        "/usr/share/wayfire"
+    ]
+}

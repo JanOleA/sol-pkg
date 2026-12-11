@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/lxqt-openssh-askpass/releases/download/{version}/lxqt-openssh-askpass-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "33cc903f04f9bf36b40074dd6c261e15"}
+        }
+    ],
+    "dl_size": 0.02,
+    "inst_size": 2.7,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.4.0",
+        "dependencies": {
+            "required": [
+                "liblxqt"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "lxqt-openssh-askpass"
+    ],
+    "installed_directories": [
+        "/usr/share/lxqt/translations/lxqt-openssh-askpass"
+    ]
+}

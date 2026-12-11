@@ -1,0 +1,47 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/storaged-project/libbytesize/releases/download/{version}/libbytesize-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "5314b773b20d1f3acdf3b2bf0c92549f"}
+        }
+    ],
+    "dl_size": 0.5,
+    "inst_size": 3.6,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.12",
+        "dependencies": {
+            "required": [
+                "pygments"
+            ],
+            "recommended": [],
+            "optional": [
+                "gtk-doc",
+                "pocketlint",
+                "polib"
+            ]
+        },
+        "dependency_notes": {
+            "pocketlint": "python module for one test",
+            "polib": "python module for one test"
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "user[test,if:pocketlint,if:polib]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "bscalc"
+    ],
+    "installed_libraries": [
+        "libbytesize.so"
+    ],
+    "installed_directories": [
+        "/usr/include/bytesize",
+        "/usr/lib/python3.14/site-packages/bytesize"
+    ]
+}

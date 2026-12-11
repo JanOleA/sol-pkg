@@ -1,0 +1,35 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/lxqt-runner/releases/download/{version}/lxqt-runner-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "9ceae166db36448dfbc5825434c2dc08"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 6.4,
+    "sbu": 0.2,
+    "meta": {
+        "version": "2.4.0",
+        "dependencies": {
+            "required": [
+                "lxqt-globalkeys",
+                "lxqt-kwindowsystem",
+                "muparser"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "lxqt-runner"
+    ]
+}

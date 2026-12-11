@@ -1,0 +1,51 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/libqtxdg/releases/download/{version}/libqtxdg-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "ea81dc21611085a6601defb3fe6cce89"}
+        }
+    ],
+    "dl_size": 0.07,
+    "inst_size": 9.3,
+    "sbu": 0.4,
+    "meta": {
+        "version": "4.4.0",
+        "dependencies": {
+            "required": [
+                "cmake",
+                "lxqt-build-tools",
+                "qt6"
+            ],
+            "recommended": [],
+            "optional": [
+                "gtk3",
+                "xterm"
+            ],
+            "runtime": [
+                "gtk3",
+                "xterm"
+            ]
+        },
+        "dependency_notes": {
+            "gtk3": "for gtk-update-icon-cache"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libQt6Xdg.so",
+        "libQt6XdgIconLoader.so",
+        "libQt6XdgIconPlugin.so"
+    ],
+    "installed_directories": [
+        "/usr/include/{qt6xdg,qt6xdgiconloader}",
+        "/usr/share/cmake/{qt6xdg,qt6xdgiconloader}"
+    ]
+}

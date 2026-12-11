@@ -1,0 +1,143 @@
+{
+    "download": [
+        {
+            "urls": ["https://download.gnome.org/sources/gvfs/1.60/gvfs-{version}.tar.xz"],
+            "sums": {"md5sum": "467f7d017234e5aab24d8e0a4e09deff"}
+        }
+    ],
+    "dl_size": 1.3,
+    "inst_size": 36.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.60.2",
+        "dependencies": {
+            "required": [
+                "dbus",
+                "glib2",
+                "gcr4",
+                "libusb",
+                "libsecret"
+            ],
+            "recommended": [
+                "gtk3",
+                "libcdio",
+                "libgudev",
+                "libsoup3",
+                "systemd",
+                "udisks2"
+            ],
+            "optional": [
+                "apache",
+                "avahi",
+                "bluez",
+                "fuse",
+                "gnome-online-accounts",
+                "gtk-doc",
+                "libarchive",
+                "libgcrypt",
+                "libxml2",
+                "libxslt",
+                "openssh",
+                "polkit",
+                "samba",
+                "gnome-desktop-testing",
+                "libbluray",
+                "libgdata",
+                "libgphoto2",
+                "libimobiledevice",
+                "libmsgraph",
+                "libmtp",
+                "libnfs",
+                "twisted"
+            ],
+            "runtime": ["systemd"]
+        },
+        "dependency_notes": {
+            "systemd": "runtime",
+            "gnome-desktop-testing": "for tests"
+        },
+        "book_differences": {
+            "dep:polkit": "not in the book's list: the admin backend, which gvfs builds by default, needs it (meson setup fails without it); listed so the admin option can need it"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:onedrive} {opt:fuse} {opt:gphoto2} {opt:afc} {opt:bluray} {opt:nfs} {opt:mtp} {opt:smb} {opt:dnssd} {opt:goa} {opt:cdda} {opt:archive} {opt:admin} ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "options": {
+        "onedrive": {
+            "description": "the OneDrive backend, which needs libmsgraph and GNOME Online Accounts",
+            "needs": ["libmsgraph", "gnome-online-accounts"],
+            "off": "-D onedrive=false"
+        },
+        "fuse": {
+            "description": "FUSE support: gvfs mounts shown as files under /run/user/UID/gvfs",
+            "needs": ["fuse"],
+            "off": "-D fuse=false"
+        },
+        "gphoto2": {
+            "description": "the gphoto2 backend and volume monitor (cameras), which needs libgphoto2 and libgudev",
+            "needs": ["libgphoto2", "libgudev"],
+            "off": "-D gphoto2=false"
+        },
+        "afc": {
+            "description": "the afc backend and volume monitor (Apple devices), which needs libimobiledevice",
+            "needs": ["libimobiledevice"],
+            "off": "-D afc=false"
+        },
+        "bluray": {
+            "description": "Blu-ray metadata, which needs libbluray",
+            "needs": ["libbluray"],
+            "off": "-D bluray=false"
+        },
+        "nfs": {
+            "description": "the NFS backend, which needs libnfs",
+            "needs": ["libnfs"],
+            "off": "-D nfs=false"
+        },
+        "mtp": {
+            "description": "the MTP backend and volume monitor (phones, media players), which needs libmtp and libgudev",
+            "needs": ["libmtp", "libgudev"],
+            "off": "-D mtp=false"
+        },
+        "smb": {
+            "description": "the SMB backends (Windows shares), which need samba",
+            "needs": ["samba"],
+            "off": "-D smb=false"
+        },
+        "dnssd": {
+            "description": "the DNS-SD backend (network service discovery), which needs avahi",
+            "needs": ["avahi"],
+            "off": "-D dnssd=false"
+        },
+        "goa": {
+            "description": "the GNOME Online Accounts volume monitor, which needs gnome-online-accounts",
+            "needs": ["gnome-online-accounts"],
+            "off": "-D goa=false"
+        },
+        "cdda": {
+            "description": "the cdda backend (audio CDs), which needs libcdio (with libcdio-paranoia) and libgudev. The cdda backend is useless on machines without a CDROM/DVD drive.",
+            "needs": ["libcdio", "libgudev"],
+            "off": "-D cdda=false"
+        },
+        "archive": {
+            "description": "the archive backend (browsing tar, zip and other archives), which needs libarchive. Not a choice the book offers: gvfs builds it by default and the book has no switch for it, though it lists libarchive only as optional; without libarchive, meson setup fails",
+            "needs": ["libarchive"],
+            "off": "-D archive=false"
+        },
+        "admin": {
+            "description": "the admin backend (admin:// locations: files opened as root through polkit), which needs polkit. Not a choice the book offers: gvfs builds it by default and the book has no switch for it, and doesn't list polkit (udisks2 requires it); without polkit, meson setup fails",
+            "needs": ["polkit"],
+            "off": "-D admin=false"
+        }
+    },
+    "installed_libraries": [
+        "libgvfscommon.so",
+        "libgvfsdaemon.so",
+        "/usr/lib/gio/modules/"
+    ],
+    "installed_directories": ["/usr/include/gvfs-client", "/usr/{lib,share}/gvfs"]
+}

@@ -1,0 +1,50 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lxqt/pcmanfm-qt/releases/download/{version}/pcmanfm-qt-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "68051ade13df176dcc267a7350059baa"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 17.0,
+    "sbu": 0.5,
+    "meta": {
+        "version": "2.4.0",
+        "dependencies": {
+            "required": [
+                "lxqt-layer-shell-qt",
+                "liblxqt",
+                "libfm-qt",
+                "lxqt-menu-data"
+            ],
+            "recommended": [
+                "gvfs",
+                "oxygen-icons"
+            ],
+            "optional": [],
+            "runtime": [
+                "gvfs"
+            ]
+        },
+        "dependency_notes": {
+            "gvfs": "runtime"
+        }
+    },
+    "installation": [
+        "root: if [   -e /opt/kf6/lib/libLayerShellQtInterface.so -a \\\n     ! -e /usr/lib/libLayerShellQtInterface.so ]; then\n\n    ln -sfnv /opt/kf6/lib/libLayerShellQtInterface.so \\\n           /usr/lib/libLayerShellQtInterface.so\nfi",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "root: sed -e '/Categories=/s/=/=System;FileTools;/' -e '/Name=/s/=.*/=File Manager PCManFM-Qt'/ -i /usr/share/applications/pcmanfm-qt.desktop"
+    ],
+    "installed_programs": [
+        "pcmanfm-qt"
+    ],
+    "installed_directories": [
+        "/usr/share/pcmanfm-qt"
+    ]
+}

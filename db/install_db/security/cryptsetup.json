@@ -1,0 +1,50 @@
+{
+    "download": [
+        {
+            "urls": ["https://www.kernel.org/pub/linux/utils/cryptsetup/v2.8/cryptsetup-{version}.tar.xz"],
+            "sums": {"md5sum": "a9a19068e4db32f77c0ab95c378ab290"}
+        }
+    ],
+    "dl_size": 11.0,
+    "inst_size": 35.0,
+    "sbu": 0.2,
+    "sbu_tests": 19,
+    "meta": {
+        "version": "2.8.7",
+        "dependencies": {
+            "required": ["json-c", "lvm2", "popt"],
+            "recommended": [],
+            "optional": [
+                "asciidoctor",
+                "libpwquality",
+                "argon2",
+                "libssh",
+                "mbedtls",
+                "passwdqc"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr {opt:ssh-token} {opt:asciidoc}",
+        "user: make -j{build_jobs}",
+        "root[test,may-fail]: make check",
+        "root: make install"
+    ],
+    "installed_programs": ["cryptsetup", "integritysetup", "veritysetup"],
+    "installed_libraries": ["libcryptsetup.so"],
+    "installed_directories": ["/usr/lib/cryptsetup"],
+    "options": {
+        "ssh-token": {
+            "description": "the SSH token plugin, which needs libssh",
+            "needs": ["libssh"],
+            "off": "--disable-ssh-token"
+        },
+        "asciidoc": {
+            "description": "regenerate the man pages with asciidoctor (the pre-generated ones in the tarball are installed either way)",
+            "needs": ["asciidoctor"],
+            "off": "--disable-asciidoc",
+            "default": false
+        }
+    },
+    "notes": ["Encrypted block devices need kernel support: Device mapper support (BLK_DEV_DM), Crypt target support (DM_CRYPT), AES (CRYPTO_AES), XTS (CRYPTO_XTS), SHA-224 and SHA-256 (CRYPTO_SHA256) and Symmetric key cipher algorithms (CRYPTO_USER_API_SKCIPHER). Some tests fail without further options (Twofish, CRYPTO_USER, SCSI_DEBUG, ...: see the book page)."]
+}
