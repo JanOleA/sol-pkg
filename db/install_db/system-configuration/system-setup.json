@@ -53,7 +53,7 @@
     },
     "installation": [
         "root: echo '{setting:hostname}' > /etc/hostname",
-        "root: address='{setting:host_address}'\n{\n  echo '# Begin /etc/hosts'\n  echo\n  [ -z \"$address\" ] || echo \"$address {setting:hostname}.{setting:domain} {setting:hostname}\"\n  cat << \"EOF\"\n::1       ip6-localhost ip6-loopback\nff02::1   ip6-allnodes\nff02::2   ip6-allrouters\n\n# End /etc/hosts\nEOF\n} > /etc/hosts",
+        "root: address='{setting:host_address}'\n{\n  echo '# Begin /etc/hosts'\n  echo\n  echo '127.0.0.1 localhost'\n  [ -z \"$address\" ] || echo \"$address {setting:hostname}.{setting:domain} {setting:hostname}\"\n  cat << \"EOF\"\n::1       localhost ip6-localhost ip6-loopback\nff02::1   ip6-allnodes\nff02::2   ip6-allrouters\n\n# End /etc/hosts\nEOF\n} > /etc/hosts",
         "root: cat > /etc/vconsole.conf << \"EOF\"\nKEYMAP={setting:keymap}\nFONT={setting:console_font}\nEOF",
         "root: l='{setting:locale}'\nlocale -a | sed 's/-//g' | grep -qixF \"${l//-/}\" ||\n  { echo \"locale $l is not installed (locale -a lists those that are): add it to glibc's extra_locales, or make it with localedef\"; exit 1; }",
         "root: cat > /etc/locale.conf << \"EOF\"\nLANG={setting:locale}\nEOF",
@@ -70,6 +70,7 @@
     "notes": [
         "Not a book package: LFS chapter 9's configuration files, with the values the book leaves to you as settings (sol-pkg choices system-setup lists them): from --set NAME=VALUE, [settings] in system.toml, or the defaults here. Install it again after changing one; it rewrites every file it owns.",
         "It writes /etc/hostname, /etc/hosts, /etc/vconsole.conf, /etc/locale.conf, the .network files of its options, /etc/inputrc and /etc/shells (the book's, plus zsh if it's installed), replacing what is there, and sets the timezone if the timezone setting has one. /etc/profile is bash-startup-files'.",
+        "/etc/hosts is the book's (LFS 9.2.4), plus localhost on 127.0.0.1 and ::1. The book leaves localhost out, since systemd-resolved and nss-myhostname answer it for every program that resolves names through glibc (/etc/nsswitch.conf); the two lines are for those that read /etc/hosts themselves (static or musl binaries, some custom resolvers), and conflict with nothing.",
         "The hostname, the console's keymap and font, and the locale take effect at the next boot (or login, for the locale); the timezone and the network files at once (networkctl reload applies the latter). In the chroot, a hostname and locale already in place stay until then.",
         "The book's 9.2.1.3 DHCP file matches one interface by name (Name=<network-device-name>). These match by type, so they need no interface name, which is often only certain after the first boot. Wireless also needs wpa_supplicant set up for the interface (BLFS)."
     ]

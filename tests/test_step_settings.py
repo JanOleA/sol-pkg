@@ -120,9 +120,9 @@ class SystemSetup(unittest.TestCase):
     def test_hosts(self):
         self.run_step(1)  # DHCP: no line for the computer
         hosts = (self.etc / "hosts").read_text()
-        self.assertTrue(hosts.startswith("# Begin /etc/hosts\n\n::1       ip6-localhost"))
+        self.assertTrue(hosts.startswith("# Begin /etc/hosts\n\n127.0.0.1 localhost\n::1       localhost ip6-localhost"))
         self.run_step(1, hostname="vegalfs", host_address="192.168.1.20")
-        self.assertIn("\n192.168.1.20 vegalfs.localdomain vegalfs\n::1 ", (self.etc / "hosts").read_text())
+        self.assertIn("\n127.0.0.1 localhost\n192.168.1.20 vegalfs.localdomain vegalfs\n::1 ", (self.etc / "hosts").read_text())
 
     def test_hostname_and_console(self):
         self.run_step(0, hostname="vegalfs")
