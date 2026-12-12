@@ -2,7 +2,8 @@
     "download": [
         {
             "urls": [
-                "https://www.jwz.org/xscreensaver/xscreensaver-{version}.tar.gz"
+                "https://www.jwz.org/xscreensaver/xscreensaver-{version}.tar.gz",
+                "https://ftp.osuosl.org/pub/blfs/conglomeration/xscreensaver/xscreensaver-{version}.tar.gz"
             ],
             "sums": {"md5sum": "65cd8d94841019763e1246df097612ff"}
         }
