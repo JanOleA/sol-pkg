@@ -53,6 +53,28 @@ class Parsing(unittest.TestCase):
         self.assertEqual(found, [("opt", "pkg-config", False), ("Needed", "cmake", False),
                                  ("Other", "cmake summary", False)])
 
+    def test_runtime_packages_left_out(self):
+        # plasma-disks: find_package(smartctl) with TYPE RUNTIME; the program is
+        # run by name, so a rebuild after installing smartmontools changes nothing
+        text = """# step 9 (user): cmake ..
+-- Could NOT find smartctl (missing: SMARTCTL_EXECUTABLE)
+-- Could NOT find Needed (missing: NEEDED_LIBRARY)
+-- The following RUNTIME packages have not been found:
+
+ * smartctl, S.M.A.R.T. disk monitoring tool, <https://www.smartmontools.org>
+
+-- The following OPTIONAL packages have not been found:
+
+ * Other
+
+-- Build files have been written to: /blfs_sources/plasma-disks-6.7.4/build
+"""
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / "09-user.log"
+            log.write_text(text)
+            _, found = logcheck.scan_log(log)
+        self.assertEqual(found, [("Needed", "cmake", False), ("Other", "cmake summary", False)])
+
     def test_keys(self):
         self.assertEqual(logcheck.keys("gudev-1.0")[:2], ["gudev-1.0", "gudev"])
         self.assertIn("edit", logcheck.keys("LibEdit"))

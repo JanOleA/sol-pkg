@@ -58,7 +58,10 @@
                 "shiboken6",
                 "pyside6",
                 "hspell",
-                "hunspell"
+                "hunspell",
+                "exiv2",
+                "poppler",
+                "appstream"
             ],
             "runtime": [
                 "noto-fonts",
@@ -68,6 +71,9 @@
         },
         "dependency_notes": {
             "wget": "required to download the packages",
+            "exiv2": "kfilemetadata: photo metadata (EXIF, IPTC, XMP) for Dolphin and Baloo",
+            "poppler": "kfilemetadata: PDF metadata for Dolphin and Baloo",
+            "appstream": "frameworkintegration: the links to Discover (needs AppStream built with its qt option)",
             "aspell": "Dictionary backend for Sonnet",
             "avahi": "DNS-SD backend for KDNSSD",
             "ModemManager": "needed to build ModemManager-Qt",
@@ -80,7 +86,10 @@
             "media-player-info": "runtime"
         },
         "book_differences": {
-            "dep:kf6-intro": "the book's build assumes the environment from Introduction to KF6 (a sentence in the Recommended paragraph, which the importer reads as a dependency)"
+            "dep:kf6-intro": "the book's build assumes the environment from Introduction to KF6 (a sentence in the Recommended paragraph, which the importer reads as a dependency)",
+            "dep:exiv2": "kfilemetadata uses it when it finds it (its CMake summary lists it); the book doesn't name it, so a plan could build frameworks6 before it and leave the feature out",
+            "dep:poppler": "kfilemetadata uses it when it finds it (its CMake summary lists it); the book doesn't name it, so a plan could build frameworks6 before it and leave the feature out",
+            "dep:appstream": "frameworkintegration uses AppStreamQt when it finds it; the book doesn't name it, so a plan could build frameworks6 before it and leave the feature out"
         },
         "provides": [
             "lxqt-kconfig",

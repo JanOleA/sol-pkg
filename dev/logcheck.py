@@ -138,7 +138,7 @@ CMAKE_PC_CHECK = re.compile(r"^-- Checking for module '([^']+)'")
 CMAKE_PC_FOUND = re.compile(r"^--\s+Found (\S+), version")
 CMAKE_NOT_FOUND = re.compile(r"^-- Could NOT find (\S+?)(?:\s|$)")
 CMAKE_FOUND = re.compile(r"^-- Found (\S+?): ")
-SUMMARY_HEAD = re.compile(r"^-- The following (?:\w+ )?packages have (not )?been found:")
+SUMMARY_HEAD = re.compile(r"^-- The following (?:(\w+) )?packages have (not )?been found:")
 SUMMARY_ITEM = re.compile(r"^\s+\* ([^\s,]+)")
 SOURCE_DIR = re.compile(r"/blfs_sources/([^/\s'\"]+)/")
 
@@ -197,11 +197,17 @@ def providers_from_lists(files_dir: Path, date: dict[str, str]) -> dict[str, set
 
 
 def scan_log(path: Path) -> tuple[str | None, list[tuple[str, str, bool]]]:
-    """(the source tree's directory name, [(name, how, found)]) of one step's log."""
+    """(the source tree's directory name, [(name, how, found)]) of one step's log.
+
+    A package CMake's summary lists as RUNTIME is only used by the built program
+    when it runs (plasma-disks calls smartctl by name), so a rebuild changes
+    nothing: its not-found lines are left out."""
     found: list[tuple[str, str, bool]] = []
+    runtime: set[str] = set()
     tree = None
     checking: str | None = None
     summary: bool | None = None
+    summary_runtime = False
     for line in path.read_text(errors="replace").splitlines():
         if tree is None:
             m = SOURCE_DIR.search(line)
@@ -210,12 +216,16 @@ def scan_log(path: Path) -> tuple[str | None, list[tuple[str, str, bool]]]:
         if summary is not None:
             m = SUMMARY_ITEM.match(line)
             if m:
-                found.append((m.group(1), "cmake summary", summary))
+                if summary_runtime:
+                    runtime.add(m.group(1).lower())
+                else:
+                    found.append((m.group(1), "cmake summary", summary))
                 continue
             if line.strip() and not line.startswith("   "):
                 summary = None
         if m := SUMMARY_HEAD.match(line):
-            summary = m.group(1) is None
+            summary = m.group(2) is None
+            summary_runtime = m.group(1) == "RUNTIME"
         elif m := MESON.match(line):
             how = "meson program" if m.group(1) == "Program" else "meson"
             found.append((m.group(2), how, m.group(3) == "YES"))
@@ -231,7 +241,7 @@ def scan_log(path: Path) -> tuple[str | None, list[tuple[str, str, bool]]]:
             found.append((m.group(1), "cmake", False))
         elif m := CMAKE_FOUND.match(line):
             found.append((m.group(1), "cmake", True))
-    return tree, found
+    return tree, [f for f in found if f[2] or f[0].lower() not in runtime]
 
 
 def closure(pkg: str, metas: dict[str, dict], kinds=KINDS) -> set[str]:
