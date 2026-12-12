@@ -1,0 +1,94 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.gnome.org/GNOME/vte/-/archive/{version}/vte-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "9733f0218f72051999e42725fe5fbaa8"}
+        }
+    ],
+    "dl_size": 0.8,
+    "inst_size": 70.0,
+    "sbu": 0.7,
+    "meta": {
+        "version": "0.84.1",
+        "dependencies": {
+            "required": [
+                "libxml2"
+            ],
+            "recommended": [
+                "fast_float",
+                "fmt",
+                "icu",
+                "gnutls",
+                "glib2",
+                "gtk3",
+                "gtk4",
+                "simdutf",
+                "vala"
+            ],
+            "optional": [
+                "gi-docgen",
+                "git",
+                "make-ca"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection",
+            "gtk4": "at least one GTK version is required",
+            "make-ca": "for downloading copies of fast_float, fmt, and simdutf if these recommended dependencies are not installed"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:gnutls} {opt:vapi} {opt:gtk3} {opt:gtk4} ..",
+        "user: ninja",
+        "user[opt:docs]: sed -e \"/docdir =/s@\\$@/ 'vte-{version}'@\" -i ../doc/reference/meson.build",
+        "user[opt:docs]: meson configure -D docs=true",
+        "user[opt:docs]: ninja",
+        "user[test]: ninja test",
+        "root: ninja install",
+        "root: rm -v /etc/profile.d/vte.*"
+    ],
+    "options": {
+        "docs": {
+            "description": "the API documentation, with gi-docgen, in /usr/share/doc/vte-{version}",
+            "needs": ["gi-docgen"],
+            "default": false
+        },
+        "gnutls": {
+            "description": "GnuTLS support (encrypting the terminal's scrollback buffer on disk); off: -D gnutls=false",
+            "needs": ["gnutls"],
+            "off": "-D gnutls=false"
+        },
+        "vapi": {
+            "description": "the Vala bindings; off: -D vapi=false",
+            "needs": ["vala"],
+            "off": "-D vapi=false"
+        },
+        "gtk3": {
+            "description": "the GTK-3 version of VTE (libvte-2.91, vte-2.91); off: -D gtk3=false. At least one of gtk3 and gtk4 must be on",
+            "needs": ["gtk3"],
+            "off": "-D gtk3=false"
+        },
+        "gtk4": {
+            "description": "the GTK-4 version of VTE (libvte-2.91-gtk4, vte-2.91-gtk4); off: -D gtk4=false. At least one of gtk3 and gtk4 must be on",
+            "needs": ["gtk4"],
+            "off": "-D gtk4=false"
+        }
+    },
+    "installed_programs": [
+        "vte-2.91",
+        "vte-2.91-gtk4"
+    ],
+    "installed_libraries": [
+        "libvte-2.91.so",
+        "libvte-2.91-gtk4.so"
+    ],
+    "installed_directories": [
+        "/usr/include/vte-2.91",
+        "/usr/include/vte-2.91-gtk4",
+        "/usr/share/doc/vte-{version}"
+    ]
+}

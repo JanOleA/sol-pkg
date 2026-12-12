@@ -690,7 +690,9 @@ class Converter:
         in the introduction, without a "Package Information" heading)."""
         items, seen_heading = [], heading is None
         for n in package.iter():
-            if n.tag == self.h_sec and "title" not in n.classes:  # not a Note box's title
+            # not a Note box's title (SLFS: class="title"; BLFS: an <h3> in div.admon, as
+            # between lightdm's "Additional download" and the greeter's download)
+            if n.tag == self.h_sec and "title" not in n.classes and not (n.parent and "admon" in n.parent.classes):
                 if seen_heading:
                     break
                 seen_heading = heading is not None and n.text().lower() == heading.lower()
@@ -702,7 +704,13 @@ class Converter:
         main = {"urls": [], "sums": {}}
         dl_size = inst_size = None
         self.sbu = self.sbu_tests = None
-        info = self.info_items(package, "Package Information")
+        # "Package Information", or with a name when the page has more than one
+        # download: "Lightdm Package Information", "Back Ends Package Information" (sane)
+        titles = [h.text().strip() for h in package.find_all(self.h_sec) if "title" not in h.classes]
+        main_heading = next((t for t in titles if t.lower() == "package information"),
+                            next((t for t in titles if t.lower().endswith(" package information")
+                                  and not t.lower().startswith("binary ")), "Package Information"))
+        info = self.info_items(package, main_heading)
         if not info:
             info = self.info_items(package, None)
             if info:
@@ -735,7 +743,7 @@ class Converter:
         # "Additional Downloads", "Optional Download", "Required Additional Download",
         # "Binary Package Information", ...: every other heading about downloads
         headings = [h.text() for h in package.find_all(self.h_sec)
-                    if h.text() != "Package Information"
+                    if h.text().strip() != main_heading
                     and re.search(r"download|package information", h.text(), re.I)]
         for heading in headings:
             if heading.lower() not in ("additional downloads", "additional download"):

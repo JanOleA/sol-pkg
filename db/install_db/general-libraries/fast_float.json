@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/fastfloat/fast_float/archive/v{version}/fast_float-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "ddcf64ffe15f1e1ed964a355db7a04f3"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 1.5,
+    "sbu": 0.1,
+    "sbu_tests": 0.3,
+    "meta": {
+        "version": "8.2.10",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [],
+            "optional": [
+                "git",
+                "doctest"
+            ]
+        },
+        "dependency_notes": {
+            "git": "for downloading some tests"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -G Ninja ..",
+        "root: ninja install",
+        "user[test]: cmake .. -D FASTFLOAT_TEST=ON && ninja && ninja test"
+    ],
+    "installed_directories": [
+        "/usr/include/fast_float",
+        "/usr/share/cmake/FastFloat"
+    ]
+}

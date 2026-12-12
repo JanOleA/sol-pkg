@@ -1,0 +1,40 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://archive.xfce.org/src/apps/xfce4-terminal/1.2/xfce4-terminal-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "1662d52f7ffdcfde7c4ef76fd2358947"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 10.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.2.0",
+        "dependencies": {
+            "required": [
+                "libxfce4ui",
+                "vte"
+            ],
+            "recommended": [],
+            "optional": [
+                "gtk-layer-shell"
+            ]
+        }
+    },
+    "installation": [
+        "user: sed -e '570i #ifdef HAVE_GTK_LAYER_SHELL' -e '574a #endif' -i  terminal/terminal-window-dropdown.c",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "xfce4-terminal"
+    ],
+    "installed_directories": [
+        "/usr/share/xfce4/terminal"
+    ]
+}

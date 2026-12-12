@@ -95,6 +95,20 @@ class BLFS(unittest.TestCase):
         self.assertIn("make -j{build_jobs}", steps_of(draft))
         self.assertIn("_review", draft)  # drafts must be reviewed before use
 
+    def test_named_package_information_heading(self):
+        # lightdm's is "Lightdm Package Information" (the greeter follows under
+        # "Additional download"), sane's "Back Ends Package Information": once
+        # "error: no download URL in Package Information"
+        draft, _ = import_page("lightdm")["lightdm"]
+        urls = [i["urls"][0] for i in draft["download"]]
+        self.assertTrue(urls[0].endswith("/lightdm-{version}.tar.gz"), urls)
+        self.assertEqual(draft["download"][0]["sums"], {"md5sum": "1e228e940a9e97a59a4e67b07836ad17"})
+        self.assertEqual(len(urls), 2)  # the source once, then the greeter
+        self.assertIn("lightdm-gtk-greeter", urls[1])
+        self.assertIsNotNone(draft.get("sbu"))
+        draft, _ = import_page("sane")["sane"]
+        self.assertIn("sane-backends", draft["download"][0]["urls"][0])
+
     def test_section_page_by_anchor(self):
         got = import_page("x7driver#libinput")
         self.assertEqual(list(got), ["libinput"])

@@ -24,11 +24,18 @@
                 "xfce4-screensaver",
                 "xscreensaver",
                 "shared-mime-info",
-                "polkit-gnome"
+                "polkit-gnome",
+                "xorg-server"
             ],
-            "optional": [],
+            "optional": [
+                "xinit",
+                "lightdm"
+            ],
             "runtime": [
-                "xfdesktop"
+                "xfdesktop",
+                "xorg-server",
+                "xinit",
+                "lightdm"
             ],
             "one_of": [
                 [
@@ -36,6 +43,26 @@
                     "xscreensaver"
                 ]
             ]
+        },
+        "dependency_notes": {
+            "xorg-server": "Xfce 4.20 runs on X: xfwm4 is an X window manager",
+            "xinit": "to start Xfce from a TTY with startx (the book's Starting Xfce4)",
+            "lightdm": "to start Xfce from a graphical login (the book's Starting Xfce4); the greeter lists the xfce session xfce4-session installs"
+        },
+        "book_differences": {
+            "dep:xorg-server": "the book assumes an X Window System is installed (its Starting Xfce4 runs startx); without it a plan from a bare system builds Xfce with no X server to run it on"
+        }
+    },
+    "options": {
+        "xinitrc": {
+            "description": "a ~/.xinitrc that starts Xfce (dbus-launch --exit-with-x11 startxfce4), the book's Starting Xfce4, for starting the session with startx, for the desktop_user setting's users; a user who has a ~/.xinitrc keeps it",
+            "needs": ["xinit"],
+            "default": false
+        }
+    },
+    "settings": {
+        "desktop_user": {
+            "description": "the user (or users) the xinitrc option writes ~/.xinitrc for"
         }
     },
     "installation": [
@@ -43,7 +70,8 @@
         "user: make -j{build_jobs}",
         "root: make install",
         "root: update-desktop-database",
-        "root: update-mime-database /usr/share/mime"
+        "root: update-mime-database /usr/share/mime",
+        "root[opt:xinitrc]: for u in {setting:desktop_user}; do\n    h=$(getent passwd \"$u\" | cut -d: -f6)\n    if [ -z \"$h\" ] || [ ! -d \"$h\" ]; then\n        echo \"xfce4-session: no user $u with a home directory (desktop_user in system.toml's [settings]); create the user first\" >&2\n        exit 1\n    fi\n    if [ -e \"$h/.xinitrc\" ]; then\n        echo \"$h/.xinitrc exists; left as it is\"\n        continue\n    fi\n    su \"$u\" -s /bin/bash -c 'echo \"dbus-launch --exit-with-x11 startxfce4\" > ~/.xinitrc'\ndone"
     ],
     "installed_programs": [
         "startxfce4",
