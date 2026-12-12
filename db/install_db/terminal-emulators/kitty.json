@@ -4,14 +4,14 @@
             "urls": [
                 "https://github.com/kovidgoyal/kitty/releases/download/v{version}/kitty-{version}-x86_64.txz"
             ],
-            "sums": {"md5sum": "ddfaa5fbbe7f363979ddf373d8334d97"}
+            "sums": {"md5sum": "dd52eed4949657db33b8af04e6805856"}
         }
     ],
     "dl_size": 45.0,
     "inst_size": 163.0,
     "sbu": 0,
     "meta": {
-        "version": "0.51.0",
+        "version": "0.51.1",
         "dependencies": {
             "required": [
                 "dbus",
