@@ -2,7 +2,8 @@
     "download": [
         {
             "urls": [
-                "https://releases.pagure.org/libaio/libaio-{version}.tar.gz"
+                "https://releases.pagure.org/libaio/libaio-{version}.tar.gz",
+                "https://ftp.osuosl.org/pub/blfs/conglomeration/libaio/libaio-{version}.tar.gz"
             ],
             "sums": {"md5sum": "7d5be185f20eeaae15e267419950aaf7"}
         }
