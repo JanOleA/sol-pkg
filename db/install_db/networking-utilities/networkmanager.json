@@ -75,7 +75,7 @@
         "user: grep -rl '^#!.*python$' | xargs sed -i '1s/python/&3/'",
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup .. --prefix=/usr --buildtype=release -D libaudit=no -D nmtui=true -D ovs=false -D ppp=false -D nbft=false -D selinux=false -D qt=false -D session_tracking=systemd -D nm_cloud_setup=false {opt:clat} {opt:modem-manager}",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D libaudit=no -D nmtui=true -D ovs=false -D ppp=false {opt:nbft} -D selinux=false -D qt=false -D session_tracking=systemd -D nm_cloud_setup=false {opt:clat} {opt:modem-manager}",
         "user: ninja",
         "user[opt:tests,test,may-fail,graphical,session-bus]: ninja test",
         "root: ninja install",
@@ -100,6 +100,14 @@
                 "mobile-broadband-provider-info"
             ],
             "off": "-D modem_manager=false"
+        },
+        "nbft": {
+            "description": "NBFT (NVMe boot firmware table) support in nm-initrd-generator, with libnvme; BLFS doesn't use NetworkManager's initrd generator",
+            "needs": [
+                "libnvme"
+            ],
+            "off": "-D nbft=false",
+            "default": false
         },
         "clat": {
             "description": "CLAT (464XLAT, IPv4 over an IPv6-only network), with libbpf and an LLVM built with Clang and the BPF target (the book's LLVM doesn't enable that target)",
