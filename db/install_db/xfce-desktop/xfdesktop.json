@@ -1,0 +1,42 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://archive.xfce.org/src/xfce/xfdesktop/4.20/xfdesktop-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "8789870145b82f5ba4f35c8a6522db2e"}
+        }
+    ],
+    "dl_size": 2.5,
+    "inst_size": 35.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "4.20.2",
+        "dependencies": {
+            "required": [
+                "exo",
+                "libxfce4windowing",
+                "libwnck"
+            ],
+            "recommended": [
+                "libnotify",
+                "startup-notification",
+                "thunar"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "xfdesktop",
+        "xfdesktop-settings"
+    ],
+    "installed_directories": [
+        "/usr/share/backgrounds/xfce",
+        "/usr/share/pixmaps/xfdesktop"
+    ]
+}

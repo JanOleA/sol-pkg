@@ -1,0 +1,45 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://archive.xfce.org/src/xfce/libxfce4util/4.20/libxfce4util-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "8e30b7735333f74d80c379e15d9da145"}
+        }
+    ],
+    "dl_size": 0.6,
+    "inst_size": 6.8,
+    "sbu": 0.1,
+    "meta": {
+        "version": "4.20.1",
+        "dependencies": {
+            "required": [
+                "glib2"
+            ],
+            "recommended": [
+                "vala"
+            ],
+            "optional": [
+                "gtk-doc"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection"
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "xfce4-kiosk-query"
+    ],
+    "installed_libraries": [
+        "libxfce4util.so"
+    ],
+    "installed_directories": [
+        "/usr/include/xfce4",
+        "/usr/share/gtk-doc/html/libxfce4util"
+    ]
+}

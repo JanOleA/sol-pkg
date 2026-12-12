@@ -1,0 +1,63 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://archive.xfce.org/src/xfce/thunar/4.20/thunar-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "7d6daadb0c241ebfaed2684950a67f74"}
+        }
+    ],
+    "dl_size": 4.5,
+    "inst_size": 86.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "4.20.9",
+        "dependencies": {
+            "required": [
+                "exo",
+                "hicolor-icon-theme"
+            ],
+            "recommended": [
+                "libgudev",
+                "libnotify"
+            ],
+            "optional": [
+                "gtk-doc",
+                "gvfs",
+                "libexif",
+                "tumbler"
+            ],
+            "runtime": [
+                "hicolor-icon-theme",
+                "tumbler"
+            ]
+        },
+        "dependency_notes": {
+            "gtk-doc": "for documentation",
+            "gvfs": "for remote browsing and automounting",
+            "tumbler": "runtime"
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --docdir=/usr/share/doc/thunar-{version}",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "Thunar",
+        "thunar",
+        "thunar-settings"
+    ],
+    "installed_libraries": [
+        "libthunarx-3.so"
+    ],
+    "installed_directories": [
+        "/etc/xdg/Thunar",
+        "/usr/include/thunarx-3",
+        "/usr/lib/Thunar",
+        "/usr/lib/thunarx-3",
+        "/usr/share/Thunar",
+        "/usr/share/doc/thunar-{version}",
+        "/usr/share/gtk-doc/html/thunarx"
+    ]
+}

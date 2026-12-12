@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/polkit-gnome/{version}/polkit-gnome-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "50ecad37c8342fb4a52f590db7530621"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/polkit-gnome-{version}-consolidated_fixes-1.patch"
+            ],
+            "sums": {"md5sum": "83e8d2ee60fd4fa963f379f01a263bfd"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 5.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.105",
+        "dependencies": {
+            "required": [
+                "accountsservice",
+                "gtk3",
+                "intltool",
+                "polkit"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../polkit-gnome-{version}-consolidated_fixes-1.patch",
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "root: mkdir -p /etc/xdg/autostart",
+        "root: {config-file:etc/xdg/autostart/polkit-gnome-authentication-agent-1.desktop}"
+    ],
+    "installed_programs": [
+        "polkit-gnome-authentication-agent-1"
+    ]
+}

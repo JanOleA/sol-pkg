@@ -1,0 +1,75 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://archive.xfce.org/src/xfce/xfce4-settings/4.20/xfce4-settings-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "681c73af0e2db6f0e13ff61db265556c"}
+        }
+    ],
+    "dl_size": 2.5,
+    "inst_size": 47.0,
+    "sbu": 0.3,
+    "meta": {
+        "version": "4.20.5",
+        "dependencies": {
+            "required": [
+                "exo",
+                "garcon",
+                "gnome-icon-theme",
+                "lxde-icon-theme"
+            ],
+            "recommended": [
+                "libcanberra",
+                "libnotify",
+                "libxklavier"
+            ],
+            "optional": [
+                "colord",
+                "libinput",
+                "upower"
+            ],
+            "runtime": [
+                "gnome-icon-theme",
+                "lxde-icon-theme"
+            ],
+            "one_of": [
+                [
+                    "gnome-icon-theme",
+                    "lxde-icon-theme"
+                ]
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc {opt:sound-settings} {opt:pluggable-dialogs}",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "options": {
+        "sound-settings": {
+            "description": "Use this switch to enable sound settings in GUI.",
+            "on": "--enable-sound-settings",
+            "default": true
+        },
+        "pluggable-dialogs": {
+            "description": "Use this switch to enable support for embedded settings dialogs.",
+            "on": "--enable-pluggable-dialogs",
+            "default": true
+        }
+    },
+    "installed_programs": [
+        "xfce4-accessibility-settings",
+        "xfce4-appearance-settings",
+        "xfce4-color-settings",
+        "xfce4-display-settings",
+        "xfce4-find-cursor",
+        "xfce4-keyboard-settings",
+        "xfce4-mime-helper",
+        "xfce4-mime-settings",
+        "xfce4-mouse-settings",
+        "xfce4-settings-editor",
+        "xfce4-settings-manager",
+        "xfsettingsd"
+    ]
+}

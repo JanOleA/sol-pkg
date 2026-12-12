@@ -1,0 +1,42 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://archive.xfce.org/src/xfce/xfwm4/4.20/xfwm4-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "e74cfb30b6e9ebf9cbaac0827dd534e3"}
+        }
+    ],
+    "dl_size": 1.4,
+    "inst_size": 26.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "4.20.0",
+        "dependencies": {
+            "required": [
+                "libwnck",
+                "libxfce4ui"
+            ],
+            "recommended": [
+                "startup-notification"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "xfwm4",
+        "xfwm4-settings",
+        "xfwm4-tweaks-settings",
+        "xfwm4-workspace-settings"
+    ],
+    "installed_directories": [
+        "/usr/lib/xfce4/xfwm4",
+        "/usr/share/themes/{Daloa,Default{,-hdpi,-xhdpi},Kokodi,Moheli}",
+        "/usr/share/xfwm4"
+    ]
+}

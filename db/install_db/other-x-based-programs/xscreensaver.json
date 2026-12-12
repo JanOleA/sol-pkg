@@ -1,0 +1,55 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.jwz.org/xscreensaver/xscreensaver-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "65cd8d94841019763e1246df097612ff"}
+        }
+    ],
+    "dl_size": 32.0,
+    "inst_size": 379.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "6.15",
+        "dependencies": {
+            "required": [
+                "gtk3",
+                "intltool",
+                "x7app"
+            ],
+            "recommended": [
+                "glu"
+            ],
+            "optional": [
+                "gdm",
+                "ffmpeg",
+                "linux-pam",
+                "mitkrb",
+                "gle"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --with-systemd {opt:setuid-hacks}",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "root[if:linux-pam]: {config-file:etc/pam.d/xscreensaver}"
+    ],
+    "options": {
+        "setuid-hacks": {
+            "description": "This switch allows some demos to be installed setuid root which is needed in order to ping other hosts.",
+            "on": "--with-setuid-hacks"
+        }
+    },
+    "installed_programs": [
+        "xscreensaver",
+        "xscreensaver-command",
+        "xscreensaver-demo",
+        "xscreensaver-settings"
+    ],
+    "installed_directories": [
+        "/usr/libexec/xscreensaver",
+        "/usr/share/xscreensaver"
+    ]
+}

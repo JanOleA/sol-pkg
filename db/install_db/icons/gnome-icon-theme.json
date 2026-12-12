@@ -1,0 +1,34 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gnome-icon-theme/3.12/gnome-icon-theme-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "f14bed7f804e843189ffa7021141addd"}
+        }
+    ],
+    "dl_size": 17.0,
+    "inst_size": 85.0,
+    "sbu": 0.5,
+    "meta": {
+        "version": "3.12.0",
+        "dependencies": {
+            "required": [
+                "gtk3",
+                "hicolor-icon-theme",
+                "icon-naming-utils",
+                "intltool"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_directories": [
+        "/usr/share/icons/gnome"
+    ]
+}

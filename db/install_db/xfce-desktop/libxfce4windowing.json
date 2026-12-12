@@ -1,0 +1,53 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://archive.xfce.org/src/xfce/libxfce4windowing/4.20/libxfce4windowing-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "7f409dec4961e9340a29b273029453d2"}
+        }
+    ],
+    "dl_size": 0.6,
+    "inst_size": 16.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "4.20.7",
+        "dependencies": {
+            "required": [
+                "gtk3",
+                "libdisplay-info",
+                "libwnck",
+                "xfce4-dev-tools"
+            ],
+            "recommended": [],
+            "optional": [
+                "gtk-doc"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --enable-x11 --disable-debug {opt:docs}",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "options": {
+        "docs": {
+            "description": "Use this parameter if GTK-Doc is installed and you wish to rebuild and install the API documentation.",
+            "on": "--enable-gtk-doc",
+            "needs": [
+                "gtk-doc"
+            ],
+            "default": false
+        }
+    },
+    "installed_libraries": [
+        "libxfce4windowingui-0",
+        "libxfce4windowing-0.so"
+    ],
+    "installed_directories": [
+        "/usr/include/xfce4/libxfce4windowing",
+        "/usr/include/xfce4/libxfce4windowingui",
+        "/usr/share/gtk-doc/html/libxfce4windowing",
+        "/usr/share/gtk-doc/html/libxfce4windowingui"
+    ]
+}

@@ -1,0 +1,58 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://archive.xfce.org/src/xfce/xfce4-session/4.20/xfce4-session-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "048a3f838449dd75d358779b528b0a63"}
+        }
+    ],
+    "dl_size": 1.2,
+    "inst_size": 20.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "4.20.4",
+        "dependencies": {
+            "required": [
+                "libwnck",
+                "libxfce4windowing",
+                "libxfce4ui",
+                "xfdesktop"
+            ],
+            "recommended": [
+                "desktop-file-utils",
+                "xfce4-screensaver",
+                "xscreensaver",
+                "shared-mime-info",
+                "polkit-gnome"
+            ],
+            "optional": [],
+            "runtime": [
+                "xfdesktop"
+            ],
+            "one_of": [
+                [
+                    "xfce4-screensaver",
+                    "xscreensaver"
+                ]
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --disable-legacy-sm",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "root: update-desktop-database",
+        "root: update-mime-database /usr/share/mime"
+    ],
+    "installed_programs": [
+        "startxfce4",
+        "xfce4-session",
+        "xfce4-session-logout",
+        "xfce4-session-settings",
+        "xflock4"
+    ],
+    "installed_directories": [
+        "/usr/lib/xfce4/session"
+    ]
+}

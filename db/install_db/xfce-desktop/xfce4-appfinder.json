@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://archive.xfce.org/src/xfce/xfce4-appfinder/4.20/xfce4-appfinder-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "e60f6c2521a985c6cfe09057d4fb2d69"}
+        }
+    ],
+    "dl_size": 0.7,
+    "inst_size": 7.3,
+    "sbu": 0.1,
+    "meta": {
+        "version": "4.20.0",
+        "dependencies": {
+            "required": [
+                "garcon"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "xfce4-appfinder",
+        "xfrun4"
+    ]
+}

@@ -1,0 +1,33 @@
+{
+    "download": [
+        {
+            "urls": [
+                "http://archive.xfce.org/src/xfce/xfce4-dev-tools/4.20/xfce4-dev-tools-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "bea58046e67b4274c022fcff893fa350"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 2.7,
+    "sbu": 0.1,
+    "meta": {
+        "version": "4.20.0",
+        "dependencies": {
+            "required": [
+                "glib2"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "xdt-autogen",
+        "xdt-csource"
+    ]
+}

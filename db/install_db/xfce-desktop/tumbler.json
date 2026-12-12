@@ -1,0 +1,54 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://archive.xfce.org/src/xfce/tumbler/4.20/tumbler-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "544cd05cf6ec8d16c8c812529d09b34b"}
+        }
+    ],
+    "dl_size": 0.7,
+    "inst_size": 17.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "4.20.2",
+        "dependencies": {
+            "required": [
+                "glib2"
+            ],
+            "recommended": [],
+            "optional": [
+                "curl",
+                "freetype2",
+                "gdk-pixbuf",
+                "gst10-plugins-base",
+                "gtk-doc",
+                "libjpeg",
+                "libgsf",
+                "libpng",
+                "poppler",
+                "ffmpegthumbnailer",
+                "libgepub",
+                "libopenraw"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "tumblerd"
+    ],
+    "installed_libraries": [
+        "libtumbler-1.so",
+        "/usr/lib/tumbler-1/plugins/"
+    ],
+    "installed_directories": [
+        "/etc/xdg/tumbler",
+        "/usr/include/tumbler-1",
+        "/usr/lib/tumbler-1",
+        "/usr/share/gtk-doc/html/tumbler"
+    ]
+}

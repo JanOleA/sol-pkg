@@ -1,0 +1,40 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://archive.xfce.org/src/xfce/garcon/4.20/garcon-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "fe17e9cb15a62013e0086183a446e89e"}
+        }
+    ],
+    "dl_size": 0.6,
+    "inst_size": 8.6,
+    "sbu": 0.1,
+    "meta": {
+        "version": "4.20.0",
+        "dependencies": {
+            "required": [
+                "libxfce4ui",
+                "gtk3"
+            ],
+            "recommended": [],
+            "optional": [
+                "gtk-doc"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libgarcon-1.so",
+        "libgarcon-gtk3-1.so"
+    ],
+    "installed_directories": [
+        "/usr/include/garcon-1",
+        "/usr/include/garcon-gtk3-1",
+        "/usr/share/gtk-doc/html/garcon"
+    ]
+}

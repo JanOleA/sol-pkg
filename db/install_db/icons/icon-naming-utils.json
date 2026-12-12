@@ -1,0 +1,35 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://tango.freedesktop.org/releases/icon-naming-utils-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "dd8108b56130b9eedc4042df634efa66"}
+        }
+    ],
+    "dl_size": 0.06,
+    "inst_size": 0.4,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.8.90",
+        "dependencies": {
+            "required": [
+                "perl-xml-simple"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "icon-name-mapping"
+    ],
+    "installed_directories": [
+        "/usr/share/dtds",
+        "/usr/share/icon-naming-utils"
+    ]
+}

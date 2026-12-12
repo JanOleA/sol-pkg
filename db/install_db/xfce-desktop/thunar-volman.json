@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://archive.xfce.org/src/xfce/thunar-volman/4.20/thunar-volman-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "34c8e0af77ea3894db7e3d164998f9bf"}
+        }
+    ],
+    "dl_size": 0.6,
+    "inst_size": 7.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "4.20.0",
+        "dependencies": {
+            "required": [
+                "exo",
+                "libgudev"
+            ],
+            "recommended": [
+                "libnotify",
+                "gvfs"
+            ],
+            "optional": [],
+            "runtime": [
+                "gvfs"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "thunar-volman",
+        "thunar-volman-settings"
+    ]
+}

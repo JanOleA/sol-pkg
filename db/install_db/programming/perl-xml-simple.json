@@ -1,0 +1,33 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.cpan.org/authors/id/G/GR/GRANTM/XML-Simple-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "bb841dce889a26c89a1c2739970e9fbc"}
+        }
+    ],
+    "dl_size": 0,
+    "inst_size": 0,
+    "meta": {
+        "version": "2.25",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "perl-xml-parser"
+            ],
+            "optional": [
+                "perl-xml-sax"
+            ]
+        },
+        "dependency_notes": {
+            "perl-xml-sax": "for an alternative parser which will be used if available"
+        }
+    },
+    "installation": [
+        "user: perl Makefile.PL",
+        "user: make -j{build_jobs}",
+        "user: make test",
+        "root: make install"
+    ]
+}

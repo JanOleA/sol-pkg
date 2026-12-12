@@ -1,0 +1,61 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://archive.xfce.org/src/xfce/xfce4-panel/4.20/xfce4-panel-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "c4c7919a07c2c48cffea7a608ea86803"}
+        }
+    ],
+    "dl_size": 2.3,
+    "inst_size": 62.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "4.20.8",
+        "dependencies": {
+            "required": [
+                "cairo",
+                "exo",
+                "garcon",
+                "libwnck",
+                "libxfce4windowing"
+            ],
+            "recommended": [],
+            "optional": [
+                "gtk-doc",
+                "libdbusmenu"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc {opt:docs}",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "options": {
+        "docs": {
+            "description": "Use this parameter if GTK-Doc is installed and you wish to rebuild and install the API documentation.",
+            "on": "--enable-gtk-doc",
+            "needs": [
+                "gtk-doc"
+            ],
+            "default": false
+        }
+    },
+    "installed_programs": [
+        "xfce4-panel",
+        "xfce4-popup-applicationsmenu",
+        "xfce4-popup-directorymenu",
+        "xfce4-popup-windowmenu"
+    ],
+    "installed_libraries": [
+        "libxfce4panel-2.0.so"
+    ],
+    "installed_directories": [
+        "/etc/xdg/xfce4/panel",
+        "/usr/include/xfce4/libxfce4panel-1.0",
+        "/usr/lib/xfce4/panel",
+        "/usr/share/gtk-doc/html/libxfce4panel-1.0",
+        "/usr/share/xfce4/panel"
+    ]
+}

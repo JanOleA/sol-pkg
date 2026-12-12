@@ -1,0 +1,59 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/libwnck/43/libwnck-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "61938ba1c41f38c9c12033aca5706598"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 9.8,
+    "sbu": 0.1,
+    "meta": {
+        "version": "43.3",
+        "dependencies": {
+            "required": [
+                "gtk3"
+            ],
+            "recommended": [
+                "glib2",
+                "startup-notification"
+            ],
+            "optional": [
+                "gtk-doc"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:docs} ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "options": {
+        "docs": {
+            "description": "Use this option to build the API reference manual.",
+            "on": "-D gtk_doc=true",
+            "needs": [
+                "gtk-doc"
+            ],
+            "default": false
+        }
+    },
+    "installed_programs": [
+        "wnckprop",
+        "wnck-urgency-monitor"
+    ],
+    "installed_libraries": [
+        "libwnck-3.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libwnck-3.0",
+        "/usr/share/gtk-doc/html/libwnck-3.0"
+    ]
+}

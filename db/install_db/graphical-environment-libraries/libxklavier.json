@@ -1,0 +1,44 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://people.freedesktop.org/~svu/libxklavier-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "13af74dcb6011ecedf1e3ed122bd31fa"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 5.2,
+    "sbu": 0.1,
+    "meta": {
+        "version": "5.4",
+        "dependencies": {
+            "required": [
+                "glib2",
+                "iso-codes",
+                "libxml2",
+                "x7lib"
+            ],
+            "recommended": [],
+            "optional": [
+                "gtk-doc",
+                "vala"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "GObject Introspection recommended"
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libxklavier.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libxklavier",
+        "/usr/share/gtk-doc/html/libxklavier"
+    ]
+}

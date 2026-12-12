@@ -1,0 +1,46 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://archive.xfce.org/src/xfce/xfce4-power-manager/4.20/xfce4-power-manager-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "021ff5a9f6111e3bedfad87dddf91420"}
+        }
+    ],
+    "dl_size": 1.5,
+    "inst_size": 26.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "4.20.1",
+        "dependencies": {
+            "required": [
+                "libnotify",
+                "upower",
+                "xfce4-panel"
+            ],
+            "recommended": [
+                "polkit"
+            ],
+            "optional": [
+                "networkmanager"
+            ]
+        },
+        "dependency_notes": {
+            "polkit": "required for laptop backlight control"
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "xfce4-power-manager",
+        "xfce4-power-manager-settings",
+        "xfce4-pm-helper",
+        "xfpm-power-backlight-helper"
+    ],
+    "installed_libraries": [
+        "libxfce4powermanager.so"
+    ]
+}

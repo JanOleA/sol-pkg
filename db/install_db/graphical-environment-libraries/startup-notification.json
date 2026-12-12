@@ -1,0 +1,37 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.freedesktop.org/software/startup-notification/releases/startup-notification-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "2cd77326d4dcaed9a5a23a1232fb38e9"}
+        }
+    ],
+    "dl_size": 0.3,
+    "inst_size": 4.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.12",
+        "dependencies": {
+            "required": [
+                "x7lib",
+                "xcb-util"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "root: make install",
+        "root: install -v -m644 -D doc/startup-notification.txt /usr/share/doc/startup-notification-{version}/startup-notification.txt"
+    ],
+    "installed_libraries": [
+        "libstartup-notification-1.so"
+    ],
+    "installed_directories": [
+        "/usr/include/startup-notification-1.0",
+        "/usr/share/doc/startup-notification-{version}"
+    ]
+}

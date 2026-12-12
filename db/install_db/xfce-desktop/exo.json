@@ -1,0 +1,54 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://archive.xfce.org/src/xfce/exo/4.20/exo-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "f059ec3d8686d4b322c42d19ebec0366"}
+        }
+    ],
+    "dl_size": 1.1,
+    "inst_size": 14.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "4.20.0",
+        "dependencies": {
+            "required": [
+                "gtk3",
+                "libxfce4ui",
+                "libxfce4util"
+            ],
+            "recommended": [],
+            "optional": [
+                "gtk-doc"
+            ]
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc {opt:docs}",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "options": {
+        "docs": {
+            "description": "Use this parameter if GTK-Doc is installed and you wish to rebuild and install the API documentation.",
+            "on": "--enable-gtk-doc",
+            "needs": [
+                "gtk-doc"
+            ],
+            "default": false
+        }
+    },
+    "installed_programs": [
+        "exo-desktop-item-edit",
+        "exo-open"
+    ],
+    "installed_libraries": [
+        "libexo-2.so"
+    ],
+    "installed_directories": [
+        "/usr/include/exo-2",
+        "/usr/share/gtk-doc/html/exo-2"
+    ]
+}
