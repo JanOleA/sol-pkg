@@ -101,9 +101,17 @@ class Status(unittest.TestCase):
     def test_book_minutes(self):
         data = {"sbu": 2.0, "sbu_tests": 1.0, "installation": ["user[test]: make check"]}
         with settings.override(sbu_minutes=3):
-            self.assertEqual(runner.book_minutes(data, skip_tests=False), 9.0)
-            self.assertEqual(runner.book_minutes(data, skip_tests=True), 6.0)
-            self.assertIsNone(runner.book_minutes({}, skip_tests=False))
+            self.assertEqual(runner.book_minutes(data, skip_tests=False, values={}), 9.0)
+            self.assertEqual(runner.book_minutes(data, skip_tests=True, values={}), 6.0)
+            self.assertIsNone(runner.book_minutes({}, skip_tests=False, values={}))
+
+    def test_book_minutes_tests_behind_an_option(self):
+        # lvm2: 48 SBU of tests in [opt:tests] steps; with tests off they don't run
+        data = {"sbu": 2.0, "sbu_tests": 1.0, "installation": ["user: make", "root[opt:tests,test]: make check"]}
+        with settings.override(sbu_minutes=3):
+            self.assertEqual(runner.book_minutes(data, False, {"tests": (False, "default")}), 6.0)
+            self.assertEqual(runner.book_minutes(data, False, {"tests": (True, "command line")}), 9.0)
+            self.assertEqual(runner.book_minutes(data, True, {"tests": (True, "command line")}), 6.0)
 
 
 if __name__ == "__main__":

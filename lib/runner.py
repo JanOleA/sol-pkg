@@ -986,12 +986,14 @@ class RunRecord:
         self.save()
 
 
-def book_minutes(data: dict, skip_tests: bool) -> float | None:
+def book_minutes(data: dict, skip_tests: bool, values: dict) -> float | None:
     """The book's build time of a package in minutes on this machine (sbu_minutes),
-    with its tests unless skip_tests; None if the package has no SBU figure."""
+    with its tests if a test step runs (not skip_tests, and its opt: tags match the
+    option values); None if the package has no SBU figure."""
     if data.get("sbu") is None:
         return None
-    tests = 0 if skip_tests or not deps.test_gates(data) else (data.get("sbu_tests") or 0)
+    runs = deps.tests_run(deps.test_gates(data), lambda o: option_on(values, o))
+    tests = 0 if skip_tests or not runs else (data.get("sbu_tests") or 0)
     return (data["sbu"] + tests) * settings.get().sbu_minutes
 
 
@@ -1603,7 +1605,9 @@ def install_with_deps(opts: dict) -> int:
             return 1
 
     lock = take_lock()  # noqa: F841 (held until exit; the runs below skip taking it)
-    record = RunRecord([RunRecord.entry(n, full[n], plan.reason[n], False, book_minutes(packages[n], opts["skip_tests"]))
+    record = RunRecord([RunRecord.entry(n, full[n], plan.reason[n], False,
+                                        book_minutes(packages[n], opts["skip_tests"] or cfg.skip_tests(n),
+                                                     wants_optional[n]))
                         for n in plan.order], opts["skip_tests"])
     if not opts["no_download"]:
         record.phase("fetching sources")
@@ -1683,8 +1687,9 @@ def install_with_deps(opts: dict) -> int:
         new = []
         for p in triggered:
             pdata = load_package(p)[0]
+            values = package_options.decide(pdata, p, now, cfg)
             new.append(RunRecord.entry(p, f"{p}-{pdata['meta']['version']}", f"rebuild after {n}", True,
-                                       book_minutes(pdata, opts["skip_tests"])))
+                                       book_minutes(pdata, opts["skip_tests"] or cfg.skip_tests(p), values)))
         at = record.data["packages"].index(entry) + 1
         record.data["packages"][at:at] = new
         record.save()
@@ -1909,7 +1914,7 @@ def main() -> int:
     lock = None if under_with_deps() else take_lock()  # noqa: F841
     # on its own (not one of a --with-deps run's packages): a plan of one
     record = None if lock is None else RunRecord(
-        [RunRecord.entry(name, full, opts["reason"], False, book_minutes(data, opts["skip_tests"]))], opts["skip_tests"])
+        [RunRecord.entry(name, full, opts["reason"], False, book_minutes(data, opts["skip_tests"], option_values))], opts["skip_tests"])
     if record:
         record.start(record.data["packages"][0])
     try:

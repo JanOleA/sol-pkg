@@ -297,7 +297,7 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
                                            all_options and name in targets, required.get(name))
         # the book's test time only where a test step runs (svt-av1's are [opt:tests], off)
         on = lambda o: decided[o][0] if o in decided else defs.get(o, {}).get("default", bool(defs.get(o, {}).get("needs")))
-        if not any(all(on(o) == want for want, o in gate) for gate in sbus[name][2]):
+        if not tests_run(sbus[name][2], on):
             plan.no_tests.add(name)
         # PKG:OPTION needs of the options switched on: that option on for PKG too
         for o, (on, _) in decided.items():
@@ -505,6 +505,12 @@ def test_gates(data: dict) -> list[list[tuple[bool, str]]]:
         if step and "test" in step[1]:
             gates.append([ot for t in step[1] if (ot := package_options.option_tag(t))])
     return gates
+
+
+def tests_run(gates: list[list[tuple[bool, str]]], on) -> bool:
+    """Whether a [test] step runs, given test_gates(data) and on(option) -> bool:
+    some test step's opt:/opt-not: tags all match (lvm2's are [opt:tests], off)."""
+    return any(all(on(o) == want for want, o in gate) for gate in gates)
 
 
 def _sbu_of(plan: Plan, name: str) -> tuple[float | None, float | None]:
