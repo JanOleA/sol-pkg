@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": ["https://github.com/InioX/matugen/archive/v{version}/matugen-{version}.tar.gz"],
+            "sums": {"md5sum": "bcecff1fe20852f299a9c935748ab3cb"}
+        }
+    ],
+    "dl_size": 2.2,
+    "inst_size": 500.0,
+    "sbu": 1.5,
+    "sbu_tests": 0.5,
+    "meta": {
+        "version": "4.2.0",
+        "license": "GPL-2.0-or-later",
+        "dependencies": {
+            "required": ["rust"],
+            "recommended": ["make-ca"],
+            "optional": []
+        }
+    },
+    "installation": ["user: cargo build --release --locked {opt:web-image}", "user[test,may-fail]: cargo test --release --locked {opt:web-image}", "root: install -vDm755 target/release/matugen -t /usr/bin/", "root: install -vDm644 README.md CHANGELOG.md example/config.toml -t /usr/share/doc/matugen-{version}/"],
+    "options": {
+        "web-image": {
+            "description": "matugen image --url: take the colors from an image downloaded from a URL (the web-image feature, reqwest with rustls)",
+            "on": "--features web-image",
+            "default": false
+        }
+    },
+    "installed_programs": ["matugen"],
+    "installed_directories": ["/usr/share/doc/matugen-{version}"],
+    "notes": ["Not in BLFS or SLFS; built like bat, from upstream's GitHub release tag. A network connection is needed: cargo downloads the crates (--locked keeps the versions from Cargo.lock), so the system certificate store from make-ca should be set up.", "matugen generates Material You (and base16) color schemes from an image or a color, and fills templates with them. DMS uses it for wallpaper-based themes; it reads matugen --version and supports 4.x.", "Its configuration is ~/.config/matugen/config.toml; the commented example from the source is in /usr/share/doc/matugen-{version}/. The update check (version_check) needs the update-informer feature, which isn't built.", "sbu and inst_size are estimates (about 380 crates, like bat's build): the build tree is large, the installed binary a few MB."]
+}
