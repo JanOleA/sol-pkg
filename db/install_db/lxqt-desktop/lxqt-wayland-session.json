@@ -27,6 +27,7 @@
         }
     },
     "installation": [
+        "user: grep -q '^contains \"$XDG_CONFIG_DIRS\" /usr/share' startlxqtwayland.in ||\nsed -i '/^if \\[ -z \"\\$XDG_CACHE_HOME\" \\]; then$/i contains \"$XDG_CONFIG_DIRS\" /usr/share || export XDG_CONFIG_DIRS=\"$XDG_CONFIG_DIRS:/usr/share\"\\n' startlxqtwayland.in\ngrep -q '^contains \"$XDG_CONFIG_DIRS\" /usr/share' startlxqtwayland.in",
         "user: mkdir build",
         "user: cd    build",
         "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release ..",
@@ -34,7 +35,7 @@
         "root: make install",
         "root: f=/etc/xdg/lxqt/session.conf\ninstall -vdm755 /etc/xdg/lxqt\n[ -e \"$f\" ] || cp -v /usr/share/lxqt/session.conf \"$f\"\nif grep -q '^compositor[[:space:]]*=' \"$f\"; then\n    sed -i 's/^compositor[[:space:]]*=.*/compositor={setting:lxqt_compositor}/' \"$f\"\nelif grep -q '^\\[Environment\\]' \"$f\"; then\n    sed -i '/^\\[Environment\\]/a compositor={setting:lxqt_compositor}' \"$f\"\nelse\n    printf '\\n[Environment]\\ncompositor=%s\\n' {setting:lxqt_compositor} >> \"$f\"\nfi\ngrep -H '^compositor' \"$f\""
     ],
-    "notes": ["The compositor is set system-wide, in /etc/xdg/lxqt/session.conf (a copy of /usr/share/lxqt/session.conf with compositor= added), instead of in each user's ~/.config/lxqt/session.conf as the book does: startlxqtwayland reads $XDG_CONFIG_HOME, then $XDG_CONFIG_DIRS (/etc/xdg), so every user gets a working session, and one who picks another compositor in LXQt's Session Settings keeps that. Without a compositor line the session falls back to labwc.", "Under LXQt, wayfire reads ~/.config/lxqt/wayland/lxqt-wayfire.ini (copied from /usr/share/lxqt/wayland on the first start), not ~/.config/wayfire.ini."],
+    "notes": ["startlxqtwayland also adds /usr/share to XDG_CONFIG_DIRS when that is already set (the sed before cmake). Upstream adds it only when XDG_CONFIG_DIRS is empty, but the book's /etc/profile sets it to /etc/xdg (and kf6.sh adds /opt/kf6/etc/xdg), and LXQt 2 keeps its default configuration in /usr/share: lxqt/lxqt.conf (the theme), power.conf, globalkeyshortcuts.conf, pcmanfm-qt/lxqt/settings.conf (the wallpaper). Without it the session starts with no theme (a black panel, no main menu icon) and a black desktop, and writes those fallbacks into ~/.config/lxqt and ~/.config/pcmanfm-qt, which then have to be removed. It only changes the session's environment, not other desktops'.", "The compositor is set system-wide, in /etc/xdg/lxqt/session.conf (a copy of /usr/share/lxqt/session.conf with compositor= added), instead of in each user's ~/.config/lxqt/session.conf as the book does: startlxqtwayland reads $XDG_CONFIG_HOME, then $XDG_CONFIG_DIRS (/etc/xdg), so every user gets a working session, and one who picks another compositor in LXQt's Session Settings keeps that. Without a compositor line the session falls back to labwc.", "Under LXQt, wayfire reads ~/.config/lxqt/wayland/lxqt-wayfire.ini (copied from /usr/share/lxqt/wayland on the first start), not ~/.config/wayfire.ini."],
     "installed_programs": ["lxqt-qdbus", "startlxqtwayland"],
     "installed_directories": ["/usr/share/lxqt/wayland", "/usr/share/themes/Vent{,dark}"]
 }
