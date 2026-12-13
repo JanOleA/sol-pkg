@@ -1,0 +1,67 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gnome-online-accounts/3.58/gnome-online-accounts-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "9942aa191d657f7c39d3b5ec28b74f61"}
+        }
+    ],
+    "dl_size": 0.5,
+    "inst_size": 12.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "3.58.1",
+        "dependencies": {
+            "required": [
+                "gcr4",
+                "json-glib",
+                "libadwaita",
+                "librest",
+                "vala"
+            ],
+            "recommended": [
+                "glib2"
+            ],
+            "optional": [
+                "gi-docgen",
+                "keyutils",
+                "mitkrb",
+                "valgrind"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D documentation=false {opt:kerberos} -D google_client_secret=5ntt6GbbkjnTVXx-MSxbmx5e -D google_client_id=595013732528-llk8trb03f0ldpqq6nprjp1s79596646.apps.googleusercontent.com ..",
+        "user: ninja",
+        "user[opt:docs,if:gi-docgen]: meson configure -D documentation=true",
+        "user[opt:docs,if:gi-docgen]: sed \"s/project_name()/& + '-' + meson.project_version()/\" -i ../doc/meson.build",
+        "user[opt:docs,if:gi-docgen]: ninja",
+        "root: ninja install"
+    ],
+    "options": {
+        "kerberos": {
+            "description": "Kerberos accounts, with MIT Kerberos V5",
+            "needs": [
+                "mitkrb"
+            ],
+            "on": "-D kerberos=true",
+            "off": "-D kerberos=false",
+            "default": false
+        }
+    },
+    "installed_libraries": [
+        "libgoa-1.0.so",
+        "libgoa-backend-1.0.so"
+    ],
+    "installed_directories": [
+        "/usr/include/goa-1.0",
+        "/usr/lib/goa-1.0",
+        "/usr/share/doc/gnome-online-accounts-{version}"
+    ]
+}

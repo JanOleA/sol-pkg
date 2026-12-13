@@ -1,0 +1,52 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/libshumate/1.6/libshumate-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "42afb4ec07d34e5158febb260b65ab76"}
+        }
+    ],
+    "dl_size": 5.7,
+    "inst_size": 41.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "1.6.3",
+        "dependencies": {
+            "required": [
+                "gtk4",
+                "libsoup3",
+                "protobuf-c"
+            ],
+            "recommended": [
+                "glib2"
+            ],
+            "optional": [
+                "gi-docgen",
+                "valgrind",
+                "sysprof"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release --wrap-mode=nodownload -D gtk_doc=false ..",
+        "user: ninja",
+        "user[opt:docs,if:gi-docgen]: sed -e 's/lib_version/version/' -i ../docs/meson.build",
+        "user[opt:docs,if:gi-docgen]: meson configure -D gtk_doc=true",
+        "user[opt:docs,if:gi-docgen]: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libshumate-1.0.so"
+    ],
+    "installed_directories": [
+        "/usr/include/shumate-1.0",
+        "/usr/share/doc/libshumate-{version}"
+    ]
+}

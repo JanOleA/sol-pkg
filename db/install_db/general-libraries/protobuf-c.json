@@ -1,0 +1,49 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/protobuf-c/protobuf-c/releases/download/v{version}/protobuf-c-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "0612ee47cccaaf4ad1c4f0c8bdc13abf"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/protobuf-c-{version}-protobuf34_fix-1.patch"
+            ],
+            "sums": {"md5sum": "a517a5fd7b3ebf5cea7d3528ca7462a8"}
+        }
+    ],
+    "dl_size": 0.5,
+    "inst_size": 56.0,
+    "sbu": 0.6,
+    "meta": {
+        "version": "1.5.2",
+        "dependencies": {
+            "required": [
+                "protobuf"
+            ],
+            "recommended": [],
+            "optional": [
+                "doxygen"
+            ]
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../protobuf-c-{version}-protobuf34_fix-1.patch",
+        "user: CXXFLAGS=\"${CXXFLAGS:--O2 -g} -std=c++20\" ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "protoc-gen-c",
+        "protoc-c"
+    ],
+    "installed_libraries": [
+        "libprotobuf-c.so"
+    ],
+    "installed_directories": [
+        "/usr/include/google",
+        "/usr/include/protobuf-c"
+    ]
+}

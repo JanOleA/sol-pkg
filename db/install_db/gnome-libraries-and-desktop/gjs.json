@@ -1,0 +1,69 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gjs/1.88/gjs-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "851963b653cbcf8534dff8b9e719592e"}
+        }
+    ],
+    "dl_size": 0.8,
+    "inst_size": 336.0,
+    "sbu": 0.3,
+    "meta": {
+        "version": "1.88.1",
+        "dependencies": {
+            "required": [
+                "cairo",
+                "dbus",
+                "glib2",
+                "spidermonkey"
+            ],
+            "recommended": [
+                "gtk3",
+                "gtk4",
+                "valgrind"
+            ],
+            "optional": [
+                "dtrace",
+                "lcov",
+                "sysprof",
+                "systemtap"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection"
+        }
+    },
+    "installation": [
+        "user: mkdir gjs-build",
+        "user: cd    gjs-build",
+        "user: meson setup --prefix=/usr --buildtype=release --wrap-mode=nofallback {opt:profiler} ..",
+        "user: ninja",
+        "user[test,graphical,if:gtk4,if:gtk3]: ninja test",
+        "root: ninja install"
+    ],
+    "options": {
+        "profiler": {
+            "description": "the profiler backend, with sysprof",
+            "needs": [
+                "sysprof"
+            ],
+            "off": "-D profiler=disabled"
+        }
+    },
+    "installed_programs": [
+        "gjs",
+        "gjs-console"
+    ],
+    "installed_libraries": [
+        "libgjs.so"
+    ],
+    "installed_directories": [
+        "/usr/include/gjs-1.0",
+        "/usr/lib/gjs",
+        "/usr/libexec/installed-tests/gjs",
+        "/usr/share/gjs-1.0",
+        "/usr/share/installed-tests/gjs"
+    ]
+}

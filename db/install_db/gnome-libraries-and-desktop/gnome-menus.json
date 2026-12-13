@@ -1,0 +1,39 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gnome-menus/3.38/gnome-menus-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "bd89f4013689edf35a039ceb1a1b7c39"}
+        }
+    ],
+    "dl_size": 0.5,
+    "inst_size": 8.3,
+    "sbu": 0.1,
+    "meta": {
+        "version": "3.38.1",
+        "dependencies": {
+            "required": [
+                "glib2"
+            ],
+            "recommended": [],
+            "optional": []
+        },
+        "dependency_notes": {
+            "glib2": "GObject Introspection recommended"
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --disable-static",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libgnome-menu-3.so"
+    ],
+    "installed_directories": [
+        "/etc/xdg/menus",
+        "/usr/include/gnome-menus-3.0",
+        "/usr/share/desktop-directories"
+    ]
+}

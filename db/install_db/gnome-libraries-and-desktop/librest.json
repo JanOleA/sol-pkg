@@ -1,0 +1,76 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/librest/0.10/librest-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "32b0ecf86932cd45b4e7078690c8306f"}
+        }
+    ],
+    "dl_size": 0.07,
+    "inst_size": 4.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "0.10.2",
+        "dependencies": {
+            "required": [
+                "json-glib",
+                "libsoup3",
+                "make-ca"
+            ],
+            "recommended": [
+                "glib2"
+            ],
+            "optional": [
+                "gi-docgen",
+                "libadwaita",
+                "gtksourceview5",
+                "vala"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection",
+            "gtksourceview5": "to build the demo"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:examples} -D gtk_doc=false {opt:vapi} ..",
+        "user: ninja",
+        "user[opt:docs,if:gi-docgen]: sed \"/output/s/librest-1.0/librest-{version}/\" -i ../docs/meson.build",
+        "user[opt:docs,if:gi-docgen]: meson configure -D gtk_doc=true",
+        "user[opt:docs,if:gi-docgen]: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "options": {
+        "vapi": {
+            "description": "the Vala bindings",
+            "needs": [
+                "vala"
+            ],
+            "on": "-D vapi=true"
+        },
+        "examples": {
+            "description": "the demonstration application, with libadwaita and gtksourceview5",
+            "off": "-D examples=false",
+            "needs": [
+                "libadwaita",
+                "gtksourceview5"
+            ],
+            "default": false
+        }
+    },
+    "installed_programs": [
+        "librest-demo"
+    ],
+    "installed_libraries": [
+        "librest-1.0.so",
+        "librest-extras-1.0.so"
+    ],
+    "installed_directories": [
+        "/usr/include/rest-1.0",
+        "/usr/share/gtk-doc/html/librest-{version}"
+    ]
+}

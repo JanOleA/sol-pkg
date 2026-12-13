@@ -1,0 +1,62 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/totem-pl-parser/3.26/totem-pl-parser-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "5ec24e9d41984c50f84453a5fc92bafe"}
+        }
+    ],
+    "dl_size": 1.5,
+    "inst_size": 14.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "3.26.7",
+        "dependencies": {
+            "required": [],
+            "recommended": [
+                "glib2",
+                "libarchive",
+                "libgcrypt"
+            ],
+            "optional": [
+                "cmake",
+                "gtk-doc",
+                "gvfs",
+                "lcov",
+                "libquvi",
+                "libquvi-scripts",
+                "lua-socket"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection",
+            "gvfs": "for some tests",
+            "libquvi": ">= 0.9.1, with libquvi-scripts",
+            "lua-socket": "the git version; needed for the tests if libquvi and libquvi-scripts are installed"
+        },
+        "book_differences": {
+            "dep:libquvi-0-9-1-and-libquvi-scripts": "named libquvi and libquvi-scripts here: the importer's name from the book's link text; the packages are libquvi, libquvi-scripts and lua-socket",
+            "dep:lua-socket-git": "named lua-socket here: the importer's name from the book's link text; the packages are libquvi, libquvi-scripts and lua-socket",
+            "dep:libquvi": "the book's 'libquvi >= 0.9.1 and libquvi-scripts', one link for both",
+            "dep:libquvi-scripts": "the book's 'libquvi >= 0.9.1 and libquvi-scripts', one link for both",
+            "dep:lua-socket": "the book's 'lua-socket (git)'"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[test,may-fail]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libtotem-plparser-mini.so",
+        "libtotem-plparser.so"
+    ],
+    "installed_directories": [
+        "/usr/include/totem-pl-parser",
+        "/usr/share/gtk-doc/html/totem-pl-parser"
+    ]
+}

@@ -1,0 +1,55 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/libgtop/2.41/libgtop-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "465db9f4f695c298d9c48dcf7f32a9c0"}
+        }
+    ],
+    "dl_size": 0.7,
+    "inst_size": 19.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "2.41.3",
+        "dependencies": {
+            "required": [
+                "glib2",
+                "x7lib"
+            ],
+            "recommended": [],
+            "optional": [
+                "gtk-doc"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "GObject Introspection recommended"
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static {opt:docs}",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "options": {
+        "docs": {
+            "description": "the API documentation, with GTK-Doc",
+            "on": "--enable-gtk-doc",
+            "needs": [
+                "gtk-doc"
+            ],
+            "default": false
+        }
+    },
+    "installed_programs": [
+        "libgtop_daemon2",
+        "libgtop_server2"
+    ],
+    "installed_libraries": [
+        "libgtop-2.0.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libgtop-2.0",
+        "/usr/share/gtk-doc/html/libgtop"
+    ]
+}

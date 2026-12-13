@@ -1,0 +1,82 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/libpeas/1.38/libpeas-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "5e2388cd39322cd121be67ef398297d6"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 13.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.38.1",
+        "dependencies": {
+            "required": [
+                "glib2",
+                "gtk3"
+            ],
+            "recommended": [
+                "libxml2"
+            ],
+            "optional": [
+                "gi-docgen",
+                "glade",
+                "embed",
+                "lgi",
+                "luajit",
+                "vala"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection",
+            "lgi": "for LUA bindings, built with LUA-5.1",
+            "luajit": "or Lua 5.1 (not the database's lua, a newer version), for LGI",
+            "vala": "for the Vala bindings (vapi)"
+        },
+        "book_differences": {
+            "one_of:luajit/lua": "LGI needs LuaJIT or Lua 5.1; the database's lua is a newer version, so it isn't an alternative",
+            "dep:lua": "the book's LUA-5.1, not the database's lua (a newer version)",
+            "dep:vala": "the book offers -D vapi=true, which needs Vala, without listing it"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release --wrap-mode=nofallback -D python3=false {opt:vapi} {opt:demos} ..",
+        "user: ninja",
+        "user[opt:docs,if:gi-docgen]: sed \"/docs_dir =/s@\\$@/ 'libpeas-{version}'@\" -i ../docs/reference/meson.build",
+        "user[opt:docs,if:gi-docgen]: meson configure -D gtk_doc=true",
+        "user[opt:docs,if:gi-docgen]: ninja",
+        "user[test,graphical,session-bus]: ninja test",
+        "root: ninja install"
+    ],
+    "options": {
+        "vapi": {
+            "description": "the Vala bindings",
+            "needs": [
+                "vala"
+            ],
+            "on": "-D vapi=true"
+        },
+        "demos": {
+            "description": "the demo programs",
+            "off": "-D demos=false",
+            "default": true
+        }
+    },
+    "installed_programs": [
+        "peas-demo"
+    ],
+    "installed_libraries": [
+        "libpeas-1.0.so",
+        "libpeas-gtk-1.0.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libpeas-1.0",
+        "/usr/lib/libpeas-1.0",
+        "/usr/lib/peas-demo",
+        "/usr/share/gtk-doc/html/libpeas"
+    ]
+}

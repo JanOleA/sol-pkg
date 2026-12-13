@@ -1,0 +1,57 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gnome-autoar/0.4/gnome-autoar-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "c8028c4df62c059418d4bdcde345cbe2"}
+        }
+    ],
+    "dl_size": 0.05,
+    "inst_size": 2.8,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.4.5",
+        "dependencies": {
+            "required": [
+                "libarchive",
+                "gtk3"
+            ],
+            "recommended": [
+                "vala"
+            ],
+            "optional": [
+                "gtk-doc"
+            ]
+        },
+        "dependency_notes": {
+            "gtk-doc": "for building documentation"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D vapi=true -D tests=true {opt:docs} ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "options": {
+        "docs": {
+            "description": "the API documentation, with GTK-Doc",
+            "on": "-D gtk_doc=true",
+            "needs": [
+                "gtk-doc"
+            ],
+            "default": false
+        }
+    },
+    "installed_libraries": [
+        "libgnome-autoar-0.so",
+        "libgnome-autoar-gtk-0.so"
+    ],
+    "installed_directories": [
+        "/usr/include/gnome-autoar-0",
+        "/usr/share/gtk-doc/html/gnome-autoar"
+    ]
+}

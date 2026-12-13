@@ -1,0 +1,45 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.samba.org/ftp/talloc/talloc-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "d56f69f6059b37aa26013a66904f6340"}
+        }
+    ],
+    "dl_size": 0.7,
+    "inst_size": 11.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "2.5.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "docbook",
+                "docbook-xsl",
+                "libxslt",
+                "gdb",
+                "git",
+                "libnsl",
+                "libtirpc",
+                "valgrind",
+                "xfsprogs"
+            ]
+        },
+        "dependency_notes": {
+            "libxslt": "To generate man pages"
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libpytalloc-util.cpython-314-<arch>-linux-gnu.so",
+        "libtalloc.so",
+        "talloc.cpython-314-<arch>-linux-gnu.so"
+    ]
+}

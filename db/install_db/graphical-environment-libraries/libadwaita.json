@@ -1,0 +1,53 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/libadwaita/1.9/libadwaita-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "a7e9c57bec541b5032ae02f969d19fe5"}
+        }
+    ],
+    "dl_size": 2.8,
+    "inst_size": 252.0,
+    "sbu": 1.3,
+    "meta": {
+        "version": "1.9.3",
+        "dependencies": {
+            "required": [
+                "appstream",
+                "gtk4",
+                "sassc"
+            ],
+            "recommended": [
+                "vala"
+            ],
+            "optional": [
+                "gi-docgen",
+                "xdg-desktop-portal"
+            ]
+        },
+        "dependency_notes": {
+            "xdg-desktop-portal": "for two tests"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[opt:docs,if:gi-docgen]: sed \"s/apiversion/'{version}'/\" -i ../doc/meson.build",
+        "user[opt:docs,if:gi-docgen]: meson configure -D documentation=true",
+        "user[opt:docs,if:gi-docgen]: ninja",
+        "user[test,may-fail,graphical]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "adwaita-1-demo"
+    ],
+    "installed_libraries": [
+        "libadwaita-1.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libadwaita-1"
+    ]
+}

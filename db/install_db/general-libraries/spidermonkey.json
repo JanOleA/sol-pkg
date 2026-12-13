@@ -1,0 +1,79 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://archive.mozilla.org/pub/firefox/releases/{version}esr/source/firefox-{version}esr.source.tar.xz"
+            ],
+            "sums": {"md5sum": "c2eb4ac79de8b34cb3353272bea1cbd3"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/spidermonkey-{version}-python_3.14_fixes-1.patch"
+            ],
+            "sums": {"md5sum": "92417e79a74fdb6c4da4a772286b55ab"}
+        }
+    ],
+    "dl_size": 614.0,
+    "inst_size": 4812.8,
+    "sbu": 1.9,
+    "sbu_tests": 0.4,
+    "meta": {
+        "version": "140.14.0",
+        "dependencies": {
+            "required": [
+                "cbindgen",
+                "icu",
+                "which"
+            ],
+            "recommended": [
+                "llvm"
+            ],
+            "optional": []
+        },
+        "dependency_notes": {
+            "llvm": "with Clang, required for 32-bit systems without SSE2 capabilities"
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../spidermonkey-{version}-python_3.14_fixes-1.patch",
+        "user: mkdir obj",
+        "user: cd    obj",
+        "user: {opt:gcc} MOZBUILD_STATE_PATH=${PWD}/mozbuild ../js/src/configure --prefix=/usr --disable-debug-symbols --disable-jemalloc --enable-readline --enable-rust-simd --with-intl-api --with-system-icu --with-system-zlib",
+        "user: make -j{build_jobs}",
+        "user[test,may-fail]: make -C js/src check-jstests JSTESTS_EXTRA_ARGS=\"--timeout 300 --wpt=disabled\" | tee jstest.log",
+        "user[test,may-fail,matches-fail]: grep 'UNEXPECTED-FAIL' jstest.log",
+        "user[opt:tests,test,may-fail]: make -C js/src check-jit-test",
+        "root: rm -fv /usr/lib/libmozjs-140.so",
+        "root: make install",
+        "root: rm -v /usr/lib/libjs_static.ajs",
+        "root: sed -i '/@NSPR_CFLAGS@/d' /usr/bin/js140-config",
+        "root: sed '$i#define XP_UNIX' -i /usr/include/mozjs-140/js-config.h"
+    ],
+    "options": {
+        "gcc": {
+            "description": "build with GCC and G++ instead of Clang (the book's former default: slower to build, and bigger)",
+            "on": "CC=gcc CXX=g++",
+            "default": false
+        },
+        "tests": {
+            "description": "the JIT test suite: 2.6 SBU, and some tests use up to 4 GB of memory each, with one job per CPU core"
+        }
+    },
+    "installed_programs": [
+        "js140",
+        "js140-config"
+    ],
+    "installed_libraries": [
+        "libmozjs-140.so"
+    ],
+    "installed_directories": [
+        "/usr/include/mozjs-140"
+    ],
+    "notes": [
+        "The main test suite (jstests) is known to have a little over 100 failures with the system ICU, so it is [may-fail]; the grep step after it lists them in the log ([matches-fail]: the summary shows it when there are any).",
+        "The JIT test suite is the tests option: it takes 2.6 SBU and runs one job per CPU core, and some of its tests use up to 4 GB of memory. With less memory than 4 GB per core, the book says to add JITTEST_EXTRA_ARGS=-jN to its step.",
+        "The old libmozjs-140.so is removed before make install, as the book's caution says: reinstalling over it crashes running programs that use it (GNOME Shell).",
+        "The book's 32-bit instructions (CXXFLAGS=\"-msse2 -mfpmath=sse\" with GCC) are left out: the systems here are 64-bit.",
+        "The book's note about /dev/shm in a chroot doesn't apply: BLFS packages build on the booted system."
+    ]
+}

@@ -1,0 +1,41 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/libgee/0.20/libgee-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "e8e37df1c7a93aa5ba08be12ae7e7cad"}
+        }
+    ],
+    "dl_size": 0.7,
+    "inst_size": 32.0,
+    "sbu": 0.3,
+    "meta": {
+        "version": "0.20.8",
+        "dependencies": {
+            "required": [
+                "glib2",
+                "vala"
+            ],
+            "recommended": [],
+            "optional": [
+                "lcov"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "GObject Introspection recommended"
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --enable-vala",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libgee-0.8.so"
+    ],
+    "installed_directories": [
+        "/usr/include/gee-0.8"
+    ]
+}

@@ -1,0 +1,58 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/geocode-glib/3.26/geocode-glib-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "4c0dcdb7ee1222435b20acd3d7b68cd1"}
+        }
+    ],
+    "dl_size": 0.07,
+    "inst_size": 4.6,
+    "sbu": 0.1,
+    "meta": {
+        "version": "3.26.4",
+        "dependencies": {
+            "required": [
+                "json-glib",
+                "libsoup3"
+            ],
+            "recommended": [
+                "glib2"
+            ],
+            "optional": [
+                "gtk-doc"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:docs} -D soup2=false ..",
+        "user: ninja",
+        "user[test,may-fail]: LANG=C ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libgeocode-glib-2.so"
+    ],
+    "installed_directories": [
+        "/usr/include/geocode-glib-2.0",
+        "/usr/libexec/installed-tests/geocode-glib",
+        "/usr/share/icons/gnome/scalable/places",
+        "/usr/share/gtk-doc/html/geocode-glib"
+    ],
+    "options": {
+        "docs": {
+            "description": "the API documentation, with GTK-Doc",
+            "needs": [
+                "gtk-doc"
+            ],
+            "off": "-D enable-gtk-doc=false",
+            "default": false
+        }
+    }
+}

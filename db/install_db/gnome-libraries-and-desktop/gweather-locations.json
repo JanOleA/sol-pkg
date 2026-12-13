@@ -1,0 +1,38 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gweather-locations/2026/gweather-locations-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "6d600c6af383b611a17e5828adca81a9"}
+        }
+    ],
+    "dl_size": 2.5,
+    "inst_size": 65.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2026.2",
+        "dependencies": {
+            "required": [
+                "pygobject3"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "Locations.bin"
+    ],
+    "installed_directories": [
+        "/usr/lib/gweather-locations",
+        "/usr/share/gweather-locations"
+    ]
+}

@@ -1,0 +1,56 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/protocolbuffers/protobuf/releases/download/v{version}/protobuf-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "8d1f93c3aa115cd14ab4dc00a93567c5"}
+        }
+    ],
+    "dl_size": 6.9,
+    "inst_size": 116.0,
+    "sbu": 1.2,
+    "meta": {
+        "version": "35.1",
+        "dependencies": {
+            "required": [
+                "abseil-cpp",
+                "cmake"
+            ],
+            "recommended": [],
+            "optional": [
+                "gtest"
+            ]
+        },
+        "book_differences": {
+            "dep:gtest": "See the gtest-for-tests note",
+            "dep:gtest-for-tests": "The book lists this with 'for tests' in the name, which confuses the parser. The name should be gtest."
+        }      
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_SKIP_INSTALL_RPATH=ON -D protobuf_BUILD_TESTS=OFF -D protobuf_BUILD_SHARED_LIBS=ON -G Ninja ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "protoc",
+        "protoc-gen-upb",
+        "protoc-gen-upbdefs"
+    ],
+    "installed_libraries": [
+        "libprotobuf.so",
+        "libprotobuf-lite.so",
+        "libprotoc.so",
+        "libupb.a",
+        "libutf8_range.so",
+        "libutf8_validity.so"
+    ],
+    "installed_directories": [
+        "/usr/include/google",
+        "/usr/include/upb",
+        "/usr/lib/cmake/protobuf",
+        "/usr/lib/cmake/utf8_range"
+    ]
+}

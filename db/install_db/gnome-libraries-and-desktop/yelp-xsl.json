@@ -1,0 +1,34 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/yelp-xsl/49/yelp-xsl-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "78a347ceef497c9e83abf7f644a753b0"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 8.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "49.0",
+        "dependencies": {
+            "required": [
+                "libxslt",
+                "itstool"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_directories": [
+        "/usr/share/yelp-xsl"
+    ]
+}
