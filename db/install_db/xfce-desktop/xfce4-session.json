@@ -17,7 +17,11 @@
                 "libwnck",
                 "libxfce4windowing",
                 "libxfce4ui",
-                "xfdesktop"
+                "xfdesktop",
+                "xfwm4",
+                "xfce4-settings",
+                "xfce4-panel",
+                "thunar"
             ],
             "recommended": [
                 "desktop-file-utils",
@@ -33,6 +37,10 @@
             ],
             "runtime": [
                 "xfdesktop",
+                "xfwm4",
+                "xfce4-settings",
+                "xfce4-panel",
+                "thunar",
                 "xorg-server",
                 "xinit",
                 "lightdm"
@@ -47,10 +55,18 @@
         "dependency_notes": {
             "xorg-server": "Xfce 4.20 runs on X: xfwm4 is an X window manager",
             "xinit": "to start Xfce from a TTY with startx (the book's Starting Xfce4)",
-            "lightdm": "to start Xfce from a graphical login (the book's Starting Xfce4); the greeter lists the xfce session xfce4-session installs"
+            "lightdm": "to start Xfce from a graphical login (the book's Starting Xfce4); the greeter lists the xfce session xfce4-session installs",
+            "xfwm4": "the window manager the default X session starts (the Failsafe session in /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-session.xml); without it there are no window frames or cursor, and xfdesktop waits for a window manager",
+            "xfce4-settings": "xfsettingsd, which the default session starts; it applies the theme, font and cursor settings",
+            "xfce4-panel": "the panel, which the default session starts",
+            "thunar": "the default session starts Thunar --daemon"
         },
         "book_differences": {
-            "dep:xorg-server": "the book assumes an X Window System is installed (its Starting Xfce4 runs startx); without it a plan from a bare system builds Xfce with no X server to run it on"
+            "dep:xorg-server": "the book assumes an X Window System is installed (its Starting Xfce4 runs startx); without it a plan from a bare system builds Xfce with no X server to run it on",
+            "dep:xfwm4": "the book has the Xfce core packages installed one after another, but nothing makes xfce4-session need them; its default session starts xfwm4, xfsettingsd, xfce4-panel, Thunar and xfdesktop, so installing xfce4-session alone gives a desktop with no window manager or panel",
+            "dep:xfce4-settings": "see dep:xfwm4: the default session starts xfsettingsd",
+            "dep:xfce4-panel": "see dep:xfwm4: the default session starts xfce4-panel",
+            "dep:thunar": "see dep:xfwm4: the default session starts Thunar --daemon"
         }
     },
     "options": {
