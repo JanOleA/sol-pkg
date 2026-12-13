@@ -89,6 +89,7 @@
         "root: update-mime-database /usr/share/mime",
         "root[opt:xinitrc]: for u in {setting:desktop_user}; do\n    h=$(getent passwd \"$u\" | cut -d: -f6)\n    if [ -z \"$h\" ] || [ ! -d \"$h\" ]; then\n        echo \"xfce4-session: no user $u with a home directory (desktop_user in system.toml's [settings]); create the user first\" >&2\n        exit 1\n    fi\n    if [ -e \"$h/.xinitrc\" ]; then\n        echo \"$h/.xinitrc exists; left as it is\"\n        continue\n    fi\n    su \"$u\" -s /bin/bash -c 'echo \"dbus-launch --exit-with-x11 startxfce4\" > ~/.xinitrc'\ndone"
     ],
+    "notes": ["The Wayland session (Xfce Session (Wayland) in a display manager, or startxfce4 --wayland) needs the labwc compositor, which is not packaged (it's in neither BLFS nor SLFS); without it startxfce4 exits with \"Please either install labwc or specify another compositor as argument\" and the screen stays black. Use the X session (Xfce Session) for now. Another compositor can be given as an argument (startxfce4 --wayland wayfire ...), but it then has to start xfce4-session itself."],
     "installed_programs": [
         "startxfce4",
         "xfce4-session",
