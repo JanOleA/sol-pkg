@@ -1,0 +1,88 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/flatpak/libportal/releases/download/{version}/libportal-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "0c63ee25d2e2986ce4df544fe8149046"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/libportal-{version}-qt6.9_fixes-1.patch"
+            ],
+            "sums": {"md5sum": "71354c0762363408ca4cc0449ef36219"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 4.0,
+    "sbu": 0.1,
+    "sbu_tests": 0.6,
+    "meta": {
+        "version": "0.9.1",
+        "dependencies": {
+            "required": [
+                "glib2"
+            ],
+            "recommended": [
+                "gtk3",
+                "gtk4",
+                "xdg-desktop-portal",
+                "xdg-desktop-portal-gtk",
+                "xdg-desktop-portal-gnome",
+                "xdg-desktop-portal-lxqt"
+            ],
+            "optional": [
+                "gi-docgen",
+                "python-dbusmock",
+                "pytest",
+                "qt6",
+                "vala"
+            ],
+            "runtime": [
+                "xdg-desktop-portal",
+                "xdg-desktop-portal-gtk",
+                "xdg-desktop-portal-gnome",
+                "xdg-desktop-portal-lxqt"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection",
+            "xdg-desktop-portal-gnome": "if running a GNOME desktop environment",
+            "xdg-desktop-portal-lxqt": "if running a LXQt desktop environment",
+            "gi-docgen": "for documentation",
+            "pytest": "for testing"
+        }
+    },
+    "installation": [
+        "root: if [ -e /usr/include/libportal ]; then\n    rm -rf /usr/include/libportal.old &&\n    mv -vf /usr/include/libportal{,.old}\nfi",
+        "user: patch -Np1 -i ../libportal-{version}-qt6.9_fixes-1.patch",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:vapi} -D docs=false ..",
+        "user: ninja",
+        "user[opt:docs,if:gi-docgen]: sed -i \"/output/s/-1/-{version}/\" ../doc/meson.build",
+        "user[opt:docs,if:gi-docgen]: meson configure -D docs=true",
+        "user[opt:docs,if:gi-docgen]: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "options": {
+        "vapi": {
+            "description": "the Vala bindings",
+            "off": "-D vapi=false",
+            "needs": [
+                "vala"
+            ]
+        }
+    },
+    "installed_libraries": [
+        "libportal.so",
+        "libportal-gtk3.so",
+        "libportal-gtk4.so",
+        "libportal-qt6.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libportal",
+        "/usr/share/gtk-doc/html/libportal"
+    ]
+}

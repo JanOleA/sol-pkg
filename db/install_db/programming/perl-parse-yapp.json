@@ -1,0 +1,30 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.cpan.org/authors/id/W/WB/WBRASWELL/Parse-Yapp-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "69584d5b0f0304bb2a23cffcd982c5de"}
+        }
+    ],
+    "dl_size": 0,
+    "inst_size": 0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.21",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: perl Makefile.PL",
+        "user: make -j{build_jobs}",
+        "user[test]: make test",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "yapp"
+    ]
+}

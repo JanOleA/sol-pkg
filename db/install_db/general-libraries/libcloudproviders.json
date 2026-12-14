@@ -1,0 +1,52 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/libcloudproviders/0.3/libcloudproviders-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "f0f994bdc36fdfe9b31e3655b8071599"}
+        }
+    ],
+    "dl_size": 0.02,
+    "inst_size": 1.4,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.3.6",
+        "dependencies": {
+            "required": [
+                "glib2",
+                "vala"
+            ],
+            "recommended": [],
+            "optional": [
+                "gtk-doc"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:docs} ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "options": {
+        "docs": {
+            "description": "Use this switch if you have GTK-Doc-1.36.1 installed and wish to generate the API documentation.",
+            "on": "-D enable-gtk-doc",
+            "needs": [
+                "gtk-doc"
+            ],
+            "default": false
+        }
+    },
+    "installed_libraries": [
+        "libcloudproviders.so"
+    ],
+    "installed_directories": [
+        "/usr/include/cloudproviders"
+    ]
+}

@@ -1,0 +1,126 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/ibus/ibus/archive/{version}/ibus-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "7504f9c694d12e3cfe1e9e358f84c21f"}
+        },
+        {
+            "urls": [
+                "https://www.unicode.org/Public/17.0.0/ucd/UCD.zip"
+            ],
+            "sums": {"md5sum": "aa35d214bbc24b3b8d07b96bb9db7dca"}
+        }
+    ],
+    "dl_size": 1.8,
+    "inst_size": 116.0,
+    "sbu": 0.5,
+    "sbu_tests": 1.4,
+    "meta": {
+        "version": "1.5.34",
+        "dependencies": {
+            "required": [
+                "iso-codes",
+                "vala"
+            ],
+            "recommended": [
+                "dconf",
+                "glib2",
+                "gtk3",
+                "gtk4",
+                "libnotify"
+            ],
+            "optional": [
+                "gnome-desktop",
+                "gtk-doc",
+                "libxkbcommon",
+                "pygobject3",
+                "wayland",
+                "emojione",
+                "libdbusmenu"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection",
+            "gnome-desktop": "for one test",
+            "gtk-doc": "for generating API documentation",
+            "pygobject3": "for ibus-setup",
+            "wayland": "to build the Wayland support programs"
+        }
+    },
+    "installation": [
+        "root: python3 -m zipfile -e ../UCD.zip /usr/share/unicode/ucd",
+        "user: sed -e 's@/desktop/ibus@/org/freedesktop/ibus@g' -i data/dconf/org.freedesktop.ibus.gschema.xml",
+        "user[opt-not:docs]: sed '/docs/d;/GTK_DOC/d' -i Makefile.am configure.ac",
+        "user: SAVE_DIST_FILES=1 NOCONFIGURE=1 ./autogen.sh",
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --disable-python2 {opt:appindicator} --disable-gtk2 {opt:emoji-dict} {opt:gtk3} {opt:gtk4} {opt:wayland} {opt:docs}",
+        "user: make -j{build_jobs}",
+        "user[test,may-fail]: sed 's/python$/&3/' -i engine/test-gnome.py && make -k check",
+        "root: make install",
+        "root[opt:gtk3]: gtk-query-immodules-3.0 --update-cache"
+    ],
+    "options": {
+        "gtk3": {
+            "description": "the GTK-3 input method module (im-ibus.so), so GTK-3 programs can use ibus",
+            "off": "--disable-gtk3",
+            "needs": [
+                "gtk3"
+            ]
+        },
+        "gtk4": {
+            "description": "the GTK-4 input method module, so GTK-4 programs can use ibus",
+            "off": "--disable-gtk4",
+            "needs": [
+                "gtk4"
+            ]
+        },
+        "wayland": {
+            "description": "the Wayland support programs; configure builds them by default and fails without libxkbcommon and Wayland, so the option turns them off when those aren't installed",
+            "on": "--enable-wayland",
+            "off": "--disable-wayland",
+            "needs": [
+                "libxkbcommon",
+                "wayland"
+            ]
+        },
+        "appindicator": {
+            "description": "the panel's status icon as an AppIndicator, with libdbusmenu",
+            "off": "--disable-appindicator",
+            "needs": [
+                "libdbusmenu"
+            ]
+        },
+        "emoji-dict": {
+            "description": "the emoji dictionaries, from EmojiOne",
+            "off": "--disable-emoji-dict",
+            "needs": [
+                "emojione"
+            ]
+        },
+        "docs": {
+            "description": "the API documentation, with GTK-Doc, in /usr/share/gtk-doc/html/ibus",
+            "on": "--enable-gtk-doc",
+            "needs": [
+                "gtk-doc"
+            ],
+            "default": false
+        }
+    },
+    "installed_programs": [
+        "ibus",
+        "ibus-daemon",
+        "ibus-setup"
+    ],
+    "installed_libraries": [
+        "libibus-1.0.so",
+        "im-ibus.so"
+    ],
+    "installed_directories": [
+        "/etc/dconf/db/ibus.d",
+        "/usr/include/ibus-1.0",
+        "/usr/share/gtk-doc/html/ibus",
+        "/usr/share/ibus",
+        "/usr/share/unicode/ucd"
+    ]
+}

@@ -1,0 +1,30 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/akheron/jansson/releases/download/v{version}/jansson-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "d78dc70210ed2052fe1f97cf3fd3ed72"}
+        }
+    ],
+    "dl_size": 0.5,
+    "inst_size": 8.6,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.15.1",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_libraries": [
+        "libjansson.so"
+    ]
+}

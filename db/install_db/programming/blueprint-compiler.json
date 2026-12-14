@@ -1,0 +1,50 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/blueprint-compiler/0.22/blueprint-compiler-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "96b2ac7e1300c02a8e62f56048e27033"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 7.4,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.22.2",
+        "dependencies": {
+            "required": [
+                "pygobject3"
+            ],
+            "recommended": [],
+            "optional": [
+                "gtk4",
+                "sphinx"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:docs} ..",
+        "user: ninja",
+        "user[test,graphical,if:gtk4]: ninja test",
+        "root: ninja install"
+    ],
+    "options": {
+        "docs": {
+            "description": "Use this option if you have sphinx-9.1.0 installed and you want to build the documentation.",
+            "on": "-D docs=true",
+            "needs": [
+                "sphinx"
+            ],
+            "default": false
+        }
+    },
+    "installed_programs": [
+        "blueprint-compiler"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/blueprint-compiler"
+    ]
+}

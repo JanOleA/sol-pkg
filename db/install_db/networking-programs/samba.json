@@ -1,0 +1,244 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.samba.org/pub/samba/stable/samba-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "7b5ede4bc9fe86378e7fb6975f1f1469"}
+        }
+    ],
+    "dl_size": 41.0,
+    "inst_size": 757.0,
+    "sbu": 2.3,
+    "meta": {
+        "version": "4.24.6",
+        "dependencies": {
+            "required": [
+                "gnutls",
+                "libtirpc",
+                "perl-parse-yapp",
+                "rpcsvc-proto"
+            ],
+            "recommended": [
+                "fuse",
+                "gpgme",
+                "icu",
+                "jansson",
+                "libtasn1",
+                "libxslt",
+                "linux-pam",
+                "lmdb",
+                "mitkrb",
+                "openldap"
+            ],
+            "optional": [
+                "avahi",
+                "bind",
+                "cups",
+                "cyrus-sasl",
+                "gdb",
+                "git",
+                "gnupg",
+                "libaio",
+                "libarchive",
+                "libcap",
+                "libgcrypt",
+                "libnsl",
+                "libunwind",
+                "markdown",
+                "nss",
+                "popt",
+                "talloc",
+                "vala",
+                "valgrind",
+                "xfsprogs",
+                "cmocka",
+                "cryptography",
+                "ctdb",
+                "cwrap",
+                "dnspython",
+                "fam",
+                "glusterfs",
+                "heimdal",
+                "iso8601",
+                "ldb",
+                "ngtcp2",
+                "openafs",
+                "pyasn1",
+                "tevent",
+                "tdb",
+                "six",
+                "pytest",
+                "testtools",
+                "testscenarios",
+                "python-subunit"
+            ]
+        },
+        "dependency_notes": {
+            "libxslt": "for documentation",
+            "gnupg": "required for ADS and the test suite",
+            "libarchive": "for tar in smbclient",
+            "talloc": "used by the test suite",
+            "valgrind": "optionally used by the test suite",
+            "ctdb": "included",
+            "heimdal": "included",
+            "ldb": "included",
+            "tevent": "included",
+            "tdb": "included"
+        }
+    },
+    "installation": [
+        "user: python3 -m venv --system-site-packages pyvenv",
+        "user[test,opt:tests]: ./pyvenv/bin/pip3 install cryptography pyasn1 iso8601",
+        "user: PYTHON=$PWD/pyvenv/bin/python3 ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --with-piddir=/run/samba --with-pammodulesdir=/usr/lib/security --enable-fhs {opt:ad-dc} {opt:mitkrb5} --with-systemd --enable-selftest --disable-rpath-install --systemd-install-services",
+        "user: make -j{build_jobs}",
+        "user[test,opt:tests,may-fail]: PATH=$PWD/pyvenv/bin:$PATH make quicktest",
+        "user: sed '1s@^.*$@#!/usr/bin/python3@' -i ./bin/default/source4/scripting/bin/*.inst",
+        "root: rm -rf /usr/lib/python3.14/site-packages/samba",
+        "root: make install",
+        "root: install -v -m644 examples/smb.conf.default /etc/samba",
+        "root: sed -e \"s;log file =.*;log file = /var/log/samba/%m.log;\" -e \"s;path = /usr/spool/samba;path = /var/spool/samba;\" -i /etc/samba/smb.conf.default",
+        "root: mkdir -pv /etc/openldap/schema",
+        "root: install -v -m644    examples/LDAP/README /etc/openldap/schema/README.samba",
+        "root: install -v -m644    examples/LDAP/samba* /etc/openldap/schema",
+        "root: install -v -m755    examples/LDAP/{get*,ol*} /etc/openldap/schema",
+        "root[opt:cups]: install -dvm 755 /usr/lib/cups/backend",
+        "root[opt:cups]: ln -v -sf /usr/bin/smbspool /usr/lib/cups/backend/smb",
+        "root[opt:client-config]: if [ -e /etc/samba/smb.conf ]; then\n    echo \"/etc/samba/smb.conf exists; left as it is\"\nelse\n    cat > /etc/samba/smb.conf << \"EOF\"\n# Begin /etc/samba/smb.conf\n\n[global]\n    workgroup = {setting:samba_workgroup}\n    dos charset = cp850\n    unix charset = {setting:samba_unix_charset}\n\n# End /etc/samba/smb.conf\nEOF\nfi",
+        "root[opt:service]: systemctl enable smb.service",
+        "root[opt:winbind]: systemctl enable winbind.service"
+    ],
+    "options": {
+        "mitkrb5": {
+            "description": "use the system's MIT Kerberos instead of the bundled Heimdal (fewer security issues, a shorter build)",
+            "on": "--with-system-mitkrb5",
+            "needs": [
+                "mitkrb"
+            ]
+        },
+        "ad-dc": {
+            "description": "the Active Directory Domain Controller; it needs Python modules BLFS doesn't have (dnspython, Markdown), and BLFS has no systemd unit for it",
+            "off": "--without-ad-dc",
+            "needs": [
+                "gnupg",
+                "dnspython",
+                "markdown"
+            ],
+            "default": false
+        },
+        "tests": {
+            "description": "the test suite (make quicktest), which needs Python modules pip fetches from the network (cryptography, pyasn1, iso8601) into a virtual environment"
+        },
+        "cups": {
+            "description": "the smb backend for CUPS (/usr/lib/cups/backend/smb), for printing to printers shared by SMB hosts",
+            "needs": [
+                "cups"
+            ]
+        },
+        "client-config": {
+            "description": "the book's minimal client /etc/samba/smb.conf (Scenario 1: smbclient, mounting shares, printing to Windows printers), with the samba_workgroup and samba_unix_charset settings; an existing smb.conf is left as it is"
+        },
+        "service": {
+            "description": "start smbd and nmbd at boot (smb.service), for a file and print server (the book's Scenario 2); needs a server smb.conf (see the notes)"
+        },
+        "winbind": {
+            "description": "start winbindd at boot (winbind.service), for domain membership",
+            "default": false
+        }
+    },
+    "settings": {
+        "samba_workgroup": {
+            "description": "the Windows workgroup in the client-config option's /etc/samba/smb.conf",
+            "default": "WORKGROUP"
+        },
+        "samba_unix_charset": {
+            "description": "the character set file names are stored in on disk, in the client-config option's smb.conf; it must be what `locale charmap` prints in your locale (the book's example has ISO-8859-1)",
+            "default": "UTF-8"
+        }
+    },
+    "notes": [
+        "The client-config option writes the book's Scenario 1 smb.conf (a workgroup and the character sets), enough for smbclient, mounting shares, and libsmbclient's users (GVfs, gnome-control-center). Its unix charset defaults to UTF-8 instead of the book's ISO-8859-1, since it has to match `locale charmap`, which is UTF-8 in a UTF-8 locale.",
+        "For a file and print server (the book's Scenario 2), start from /etc/samba/smb.conf.default or `sol-pkg book samba -s config`, add each user with smbpasswd -a, and turn the service option on."
+    ],
+    "installed_programs": [
+        "cifsdd",
+        "dbwrap_tool",
+        "dumpmscat",
+        "eventlogadm",
+        "gentest",
+        "ldbadd",
+        "ldbdel",
+        "ldbedit",
+        "ldbmodify",
+        "ldbrename",
+        "ldbsearch",
+        "locktest",
+        "masktest",
+        "mdsearch",
+        "mvxattr",
+        "ndrdump",
+        "net",
+        "nmbd",
+        "nmblookup",
+        "ntlm_auth",
+        "oLschema2ldif",
+        "pdbedit",
+        "profiles",
+        "regdiff",
+        "regpatch",
+        "regshell",
+        "regtree",
+        "rpcclient",
+        "samba-log-parser",
+        "samba-gpupdate",
+        "samba-regedit",
+        "samba-tool",
+        "sharesec",
+        "smbcacls",
+        "smbclient",
+        "smbcontrol",
+        "smbcquotas",
+        "smbd",
+        "smbget",
+        "smbpasswd",
+        "smbspool",
+        "smbstatus",
+        "smbtar",
+        "smbtorture",
+        "smbtree",
+        "tdbbackup",
+        "tdbdump",
+        "tdbrestore",
+        "tdbtool",
+        "testparm",
+        "wbinfo",
+        "winbindd",
+        "wspsearch"
+    ],
+    "installed_libraries": [
+        "libdcerpc-binding.so",
+        "libdcerpc-server-core.so",
+        "libndr-krb5pac.so",
+        "libndr-nbt.so",
+        "libndr.so",
+        "libndr-standard.so",
+        "libnetapi.so",
+        "libnss_winbind.so",
+        "libnss_wins.so",
+        "libsamba-errors.so",
+        "libsamba-passdb.so",
+        "libsamba-util.so",
+        "libsmbclient.so",
+        "libsmbconf.so",
+        "libsmbldap.so",
+        "libwbclient.so"
+    ],
+    "installed_directories": [
+        "/etc/samba",
+        "/run/samba",
+        "/usr/include/samba-4.0",
+        "/usr/lib/python3.14/site-packages/samba",
+        "/usr/{lib,libexec,share}/samba",
+        "/var/{cache,lib,lock,log,run}/samba"
+    ]
+}

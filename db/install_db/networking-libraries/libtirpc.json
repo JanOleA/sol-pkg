@@ -21,10 +21,19 @@
         }
     },
     "installation": [
-        "user: ./configure --prefix=/usr --sysconfdir=/etc --disable-static --disable-gssapi",
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --disable-static {opt:gssapi}",
         "user: make -j{build_jobs}",
         "root: make install"
     ],
+    "options": {
+        "gssapi": {
+            "description": "GSSAPI (Kerberos) authentication for RPC, with MIT Kerberos",
+            "off": "--disable-gssapi",
+            "needs": [
+                "mitkrb"
+            ]
+        }
+    },
     "installed_libraries": [
         "libtirpc.so"
     ],

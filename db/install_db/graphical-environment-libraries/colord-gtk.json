@@ -1,0 +1,98 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://www.freedesktop.org/software/colord/releases/colord-gtk-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d436740c06e42af421384f16b2a9a0a7"}
+        }
+    ],
+    "dl_size": 0.02,
+    "inst_size": 2.1,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.3.1",
+        "dependencies": {
+            "required": [
+                "colord",
+                "gtk3"
+            ],
+            "recommended": [
+                "glib2",
+                "gtk4",
+                "vala"
+            ],
+            "optional": [
+                "docbook5",
+                "docbook-xsl-ns",
+                "libxslt",
+                "gtk-doc"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection",
+            "libxslt": "to build the man page",
+            "docbook5": "to build the man page",
+            "docbook-xsl-ns": "to build the man page"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:gtk4} {opt:vapi} {opt:docs} -D man=false ..",
+        "user[opt-not:docs]: ninja",
+        "user[opt:docs]: ninja -j1",
+        "user[opt:man]: sed '/class=\"manual\"/i <refmiscinfo class=\"source\">colord-gtk</refmiscinfo>' -i ../man/*.xml",
+        "user[opt:man]: meson configure -D man=true",
+        "user[opt:man,opt-not:docs]: ninja",
+        "user[opt:man,opt:docs]: ninja -j1",
+        "user[test,may-fail,graphical]: ninja test",
+        "root: ninja install"
+    ],
+    "options": {
+        "gtk4": {
+            "description": "the GTK-4 library, libcolord-gtk4",
+            "on": "-D gtk4=true",
+            "off": "-D gtk4=false",
+            "needs": [
+                "gtk4"
+            ]
+        },
+        "vapi": {
+            "description": "the Vala bindings",
+            "on": "-D vapi=true",
+            "needs": [
+                "vala"
+            ]
+        },
+        "man": {
+            "description": "the cd-convert man page",
+            "needs": [
+                "docbook5",
+                "docbook-xsl-ns",
+                "libxslt"
+            ]
+        },
+        "docs": {
+            "description": "the API documentation, with GTK-Doc (it also needs the namespaced DocBook XSL stylesheets), in /usr/share/gtk-doc/html/colord-gtk; built with ninja -j1, as the book says",
+            "on": "-D docs=true",
+            "off": "-D docs=false",
+            "needs": [
+                "gtk-doc",
+                "docbook-xsl-ns"
+            ],
+            "default": false
+        }
+    },
+    "installed_programs": [
+        "cd-convert"
+    ],
+    "installed_libraries": [
+        "libcolord-gtk.so",
+        "libcolord-gtk4.so"
+    ],
+    "installed_directories": [
+        "/usr/include/colord-1/colord-gtk",
+        "/usr/share/gtk-doc/html/colord-gtk"
+    ]
+}

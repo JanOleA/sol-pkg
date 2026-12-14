@@ -1,0 +1,52 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/glycin/2.1/glycin-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d9224a846ad1ed964d07e1ebb48d4458"}
+        }
+    ],
+    "dl_size": 6.8,
+    "inst_size": 669.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "2.1.5",
+        "dependencies": {
+            "required": [
+                "glycin",
+                "gtk4"
+            ],
+            "recommended": [
+                "vala"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D libglycin=false -D libglycin-gtk4=true -D glycin-loaders=false -D glycin-thumbnailer=false {opt:vapi}",
+        "user: ninja",
+        "user[opt:docs,if:gi-docgen]: sed \"/install_dir:.*doc/s|,$| / 'glycin-' + meson.project_version()&|\" -i ../libglycin/meson.build",
+        "user[opt:docs,if:gi-docgen]: meson configure -D capi_docs=true",
+        "user[opt:docs,if:gi-docgen]: ninja",
+        "root: ninja install"
+    ],
+    "options": {
+        "vapi": {
+            "description": "With this option off, the package can be built without Vala installed.",
+            "off": "-D vapi=false",
+            "needs": [
+                "vala"
+            ]
+        }
+    },
+    "installed_libraries": [
+        "libglycin-gtk4-2.so"
+    ],
+    "installed_directories": [
+        "/usr/include/glycin-gtk4-2",
+        "/usr/share/doc/glycin-{version}/libglycin-gtk4-2"
+    ]
+}

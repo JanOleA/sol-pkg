@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gnome-backgrounds/50/gnome-backgrounds-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d44377b504366839bc17a70820d78413"}
+        }
+    ],
+    "dl_size": 38.0,
+    "inst_size": 41.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "50.0",
+        "dependencies": {
+            "required": [
+                "libjxl"
+            ],
+            "recommended": [],
+            "optional": [],
+            "runtime": [
+                "libjxl"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr ..",
+        "root: ninja install"
+    ],
+    "installed_directories": [
+        "/usr/share/backgrounds/gnome",
+        "/usr/share/gnome-background-properties"
+    ]
+}

@@ -1,0 +1,101 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/mutter/50/mutter-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "16e91f37bb05f67c684f3582380f86a1"}
+        }
+    ],
+    "dl_size": 8.1,
+    "inst_size": 91.0,
+    "sbu": 0.4,
+    "sbu_tests": 6.2,
+    "meta": {
+        "version": "50.4",
+        "dependencies": {
+            "required": [
+                "at-spi2-core",
+                "docutils",
+                "gnome-settings-daemon",
+                "graphene",
+                "gtk4",
+                "libei",
+                "libxcvt",
+                "libxkbcommon",
+                "pipewire"
+            ],
+            "recommended": [
+                "desktop-file-utils",
+                "glib2",
+                "libdisplay-info",
+                "startup-notification",
+                "libinput",
+                "wayland",
+                "wayland-protocols",
+                "xwayland"
+            ],
+            "optional": [
+                "python-dbusmock",
+                "gtk3",
+                "libadwaita",
+                "xorg-server",
+                "bash-completion",
+                "sysprof",
+                "xvfb-run",
+                "zenity"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection",
+            "gtk3": "both required for tests",
+            "xorg-server": "for X11 sessions, deprecated",
+            "zenity": "the X11 tests would only run with all of the last three"
+        },
+        "book_differences": {
+            "choice:x11": "mutter 50 has no x11 option any more (X11 support was removed in GNOME 50, as the book's explanation says it would be); -D x11=true makes meson stop with an unknown option"
+        }
+    },
+    "installation": [
+        "user: sed \"/tests_c_args =/s/$/ + ['-U', 'G_DISABLE_ASSERT']/\" -i src/tests/meson.build",
+        "user: sed \"/c_args:/a '-U', 'G_DISABLE_ASSERT',\" -i src/tests/cogl/unit/meson.build",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D tests=disabled {opt:profiler} {opt:bash-completion} ..",
+        "user: ninja",
+        "user[test,graphical,if:python-dbusmock,if:gtk3]: meson configure -D tests=enabled",
+        "user[test,may-fail,graphical,if:python-dbusmock,if:gtk3]: ninja test",
+        "root: ninja install"
+    ],
+    "options": {
+        "profiler": {
+            "description": "Sysprof tracing, to analyze Mutter's rendering performance",
+            "off": "-D profiler=false",
+            "needs": [
+                "sysprof"
+            ]
+        },
+        "bash-completion": {
+            "description": "bash completion for gdctl",
+            "off": "-D bash_completion=false",
+            "needs": [
+                "bash-completion"
+            ]
+        }
+    },
+    "notes": [
+        "To try Mutter on its own as a Wayland compositor (the book's Starting Mutter), from a virtual console: mutter --wayland -- vte-2.91, with the first program you want in place of vte-2.91; the session ends when it exits."
+    ],
+    "installed_programs": [
+        "gdctl",
+        "gnome-service-client",
+        "mutter"
+    ],
+    "installed_libraries": [
+        "libmutter-18.so",
+        "libmutter-test-18.so"
+    ],
+    "installed_directories": [
+        "/usr/{lib,include,libexec/installed-tests,share/{,installed-tests}}/mutter-18"
+    ]
+}

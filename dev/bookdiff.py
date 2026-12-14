@@ -151,6 +151,22 @@ def switches_in_option_steps(steps: list[str]) -> set[str]:
     return out
 
 
+def switches_gated(steps: list[str]) -> dict[str, set[str]]:
+    """Switches set in steps tagged if:PKG/if-not:PKG -> those packages, lower-case
+    (mutter's meson configure -D tests=enabled in [test,if:python-dbusmock] steps):
+    they follow whether the package is installed, so they aren't fixed either."""
+    out: dict[str, set[str]] = {}
+    for s in steps:
+        parsed = b.parse_step(s)
+        if not parsed:
+            continue
+        deps = {t.split(":", 1)[1].lower() for t in parsed[1] if t.startswith(("if:", "if-not:"))}
+        if deps:
+            for name in switches(OPT_PLACEHOLDER_RE.sub(" ", parsed[2])):
+                out.setdefault(name, set()).update(deps)
+    return out
+
+
 def option_switches(options: dict) -> dict[str, str]:
     """switch NAME -> the package option whose on/off text has it."""
     out = {}
@@ -243,6 +259,7 @@ def compare(data: dict, draft: dict, conv: "b.Converter | None" = None,
     sw_book = step_switches(components.step_strings(draft))
     book_optional = optional_switches(components.step_strings(draft))
     in_option_steps = switches_in_option_steps(components.step_strings(data))
+    gated = switches_gated(components.step_strings(data))
     by_option = option_switches(data.get("options"))
     choices = offered(conv) if conv else option_switches(draft.get("options"))
     choices = choices if conv else {n: n for n in choices}
@@ -259,7 +276,7 @@ def compare(data: dict, draft: dict, conv: "b.Converter | None" = None,
                 named = {d for d in not_required
                          if re.search(rf"(?<![\w-]){re.escape(d)}(?![\w-])", why, re.I)}
                 tied = sorted((links & not_required) | named)
-                if tied and CONDITIONAL_RE.search(why):
+                if tied and CONDITIONAL_RE.search(why) and not set(tied) & gated.get(name, set()):
                     # nothing to switch on while none of them is packaged
                     unpackaged = packaged is not None and not packaged & set(tied)
                     out.append(Difference(f"tied:{name}", f"{h} is fixed here; the book ties it to "

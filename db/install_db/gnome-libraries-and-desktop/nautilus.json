@@ -1,0 +1,92 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/nautilus/50/nautilus-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "b8a2330c5ac165178b4775e70435a473"}
+        }
+    ],
+    "dl_size": 3.2,
+    "inst_size": 96.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "50.2.2",
+        "dependencies": {
+            "required": [
+                "blueprint-compiler",
+                "gexiv2",
+                "glycin-gtk4",
+                "gnome-autoar",
+                "gnome-desktop",
+                "libadwaita",
+                "libportal",
+                "libseccomp",
+                "tinysparql"
+            ],
+            "recommended": [
+                "desktop-file-utils",
+                "glib2",
+                "gst10-plugins-base",
+                "libcloudproviders",
+                "localsearch",
+                "adwaita-icon-theme",
+                "gvfs"
+            ],
+            "optional": [
+                "gi-docgen"
+            ],
+            "runtime": [
+                "adwaita-icon-theme",
+                "gvfs"
+            ]
+        },
+        "book_differences": {
+            "dep:localsearch": "the book has it as recommended, required at runtime; here it is built before Nautilus (not a runtime dependency, which comes after), so the tests-build option, which needs it, is on and the test suite is built"
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection",
+            "localsearch": "required at runtime",
+            "gvfs": "For hotplugging and device mounting to work"
+        }
+    },
+    "installation": [
+        "root: rm -fv /usr/lib/libnautilus-extension.so.4",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D selinux=disabled {opt:cloudproviders} {opt:tests-build} ..",
+        "user: ninja",
+        "user[opt:docs,if:gi-docgen]: sed \"/docdir =/s@\\$@ / 'nautilus-{version}'@\" -i ../meson.build",
+        "user[opt:docs,if:gi-docgen]: meson configure -D docs=true",
+        "user[opt:docs,if:gi-docgen]: ninja",
+        "user[test,may-fail,graphical]: ninja test",
+        "root: ninja install"
+    ],
+    "options": {
+        "cloudproviders": {
+            "description": "integration with cloud storage providers (libcloudproviders)",
+            "off": "-D cloudproviders=false",
+            "needs": [
+                "libcloudproviders"
+            ]
+        },
+        "tests-build": {
+            "description": "the test suite, which needs localsearch (without it, -D tests=none leaves most tests out)",
+            "off": "-D tests=none",
+            "needs": [
+                "localsearch"
+            ]
+        }
+    },
+    "installed_programs": [
+        "nautilus",
+        "nautilus-autorun-software"
+    ],
+    "installed_libraries": [
+        "libnautilus-extension.so"
+    ],
+    "installed_directories": [
+        "/usr/{include,lib,share}/nautilus",
+        "/usr/share/doc/nautilus-{version}"
+    ]
+}

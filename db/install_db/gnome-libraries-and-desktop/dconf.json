@@ -1,0 +1,96 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/dconf/0.49/dconf-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "1a3ff8a464a4d9ebbaf112005bfed95a"}
+        },
+        {
+            "urls": [
+                "https://download.gnome.org/sources/dconf-editor/49/dconf-editor-49.0.tar.xz"
+            ],
+            "sums": {"md5sum": "a1fa0f26ceffdcdb84d16c1b079a65a7"},
+            "option": "editor"
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 9.7,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.49.0",
+        "dependencies": {
+            "required": [
+                "dbus",
+                "glib2"
+            ],
+            "recommended": [
+                "libxslt",
+                "vala"
+            ],
+            "optional": [
+                "gtk-doc",
+                "bash-completion",
+                "gtk3",
+                "libhandy1",
+                "libxml2"
+            ]
+        },
+        "dependency_notes": {
+            "gtk3": "for the editor",
+            "libhandy1": "for the editor",
+            "libxml2": "for the editor"
+        },
+        "book_differences": {
+            "dep:gtk3": "the book lists it as required for the editor, which it builds only optionally; here the editor option needs it, so dconf alone doesn't pull in GTK-3",
+            "dep:libhandy1": "required for the editor only, as dep:gtk3",
+            "dep:libxml2": "required for the editor only, as dep:gtk3"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D bash_completion=false {opt:docs} ..",
+        "user: ninja",
+        "user[test]: dbus-run-session ninja test",
+        "root: ninja install",
+        "user[opt:editor]: cd ..",
+        "user[opt:editor]: tar -xf ../dconf-editor-49.0.tar.xz",
+        "user[opt:editor]: cd dconf-editor-49.0",
+        "user[opt:editor]: mkdir build",
+        "user[opt:editor]: cd    build",
+        "user[opt:editor]: meson setup --prefix=/usr --buildtype=release ..",
+        "user[opt:editor]: ninja",
+        "root[opt:editor]: ninja install"
+    ],
+    "options": {
+        "editor": {
+            "description": "dconf-editor, a graphical editor for the dconf database (GTK-3 and libhandy)",
+            "needs": [
+                "gtk3",
+                "libhandy1",
+                "libxml2"
+            ],
+            "default": false
+        },
+        "docs": {
+            "description": "Use this parameter if GTK-Doc is installed and you wish to rebuild and install the API documentation.",
+            "on": "-D gtk_doc=true",
+            "needs": [
+                "gtk-doc"
+            ],
+            "default": false
+        }
+    },
+    "installed_programs": [
+        "dconf",
+        "dconf-editor"
+    ],
+    "installed_libraries": [
+        "libdconf.so",
+        "libdconfsettings.so"
+    ],
+    "installed_directories": [
+        "/usr/{include,share/gtk-doc/html}/dconf"
+    ]
+}

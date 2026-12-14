@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "lib"), str(ROOT / "dev")]
 
 import promote  # noqa: E402
+from tests.test_validate import package  # noqa: E402
 
 
 class Promote(unittest.TestCase):
@@ -78,12 +79,35 @@ class Promote(unittest.TestCase):
         self.assertFalse((self.db / "networking-libraries").exists())
 
     def test_dry_run_moves_nothing(self):
-        self.write(self.drafts / "networking-libraries" / "curl.json", {"meta": {}})
+        self.write(self.drafts / "networking-libraries" / "curl.json", package())
         code, out = self.run_promote("curl", dry_run=True)
-        self.assertEqual(code, 0)
+        self.assertEqual(code, 0, out)
         self.assertIn("would move curl", out)
+        self.assertIn("validation would find nothing new", out)
         self.assertTrue((self.drafts / "networking-libraries" / "curl.json").is_file())
         self.assertFalse((self.db / "networking-libraries").exists())
+
+    def test_dry_run_validates_the_drafts_as_moved(self):
+        """--dry-run shows what validate would find with the drafts in the database
+        that it doesn't find now, and exits 1 for an error: the draft's own (a tests
+        option with needs and no default) and a warning that goes away (an optional
+        dependency the draft packages)."""
+        self.write(self.db / "networking-libraries" / "wget.json",
+                   package(meta={"version": "1.0", "dependencies": {"required": [], "recommended": [],
+                                                                    "optional": ["curl"]}}))
+        bad = package(options={"tests": {"description": "the test suite", "needs": ["wget"],
+                                          "off": "-D tests=false"}})
+        bad["installation"][0] += " {opt:tests}"
+        bad["meta"]["dependencies"]["optional"] = ["wget"]
+        self.write(self.drafts / "networking-libraries" / "curl.json", bad)
+        code, out = self.run_promote("curl", dry_run=True)
+        self.assertEqual(code, 1, out)
+        self.assertIn("would move curl", out)
+        self.assertIn('error: [curl] options.tests: tests is off unless switched on', out)
+        self.assertIn("1 warning goes away", out)
+        self.assertIn("1 new error and 0 new warnings", out)
+        self.assertNotIn("[wget]", out)  # its warning about curl is the one that goes away
+        self.assertTrue((self.drafts / "networking-libraries" / "curl.json").is_file())
 
     def test_by_path_and_unknown_name(self):
         path = self.write(self.drafts / "networking-libraries" / "curl.json", {"meta": {}})

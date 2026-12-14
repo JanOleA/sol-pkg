@@ -15,7 +15,8 @@ with its config files (drafts/<category>/<name>/) next to it. With
   --force     replace a package the database already has. It stays where it
               is, even if the draft's category differs; its config files are
               replaced by the draft's, and any others are kept
-  --dry-run   only show what would be moved
+  --dry-run   only show what would be moved, and what `sol-pkg validate` would
+              find then that it doesn't now (exit 1 if that includes errors)
 
 A draft that still has its _review key is not moved: go through the key, then
 delete it (see docs/maintaining.md, "Finishing a draft"). Empty category
@@ -31,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 from packages import build_index  # noqa: E402
 import settings  # noqa: E402
 from settings import how_to_run  # noqa: E402
+import validate_db  # noqa: E402
 
 DEV_DIR = Path(__file__).resolve().parent
 
@@ -104,6 +106,17 @@ def move(draft: Path, target: Path) -> list[str]:
     return moved
 
 
+def validation_changes(db_root: Path, moves: dict[str, Path]) -> tuple[list[str], list[str], int]:
+    """What validating the database finds with the drafts moved (moves: name ->
+    draft file) that it doesn't find now: (new errors, new warnings, the number of
+    warnings that go away, such as an optional dependency that is then packaged)."""
+    before_errors, before_warnings = validate_db.check_database(db_root)
+    after_errors, after_warnings = validate_db.check_database(db_root, extra=moves)
+    gone = len(set(before_warnings) - set(after_warnings))
+    return ([e for e in after_errors if e not in set(before_errors)],
+            [w for w in after_warnings if w not in set(before_warnings)], gone)
+
+
 def remove_empty_dirs(drafts_dir: Path) -> None:
     for d in sorted(drafts_dir.glob("*/"), reverse=True):
         if d.is_dir() and not any(d.iterdir()):
@@ -143,6 +156,20 @@ def promote(names: list[str], drafts_dir: Path, db_root: Path, force: bool = Fal
         else:
             move(draft, target)
             print(f"moved {draft.stem} -> {rel}{extra}")
+    invalid = False
+    if dry_run and todo:
+        errors, warnings, gone = validation_changes(db_root, {d.stem: d for d, _, _ in todo})
+        invalid = bool(errors)
+        fixed = f"; {gone} {'warning goes' if gone == 1 else 'warnings go'} away" if gone else ""
+        if errors or warnings:
+            print(f"validation would then find {len(errors)} new {'error' if len(errors) == 1 else 'errors'}"
+                  f" and {len(warnings)} new {'warning' if len(warnings) == 1 else 'warnings'}{fixed}:")
+            for e in errors:
+                print(f"  error: {e}")
+            for w in warnings:
+                print(f"  warning: {w}")
+        else:
+            print(f"validation would find nothing new{fixed}")
     if not dry_run:
         remove_empty_dirs(drafts_dir)
     for p in left:
@@ -153,7 +180,7 @@ def promote(names: list[str], drafts_dir: Path, db_root: Path, force: bool = Fal
         print(f"now run: {how_to_run('sol-pkg validate', 'lib/validate_db.py')}")
     if not todo and not problems:
         print("no finished drafts to move" if left else "no drafts to move")
-    return 1 if problems else 0
+    return 1 if problems or invalid else 0
 
 
 def main(argv: list[str]) -> int:

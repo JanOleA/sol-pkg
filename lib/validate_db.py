@@ -751,6 +751,60 @@ def summarize(errors: list[str], warnings: list[str]) -> None:
         print()
 
 
+def check_database(db_root: Path, installed_path: Path | None = None, extra: dict[str, Path] | None = None,
+                   verbose: bool = False) -> tuple[list[str], list[str]]:
+    """(errors, warnings) for the database at db_root. extra: package files to
+    check as if they were in it, by name (promote --dry-run's drafts; one of a name
+    the database has replaces it)."""
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    index, dup_errors = build_index(db_root)  # see generate_index.py
+    errors.extend(f"[index] {e}" for e in dup_errors)
+    files = {pkg: db_root / rel for pkg, rel in index.items()}
+    files.update(extra or {})
+
+    known_packages = set(files) | load_installed_names(errors, installed_path or settings.get().installed_path)
+
+    packages: dict[str, dict] = {}
+    for pkg, p in files.items():
+        if verbose:
+            print(f"Validating {pkg} -> {p.relative_to(db_root) if p.is_relative_to(db_root) else p}")
+        data = validate_item(pkg, p, known_packages, errors, warnings, verbose=verbose)
+        if data is not None:
+            packages[pkg] = data
+
+    # the documented example must stay a valid package too
+    example = db_root / "item_example.json"
+    if example.exists():
+        validate_item(example.stem, example, known_packages, errors, warnings, verbose=verbose)
+
+    for cycle in find_required_cycles(packages):
+        errors.append(f"[deps] required dependency cycle: {' -> '.join(cycle)}")
+
+    validate_named_options(packages, errors)
+
+    validate_groups(known_packages, errors, warnings, other_database_packages(db_root.parent, db_root),
+                    db_root / "groups.json")
+
+    import system_config  # here: it imports this module
+    try:
+        cfg = system_config.load()
+    except system_config.ConfigError as e:
+        errors.append(f"[system.toml] {e}")
+    else:
+        if cfg.path is not None:
+            cfg_errors, cfg_warnings = system_config.check(cfg, packages)
+            errors.extend(f"[system.toml] {e}" for e in cfg_errors)
+            warnings.extend(f"[system.toml] {w}" for w in cfg_warnings)
+            # a recommended dependency system.toml leaves out is decided, not missing
+            def decided(w: str) -> bool:
+                m = MISSING_DEP_RE.match(w)
+                return bool(m) and m.group(2) == "recommended" and m.group(3) in cfg.without_for(m.group(1))
+            warnings = [w for w in warnings if not decided(w)]
+    return errors, warnings
+
+
 def main() -> int:
     args = sys.argv[1:]
     verbose = any(a in ("-v", "--verbose") for a in args)
@@ -768,51 +822,7 @@ def main() -> int:
             print(f"error: {installed_path} does not exist", file=sys.stderr)
             return 1
 
-    errors: list[str] = []
-    warnings: list[str] = []
-
-    index, dup_errors = build_index(settings.get().db_root)  # see generate_index.py
-    errors.extend(f"[index] {e}" for e in dup_errors)
-
-    known_packages = set(index) | load_installed_names(errors, installed_path)
-
-    packages: dict[str, dict] = {}
-    for pkg, rel in index.items():
-        p = settings.get().db_root / rel
-        if verbose:
-            print(f"Validating {pkg} -> {rel}")
-        data = validate_item(pkg, p, known_packages, errors, warnings, verbose=verbose)
-        if data is not None:
-            packages[pkg] = data
-
-    # the documented example must stay a valid package too
-    example = settings.get().db_root / "item_example.json"
-    if example.exists():
-        validate_item(example.stem, example, known_packages, errors, warnings, verbose=verbose)
-
-    for cycle in find_required_cycles(packages):
-        errors.append(f"[deps] required dependency cycle: {' -> '.join(cycle)}")
-
-    validate_named_options(packages, errors)
-
-    s = settings.get()
-    validate_groups(known_packages, errors, warnings, other_database_packages(s.db_dir, s.db_root))
-
-    import system_config  # here: it imports this module
-    try:
-        cfg = system_config.load()
-    except system_config.ConfigError as e:
-        errors.append(f"[system.toml] {e}")
-    else:
-        if cfg.path is not None:
-            cfg_errors, cfg_warnings = system_config.check(cfg, packages)
-            errors.extend(f"[system.toml] {e}" for e in cfg_errors)
-            warnings.extend(f"[system.toml] {w}" for w in cfg_warnings)
-            # a recommended dependency system.toml leaves out is decided, not missing
-            def decided(w: str) -> bool:
-                m = MISSING_DEP_RE.match(w)
-                return bool(m) and m.group(2) == "recommended" and m.group(3) in cfg.without_for(m.group(1))
-            warnings = [w for w in warnings if not decided(w)]
+    errors, warnings = check_database(settings.get().db_root, installed_path, verbose=verbose)
 
     if summary:
         summarize(errors, warnings)

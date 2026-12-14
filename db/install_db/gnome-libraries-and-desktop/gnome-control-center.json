@@ -1,0 +1,102 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gnome-control-center/50/gnome-control-center-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "47918b0fd914e9d90b34f1e3ab783962"}
+        }
+    ],
+    "dl_size": 6.8,
+    "inst_size": 146.0,
+    "sbu": 0.6,
+    "meta": {
+        "version": "50.4",
+        "dependencies": {
+            "required": [
+                "accountsservice",
+                "blueprint-compiler",
+                "colord-gtk",
+                "cups",
+                "gnome-bluetooth",
+                "gnome-online-accounts",
+                "gnome-settings-daemon",
+                "gsound",
+                "libadwaita",
+                "libgtop",
+                "libnma",
+                "libpwquality",
+                "mitkrb",
+                "ModemManager",
+                "samba",
+                "shared-mime-info",
+                "tecla",
+                "udisks2"
+            ],
+            "recommended": [
+                "bolt",
+                "ibus"
+            ],
+            "optional": [
+                "xorg-server",
+                "xwayland",
+                "python-dbusmock",
+                "cups-pk-helper",
+                "gnome-color-manager",
+                "gnome-shell",
+                "sound-theme-freedesktop"
+            ],
+            "runtime": [
+                "bolt",
+                "cups-pk-helper",
+                "gnome-color-manager",
+                "gnome-shell",
+                "sound-theme-freedesktop"
+            ],
+            "one_of": [
+                [
+                    "xorg-server",
+                    "xwayland"
+                ]
+            ]
+        },
+        "dependency_options": {
+            "libnma": [
+                "gtk4"
+            ]
+        },
+        "dependency_notes": {
+            "bolt": "runtime",
+            "python-dbusmock": "both for tests",
+            "cups-pk-helper": "Printers panel",
+            "gnome-color-manager": "Color panel",
+            "gnome-shell": "Applications panel",
+            "sound-theme-freedesktop": "Additional Sound Effects in Sound panel"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:ibus} ..",
+        "user: ninja",
+        "user[test,if:python-dbusmock]: GTK_A11Y=none ninja test",
+        "root: ninja install"
+    ],
+    "options": {
+        "ibus": {
+            "description": "input method settings through IBus (the Keyboard panel's input sources)",
+            "off": "-D ibus=false",
+            "needs": [
+                "ibus"
+            ]
+        }
+    },
+    "installed_programs": [
+        "gnome-control-center"
+    ],
+    "installed_directories": [
+        "/usr/share/gnome-control-center",
+        "/usr/share/pixmaps/faces",
+        "/usr/share/sounds/gnome"
+    ]
+}

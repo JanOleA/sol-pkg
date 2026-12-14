@@ -1,0 +1,140 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://kerberos.org/dist/krb5/1.22/krb5-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "42472b11771d074329e0cc776d2eb5fd"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/mitkrb-{version}-upstream_fix-1.patch"
+            ],
+            "sums": {"md5sum": "53ebe03fd1c1f47b86378d9f70567f6f"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/mitkrb-{version}-security_fix-1.patch"
+            ],
+            "sums": {"md5sum": "88a0da655410a42c240c1f645dcbd4c6"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/mitkrb-{version}-openssl_4_fixes-1.patch"
+            ],
+            "sums": {"md5sum": "44154a524f299ef609b5d8b57aff1132"}
+        }
+    ],
+    "dl_size": 8.4,
+    "inst_size": 149.0,
+    "sbu": 0.4,
+    "sbu_tests": 3.8,
+    "meta": {
+        "version": "1.22.2",
+        "dependencies": {
+            "required": [
+                "blfs-systemd-units"
+            ],
+            "recommended": [],
+            "optional": [
+                "bind-utils",
+                "cracklib",
+                "keyutils",
+                "openldap",
+                "valgrind",
+                "yasm",
+                "libedit",
+                "cmocka",
+                "kdcproxy",
+                "pyrad",
+                "resolv-wrapper"
+            ]
+        },
+        "dependency_notes": {
+            "cracklib": "/usr/share/dict/words referred by some tests",
+            "valgrind": "used during the test suite"
+        }
+    },
+    "installation": [
+        "user: patch -Np1 -i ../mitkrb-{version}-upstream_fix-1.patch",
+        "user: patch -Np1 -i ../mitkrb-{version}-security_fix-1.patch",
+        "user: patch -Np1 -i ../mitkrb-{version}-openssl_4_fixes-1.patch",
+        "user: cd src",
+        "user: sed -i -e '/eq 0/{N;s/12 //}' plugins/kdb/db2/libdb2/test/run.test",
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var/lib --runstatedir=/run --with-system-et --with-system-ss --with-system-verto=no --enable-dns-for-realm --disable-rpath {opt:ldap}",
+        "user: make -j{build_jobs}",
+        "user[test,may-fail]: make -j1 -k check",
+        "root: make install",
+        "root: cp -vfr ../doc -T /usr/share/doc/krb5-{version}",
+        "root[opt:service]: make -C /usr/src/blfs-systemd-units install-krb5"
+    ],
+    "options": {
+        "ldap": {
+            "description": "the OpenLDAP database backend for a KDC (kdb5_ldap_util, libkdb_ldap.so)",
+            "on": "--with-ldap",
+            "needs": [
+                "openldap"
+            ],
+            "default": false
+        },
+        "service": {
+            "description": "install and enable the KDC's systemd units (krb5-kdc, krb5-kadmind, krb5-kpropd) from blfs-systemd-units; for a configured KDC only (see the notes)"
+        }
+    },
+    "notes": [
+        "This installs the Kerberos libraries and programs, which is all a client (gnome-control-center, Samba, OpenSSH with GSSAPI, ...) needs; they work without /etc/krb5.conf. Setting up a Kerberos server (a KDC) is left to do by hand: the book's Configuring section writes /etc/krb5.conf with your realm and host names, creates the database (kdb5_util create -s asks for a master password), and adds principals and the host key in kadmin.local's prompt. See: sol-pkg book mitkrb -s config",
+        "The service option installs and enables the KDC's units; turn it on only once the KDC is configured, or krb5-kdc fails at boot."
+    ],
+    "installed_programs": [
+        "gss-client",
+        "gss-server",
+        "k5srvutil",
+        "kadmin",
+        "kadmin.local",
+        "kadmind",
+        "kdb5_ldap_util",
+        "kdb5_util",
+        "kdestroy",
+        "kinit",
+        "klist",
+        "kpasswd",
+        "kprop",
+        "kpropd",
+        "kproplog",
+        "krb5-config",
+        "krb5-send-pr",
+        "krb5kdc",
+        "ksu",
+        "kswitch",
+        "ktutil",
+        "kvno",
+        "sclient",
+        "sim_client",
+        "sim_server",
+        "sserver",
+        "uuclient",
+        "uuserver"
+    ],
+    "installed_libraries": [
+        "libgssapi_krb5.so",
+        "libgssrpc.so",
+        "libk5crypto.so",
+        "libkadm5clnt_mit.so",
+        "libkadm5clnt.so",
+        "libkadm5srv_mit.so",
+        "libkadm5srv.so",
+        "libkdb_ldap.so",
+        "libkdb5.so",
+        "libkrad.so",
+        "libkrb5.so",
+        "libkrb5support.so",
+        "libverto.so"
+    ],
+    "installed_directories": [
+        "/usr/include/{gssapi,gssrpc,kadm5,krb5}",
+        "/usr/lib/krb5",
+        "/usr/share/{doc/krb5-{version},examples/krb5}",
+        "/var/lib/krb5kdc",
+        "/run/krb5kdc"
+    ]
+}

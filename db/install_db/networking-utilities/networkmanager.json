@@ -75,7 +75,7 @@
         "user: grep -rl '^#!.*python$' | xargs sed -i '1s/python/&3/'",
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup .. --prefix=/usr --buildtype=release -D libaudit=no -D nmtui=true -D ovs=false -D ppp=false {opt:nbft} -D selinux=false -D qt=false -D session_tracking=systemd -D nm_cloud_setup=false {opt:clat} {opt:modem-manager}",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D libaudit=no -D nmtui=true {opt:ovs} -D ppp=false {opt:nbft} -D selinux=false -D qt=false -D session_tracking=systemd {opt:nm-cloud-setup} {opt:clat} {opt:modem-manager}",
         "user: ninja",
         "user[opt:tests,test,may-fail,graphical,session-bus]: ninja test",
         "root: ninja install",
@@ -123,6 +123,20 @@
         },
         "no-wait-online": {
             "description": "don't make services that need the network wait for a connection (disables NetworkManager-wait-online)"
+        },
+        "nm-cloud-setup": {
+            "description": "nm-cloud-setup, which configures the network automatically in cloud environments (needs jansson)",
+            "off": "-D nm_cloud_setup=false",
+            "needs": [
+                "jansson"
+            ]
+        },
+        "ovs": {
+            "description": "Open vSwitch integration (needs jansson)",
+            "off": "-D ovs=false",
+            "needs": [
+                "jansson"
+            ]
         }
     },
     "installed_programs": [

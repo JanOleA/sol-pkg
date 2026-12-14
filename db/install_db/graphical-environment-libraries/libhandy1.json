@@ -1,0 +1,55 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/libhandy/1.8/libhandy-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "af586a91ff6d4093a6e7e283dfab5f7f"}
+        }
+    ],
+    "dl_size": 1.8,
+    "inst_size": 24.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.8.3",
+        "dependencies": {
+            "required": [
+                "gtk3"
+            ],
+            "recommended": [
+                "vala"
+            ],
+            "optional": [
+                "gtk-doc",
+                "glade"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:docs} ..",
+        "user: ninja",
+        "user[test,graphical]: ninja test",
+        "root: ninja install"
+    ],
+    "options": {
+        "docs": {
+            "description": "Use this option if you have GTK-Doc-1.36.1 installed and wish to install the documentation.",
+            "on": "-D gtk_doc=true",
+            "needs": [
+                "gtk-doc"
+            ],
+            "default": false
+        }
+    },
+    "installed_programs": [
+        "handy-1-demo"
+    ],
+    "installed_libraries": [
+        "libhandy-1.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libhandy-1"
+    ]
+}

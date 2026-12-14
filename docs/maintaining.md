@@ -154,7 +154,8 @@ reviewed before it can be used. To finish one:
 
 ```
 sol-pkg promote wget                     # dev/drafts/networking-programs/wget.json (and wget/)
-sol-pkg promote --all --dry-run          # what every finished draft would go to
+sol-pkg promote wget --dry-run           # where it would go, and what validate would then find
+sol-pkg promote --all --dry-run          # the same for every finished draft
 sol-pkg promote linux-pam --force        # replace the package (an import --force draft)
 sol-pkg --db lfs_db promote --all        # dev/drafts/lfs_db/ -> db/lfs_db/
 ```
@@ -163,6 +164,12 @@ It won't move a draft that still has `_review`, or replace a package the databas
 already has without `--force`; with it, the package stays in its category
 directory and keeps any config files the draft doesn't have. Empty category
 directories in `dev/drafts/` are removed.
+
+`--dry-run` also validates the database as it would be with the drafts in it,
+and lists the errors and warnings that are new (the draft's own, and those
+between packages, such as an option's `needs`), and how many warnings would go
+away (another package's optional dependency that the draft packages). It exits
+1 if there is a new error. A draft that still has `_review` isn't checked.
 
 ### Pages with several packages
 

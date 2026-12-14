@@ -1,0 +1,78 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/libnma/1.10/libnma-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "71c7ce674fea1fae8f1368a7fcb6ff43"}
+        }
+    ],
+    "dl_size": 0.7,
+    "inst_size": 15.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.10.6",
+        "dependencies": {
+            "required": [
+                "gcr",
+                "gtk3",
+                "iso-codes",
+                "networkmanager"
+            ],
+            "recommended": [
+                "gtk4",
+                "vala"
+            ],
+            "optional": [
+                "mobile-broadband-provider-info",
+                "gtk-doc"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release {opt:docs} {opt:gtk4} {opt:vapi} {opt:mobile}",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "options": {
+        "docs": {
+            "description": "Enable this option if you have GTK-Doc installed and wish to generate the API documentation.",
+            "off": "-D gtk_doc=false",
+            "needs": [
+                "gtk-doc"
+            ],
+            "default": false
+        },
+        "mobile": {
+            "description": "Enable this option if you have mobile-broadband-provider-info installed and wish to enable WWAN support.",
+            "off": "-D mobile_broadband_provider_info=false",
+            "needs": [
+                "mobile-broadband-provider-info"
+            ]
+        },
+        "gtk4": {
+            "description": "libnma-gtk4, the GTK-4 library (gnome-control-center needs it)",
+            "on": "-D libnma_gtk4=true",
+            "needs": [
+                "gtk4"
+            ]
+        },
+        "vapi": {
+            "description": "the Vala bindings (meson builds them by default, and fails without Vala)",
+            "off": "-D vapi=false",
+            "needs": [
+                "vala"
+            ]
+        }
+    },
+    "installed_libraries": [
+        "libnma.so",
+        "libnma-gtk4.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libnma"
+    ]
+}

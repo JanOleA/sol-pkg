@@ -1,0 +1,44 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/libinput/libei/-/archive/{version}/libei-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "08186470213bdba5a4e58d322368f31d"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 7.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.6.0",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": [
+                "libevdev",
+                "libxkbcommon",
+                "libxml2",
+                "munit",
+                "structlog"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D tests=disabled",
+        "user: ninja",
+        "user[opt:tests,test]: meson configure -D tests=enabled",
+        "user[opt:tests,test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libei.so",
+        "libeis.so",
+        "liboeffis.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libei-1.0"
+    ]
+}

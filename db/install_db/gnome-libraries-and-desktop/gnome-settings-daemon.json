@@ -1,0 +1,63 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gnome-settings-daemon/50/gnome-settings-daemon-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "76c9f7b0a9ef25a3ade1afc77b32e04b"}
+        }
+    ],
+    "dl_size": 1.4,
+    "inst_size": 29.0,
+    "sbu": 0.1,
+    "sbu_tests": 1.7,
+    "meta": {
+        "version": "50.1",
+        "dependencies": {
+            "required": [
+                "alsa-lib",
+                "fontconfig",
+                "gcr4",
+                "geoclue2",
+                "geocode-glib",
+                "gnome-desktop",
+                "libcanberra",
+                "libgweather",
+                "libnotify",
+                "libwacom",
+                "pulseaudio",
+                "upower"
+            ],
+            "recommended": [
+                "colord",
+                "cups",
+                "networkmanager",
+                "ModemManager",
+                "nss",
+                "wayland"
+            ],
+            "optional": [
+                "gnome-session",
+                "mutter",
+                "python-dbusmock"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[test,if:python-dbusmock,may-fail]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libgsd.so"
+    ],
+    "installed_directories": [
+        "/etc/xdg/Xwayland-session.d",
+        "/usr/include/gnome-settings-daemon-50",
+        "/usr/lib/gnome-settings-daemon-50",
+        "/usr/share/gnome-settings-daemon"
+    ]
+}

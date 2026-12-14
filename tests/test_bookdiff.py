@@ -1,6 +1,7 @@
 """bookdiff.py: switches, the comparison of a package file with the draft from
 its book page, accepted differences, and a few real pages (skipped when the
 book isn't in books/)."""
+import json
 import sys
 import tempfile
 import unittest
@@ -215,6 +216,22 @@ class RealPages(unittest.TestCase):
         _, _, draft, conv = bd.book_draft("libavif", {"blfs": book("blfs")})
         got = keys(bd.compare(draft, draft, conv, {n.lower() for n in bd.load_index()}))
         self.assertIn("gdk-pixbuf", got["tied:AVIF_BUILD_GDK_PIXBUF"])
+
+    def test_switch_gated_by_its_dependency_is_not_tied(self):
+        """mutter: the book ties -D tests to dbusmock ("Allows building this package
+        without dbusmock installed. It'll be overridden with meson configure if
+        running the test suite"); test steps tagged if:python-dbusmock follow it, so
+        it isn't fixed."""
+        _, _, draft, conv = bd.book_draft("mutter", {"blfs": book("blfs")})
+        packaged = {n.lower() for n in bd.load_index()}
+        def with_tags(tags):
+            data = json.loads(json.dumps(draft))
+            data["installation"] = [s.replace("[opt:tests,test,", f"[{tags},")
+                                    if "tests=enabled" in s else s for s in data["installation"]]
+            self.assertTrue(any(f"[{tags}," in s for s in data["installation"]), data["installation"])
+            return keys(bd.compare(data, draft, conv, packaged))
+        self.assertIn("tied:tests", with_tags("test"))                           # fixed: always enabled
+        self.assertNotIn("tied:tests", with_tags("test,if:python-dbusmock"))     # follows dbusmock
 
     def test_book_pages_exist(self):
         """Every meta.book_page names a page of the book (a page renamed in a new
