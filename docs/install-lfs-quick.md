@@ -119,7 +119,7 @@ mount the EFI system partition (UEFI), and enter the chroot:
 
 ```
 # cp -rv /mnt/usb/firmware/. $LFS/lib/firmware/
-# cd $LFS/sources && curl -LO https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-<version>.tar.xz
+# cd $LFS/sources && curl -LO https://cdn.kernel.org/pub/linux/kernel/v<major>.x/linux-<version>.tar.xz
 # mkdir -pv $LFS/boot/efi && mount -v /dev/<esp> $LFS/boot/efi
 # sol-pkg lfs chroot
 ```

@@ -270,7 +270,7 @@ for every symbol the database's packages and its `system` list name, and the
 symbols above them:
 
 ```
-dev/kernel_menus.py /usr/src/linux-7.1.8          # a kernel source tree
+dev/kernel_menus.py /usr/src/linux-<version>      # a kernel source tree
 dev/kernel_menus.py /usr/lib/modules/$(uname -r)/build   # or a distribution's headers
 dev/kernel_menus.py TREE --check                  # exit 1 if a kernel.json would change
 ```
