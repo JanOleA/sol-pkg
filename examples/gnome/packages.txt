@@ -17,10 +17,10 @@ gnome-backgrounds       # the default wallpaper: without it the background is pl
 gnome-terminal
 nautilus                # files
 
-# A font: GNOME 48 and later prefer the Adwaita fonts (BLFS's TTF and OTF
-# fonts page), which aren't packaged yet; fontconfig falls back to DejaVu.
-# noto-fonts covers more scripts, and fontconfig prefers it when both are there.
-dejavu-fonts
+# GNOME's own fonts, its defaults: Adwaita Sans for the interface, Adwaita Mono
+# for the terminal. Nothing requires them. DejaVu comes in anyway, with printing,
+# for scripts Adwaita doesn't cover; noto-fonts covers more.
+adwaita-fonts
 
 # More, if you like:
 # gnome-tweaks

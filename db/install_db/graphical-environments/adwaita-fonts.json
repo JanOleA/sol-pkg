@@ -1,0 +1,36 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/adwaita-fonts/51/adwaita-fonts-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "39ec1236312148f883915a14f1b01b59"}
+        }
+    ],
+    "dl_size": 2.1,
+    "inst_size": 7.3,
+    "sbu": 0,
+    "meta": {
+        "version": "51.0",
+        "upstream": "https://download.gnome.org/sources/adwaita-fonts/",
+        "dependencies": {
+            "required": [
+                "fontconfig"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "root: install -v -d -m755 /usr/share/fonts/Adwaita",
+        "root: install -v -m644 sans/*.ttf mono/*.ttf /usr/share/fonts/Adwaita",
+        "root: fc-cache -v /usr/share/fonts/Adwaita"
+    ],
+    "installed_directories": [
+        "/usr/share/fonts/Adwaita"
+    ],
+    "notes": [
+        "Not a book page: BLFS's TTF and OTF fonts page describes the Adwaita fonts (Adwaita Sans, a variation of Inter, and Adwaita Mono, a matching Iosevka) as the preferred fonts for GNOME 48 and later, and links the download directory. GNOME's defaults are Adwaita Sans 11 and Adwaita Mono 11 (gsettings-desktop-schemas); without these fonts fontconfig falls back to another sans font.",
+        "The tarball's meson.build only installs the six TTFs into /usr/share/fonts/Adwaita, so they are installed directly, into the same directory, as the other font packages here are. The fonts don't follow GNOME's version: 51.0 is the newest release, and works with GNOME 50."
+    ]
+}
