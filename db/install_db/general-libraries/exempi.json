@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://libopenraw.freedesktop.org/download/exempi-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "f955e63dbd7b91c016f802c678e0e773"}
+        }
+    ],
+    "dl_size": 2.7,
+    "inst_size": 319.0,
+    "sbu": 0.4,
+    "sbu_tests": 0.5,
+    "meta": {
+        "version": "2.6.6",
+        "dependencies": {
+            "required": [
+                "boost"
+            ],
+            "recommended": [],
+            "optional": [
+                "valgrind"
+            ]
+        }
+    },
+    "installation": [
+        "user[test]: sed -i -r '/^\\s?testadobesdk/d' exempi/Makefile.am",
+        "user[test]: autoreconf -fiv",
+        "user: ./configure --prefix=/usr --disable-static",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "exempi"
+    ],
+    "installed_libraries": [
+        "libexempi.so"
+    ],
+    "installed_directories": [
+        "/usr/include/exempi-2.0"
+    ]
+}

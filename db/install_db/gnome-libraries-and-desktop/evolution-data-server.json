@@ -1,0 +1,177 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/evolution-data-server/3.60/evolution-data-server-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "933c4804d9d2ba99f93fc26005282a3f"}
+        }
+    ],
+    "dl_size": 5.0,
+    "inst_size": 150.0,
+    "sbu": 0.7,
+    "meta": {
+        "version": "3.60.2",
+        "dependencies": {
+            "required": [
+                "icu",
+                "json-glib",
+                "libical",
+                "libsecret",
+                "nss"
+            ],
+            "recommended": [
+                "gnome-online-accounts",
+                "glib2",
+                "gtk3",
+                "gtk4",
+                "libcanberra",
+                "libgweather",
+                "vala",
+                "webkitgtk"
+            ],
+            "optional": [
+                "gtk-doc",
+                "mitkrb",
+                "openldap",
+                "berkeley-db",
+                "libphonenumber"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection",
+            "berkeley-db": "deprecated",
+            "libcanberra": "built with GTK-3 (libcanberra-gtk3), for sound in evolution-alarm-notify",
+            "webkitgtk": "for the built-in OAuth2 sign-in: the GTK-3 build and, separately, the GTK-4 one"
+        },
+        "book_differences": {
+            "dep:icu": "required: CMakeLists.txt stops without ICU (\"icu-i18n is required\"); the book recommends it",
+            "dep:json-glib": "required: CMakeLists.txt checks for it with REQUIRED (OAuth2); the book doesn't list it, as gnome-online-accounts brings it in"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D SYSCONF_INSTALL_DIR=/etc {opt:vapi} -D ENABLE_INSTALLED_TESTS=ON {opt:openldap} {opt:kerberos} -D ENABLE_INTROSPECTION=ON -D ENABLE_GTK_DOC=OFF {opt:berkeley-db} {opt:gtk3} {opt:gtk4} {opt:oauth2-webkitgtk} {opt:oauth2-webkitgtk4} {opt:goa} {opt:weather} {opt:canberra} {opt:phonenumber} -W no-author -G Ninja ..",
+        "user: ninja",
+        "root: ninja install",
+        "user[test,may-fail]: ninja test"
+    ],
+    "options": {
+        "vapi": {
+            "description": "the Vala bindings",
+            "needs": [
+                "vala"
+            ],
+            "on": "-D ENABLE_VALA_BINDINGS=ON"
+        },
+        "gtk3": {
+            "description": "the GTK-3 parts (libedataserverui-1.2)",
+            "needs": [
+                "gtk3"
+            ],
+            "off": "-D ENABLE_GTK=OFF"
+        },
+        "gtk4": {
+            "description": "the GTK-4 parts (libedataserverui4-1.0)",
+            "needs": [
+                "gtk4"
+            ],
+            "off": "-D ENABLE_GTK4=OFF"
+        },
+        "oauth2-webkitgtk": {
+            "description": "the built-in OAuth2 sign-in for the GTK-3 parts, with WebKitGTK built for GTK-3",
+            "needs": [
+                "webkitgtk:gtk3"
+            ],
+            "off": "-D ENABLE_OAUTH2_WEBKITGTK=OFF"
+        },
+        "oauth2-webkitgtk4": {
+            "description": "the built-in OAuth2 sign-in for the GTK-4 parts, with WebKitGTK built for GTK-4",
+            "needs": [
+                "webkitgtk:gtk4"
+            ],
+            "off": "-D ENABLE_OAUTH2_WEBKITGTK4=OFF"
+        },
+        "goa": {
+            "description": "GNOME Online Accounts support",
+            "needs": [
+                "gnome-online-accounts"
+            ],
+            "off": "-D ENABLE_GOA=OFF"
+        },
+        "weather": {
+            "description": "the weather calendar backend, with libgweather",
+            "needs": [
+                "libgweather"
+            ],
+            "off": "-D ENABLE_WEATHER=OFF"
+        },
+        "canberra": {
+            "description": "sound in evolution-alarm-notify, with libcanberra-gtk3",
+            "needs": [
+                "libcanberra:gtk3"
+            ],
+            "off": "-D ENABLE_CANBERRA=OFF"
+        },
+        "openldap": {
+            "description": "LDAP address books, with OpenLDAP",
+            "needs": [
+                "openldap"
+            ],
+            "off": "-D WITH_OPENLDAP=OFF"
+        },
+        "kerberos": {
+            "description": "Kerberos 5 support (e.g. for a corporate network), with MIT Kerberos V5",
+            "needs": [
+                "mitkrb"
+            ],
+            "on": "-D WITH_KRB5=ON",
+            "off": "-D WITH_KRB5=OFF",
+            "default": false
+        },
+        "berkeley-db": {
+            "description": "the Berkeley DB (deprecated) backend; without it, SQLite is used",
+            "needs": [
+                "berkeley-db"
+            ],
+            "on": "-D WITH_LIBDB=ON",
+            "off": "-D WITH_LIBDB=OFF",
+            "default": false
+        },
+        "phonenumber": {
+            "description": "phone number parsing in the address book, with libphonenumber",
+            "needs": [
+                "libphonenumber"
+            ],
+            "on": "-D WITH_PHONENUMBER=ON"
+        }
+    },
+    "installed_libraries": [
+        "libcamel-1.2.so",
+        "libebackend-1.2.so",
+        "libebook-1.2.so",
+        "libebook-contacts-1.2.so",
+        "libecal-2.0.so",
+        "libedata-book-1.2.so",
+        "libedata-cal-2.0.so",
+        "libedataserver-1.2.so",
+        "libedataserverui-1.2.so",
+        "libedataserverui4-1.0.so",
+        "libetestserverutils.so"
+    ],
+    "installed_directories": [
+        "/usr/include/evolution-data-server",
+        "/usr/lib{,exec}/evolution-data-server",
+        "/usr/share/evolution-data-server",
+        "/usr/share/installed-tests/evolution-data-server",
+        "/usr/share/pixmaps/evolution-data-server"
+    ],
+    "notes": [
+        "Each recommended dependency is a CMake switch that is on by default and stops configure when the library is missing (GTK-3, GTK-4, GNOME Online Accounts, libgweather, libcanberra-gtk3, WebKitGTK for each GTK); the book's command assumes they are all installed. Here each is an option that is on when its dependency is installed, and gives the switch's OFF otherwise, so the package builds without them; for WebKitGTK, that means installed with its gtk3 or gtk4 option on.",
+        "OpenLDAP: the book always passes -D WITH_OPENLDAP=OFF but lists OpenLDAP as optional; here it is on when OpenLDAP is installed. Kerberos (the book: change it to ON if you need it) and Berkeley DB (deprecated; SQLite is used) stay off unless switched on. libphonenumber is off in CMake unless asked for (-D WITH_PHONENUMBER=ON), on here when it is installed.",
+        "-D ENABLE_GTK_DOC=OFF stays: the book says the API documentation is broken (it uses a long deprecated gtk-doc program).",
+        "The book's optional MTA (a sendmail command) is only used at run time and isn't recorded as a dependency.",
+        "The book's size (150 MB) and build time (0.7 SBU) are both with the tests."
+    ]
+}

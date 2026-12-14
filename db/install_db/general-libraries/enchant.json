@@ -1,0 +1,56 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/rrthomas/enchant/releases/download/v{version}/enchant-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "b06fe4ea79687202ec58ce58bd4f5867"}
+        }
+    ],
+    "dl_size": 1.3,
+    "inst_size": 69.0,
+    "sbu": 0.2,
+    "sbu_tests": 0.8,
+    "meta": {
+        "version": "2.8.19",
+        "dependencies": {
+            "required": [
+                "aspell",
+                "glib2",
+                "vala"
+            ],
+            "recommended": [],
+            "optional": [
+                "dbus-glib",
+                "doxygen",
+                "hspell",
+                "hunspell",
+                "nuspell",
+                "voikko",
+                "unittest-cpp"
+            ]
+        },
+        "dependency_notes": {
+            "unittest-cpp": "required for tests"
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --sysconfdir=/etc --disable-static --docdir=/usr/share/doc/enchant-{version}",
+        "user: make -j{build_jobs}",
+        "user[test]: make check",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "enchant-2",
+        "enchant-lsmod-2"
+    ],
+    "installed_libraries": [
+        "libenchant-2.so"
+    ],
+    "installed_directories": [
+        "/usr/include/enchant-2",
+        "/usr/lib/enchant-2",
+        "/usr/share/enchant",
+        "/usr/share/doc/enchant-{version}"
+    ]
+}

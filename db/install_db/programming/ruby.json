@@ -1,0 +1,92 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://cache.ruby-lang.org/pub/ruby/4.0/ruby-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "8f4fd877f03cef92dce10c5e16867f2f"}
+        }
+    ],
+    "dl_size": 18.0,
+    "inst_size": 2867.2,
+    "sbu": 1.7,
+    "sbu_tests": 0.5,
+    "meta": {
+        "version": "4.0.6",
+        "dependencies": {
+            "required": [
+                "libyaml"
+            ],
+            "recommended": [],
+            "optional": [
+                "doxygen",
+                "graphviz",
+                "rust",
+                "tk",
+                "valgrind",
+                "berkeley-db",
+                "dtrace"
+            ]
+        },
+        "dependency_notes": {
+            "berkeley-db": "deprecated",
+            "doxygen": "for the C API documentation (the docs option)"
+        },
+        "book_differences": {
+            "choice:install-doc": "it only turns off both the rdoc indexes and the C API documents: the rdoc option off and the docs option off (its default) do the same"
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr --disable-rpath --enable-shared --without-valgrind --without-baseruby ac_cv_func_qsort_r=no --docdir=/usr/share/doc/ruby-{version} {opt:rdoc} {opt:docs}",
+        "user: make -j{build_jobs}",
+        "user[opt:docs]: make capi",
+        "user[test]: make -k check",
+        "root: XDG_DATA_HOME=/tmp make install"
+    ],
+    "options": {
+        "rdoc": {
+            "description": "the rdoc indexes: the reference documentation ri shows",
+            "off": "--disable-install-rdoc",
+            "default": true
+        },
+        "docs": {
+            "description": "the C API documentation, made with Doxygen",
+            "needs": [
+                "doxygen"
+            ],
+            "on": "--enable-install-capi",
+            "default": false
+        }
+    },
+    "installed_programs": [
+        "bundle",
+        "bundler",
+        "erb",
+        "gem",
+        "irb",
+        "racc",
+        "rake",
+        "rbs",
+        "rdbg",
+        "rdoc",
+        "ri",
+        "ruby",
+        "typeprof"
+    ],
+    "installed_libraries": [
+        "libruby.so"
+    ],
+    "installed_directories": [
+        "/usr/include/ruby-4.0.0",
+        "/usr/lib/ruby",
+        "/usr/share/doc/ruby-{version}",
+        "/usr/share/ri"
+    ],
+    "notes": [
+        "The rdoc indexes are built and installed by default, as with the book's command; the rdoc option turns them off (--disable-install-rdoc). The book's --disable-install-doc only turns off both the rdoc indexes and the C API documents, so it has no option of its own.",
+        "The C API documentation is the docs option: the book's make capi, and --enable-install-capi so make install installs it even with the rdoc option off (without either, make install leaves out all documentation). The book's --disable-install-capi is Ruby's default.",
+        "The book: packages that install a ruby gem (such as asciidoctor) must be reinstalled after an upgrade to a new minor version of Ruby. None is packaged yet; when one is, add it to meta.rebuilds here.",
+        "The test suite bails out early when proxy variables (all_proxy, http_proxy, ...) are set; the runner's steps start from a fresh environment without them. Some tests need an Internet connection.",
+        "After an upgrade, Ruby on Rails applications may need `bundle update rake` in their directory (the book's note)."
+    ]
+}

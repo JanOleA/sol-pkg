@@ -1,0 +1,97 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.freedesktop.org/geoclue/geoclue/-/archive/{version}/geoclue-{version}.tar.bz2"
+            ],
+            "sums": {"md5sum": "b40de9b467b79d0d4fad7b40dea21e04"}
+        }
+    ],
+    "dl_size": 0.1,
+    "inst_size": 7.3,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.8.2",
+        "dependencies": {
+            "required": [
+                "json-glib",
+                "libsoup3"
+            ],
+            "recommended": [
+                "libnotify",
+                "ModemManager",
+                "vala"
+            ],
+            "optional": [
+                "avahi",
+                "gtk-doc"
+            ]
+        },
+        "dependency_notes": {
+            "ModemManager": "for the 3G, CDMA and modem GPS sources",
+            "libnotify": "for the demo agent",
+            "vala": "for the Vala bindings",
+            "avahi": "for the NMEA source, with an NMEA server on the local network"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:docs} {opt:nmea-source} {opt:modem-manager} {opt:demo-agent} {opt:vapi} ..",
+        "user: ninja",
+        "root: ninja install",
+        "root: {config-file:etc/geoclue/conf.d/90-lfs-google.conf}"
+    ],
+    "options": {
+        "modem-manager": {
+            "description": "the 3G, CDMA and modem GPS sources, with ModemManager",
+            "needs": [
+                "ModemManager"
+            ],
+            "off": "-D 3g-source=false -D modem-gps-source=false -D cdma-source=false"
+        },
+        "demo-agent": {
+            "description": "the demo agent, with libnotify",
+            "needs": [
+                "libnotify"
+            ],
+            "off": "-D demo-agent=false"
+        },
+        "vapi": {
+            "description": "the Vala bindings",
+            "needs": [
+                "vala"
+            ],
+            "off": "-D vapi=false"
+        },
+        "nmea-source": {
+            "description": "the NMEA source, with Avahi, for a local network with an NMEA server",
+            "needs": [
+                "avahi"
+            ],
+            "off": "-D nmea-source=false",
+            "default": false
+        },
+        "docs": {
+            "description": "the API documentation, with GTK-Doc",
+            "needs": [
+                "gtk-doc"
+            ],
+            "off": "-D gtk-doc=false",
+            "default": false
+        }
+    },
+    "installed_libraries": [
+        "libgeoclue-2.so"
+    ],
+    "installed_directories": [
+        "/etc/geoclue",
+        "/usr/include/libgeoclue-2.0",
+        "/usr/libexec/geoclue-2.0",
+        "/usr/share/gtk-doc/html/{geoclue,libgeoclue}"
+    ],
+    "notes": [
+        "Each of geoclue's sources and parts is on in its meson_options.txt and stops the build when its library is missing: ModemManager (3G, CDMA and modem GPS), libnotify (demo agent), vapigen (Vala bindings), Avahi (NMEA), GTK-Doc (documentation). Each is an option here, on when what it needs is installed (the book: use the switches if you haven't installed ModemManager or libnotify), apart from nmea-source (the book: only with an NMEA server on the local network) and docs, which stay off unless switched on.",
+        "The configuration file is the book's: it points the WiFi source at Google's Geolocation Service, with the API key BLFS provides for LFS systems only (not for other distributions or binary copies). Instead, a fixed location can go in /etc/geolocation (see geoclue(5))."
+    ]
+}

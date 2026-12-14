@@ -1,0 +1,135 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/localsearch/3.11/localsearch-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "1406955c072af72776fdcbb9b12dc103"}
+        }
+    ],
+    "dl_size": 4.3,
+    "inst_size": 79.0,
+    "sbu": 0.2,
+    "sbu_tests": 1.3,
+    "meta": {
+        "version": "3.11.1",
+        "dependencies": {
+            "required": [
+                "gexiv2",
+                "gst10-plugins-base",
+                "tinysparql",
+                "icu"
+            ],
+            "recommended": [
+                "exempi",
+                "giflib",
+                "ffmpeg",
+                "libexif",
+                "libgxps",
+                "libseccomp",
+                "libwebp",
+                "poppler",
+                "upower"
+            ],
+            "optional": [
+                "asciidoc",
+                "cmake",
+                "gst10-plugins-good",
+                "libgsf",
+                "python-dbusmock",
+                "totem-pl-parser",
+                "libcue",
+                "libiptcdata",
+                "libosinfo",
+                "gupnp-dlna"
+            ]
+        },
+        "dependency_notes": {
+            "asciidoc": "to build manual pages; note that manual pages are required for some tests",
+            "gst10-plugins-good": "for one test",
+            "python-dbusmock": "for functional tests"
+        },
+        "book_differences": {
+            "dep:icu": "required: meson.build stops without ICU (charset_detection is 'icu' by default); the book recommends it and offers no switch",
+            "dep:libitpcdata": "named libiptcdata here: the book's misspelling; meson.build's iptc feature uses libiptcdata",
+            "dep:libiptcdata": "the book's 'libitpcdata', misspelt",
+            "dep:gupnp": "named gupnp-dlna here: meson.build looks for gupnp-dlna-2.0, which the book's 'gupnp' stands for",
+            "dep:gupnp-dlna": "the book's 'gupnp'; meson.build looks for gupnp-dlna-2.0"
+        }
+    },
+    "installation": [
+        "root: rm -fv /etc/xdg/autostart/tracker-miner-fs-3.desktop",
+        "root: rm -fv /usr/lib/systemd/user/tracker-miner-fs-3.service",
+        "root: rm -fv /usr/lib/systemd/user/tracker-miner-fs-control-3.service",
+        "root: rm -fv /usr/share/dbus-1/services/org.freedesktop.Tracker3.Miner.Files.service",
+        "root: rm -fv /usr/share/dbus-1/services/org.freedesktop.Tracker3.Writeback.service",
+        "root: rm -fv /usr/share/dbus-1/services/org.freedesktop.Tracker3.Miner.Files.Control.service",
+        "user[opt:longer-test-timeout,test]: sed -i s/120/200/ tests/functional-tests/meson.build",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:man} -D functional_tests=false {opt:seccomp} {opt:landlock} {opt:battery-detection} {opt:libav} ..",
+        "user: ninja -j{build_jobs}",
+        "user[test,opt:tests-build]: meson configure -D man=true -D functional_tests=true",
+        "user[test,opt:tests-build]: ninja -j{build_jobs}",
+        "user[test,may-fail,opt:tests-build]: dbus-run-session env LC_ALL=C.UTF-8 TRACKER_TESTS_AWAIT_TIMEOUT=20 meson test -j1",
+        "root: ninja install"
+    ],
+    "options": {
+        "man": {
+            "description": "the manual pages, made with asciidoc",
+            "needs": [
+                "asciidoc"
+            ],
+            "off": "-D man=false"
+        },
+        "tests-build": {
+            "description": "the test suite, which needs the manual pages (asciidoc) and, for its functional tests, python-dbusmock",
+            "needs": [
+                "asciidoc",
+                "python-dbusmock"
+            ]
+        },
+        "longer-test-timeout": {
+            "description": "give each group of functional tests 200 seconds instead of 120, for a spinning disk",
+            "default": false
+        },
+        "seccomp": {
+            "description": "the seccomp system call filter for the metadata extractor, which limits the harm a security hole in it or its libraries can do. The book's reason to switch it off: on some architectures, such as ARM, localsearch gets killed with SIGSYS",
+            "needs": [
+                "libseccomp"
+            ],
+            "off": "-D seccomp=false"
+        },
+        "landlock": {
+            "description": "the Landlock file access sandbox for the metadata extractor; the running kernel must have Landlock (see the notes), or configure stops. Switching it off is not recommended",
+            "off": "-D landlock=disabled",
+            "default": true
+        },
+        "battery-detection": {
+            "description": "battery detection with UPower, so indexing holds back on battery power; without it, localsearch may waste a laptop's or UPS's battery",
+            "needs": [
+                "upower"
+            ],
+            "off": "-D battery_detection=none"
+        },
+        "libav": {
+            "description": "metadata from audio and video files with FFmpeg; without it 7 tests fail and the package does much less",
+            "needs": [
+                "ffmpeg"
+            ],
+            "off": "-D libav=disabled"
+        }
+    },
+    "installed_programs": [
+        "localsearch"
+    ],
+    "installed_directories": [
+        "/usr/lib/localsearch-3.0",
+        "/usr/share/localsearch3"
+    ],
+    "notes": [
+        "Kernel: Security options ---> [*] Enable different security models [CONFIG_SECURITY], [*] Landlock support [CONFIG_SECURITY_LANDLOCK], and landlock in the ordered list of enabled LSMs [CONFIG_LSM] are needed for the landlock option: configure checks the running kernel and stops without it. Check with: grep -E 'CONFIG_SECURITY_LANDLOCK=|CONFIG_LSM=' /boot/config-$(uname -r)",
+        "The first steps remove files left by tracker-miners, this package's earlier name, which would conflict; they do nothing if it was never installed.",
+        "The tests have a 10 second timeout per test (TRACKER_TESTS_AWAIT_TIMEOUT, 20 here) and one per group of functional tests (120 seconds, 200 with the longer-test-timeout option); on a spinning disk some may time out."
+    ]
+}
