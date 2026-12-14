@@ -15,6 +15,7 @@ compared with them, and the tools' own tests. The package format itself is in
 lib/                        the tool: what install.sh installs, with db/
     sol-pkg                 the command; runs the scripts below
     settings.py             paths and machine settings: /etc/sol-pkg/sol-pkg.toml (sol-pkg settings)
+    sbu.py                  sbu_minutes = "auto": minutes per SBU learned from the install records
     steps.py                the step syntax: role[tags]: command
     packages.py             reading package files and the index (built on demand)
     generate_index.py       list every package and its file (sol-pkg index)

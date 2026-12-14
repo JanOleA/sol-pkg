@@ -38,6 +38,30 @@ parallel_make = true
 `sbu_minutes` is how long one SBU takes on this machine. Plans use it to turn
 each package's `sbu` (and `sbu_tests`, unless `--skip-tests`) into minutes.
 
+`sbu_minutes = "auto"` learns it from this machine's own builds, in its install
+records:
+
+- Each build records the book's SBU for what it ran: the package's `sbu`, plus
+  its `sbu_tests` if a test step ran.
+- The value is the builds' total time divided by their total SBU, so long
+  builds weigh more than short ones.
+- Only builds of at least `sbu_auto_min_sbu` SBU count (default 1). Small builds
+  are mostly configure and other fixed costs, which don't scale with SBUs.
+- Until the builds counted add up to 10 SBU, `sbu_auto_default` (default 3) is
+  used.
+
+`sol-pkg settings` shows the value and how many builds it comes from. A build
+with steps skipped at `--step`'s prompt, or with `--only`, isn't counted.
+Records from before sol-pkg 0.5.1 have no SBU figure. They count when the
+package file's is certain to apply: the installed version, and tests skipped
+or none to run.
+
+```toml
+sbu_minutes = "auto"
+sbu_auto_default = 5.5   # until it has learned enough
+sbu_auto_min_sbu = 2     # only builds of 2 SBU or more
+```
+
 `parallel_make = true` sets `MAKEFLAGS` and `TESTSUITEFLAGS` to
 `-j{build_jobs}` for every step, as the book assumes (its "Using Multiple
 Processors"). Most package files already run `make -j{build_jobs}`, but some

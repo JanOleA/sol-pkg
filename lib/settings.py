@@ -18,7 +18,10 @@ SOL_PKG_SETTINGS=FILE reads FILE instead of /etc/sol-pkg/sol-pkg.toml
 
     default_db = "install_db" # the database used without --db
     db_dir = "/srv/sol-pkg"   # where databases given by name are (default: db/ in the sol-pkg directory)
-    sbu_minutes = 5           # how long one SBU takes on this machine
+    sbu_minutes = 5           # how long one SBU takes on this machine, or "auto":
+                              # learned from its builds (see sbu.py)
+    sbu_auto_default = 3      # "auto" before it has learned enough
+    sbu_auto_min_sbu = 1      # "auto" counts only builds of at least this many SBU
     # these can also be set by a database's settings.json:
     state_dir = "/var/lib/sol-pkg"   # installed.json, the file lists and the lock
     sources_dir = "/blfs_sources"    # downloads and build trees
@@ -70,7 +73,8 @@ SETTINGS_KEYS = {"description": str, "book": str, "sources_dir": str, "logs_dir"
                  "profile": str, "file_lists": bool, "lfs_dir": str}
 # of those, the ones sol-pkg.toml may set too (the others describe the database)
 PER_DB_KEYS = {k: t for k, t in SETTINGS_KEYS.items() if k not in ("description", "book", "chapters")}
-MACHINE_KEYS = {"default_db": str, "db_dir": str, "sbu_minutes": (int, float)}
+MACHINE_KEYS = {"default_db": str, "db_dir": str, "sbu_minutes": (int, float, str),
+                "sbu_auto_default": (int, float), "sbu_auto_min_sbu": (int, float)}
 # paths that may use {lfs_dir}
 LFS_DIR_PATHS = ("sources_dir", "logs_dir", "state_dir", "profile")
 
@@ -79,6 +83,8 @@ DEFAULTS = {
     "db_dir": str(ROOT / "db"),
     "state_dir": "/var/lib/sol-pkg",
     "sbu_minutes": 3,  # 2.96 on the Ryzen 3 3200G (93 recorded builds)
+    "sbu_auto_default": 3,
+    "sbu_auto_min_sbu": 1,
     "sources_dir": "/blfs_sources",
     "build_user": "builder",
     "config": "system.toml",
@@ -124,6 +130,8 @@ def load_machine(path: Path | None = None) -> dict:
         raise SettingsError(f"{path}: {e.strerror}")
     top = {k: v for k, v in data.items() if k != "db"}
     errors = _check(top, MACHINE_KEYS | PER_DB_KEYS, str(path))
+    if isinstance(top.get("sbu_minutes"), str) and top["sbu_minutes"] != "auto":
+        errors.append(f"{path}: 'sbu_minutes' must be a number or \"auto\"")
     per_db = data.get("db", {})
     if not isinstance(per_db, dict):
         errors.append(f"{path}: 'db' is for [db.NAME] tables; the default database is default_db")
@@ -206,7 +214,24 @@ class Settings:
         self.state_dir = Path(path("state_dir", [(var, {"state_dir": env[var]} if env.get(var) else None)
                                                  for var in ("SOL_PKG_STATE", "LFS_INSTALLER_STATE")]
                                    + layers))
-        self.sbu_minutes = pick("sbu_minutes", [(where, top)])
+        sbu_minutes = pick("sbu_minutes", [(where, top)])
+        self.sbu_auto = sbu_minutes == "auto"
+        self.sbu_auto_default = pick("sbu_auto_default", [(where, top)])
+        self.sbu_auto_min_sbu = pick("sbu_auto_min_sbu", [(where, top)])
+        if not self.sbu_auto:
+            self.sbu_minutes = sbu_minutes
+        # with "auto", sbu_minutes is worked out the first time it's used (__getattr__):
+        # it reads installed.json and package files, which most commands don't need
+
+    def __getattr__(self, name):
+        # only called for attributes not set: sbu_minutes with "auto", before its first use
+        if name == "sbu_minutes" and self.__dict__.get("sbu_auto"):
+            import sbu  # here: it imports packages, which imports this module
+            value, origin = sbu.minutes_per_sbu(self)
+            self.sbu_minutes = value
+            self.origin["sbu_minutes"] = origin
+            return value
+        raise AttributeError(name)
 
     @property
     def db_label(self) -> str:
@@ -251,6 +276,8 @@ class Settings:
                   "logs_dir": self.logs_dir, "build_user": self.build_user, "config": self.config_path,
                   "parallel_make": str(self.parallel_make).lower(), "state_dir": self.state_dir,
                   "sbu_minutes": f"{self.sbu_minutes:g}", "profile": self.profile,
+                  "sbu_auto_default": f"{self.sbu_auto_default:g}",
+                  "sbu_auto_min_sbu": f"{self.sbu_auto_min_sbu:g}",
                   "file_lists": str(self.file_lists).lower(), "lfs_dir": self.lfs_dir or "-"}
         return [(k, str(v), self.origin.get(k, "default")) for k, v in values.items()]
 

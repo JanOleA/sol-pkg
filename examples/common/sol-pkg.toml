@@ -5,6 +5,9 @@
 # MAKEFLAGS=-j{build_jobs} for every step, as the book assumes
 parallel_make = true
 
-# How long one SBU takes here, in minutes: plans use it for their time estimates.
-# Time binutils (LFS 5.2) and put the result here.
-# sbu_minutes = 3
+# How long one SBU takes here, in minutes, for the plans' time estimates.
+# "auto" learns it from this machine's builds, starting at sbu_auto_default.
+# Or time binutils (LFS 5.2) and put the number here.
+sbu_minutes = "auto"
+# sbu_auto_default = 3   # until the builds counted add up to 10 SBU
+# sbu_auto_min_sbu = 1   # only builds of at least this many SBU count

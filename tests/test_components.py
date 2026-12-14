@@ -175,7 +175,7 @@ class Only(unittest.TestCase):
 
     def test_record_updated_not_replaced(self):
         old = {"date": "2026-11-01T10:00:00", "reason": "requested", "options": {"extra": False},
-               "build_seconds": 3600, "components": {"libA": "1.0", "libB": "1.2.3"},
+               "build_seconds": 3600, "sbu": 20.0, "components": {"libA": "1.0", "libB": "1.2.3"},
                "files": "files/pkg.list", "file_count": 10}
         path = self.installed({"version": "1.2.3", "needs_rebuild": ["libfoo"], "installed": old})
         data = components.only("pkg", loop_package(), ["extra"])
@@ -188,7 +188,7 @@ class Only(unittest.TestCase):
         entry = json.loads(path.read_text())["installed_packages"]["pkg"]
         rec = entry["installed"]
         self.assertEqual(entry["needs_rebuild"], ["libfoo"])
-        for key in ("date", "build_seconds", "files", "file_count"):
+        for key in ("date", "build_seconds", "sbu", "files", "file_count"):  # sbu: with its build_seconds
             self.assertEqual(rec[key], old[key])
         self.assertEqual(rec["components"], {"libA": "1.0", "libB": "1.2.3", "extra": "1.2.3"})
         self.assertEqual(rec["options"], {"extra": True})

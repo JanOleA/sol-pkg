@@ -153,6 +153,7 @@ from typing import NamedTuple
 import components
 import deps
 import installed_db
+import sbu
 import system_config
 import version
 import options as package_options
@@ -997,6 +998,16 @@ def book_minutes(data: dict, skip_tests: bool, values: dict) -> float | None:
     return (data["sbu"] + tests) * settings.get().sbu_minutes
 
 
+def built_sbu(data: dict, steps: list, selected: list[int], skipped: list[int], only: list[str]) -> float | None:
+    """The book's SBU for what a build ran: the package's, plus its tests' if a test
+    step ran. None for a partial build (--only, or steps skipped at --step's
+    prompt), whose time is not the package's."""
+    if only or skipped:
+        return None
+    tests_ran = any("test" in steps[i].tags for i in selected)
+    return sbu.run_sbu(data, tests_ran)
+
+
 def format_duration(seconds: float) -> str:
     seconds = int(round(seconds))
     h, rest = divmod(seconds, 3600)
@@ -1198,10 +1209,12 @@ def split_modified(name: str, files: list[str], existing: set[str] | None,
 
 
 def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_failed: list[int],
-                   skipped: list[int], build_seconds: float, existing: set[str] | None = None) -> None:
+                   skipped: list[int], build_seconds: float, existing: set[str] | None = None,
+                   sbu: float | None = None) -> None:
     """Write the package's file list and record it in the installed-packages database.
     windows: when the steps ran ([start_ns, end_ns] pairs); existing: the files there
-    before the build, or None if there was no snapshot (a build started by an older runner)."""
+    before the build, or None if there was no snapshot (a build started by an older runner);
+    sbu: the book's SBU for what the build ran (built_sbu), for sbu_minutes = "auto"."""
     installed = {
         "date": datetime.now().isoformat(timespec="seconds"),
         "options": {o: v[0] for o, v in sorted(opts.get("values", {}).items())},
@@ -1210,6 +1223,7 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
         "reason": opts["reason"],
         **({"config": opts["config"]} if opts.get("config") else {}),
         "build_seconds": int(round(build_seconds)),
+        "sbu": sbu,
         "sol_pkg": version.version(),  # the tool and database that built it
         "files": None,
     }
@@ -2088,7 +2102,8 @@ def main() -> int:
 
     save_progress(len(selected))  # a --resume from here only redoes the bookkeeping below
     existing = set(installed_db.read_list(existing_path)) if existing_path.exists() else None
-    finish_install(name, data, windows, opts, may_failed, skipped, build_seconds, existing)
+    finish_install(name, data, windows, opts, may_failed, skipped, build_seconds, existing,
+                   built_sbu(data, steps, selected, skipped, opts["only"]))
 
     shutil.rmtree(state_dir)
     if not opts["keep"]:

@@ -1,0 +1,110 @@
+"""sbu_minutes = "auto": how long one SBU takes on this machine, learned from its
+own builds.
+
+Each install record has the build's time (build_seconds: the steps only, not
+downloads or pauses) and, since 0.5.1, the book's SBU for what that build ran
+("sbu": the package's sbu, plus its sbu_tests if a test step ran). The minutes
+per SBU are the total time of the builds counted divided by their total SBU, so
+a long build weighs more than a short one. A package's own time never decides
+the value alone.
+
+A build counts if:
+  - it is of at least sbu_auto_min_sbu SBU (default 1). Small builds are mostly
+    configure and other fixed costs, which SBUs don't scale with. On one
+    machine's 544 builds, the average of each build's minutes per SBU was 2.2,
+    against 2.9 for the 69 builds of 1 SBU or more (by totals: 3.1 and 3.3);
+  - it has an SBU figure. A record from before 0.5.1 has none; its package file's
+    is used when the version is the one installed and it's certain whether
+    tests ran (they were skipped, or the package has no test time).
+
+Until the builds counted add up to MIN_TOTAL_SBU, sbu_auto_default (default 3)
+is used. One odd build can't set the value.
+"""
+import json
+from pathlib import Path
+
+MIN_TOTAL_SBU = 10.0
+
+
+def run_sbu(data: dict, tests_ran: bool) -> float | None:
+    """The book's SBU for a build: the package's, plus its tests' if they ran."""
+    if data.get("sbu") is None:
+        return None
+    return data["sbu"] + ((data.get("sbu_tests") or 0) if tests_ran else 0)
+
+
+def _test_steps(data: dict) -> bool:
+    import deps  # here: deps imports settings, which imports this
+    return bool(deps.test_gates(data))
+
+
+def record_sbu(record: dict, package) -> float | None:
+    """The SBU a recorded build stands for: its own "sbu", or for an older record the
+    package file's (package(): its data or None) when that is certain."""
+    inst = record.get("installed") or {}
+    if "sbu" in inst:
+        return inst["sbu"]
+    data = package()
+    if not data or data.get("sbu") is None or data.get("meta", {}).get("version") != record.get("version"):
+        return None
+    if inst.get("skip_tests") or not data.get("sbu_tests") or not _test_steps(data):
+        return data["sbu"]
+    return None  # tests may or may not have run (if: tags, a console without a display)
+
+
+def learn(installed: dict, package, min_sbu: float) -> tuple[float, float, int]:
+    """(total minutes, total SBU, builds) of the builds that count, from the
+    installed_packages of installed.json; package(name): its data or None."""
+    minutes = total = 0.0
+    count = 0
+    for name, record in installed.items():
+        seconds = (record.get("installed") or {}).get("build_seconds")
+        if not seconds:
+            continue
+        sbu = record_sbu(record, lambda: package(name))
+        if sbu is None or sbu < min_sbu or sbu <= 0:
+            continue
+        minutes += seconds / 60
+        total += sbu
+        count += 1
+    return minutes, total, count
+
+
+def _package_finder(s):
+    """name -> package data, looked up in this database, then in the others in
+    db_dir (chapter 8's records are lfs_db's, in the same installed.json)."""
+    from packages import build_index  # here: packages imports settings
+    roots = [s.db_root] + sorted(p for p in s.db_dir.iterdir() if p.is_dir() and p != s.db_root) \
+        if s.db_dir.is_dir() else [s.db_root]
+    index: dict[str, Path] = {}
+    for root in roots:
+        try:
+            found, _ = build_index(root)
+        except OSError:
+            continue
+        for name, rel in found.items():
+            index.setdefault(name, root / rel)
+
+    def find(name: str) -> dict | None:
+        path = index.get(name)
+        if path is None:
+            return None
+        try:
+            return json.loads(path.read_text())
+        except (OSError, json.JSONDecodeError):
+            return None
+    return find
+
+
+def minutes_per_sbu(s) -> tuple[float, str]:
+    """(minutes per SBU, where it comes from) for settings s with sbu_minutes = "auto"."""
+    try:
+        installed = json.loads(s.installed_path.read_text()).get("installed_packages", {})
+    except (OSError, json.JSONDecodeError, AttributeError):
+        installed = {}
+    minutes, total, count = learn(installed, _package_finder(s), s.sbu_auto_min_sbu)
+    builds = f"{count} build{'' if count == 1 else 's'} of {s.sbu_auto_min_sbu:g} SBU or more"
+    if total < MIN_TOTAL_SBU:
+        return s.sbu_auto_default, (f"auto: sbu_auto_default until the builds add up to {MIN_TOTAL_SBU:g} SBU "
+                                    f"({builds}, {total:.1f} SBU so far)")
+    return round(minutes / total, 2), f"auto: {builds} in {s.installed_path} ({total:.1f} SBU in {minutes:.0f} min)"

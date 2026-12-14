@@ -332,7 +332,9 @@ Then build the chapter, in the book's order:
 
 - **The SBU.** binutils-pass1 builds with one job, as the book times it: the time
   it takes is one SBU on this machine. Put it (in minutes) in `sbu_minutes` in
-  sol-pkg.toml, and the plans' estimates follow.
+  sol-pkg.toml, and the plans' estimates follow. Or set `sbu_minutes = "auto"`,
+  and sol-pkg learns it from the builds as they go (see
+  [using.md](using.md#settings)).
 - **The sanity checks** after glibc (5.5) are part of its steps: the build fails
   when their output isn't what the book shows, so you don't need to compare it by
   eye.
