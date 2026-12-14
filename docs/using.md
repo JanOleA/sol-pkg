@@ -236,7 +236,9 @@ defines them is in [packages.md](packages.md#options).
 `sol-pkg deps PKG` lists what installing PKG takes, in the order to install it,
 why each package is there, and roughly how long each takes to build (see
 `sbu_minutes` in [Settings](#settings); `--skip-tests` leaves the time for tests
-out). `sol-pkg install PKG --with-deps` shows the same list.
+out). `sol-pkg install PKG --with-deps` shows the same list. Its notes include
+the kernel options the packages need that the running kernel lacks (see
+[Kernel options](#kernel-options)).
 
 A machine's package list can live in a file: `@FILE` in place of package names
 reads them from FILE, any number to a line, with `#` comments and blank lines
@@ -579,6 +581,23 @@ everything.
 The running kernel's configuration is `/proc/config.gz` (with
 `CONFIG_IKCONFIG_PROC`) or `/boot/config-RELEASE`, as LFS 10.3 installs it. The
 exit status is 1 when something that isn't optional is missing.
+
+Plans and installs check it too. The plan that `deps` and `install` print has a
+note for each package that will be built and needs something the running
+kernel lacks, by the same rules (its tests only when they run, an option only
+when it is on). Optional features are counted on one line. A last note gives the
+`sol-pkg kernel` command that shows where they are in menuconfig. A single
+`install PKG` (and `steps PKG`) prints the same notes before it starts:
+
+```
+note: the running kernel lacks NET_SCH_SFQ=y, NET_SCH_TBF=y, NET_SCH_INGRESS=y (networkmanager, tests)
+note: the running kernel lacks 1 optional kernel feature (gtk4)
+note: `sol-pkg kernel networkmanager gtk4 --opt tests --missing` shows where they are in menuconfig
+```
+
+They only warn; the install goes ahead (many are for tests, or for hardware the
+machine may not have). There are none when the running kernel's configuration
+isn't there, nor for `deps --installed FILE`, a plan for another system.
 
 For a new kernel, before building it, check its `.config` against what the
 system will need; in the LFS chroot (10.3), with the packages planned for later:

@@ -529,15 +529,93 @@ def recorded_options(record: dict) -> dict[str, bool]:
 
 
 def package_context(data: dict, name: str, present: set[str], cfg, cli: dict, cli_all: bool,
-                    skip_tests: bool, extra_on: dict | None = None) -> Context:
-    """The options and tests a build of name would have now (as runner.py decides them)."""
+                    skip_tests: bool, extra_on: dict | None = None,
+                    without: frozenset[str] = frozenset()) -> Context:
+    """The options and tests a build of name would have now (as runner.py decides them).
+    extra_on: the options another package's option needs on (the plan's required_options)."""
     import deps
     import options as package_options
-    values = {k: v for k, (v, _) in package_options.decide(data, name, present, cfg, cli, cli_all).items()}
-    values.update({o: True for o in (extra_on or {})})
+    cli = {**{o: True for o in (extra_on or {})}, **cli}
+    values = {k: v for k, (v, _) in package_options.decide(data, name, present, cfg, cli, cli_all,
+                                                            frozenset(without)).items()}
     skip = skip_tests or (cfg is not None and cfg.skip_tests(name))
     tests = not skip and deps.tests_run(deps.test_gates(data), lambda o: values.get(o, False))
     return Context(tests=tests, options=values, present=present)
+
+
+# ---- the notes in plans and installs ----------------------------------------------------
+
+def plan_sources(plan, targets: list[str], installed: dict, cfg, cli_options: dict, all_options: bool,
+                 skip_tests: bool, without: frozenset[str] = frozenset()) -> list[tuple[str, list, Context]]:
+    """What the packages a plan builds need, each with the options and tests it will be
+    built with (as far as can be told before the earlier ones are built). --opt and
+    --optional are the named packages' (targets)."""
+    index, root = load_index(), settings.get().db_root
+    present = set(installed) | set(plan.order)
+    out = []
+    for name in plan.order:
+        data = load_json(root / index[name]) if name in index else {}
+        if data.get("kernel"):
+            out.append((name, data["kernel"], package_context(
+                data, name, present, cfg, cli_options if name in targets else {},
+                all_options and name in targets, skip_tests, plan.required_options.get(name), without)))
+    return out
+
+
+def hint_args(skip_tests: bool = False, use_config: bool = True, without=(),
+              cli_options: dict | None = None, all_options: bool = False) -> tuple[list[str], list[str]]:
+    """The flags for the hint's `sol-pkg kernel` that make it decide as the plan or
+    install did: (those for every package, those for the named ones: --opt, --optional)."""
+    every = (["--skip-tests"] if skip_tests else []) + ([] if use_config else ["--no-config"])
+    if without:
+        every += ["--without", ",".join(sorted(without))]
+    named = ["--optional"] if all_options else []
+    if cli_options:
+        named += ["--opt", ",".join(k if v else f"{k}=off" for k, v in cli_options.items())]
+    return every, named
+
+
+def notes(sources: list[tuple[str, list, Context]], args: tuple[list[str], list[str]] = ([], []),
+          targets=(), config: dict | None = None) -> list[str]:
+    """The notes a plan or an install prints: what the running kernel lacks that the
+    packages need (config: the configuration to check instead). They only warn, so
+    there are none when the running kernel's configuration isn't there to check.
+    args: hint_args(), for the hint's command; the second part only when the
+    packages it names are all targets (what --opt and --optional were for)."""
+    if not sources:
+        return []
+    if config is None:
+        path = running_config()
+        if path is None:
+            return []
+        try:
+            config = read_config(path)
+        except Exception:  # unreadable, or not gzip after all (zlib.error): no warnings
+            return []
+    needs, _ = collect(sources, config)
+    unmet = [n for n in needs if group_met(n, config) is False]
+    if not unmet:
+        return []
+    lacks: dict[str, list[str]] = {}   # package (and when) -> what it lacks
+    optional: dict[str, int] = {}
+    for n in unmet:
+        if n.group.get("optional"):
+            optional[n.who] = optional.get(n.who, 0) + 1
+            continue
+        when = ", ".join(p for p in n.label.split(", ") if p and p != "one of")
+        bad = [need_text(s, v) for s, v in n.group["config"].items() if not satisfied(v, config.get(s))]
+        text = (" or " if n.group.get("any") else ", ").join(bad)
+        lacks.setdefault(f"{n.who}, {when}" if when else n.who, []).append(text)
+    out = [f"note: the running kernel lacks {'; '.join(texts)} ({who})" for who, texts in lacks.items()]
+    if optional:
+        k = sum(optional.values())
+        out.append(f"note: {'and ' if lacks else 'the running kernel lacks '}{k} optional kernel "
+                   f"feature{'s' if k > 1 else ''} ({', '.join(optional)})")
+    pkgs = list(dict.fromkeys(n.who for n in unmet))
+    every, named = args
+    cmd = pkgs + every + (named if set(pkgs) <= set(targets) else []) + ["--missing"]
+    out.append(f"note: `sol-pkg kernel {' '.join(cmd)}` shows where they are in menuconfig")
+    return out
 
 
 def main(argv: list[str]) -> int:
@@ -665,11 +743,8 @@ def main(argv: list[str]) -> int:
             return 1
         present = set(installed) | set(plan.order)
         title = f"the plan for {', '.join(targets)} ({len(plan.order)} to build, {len(plan.installed)} installed)"
-        for name in plan.order:
-            if groups := data_of(name).get("kernel"):
-                sources.append((name, groups, package_context(
-                    data_of(name), name, present, cfg, cli_options if name in targets else {},
-                    all_options and name in targets, skip_tests, plan.required_options.get(name))))
+        sources += plan_sources(plan, targets, installed, cfg, cli_options, all_options, skip_tests,
+                                frozenset(without))
         for name in sorted(plan.installed, key=str.lower):
             if name in index and name in installed and (groups := data_of(name).get("kernel")):
                 sources.append((name, groups, Context(tests=False, options=recorded_options(installed[name]),
@@ -681,7 +756,8 @@ def main(argv: list[str]) -> int:
             data = data_of(name)
             if data.get("kernel"):
                 sources.append((name, data["kernel"], package_context(data, name, present, cfg, cli_options,
-                                                                       all_options, skip_tests)))
+                                                                       all_options, skip_tests,
+                                                                       without=frozenset(without))))
     if lfs:
         sources.insert(0, (lfs_table.get("name") or "LFS", lfs_table["system"],
                            Context(everything=everything, present=set(installed))))

@@ -182,16 +182,17 @@ class Validate(unittest.TestCase):
             self.assertEqual(errors, [], db)
 
 
-class Command(unittest.TestCase):
-    """sol-pkg kernel, on a database of its own."""
+class TempDB(unittest.TestCase):
+    """A database of its own: fuse (FUSE_FS; CUSE for its tests) and plain (none);
+    self.config has FUSE_FS=m."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         d = Path(self.tmp.name)
         self.db = d / "db" / "test_db"
         (self.db / "cat").mkdir(parents=True)
-        base = {"download": [], "dl_size": 0, "inst_size": 0, "meta": {"version": "1",
-                                                                       "dependencies": {"required": []}}}
+        base = {"download": [], "dl_size": 0, "inst_size": 0, "sbu": 1, "meta": {
+            "version": "1", "dependencies": {"required": [], "recommended": [], "optional": []}}}
         (self.db / "cat" / "fuse.json").write_text(json.dumps({
             **base, "installation": ["user: make", "user[test]: make check"],
             "kernel": [{"for": "mounting", "config": {"FUSE_FS": "y/m"}},
@@ -209,6 +210,10 @@ class Command(unittest.TestCase):
     def tearDown(self):
         self.ctx.__exit__(None, None, None)
         self.tmp.cleanup()
+
+
+class Command(TempDB):
+    """sol-pkg kernel."""
 
     def run_(self, *args):
         out = io.StringIO()
@@ -247,6 +252,101 @@ class Command(unittest.TestCase):
         self.assertEqual(self.run_("fuse", "--all")[0], 2)
         self.assertEqual(self.run_("--system", "--with-deps")[0], 2)
         self.assertEqual(self.run_("nope")[0], 1)
+
+
+class Notes(unittest.TestCase):
+    """The notes plans and installs print: what the running kernel lacks."""
+
+    def notes(self, sources, config, **kw):
+        return kernel.notes([(w, gs, ctx or kernel.Context()) for w, gs, ctx in sources], config=config, **kw)
+
+    def test_what_is_missing(self):
+        fuse = [{"for": "mounting", "config": {"FUSE_FS": "y/m"}},
+                {"for": "test_cuse", "when": "test", "config": {"FUSE_FS": "y/m", "CUSE": "y/m", "LSM": "has:bpf"}}]
+        mesa = [{"for": "your GPU's driver", "any": True, "config": {"DRM_AMDGPU": "y/m", "DRM_I915": "y/m"}},
+                {"for": "UDMABUF", "optional": True, "config": {"UDMABUF": "y"}},
+                {"for": "the Xe driver", "when": "kernel:DRM_XE", "config": {"DRM_XE_FORCE_PROBE": "=*"}}]
+        out = self.notes([("fuse", fuse, None), ("mesa", mesa, None)],
+                         {"FUSE_FS": "m", "LSM": "landlock", "DRM_XE": "m"})
+        self.assertEqual(out, [
+            "note: the running kernel lacks CUSE, LSM has bpf (fuse, tests)",
+            "note: the running kernel lacks DRM_AMDGPU or DRM_I915 (mesa)",
+            'note: the running kernel lacks DRM_XE_FORCE_PROBE="*" (mesa, if DRM_XE is set)',
+            "note: and 1 optional kernel feature (mesa)",
+            "note: `sol-pkg kernel fuse mesa --missing` shows where they are in menuconfig"])
+        # only what applies: no tests, no Xe
+        out = self.notes([("fuse", fuse, kernel.Context(tests=False)), ("mesa", mesa, None)],
+                         {"FUSE_FS": "m", "DRM_I915": "y", "UDMABUF": "m"})
+        self.assertEqual(out[0], "note: the running kernel lacks 1 optional kernel feature (mesa)")
+        self.assertEqual(len(out), 2)
+
+    def test_quiet(self):
+        fuse = [{"for": "mounting", "config": {"FUSE_FS": "y/m"}}]
+        self.assertEqual(self.notes([("fuse", fuse, None)], {"FUSE_FS": "y"}), [])   # set
+        self.assertEqual(kernel.notes([], config={}), [])                              # nothing needed
+        with mock.patch.object(kernel, "running_config", return_value=None):            # nothing to check
+            self.assertEqual(self.notes([("fuse", fuse, None)], None), [])
+        with tempfile.TemporaryDirectory() as d:                                         # unreadable
+            bad = Path(d, "config.gz")
+            bad.write_bytes(b"\x1f\x8bnot gzip")
+            with mock.patch.object(kernel, "running_config", return_value=bad):
+                self.assertEqual(self.notes([("fuse", fuse, None)], None), [])
+
+    def test_the_hint_decides_as_the_plan_did(self):
+        args = kernel.hint_args(True, False, {"b", "a"}, {"tests": True, "docs": False}, True)
+        self.assertEqual(args, (["--skip-tests", "--no-config", "--without", "a,b"],
+                                ["--optional", "--opt", "tests,docs=off"]))
+        fuse = [{"for": "mounting", "config": {"FUSE_FS": "y/m"}}]
+        # --opt was for the named packages: passed on only when the hint names just those
+        self.assertIn("`sol-pkg kernel fuse --skip-tests --no-config --without a,b --optional --opt tests,docs=off "
+                      "--missing`", self.notes([("fuse", fuse, None)], {}, args=args, targets=["fuse"])[-1])
+        self.assertIn("`sol-pkg kernel fuse --skip-tests --no-config --without a,b --missing`",
+                      self.notes([("fuse", fuse, None)], {}, args=args, targets=["gnome"])[-1])
+
+
+class PlanNotes(TempDB):
+    """deps, install --with-deps and a single install print them."""
+
+    def setUp(self):
+        super().setUp()
+        import deps
+        import runner
+        self.deps, self.runner = deps, runner
+        (st.get().state_dir / "installed.json").write_text(json.dumps({"installed_groups": [],
+                                                                       "installed_packages": {}}))
+        self.enterContext(mock.patch.object(kernel, "running_config", return_value=self.config))
+
+    def output(self, fn, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            fn(*args)
+        return out.getvalue()
+
+    LACKS = "note: the running kernel lacks CUSE (fuse, tests)"
+
+    def test_deps(self):
+        out = self.output(self.deps.main, ["fuse", "--no-config"])
+        self.assertIn(f"{self.LACKS}\nnote: `sol-pkg kernel fuse --no-config --missing` shows where", out)
+        self.assertNotIn("lacks", self.output(self.deps.main, ["fuse", "--no-config", "--skip-tests"]))
+        # another system's plan: the running kernel isn't its
+        out = self.output(self.deps.main, ["fuse", "--no-config", "--installed",
+                                           str(st.get().state_dir / "installed.json")])
+        self.assertNotIn("lacks", out)
+
+    def test_install_with_deps(self):
+        opts = self.runner.parse_args(["fuse", "--with-deps", "--dry-run", "--no-config"])
+        self.assertIn(self.LACKS, self.output(self.runner.install_with_deps, opts))
+
+    def test_one_package(self):
+        def run(*args):
+            with mock.patch.object(sys, "argv", ["runner.py", "fuse", "--dry-run", "--no-config", *args]):
+                return self.output(self.runner.main)
+        out = run()
+        self.assertIn(f"{self.LACKS}\nnote: `sol-pkg kernel fuse --no-config --missing` shows where", out)
+        self.assertNotIn("lacks", run("--skip-tests"))
+        # one of a --with-deps run's packages: its plan said it
+        with mock.patch.object(self.runner, "under_with_deps", return_value=True):
+            self.assertNotIn("lacks", run())
 
 
 class Menus(unittest.TestCase):

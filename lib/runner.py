@@ -153,6 +153,7 @@ from typing import NamedTuple
 import components
 import deps
 import installed_db
+import kernel
 import sbu
 import system_config
 import version
@@ -1553,7 +1554,12 @@ def install_with_deps(opts: dict) -> int:
             have = installed.get(t, {}).get("version")
             plan.reason[t] = "requested" + (f", replacing {have}" if have else "")
         deps.find_downgrades(plan, installed)
-    deps.print_plan(targets, plan, skip_tests=opts["skip_tests"])
+    kernel_notes = kernel.notes(
+        kernel.plan_sources(plan, targets, installed, cfg, opts["opt"], opts["optional"], opts["skip_tests"],
+                            frozenset(opts["without"])),
+        kernel.hint_args(opts["skip_tests"], not opts["no_config"], opts["without"], opts["opt"], opts["optional"]),
+        targets) if plan.ok else []
+    deps.print_plan(targets, plan, skip_tests=opts["skip_tests"], kernel_notes=kernel_notes)
     if not plan.ok:
         print("\nNothing was installed.")
         return 1
@@ -1877,6 +1883,15 @@ def main() -> int:
     values, steps = filled_steps(data, option_values, cfg.settings)
     chroot = chroot_root(data)
     file_lists = settings.get().file_lists and chroot is None
+    # on its own (a --with-deps run's plan had them), and not again when resuming
+    if data.get("kernel") and not under_with_deps() and not opts["resume"]:
+        ctx = kernel.Context(
+            tests=any("test" in s.tags for s in select_steps(steps, option_values, opts["skip_tests"], installed)),
+            options={o: on for o, (on, _) in option_values.items()}, present=set(installed) | {name})
+        args = kernel.hint_args(opts["skip_tests"], not opts["no_config"], opts["without"], opts["opt"],
+                                opts["optional"])
+        for line in kernel.notes([(name, data["kernel"], ctx)], args, [name]):
+            print(line)
 
     if opts["dry_run"]:
         if not opts["only"]:
