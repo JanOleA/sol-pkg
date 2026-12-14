@@ -1,0 +1,48 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/yelp/49/yelp-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "c6a34efa877d8b37a3dbc3cde60b9dd5"}
+        }
+    ],
+    "dl_size": 1.2,
+    "inst_size": 15.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "49.2",
+        "dependencies": {
+            "required": [
+                "gsettings-desktop-schemas",
+                "libadwaita",
+                "webkitgtk",
+                "yelp-xsl"
+            ],
+            "recommended": [
+                "desktop-file-utils"
+            ],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "root: ninja install",
+        "root: update-desktop-database"
+    ],
+    "installed_programs": [
+        "gnome-help",
+        "yelp"
+    ],
+    "installed_libraries": [
+        "libyelp-1.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libyelp-1",
+        "/usr/share/gtk-doc/html/libyelp",
+        "/usr/{lib,share}/yelp-1"
+    ]
+}

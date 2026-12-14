@@ -1,0 +1,94 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gdm/50/gdm-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "b6cc3ad55bf918bc3c32e647ce35a531"}
+        }
+    ],
+    "dl_size": 1.0,
+    "inst_size": 28.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "50.2",
+        "dependencies": {
+            "required": [
+                "accountsservice",
+                "dconf",
+                "libcanberra",
+                "linux-pam",
+                "gnome-session",
+                "gnome-shell",
+                "systemd"
+            ],
+            "recommended": [],
+            "optional": [
+                "keyutils",
+                "check"
+            ],
+            "runtime": [
+                "gnome-session",
+                "gnome-shell",
+                "systemd"
+            ]
+        },
+        "dependency_notes": {
+            "libcanberra": "built after GTK-3.24.52 (libcanberra-gtk3)",
+            "check": "for testing"
+        },
+        "dependency_options": {
+            "libcanberra": [
+                "gtk3"
+            ]
+        }
+    },
+    "installation": [
+        "root: getent group gdm > /dev/null || groupadd -g 21 gdm",
+        "user[opt:no-auto-suspend]: printf '%s\\n' '[org/gnome/settings-daemon/plugins/power]' \"sleep-inactive-ac-type='nothing'\" > data/dconf/defaults/10-no-auto-suspend",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D gdm-xsession=true -D run-dir=/run/gdm {opt:default-pam-config}",
+        "user: ninja",
+        "root: ninja install",
+        "root[opt:wayland-anyway]: ln -sfn /dev/null /etc/udev/rules.d/61-gdm.rules",
+        "root[opt:service]: dm=$(readlink /etc/systemd/system/display-manager.service || true)\nif [ -z \"$dm\" ] || [ \"${dm##*/}\" = gdm.service ]; then\n    systemctl enable gdm\nelse\n    echo \"gdm: display-manager.service is ${dm##*/}; gdm.service is installed but not enabled. To switch: systemctl disable ${dm##*/} && systemctl enable gdm\"\nfi"
+    ],
+    "options": {
+        "service": {
+            "description": "enable gdm.service (as display-manager.service, which graphical.target starts at boot). If another display manager already holds display-manager.service (lightdm, plasmalogin, ...), gdm isn't enabled, and the step says how to switch"
+        },
+        "default-pam-config": {
+            "description": "use the LFS PAM configuration without autodetection, which looks for /etc/lfs-release; needed only if that file is missing",
+            "on": "-D default-pam-config=lfs",
+            "default": false
+        },
+        "wayland-anyway": {
+            "description": "offer Wayland sessions on NVIDIA GPUs and virtual GPUs (qemu), which GDM hides by default because of buggy drivers; masks GDM's udev rule 61-gdm.rules",
+            "default": false
+        },
+        "no-auto-suspend": {
+            "description": "keep the system from suspending when the login screen has been idle for a while, e.g. on a machine that also runs services",
+            "default": false
+        }
+    },
+    "installed_programs": [
+        "gdm",
+        "gdm-config"
+    ],
+    "installed_libraries": [
+        "libgdm.so",
+        "pam_gdm.so"
+    ],
+    "installed_directories": [
+        "/etc/gdm",
+        "/usr/include/gdm",
+        "/usr/share/gdm",
+        "/usr/share/help/*/gdm"
+    ],
+    "notes": [
+        "Settings are in /etc/gdm/custom.conf; the defaults are in GSettings (the gdm.schemas file), which an update may overwrite, so change custom.conf.",
+        "To start GNOME from GDM, gnome-session and gnome-shell are needed (they are installed after GDM). gdm.service is aliased display-manager.service: only one display manager can be enabled. It starts at the next boot (or systemctl start gdm).",
+        "The book's command for turning off auto-suspend (su gdm ... gsettings set) no longer works with GDM 50: the greeter runs as dynamic users (userdb) whose home is under /run/gdm, so there is no gdm user to su to and its settings would not outlive a reboot. The no-auto-suspend option instead adds the setting to the greeter's built-in defaults (data/dconf/defaults, compiled into /usr/share/gdm/greeter-dconf-defaults)."
+    ]
+}

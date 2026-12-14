@@ -1,0 +1,35 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gnome-shell-extensions/50/gnome-shell-extensions-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "35110b2026bef25499272e8dd8c64ea2"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 4.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "50.3",
+        "dependencies": {
+            "required": [
+                "libgtop"
+            ],
+            "recommended": [],
+            "optional": []
+        },
+        "book_differences": {
+            "choice:x11": "gnome-session 50.1 has no x11 option (meson.options); X11 sessions are gone in GNOME 50, as the book's explanation says"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr ..",
+        "root: ninja install"
+    ],
+    "installed_directories": [
+        "/usr/share/gnome-shell/extensions"
+    ]
+}

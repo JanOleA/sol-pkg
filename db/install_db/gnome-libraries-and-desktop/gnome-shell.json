@@ -1,0 +1,119 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gnome-shell/50/gnome-shell-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "4ab5141867b8639e793aa66fb38dc066"}
+        }
+    ],
+    "dl_size": 2.2,
+    "inst_size": 63.0,
+    "sbu": 0.5,
+    "meta": {
+        "version": "50.4",
+        "dependencies": {
+            "required": [
+                "evolution-data-server",
+                "gcr4",
+                "gjs",
+                "gnome-desktop",
+                "ibus",
+                "mutter",
+                "polkit",
+                "startup-notification",
+                "adwaita-icon-theme",
+                "dconf",
+                "gdm",
+                "libgweather",
+                "libnma",
+                "systemd"
+            ],
+            "recommended": [
+                "desktop-file-utils",
+                "gnome-autoar",
+                "gnome-bluetooth",
+                "gst10-plugins-base",
+                "networkmanager",
+                "power-profiles-daemon",
+                "gnome-menus",
+                "xdg-desktop-portal-gnome"
+            ],
+            "optional": [
+                "gtk-doc",
+                "bash-completion"
+            ],
+            "runtime": [
+                "adwaita-icon-theme",
+                "dconf",
+                "gdm",
+                "libgweather",
+                "libnma",
+                "systemd",
+                "gnome-menus",
+                "xdg-desktop-portal-gnome"
+            ]
+        },
+        "dependency_notes": {
+            "gnome-autoar": "for the gnome-extensions tool",
+            "networkmanager": "for the network menu (libnm)",
+            "xdg-desktop-portal-gnome": "at runtime: the portal backend for GNOME (file chooser, screenshots, screen sharing)"
+        },
+        "book_differences": {
+            "switch:tests": "the tests are the tests option, off unless switched on: with -D tests=true meson needs jasmine, which the books don't have, and they need a Wayland session and Mutter installed with its tests. The test steps turn tests off again afterwards, so a failed configure doesn't stop ninja install",
+            "dep:xdg-desktop-portal-gnome": "not in the book here: libportal recommends it \"if running a GNOME desktop environment\", and has it as optional, so it comes with GNOME through gnome-shell"
+        }
+    },
+    "installation": [
+        "user: sed -e '/(ICalProperty/s/ICalProperty/const &/' -i src/calendar-server/gnome-shell-calendar-server.c",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D tests=false {opt:extensions-tool} {opt:networkmanager} {opt:docs} ..",
+        "user: ninja",
+        "user[opt:tests,test,graphical]: meson configure -D tests=true",
+        "user[opt:tests,test,may-fail,graphical]: ninja test",
+        "user[opt:tests,test,graphical]: meson configure -D tests=false",
+        "root: ninja install"
+    ],
+    "options": {
+        "extensions-tool": {
+            "description": "gnome-extensions, the command-line tool for managing Shell extensions",
+            "needs": [
+                "gnome-autoar"
+            ],
+            "off": "-D extensions_tool=false"
+        },
+        "networkmanager": {
+            "description": "NetworkManager support: the network menu, VPN and Wi-Fi dialogs, and the captive portal login helper",
+            "needs": [
+                "networkmanager"
+            ],
+            "off": "-D networkmanager=false -D portal_helper=false"
+        },
+        "docs": {
+            "description": "the API documentation for the Shell's St and Shell libraries, with GTK-Doc",
+            "needs": [
+                "gtk-doc"
+            ],
+            "on": "-D gtk_doc=true",
+            "default": false
+        },
+        "tests": {
+            "description": "the test suite: it needs a Wayland session, Mutter installed with its tests (mutter's test steps run, which needs python-dbusmock and gtk3), Xwayland, and jasmine (a JavaScript test runner the books don't have); some fail without GDM, and CSS styling support can fail with several monitors",
+            "default": false
+        }
+    },
+    "installed_programs": [
+        "gnome-extensions",
+        "gnome-extensions-app",
+        "gnome-shell",
+        "gnome-shell-extension-tool",
+        "gnome-shell-test-tool"
+    ],
+    "installed_directories": [
+        "/usr/lib/gnome-shell",
+        "/usr/share/gnome-shell",
+        "/usr/share/gtk-doc/html/{shell,st}",
+        "/usr/share/xdg-desktop-portal/"
+    ]
+}

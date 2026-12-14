@@ -1,0 +1,33 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gnome-user-docs/50/gnome-user-docs-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "d629c3a0542d3a7403259e6a695cc477"}
+        }
+    ],
+    "dl_size": 16.0,
+    "inst_size": 285.0,
+    "sbu": 0.3,
+    "meta": {
+        "version": "50.4",
+        "dependencies": {
+            "required": [
+                "itstool",
+                "libxml2"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: ./configure --prefix=/usr",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_directories": [
+        "/usr/share/help/*/gnome-help",
+        "/usr/share/help/*/system-admin-guide"
+    ]
+}

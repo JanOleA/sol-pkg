@@ -1,0 +1,42 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gnome-tweaks/49/gnome-tweaks-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "6c8dbfcefcc5dbab6605cc6f0df1ba62"}
+        }
+    ],
+    "dl_size": 0.7,
+    "inst_size": 4.5,
+    "sbu": 0.1,
+    "meta": {
+        "version": "49.0",
+        "dependencies": {
+            "required": [
+                "gtk4",
+                "gsettings-desktop-schemas",
+                "libadwaita",
+                "libgudev",
+                "pygobject3",
+                "sound-theme-freedesktop"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "gnome-tweaks"
+    ],
+    "installed_directories": [
+        "/usr/lib/python3.14/site-packages/gtweak",
+        "/usr/share/gnome-tweaks"
+    ]
+}

@@ -1,0 +1,86 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gnome-session/50/gnome-session-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "0c02fd88e93b89b8cf09f80637356ca8"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 7.6,
+    "sbu": 0.1,
+    "meta": {
+        "version": "50.1",
+        "dependencies": {
+            "required": [
+                "gnome-desktop",
+                "json-glib",
+                "mesa",
+                "systemd",
+                "upower"
+            ],
+            "recommended": [],
+            "optional": [
+                "xmlto",
+                "libxslt",
+                "docbook",
+                "docbook-xsl"
+            ],
+            "runtime": [
+                "systemd"
+            ]
+        },
+        "dependency_notes": {
+            "systemd": "runtime",
+            "xmlto": "to build the documentation",
+            "libxslt": "to build the documentation",
+            "docbook": "to build the documentation",
+            "docbook-xsl": "to build the documentation"
+        },
+        "book_differences": {
+            "choice:x11": "gnome-session 50.1 has no x11 option (meson.options); X11 sessions are gone in GNOME 50, as the book's explanation says"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:man} {opt:docs} ..",
+        "user: ninja",
+        "root: ninja install",
+        "root[opt:docs]: rm -rf /usr/share/doc/gnome-session-{version}\nmv -v /usr/share/doc/gnome-session{,-{version}}"
+    ],
+    "options": {
+        "man": {
+            "description": "the manual pages (gnome-session(1), gnome-session-inhibit(1), gnome-session-quit(1)), with xsltproc and DocBook-XSL",
+            "needs": [
+                "libxslt",
+                "docbook",
+                "docbook-xsl"
+            ],
+            "off": "-D man=false"
+        },
+        "docs": {
+            "description": "the HTML documentation, including the D-Bus API, with xmlto, in /usr/share/doc/gnome-session-{version}",
+            "needs": [
+                "xmlto",
+                "docbook",
+                "docbook-xsl"
+            ],
+            "off": "-D docbook=false",
+            "default": false
+        }
+    },
+    "installed_programs": [
+        "gnome-session",
+        "gnome-session-inhibit",
+        "gnome-session-quit"
+    ],
+    "installed_directories": [
+        "/usr/share/doc/gnome-session-{version}",
+        "/usr/share/gnome-session"
+    ],
+    "notes": [
+        "To start GNOME without a display manager (GDM still has to be installed, but not enabled), find your session ID with loginctl and run, for session 1: systemctl --user set-environment XDG_SESSION_TYPE=wayland XDG_SESSION_ID=1 && systemctl --user start gnome-session@gnome.target"
+    ]
+}

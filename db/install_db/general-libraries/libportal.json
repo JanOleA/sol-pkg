@@ -27,16 +27,16 @@
                 "gtk3",
                 "gtk4",
                 "xdg-desktop-portal",
-                "xdg-desktop-portal-gtk",
-                "xdg-desktop-portal-gnome",
-                "xdg-desktop-portal-lxqt"
+                "xdg-desktop-portal-gtk"
             ],
             "optional": [
                 "gi-docgen",
                 "python-dbusmock",
                 "pytest",
                 "qt6",
-                "vala"
+                "vala",
+                "xdg-desktop-portal-gnome",
+                "xdg-desktop-portal-lxqt"
             ],
             "runtime": [
                 "xdg-desktop-portal",
@@ -51,6 +51,10 @@
             "xdg-desktop-portal-lxqt": "if running a LXQt desktop environment",
             "gi-docgen": "for documentation",
             "pytest": "for testing"
+        },
+        "book_differences": {
+            "dep:xdg-desktop-portal-gnome": "optional, not recommended: the book wants it only on a GNOME desktop, and as recommended it was installed everywhere; gnome-shell recommends it at runtime instead",
+            "dep:xdg-desktop-portal-lxqt": "optional, not recommended: the book wants it only on an LXQt desktop, and as recommended it pulled LXQt libraries into other desktops; lxqt-post-install requires it"
         }
     },
     "installation": [

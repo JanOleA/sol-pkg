@@ -1,0 +1,88 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://gitlab.gnome.org/GNOME/gnome-terminal/-/archive/{version}/gnome-terminal-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "fed6d01626aa09f320e806d4347d4fe6"}
+        }
+    ],
+    "dl_size": 2.9,
+    "inst_size": 33.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "3.60.0",
+        "dependencies": {
+            "required": [
+                "dconf",
+                "gsettings-desktop-schemas",
+                "itstool",
+                "libhandy1",
+                "vte"
+            ],
+            "recommended": [
+                "gnome-shell",
+                "nautilus"
+            ],
+            "optional": [
+                "appstream-glib",
+                "desktop-file-utils",
+                "docbook-xsl"
+            ]
+        },
+        "dependency_notes": {
+            "gnome-shell": "for the search provider",
+            "nautilus": "for the Nautilus extension",
+            "docbook-xsl": "for the manual page"
+        },
+        "book_differences": {
+            "dep:gnome-shell": "recommended, not required: it is needed only for the search provider (the search-provider option), which builds without it (it ships its own D-Bus interface file), so gnome-terminal can be installed outside GNOME",
+            "dep:docbook-xsl": "not in the book, but the docs (-D docs, on upstream) build the manual page with xsltproc --nonet and DocBook-XSL's manpages stylesheet, which fails without it; the man option turns them off"
+        }
+    },
+    "installation": [
+        "user: sed -i -r 's:\"(/system):\"/org/gnome\\1:g' src/external.gschema.xml",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release {opt:search-provider} {opt:nautilus-extension} {opt:man} ..",
+        "user: ninja",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "options": {
+        "search-provider": {
+            "description": "the GNOME Shell search provider (search for open terminals from the Shell's overview)",
+            "needs": [
+                "gnome-shell"
+            ],
+            "off": "-D search_provider=false"
+        },
+        "nautilus-extension": {
+            "description": "the Nautilus extension (Open in Terminal in the file manager's menu)",
+            "needs": [
+                "nautilus"
+            ],
+            "off": "-D nautilus_extension=false"
+        },
+        "man": {
+            "description": "the manual page and the help pages (one upstream switch, -D docs, builds both)",
+            "needs": [
+                "docbook-xsl"
+            ],
+            "off": "-D docs=false"
+        }
+    },
+    "installed_programs": [
+        "gnome-terminal"
+    ],
+    "installed_libraries": [
+        "/usr/lib/nautilus/extensions-4/libterminal-nautilus.so"
+    ],
+    "installed_directories": [
+        "/usr/{lib,share/help/*}/gnome-terminal",
+        "/usr/share/xdg-terminals"
+    ],
+    "notes": [
+        "GNOME Terminal needs LANG set to a UTF-8 locale before the graphical environment starts."
+    ]
+}
