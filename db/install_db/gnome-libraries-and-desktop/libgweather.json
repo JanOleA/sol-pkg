@@ -45,7 +45,8 @@
         "user[opt:docs,if:gi-docgen]: meson configure -D gtk_doc=true",
         "user[opt:docs,if:gi-docgen]: ninja",
         "root: ninja install",
-        "user[test]: LC_ALL=C ninja test"
+        "user[test]: LC_ALL=C meson test --no-rebuild --print-errorlogs $(meson test --list --no-rebuild | sed 's/^.* - //' | grep -v ':metar$')",
+        "user[opt:tests,test,may-fail]: LC_ALL=C meson test --no-rebuild --print-errorlogs metar"
     ],
     "installed_libraries": [
         "libgweather-4.so"
@@ -55,5 +56,14 @@
         "/usr/include/libgweather-4.0",
         "/usr/share/gtk-doc/html/libgweather-4.0",
         "/usr/share/libgweather-4"
+    ],
+    "options": {
+        "tests": {
+            "description": "the metar test, which downloads aviationweather.gov's live list of weather stations and fails when a station in gweather-locations is no longer on it (PADT on 2026-12-14)",
+            "default": false
+        }
+    },
+    "notes": [
+        "The book runs every test (LC_ALL=C ninja test). The metar test is the tests option, off unless switched on: it checks gweather-locations' airports against aviationweather.gov's current station list, so it needs the network and fails whenever that list drops a station (on vegalfs on 2026-12-14: 'Could not find weather station for PADT'). The other tests (meson test --list, without metar) always run, after the install as the book says."
     ]
 }
