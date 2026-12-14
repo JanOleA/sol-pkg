@@ -45,6 +45,12 @@ Installed packages (installed_db.py):
   deps PKG... [OPTIONS]       what installing PKG takes, in build order (deps.py);
                               OPTIONS: --no-recommended, --with PKG[,PKG...], --rebuilds,
                               --installed FILE (a test copy of installed.json), --skip-tests
+  kernel PKG... [OPTIONS]     the kernel options PKG needs (kernel.py), under the menus
+                              make menuconfig has them in, checked against the running
+                              kernel's configuration (--config FILE: another one);
+                              --with-deps: for its whole plan (deps' options), --system:
+                              the installed packages, --all: everything recorded, --lfs:
+                              also what LFS needs; --missing, --no-check, --skip-tests
   add PKG[=VERSION]...        record packages installed by hand
   forget PKG... [--force]     drop install records (files are left alone); --force for
                               packages the runner installed (removes their file list)
@@ -128,6 +134,7 @@ COMMANDS = {
     "status":   ("lib/status.py", []),
     "lfs":      ("lib/lfs_host.py", []),
     "deps":     ("lib/deps.py", []),
+    "kernel":   ("lib/kernel.py", []),
     "choices":  ("lib/system_config.py", []),
     "validate": ("lib/validate_db.py", []),
     "index":    ("lib/generate_index.py", []),

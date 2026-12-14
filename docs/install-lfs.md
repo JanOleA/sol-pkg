@@ -657,21 +657,23 @@ than `/dev/` names.
 The kernel is configured and built by hand,
 [10.3](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter10/kernel.html).
 
-> **Note:** Which version: the book uses 7.1.8, but the kernel is updated often,
-> many times for security fixes, and the book says that "the latest available
-> stable kernel version may be used, unless the errata page says otherwise"
+> **Note:** Which version: the kernel is updated often, many times for security
+> fixes, and the book says that "the latest available stable kernel version may
+> be used, unless the errata page says otherwise"
 > ([3.2](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter03/packages.html)).
 > Generally go for the latest stable or longterm (LTS) release on
 > [kernel.org](https://www.kernel.org/), and check the book's
-> [errata](https://www.linuxfromscratch.org/lfs/errata/13.1-systemd/). Only the
-> book's version is among the sources `prepare` fetched; download another one on
-> the live system:
+> [errata](https://www.linuxfromscratch.org/lfs/errata/13.1-systemd/). The
+> sources `prepare` fetched have one kernel: the version of the linux-headers
+> package, which may be newer than the book's (`ls $LFS/sources/linux-*`). For
+> another one, download it on the live system:
 >
 > ```
-> # cd $LFS/sources && curl -LO https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-<version>.tar.xz
+> # cd $LFS/sources && curl -LO https://cdn.kernel.org/pub/linux/kernel/v<major>.x/linux-<version>.tar.xz
 > ```
 >
-> (The API headers of 5.4 stay the book's version; they needn't match.)
+> (The API headers of 5.4 are built from the linux-headers package's version;
+> the kernel needn't match it.)
 
 Firmware that has to be built into the kernel, or that a driver loads (wifi,
 mostly), goes into `$LFS/lib/firmware` first, from the live system:
@@ -681,7 +683,16 @@ mostly), goes into `$LFS/lib/firmware` first, from the live system:
 ```
 
 Then in the chroot, in short (the book's page has the details, and the
-configuration options systemd needs):
+configuration options systemd needs). `sol-pkg kernel` checks a `.config`
+against those, and against what the packages you will install later need (see
+[using.md](using.md#kernel-options)), each shown where menuconfig has it:
+
+```
+(lfs chroot) # sol-pkg --db lfs_db kernel --all --config /sources/linux-<version>   # LFS 10.3's list
+(lfs chroot) # sol-pkg kernel @packages.txt --with-deps --lfs --config /sources/linux-<version>
+```
+
+The build:
 
 ```
 (lfs chroot) # cd /sources && tar -xf linux-<version>.tar.xz && cd linux-<version>

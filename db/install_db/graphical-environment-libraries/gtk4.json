@@ -82,6 +82,22 @@
             "off": "-D vulkan=disabled"
         }
     },
+    "kernel": [
+        {
+            "for": "some GTK 4 features (GTK builds and runs without it)",
+            "optional": true,
+            "config": {
+                "UDMABUF": "y"
+            }
+        },
+        {
+            "for": "the test suite uses it",
+            "when": "test",
+            "config": {
+                "UDMABUF": "y"
+            }
+        }
+    ],
     "installation": [
         "user: mkdir build",
         "user: cd    build",
@@ -117,8 +133,5 @@
         "/usr/include/gtk-4.0",
         "/usr/lib/gtk-4.0",
         "/usr/share/gtk-4.0"
-    ],
-    "notes": [
-        "Kernel: Device Drivers ---> DMABUF options ---> [*] userspace dmabuf misc driver [CONFIG_UDMABUF] is needed by some GTK 4 features and by the test suite. GTK 4 builds and runs without it. Check with: grep -E 'CONFIG_UDMABUF=' /boot/config-$(uname -r)"
     ]
 }

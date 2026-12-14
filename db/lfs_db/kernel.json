@@ -1,0 +1,171 @@
+{
+    "name": "LFS 10.3",
+    "kernel": "7.3.8",
+    "system": [
+        {
+            "for": "systemd and udev (or the system may not work correctly or boot at all); RT_GROUP_SCHED may make some systemd features malfunction",
+            "config": {
+                "PSI": "y",
+                "PSI_DEFAULT_DISABLED": "n",
+                "CGROUPS": "y",
+                "MEMCG": "y",
+                "RT_GROUP_SCHED": "n",
+                "NET": "y",
+                "INET": "y",
+                "UEVENT_HELPER": "n",
+                "DEVTMPFS": "y",
+                "DEVTMPFS_MOUNT": "y",
+                "FW_LOADER_USER_HELPER": "n",
+                "DMIID": "y",
+                "INOTIFY_USER": "y",
+                "TMPFS": "y",
+                "TMPFS_POSIX_ACL": "y"
+            }
+        },
+        {
+            "for": "IPv6, not strictly required, but highly recommended by systemd's developers",
+            "optional": true,
+            "config": {
+                "IPV6": "y"
+            }
+        },
+        {
+            "for": "the CPU controller for control groups",
+            "optional": true,
+            "config": {
+                "CGROUP_SCHED": "y"
+            }
+        },
+        {
+            "for": "building the kernel: no warnings as errors (another compiler or configuration than the kernel developers' may fail), no kheaders (it needs cpio, which LFS doesn't install), and EXPERT off (the options it shows are dangerous to change)",
+            "config": {
+                "WERROR": "n",
+                "IKHEADERS": "n",
+                "EXPERT": "n"
+            }
+        },
+        {
+            "for": "hardening: the kernel image at a random address (KASLR), the strong stack protector, no legacy TIOCSTI",
+            "config": {
+                "RELOCATABLE": "y",
+                "RANDOMIZE_BASE": "y",
+                "STACKPROTECTOR": "y",
+                "STACKPROTECTOR_STRONG": "y",
+                "TTY": "y",
+                "LEGACY_TIOCSTI": "n"
+            }
+        },
+        {
+            "for": "the console: the simple framebuffer DRM driver, the framebuffer console, and a message on the screen when the kernel panics",
+            "config": {
+                "SYSFB_SIMPLEFB": "y",
+                "DRM": "y",
+                "DRM_PANIC": "y",
+                "DRM_PANIC_SCREEN": "=kmsg",
+                "DRM_FBDEV_EMULATION": "y",
+                "DRM_SIMPLEDRM": "y",
+                "FRAMEBUFFER_CONSOLE": "y"
+            }
+        },
+        {
+            "for": "a 64-bit system: x2APIC; in menuconfig PCI_MSI first, then IRQ_REMAP, then X86_X2APIC (each shows up once the one before it is set)",
+            "optional": true,
+            "config": {
+                "PCI": "y",
+                "PCI_MSI": "y",
+                "IOMMU_SUPPORT": "y",
+                "IRQ_REMAP": "y",
+                "X86_X2APIC": "y"
+            }
+        },
+        {
+            "for": "a 32-bit system: up to 4 GB of RAM",
+            "optional": true,
+            "config": {
+                "HIGHMEM4G": "y"
+            }
+        },
+        {
+            "for": "the LFS partition on an NVMe SSD (/dev/nvme*): without it the system doesn't boot",
+            "optional": true,
+            "config": {
+                "BLK_DEV_NVME": "y"
+            }
+        },
+        {
+            "for": "booting with UEFI: EFI runtime services and the stub, GPT partitions (EFI_PARTITION is on, and only shown, with PARTITION_ADVANCED: no need to set that), and the EFI system partition's VFAT",
+            "optional": true,
+            "config": {
+                "EFI": "y",
+                "EFI_STUB": "y",
+                "BLOCK": "y",
+                "EFI_PARTITION": "y",
+                "VFAT_FS": "y/m",
+                "EFIVAR_FS": "y/m",
+                "NLS": "y",
+                "NLS_CODEPAGE_437": "y/m",
+                "NLS_ISO8859_1": "y/m"
+            }
+        }
+    ],
+    "menus": {
+        "WERROR": {"prompt": "Compile the kernel with warnings as errors", "type": "bool", "path": ["General setup"], "pos": 48},
+        "BSD_PROCESS_ACCT": {"prompt": "BSD Process Accounting (DEPRECATED)", "type": "bool", "path": ["General setup", "CPU/Task time and stats accounting"], "pos": 183},
+        "PSI": {"prompt": "Pressure stall information tracking", "type": "bool", "path": ["General setup", "CPU/Task time and stats accounting"], "pos": 189},
+        "PSI_DEFAULT_DISABLED": {"prompt": "Require boot parameter to enable pressure stall information tracking", "type": "bool", "path": ["General setup", "CPU/Task time and stats accounting", "PSI"], "pos": 190},
+        "IKHEADERS": {"prompt": "Enable kernel headers through /sys/kernel/kheaders.tar.xz", "type": "tristate", "path": ["General setup"], "pos": 225},
+        "CGROUPS": {"prompt": "Control Group support", "type": "bool", "path": ["General setup"], "pos": 252, "submenu": true},
+        "MEMCG": {"prompt": "Memory controller", "type": "bool", "path": ["General setup", "CGROUPS"], "pos": 255},
+        "CGROUP_SCHED": {"prompt": "CPU controller", "type": "bool", "path": ["General setup", "CGROUPS"], "pos": 261, "submenu": true},
+        "RT_GROUP_SCHED": {"prompt": "Group scheduling for SCHED_RR/FIFO", "type": "bool", "path": ["General setup", "CGROUPS", "CGROUP_SCHED"], "pos": 266},
+        "EXPERT": {"prompt": "Configure standard kernel features (expert users)", "type": "bool", "path": ["General setup"], "pos": 341, "submenu": true},
+        "X86_X2APIC": {"prompt": "x2APIC interrupt controller architecture support", "type": "bool", "path": ["Processor type and features"], "pos": 463},
+        "HIGHMEM4G": {"prompt": "High Memory Support", "type": "bool", "path": ["Processor type and features"], "pos": 604},
+        "EFI": {"prompt": "EFI runtime service support", "type": "bool", "path": ["Processor type and features"], "pos": 646},
+        "EFI_STUB": {"prompt": "EFI stub support", "type": "bool", "path": ["Processor type and features", "EFI"], "pos": 647},
+        "RELOCATABLE": {"prompt": "Build a relocatable kernel", "type": "bool", "path": ["Processor type and features"], "pos": 668},
+        "RANDOMIZE_BASE": {"prompt": "Randomize the address of the kernel image (KASLR)", "type": "bool", "path": ["Processor type and features", "RELOCATABLE"], "pos": 669},
+        "STACKPROTECTOR": {"prompt": "Stack Protector buffer overflow detection", "type": "bool", "path": ["General architecture-dependent options"], "pos": 1244},
+        "STACKPROTECTOR_STRONG": {"prompt": "Strong Stack Protector", "type": "bool", "path": ["General architecture-dependent options", "STACKPROTECTOR"], "pos": 1245},
+        "BLOCK": {"prompt": "Enable the block layer", "type": "bool", "path": [], "pos": 1462, "submenu": true},
+        "PARTITION_ADVANCED": {"prompt": "Advanced partition selection", "type": "bool", "path": ["BLOCK", "Partition Types"], "pos": 1485},
+        "EFI_PARTITION": {"prompt": "EFI GUID Partition support", "type": "bool", "path": ["BLOCK", "Partition Types", "PARTITION_ADVANCED"], "pos": 1510, "visible_if": "PARTITION_ADVANCED"},
+        "NET": {"prompt": "Networking support", "type": "bool", "path": [], "pos": 1812, "submenu": true},
+        "INET": {"prompt": "TCP/IP networking", "type": "bool", "path": ["NET", "Networking options"], "pos": 1860},
+        "IPV6": {"prompt": "The IPv6 protocol", "type": "bool", "path": ["NET", "Networking options", "INET"], "pos": 1922, "submenu": true},
+        "NETLINK_DIAG": {"prompt": "NETLINK: socket monitoring interface", "type": "tristate", "path": ["NET", "Networking options"], "pos": 2470},
+        "PCI": {"prompt": "PCI support", "type": "bool", "path": ["Device Drivers"], "pos": 2718, "submenu": true},
+        "PCI_MSI": {"prompt": "Message Signaled Interrupts (MSI and MSI-X)", "type": "bool", "path": ["Device Drivers", "PCI"], "pos": 2737},
+        "UEVENT_HELPER": {"prompt": "Support for uevent helper", "type": "bool", "path": ["Device Drivers", "Generic Driver Options"], "pos": 2981},
+        "DEVTMPFS": {"prompt": "Maintain a devtmpfs filesystem to mount at /dev", "type": "bool", "path": ["Device Drivers", "Generic Driver Options"], "pos": 2983},
+        "DEVTMPFS_MOUNT": {"prompt": "Automount devtmpfs at /dev, after the kernel mounted the rootfs", "type": "bool", "path": ["Device Drivers", "Generic Driver Options", "DEVTMPFS"], "pos": 2984},
+        "FW_LOADER_USER_HELPER": {"prompt": "Enable the firmware sysfs fallback mechanism", "type": "bool", "path": ["Device Drivers", "Generic Driver Options", "Firmware loader"], "pos": 2997},
+        "DMIID": {"prompt": "Export DMI identification via sysfs to userspace", "type": "bool", "path": ["Device Drivers", "Firmware Drivers"], "pos": 3118},
+        "SYSFB_SIMPLEFB": {"prompt": "Mark VGA/VBE/EFI FB as generic system framebuffer (deprecated)", "type": "bool", "path": ["Device Drivers", "Firmware Drivers"], "pos": 3130},
+        "BLK_DEV_NVME": {"prompt": "NVM Express block device", "type": "tristate", "path": ["Device Drivers", "NVME Support"], "pos": 3575},
+        "SCSI_LOWLEVEL": {"prompt": "SCSI low-level drivers", "type": "bool", "path": ["Device Drivers", "SCSI device support"], "pos": 3726, "submenu": true},
+        "SCSI_DEBUG": {"prompt": "SCSI debugging host and device simulator", "type": "tristate", "path": ["Device Drivers", "SCSI device support", "SCSI_LOWLEVEL"], "pos": 3847},
+        "TTY": {"prompt": "Enable TTY", "type": "bool", "path": ["Device Drivers", "Character devices"], "pos": 6052},
+        "LEGACY_TIOCSTI": {"prompt": "Allow legacy TIOCSTI usage", "type": "bool", "path": ["Device Drivers", "Character devices", "TTY"], "pos": 6061},
+        "DRM": {"prompt": "Direct Rendering Manager (XFree86 4.1.0 and higher DRI support)", "type": "tristate", "path": ["Device Drivers", "Graphics support"], "pos": 9902, "submenu": true},
+        "DRM_PANIC": {"prompt": "Display a user-friendly message when a kernel panic occurs", "type": "bool", "path": ["Device Drivers", "Graphics support"], "pos": 9917},
+        "DRM_PANIC_SCREEN": {"prompt": "Panic screen formatter", "type": "string", "path": ["Device Drivers", "Graphics support", "DRM_PANIC"], "pos": 9921},
+        "DRM_FBDEV_EMULATION": {"prompt": "Enable legacy fbdev support for your modesetting driver", "type": "bool", "path": ["Device Drivers", "Graphics support", "Supported DRM clients"], "pos": 9933},
+        "DRM_SIMPLEDRM": {"prompt": "Simple framebuffer driver", "type": "tristate", "path": ["Device Drivers", "Graphics support", "Drivers for system framebuffers"], "pos": 10415},
+        "FRAMEBUFFER_CONSOLE": {"prompt": "Framebuffer Console support", "type": "bool", "path": ["Device Drivers", "Graphics support", "Console display driver support"], "pos": 10789},
+        "IOMMU_SUPPORT": {"prompt": "IOMMU Hardware Support", "type": "bool", "path": ["Device Drivers"], "pos": 15250, "submenu": true},
+        "IRQ_REMAP": {"prompt": "Support for Interrupt Remapping", "type": "bool", "path": ["Device Drivers", "IOMMU_SUPPORT"], "pos": 15301},
+        "INOTIFY_USER": {"prompt": "Inotify support for userspace", "type": "bool", "path": ["File systems"], "pos": 17352},
+        "VFAT_FS": {"prompt": "VFAT (Windows-95) fs support", "type": "tristate", "path": ["File systems", "DOS/FAT/EXFAT/NT Filesystems"], "pos": 17394},
+        "TMPFS": {"prompt": "Tmpfs virtual memory file system support (former shm fs)", "type": "bool", "path": ["File systems", "Pseudo filesystems"], "pos": 17423},
+        "TMPFS_POSIX_ACL": {"prompt": "Tmpfs POSIX Access Control Lists", "type": "bool", "path": ["File systems", "Pseudo filesystems", "TMPFS"], "pos": 17424},
+        "EFIVAR_FS": {"prompt": "EFI Variable filesystem", "type": "tristate", "path": ["File systems", "Pseudo filesystems"], "pos": 17436},
+        "NLS": {"prompt": "Native language support", "type": "tristate", "path": ["File systems"], "pos": 17644, "submenu": true},
+        "NLS_CODEPAGE_437": {"prompt": "Codepage 437 (United States, Canada)", "type": "tristate", "path": ["File systems", "NLS"], "pos": 17646},
+        "NLS_ISO8859_1": {"prompt": "NLS ISO 8859-1  (Latin 1; Western European Languages)", "type": "tristate", "path": ["File systems", "NLS"], "pos": 17670},
+        "CRYPTO": {"prompt": "Cryptographic API", "type": "tristate", "path": [], "pos": 17879, "submenu": true},
+        "CRYPTO_AES": {"prompt": "AES (Advanced Encryption Standard)", "type": "tristate", "path": ["CRYPTO", "Block ciphers"], "pos": 17926},
+        "CRYPTO_CBC": {"prompt": "CBC (Cipher Block Chaining)", "type": "tristate", "path": ["CRYPTO", "Length-preserving ciphers and modes"], "pos": 17948},
+        "CRYPTO_USER_API_SKCIPHER": {"prompt": "Symmetric key cipher algorithms (deprecated)", "type": "tristate", "path": ["CRYPTO", "Userspace interface (deprecated)"], "pos": 18008}
+    }
+}

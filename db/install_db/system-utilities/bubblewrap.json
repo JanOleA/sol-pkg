@@ -44,11 +44,19 @@
         "user[test]: ninja test",
         "root: ninja install"
     ],
+    "kernel": [
+        {
+            "for": "bwrap's sandboxes: without user namespaces bwrap fails at runtime, and so does everything that sandboxes through it (glycin, which gdk-pixbuf loads images with)",
+            "config": {
+                "NAMESPACES": "y",
+                "USER_NS": "y"
+            }
+        }
+    ],
     "installed_programs": [
         "bwrap"
     ],
     "notes": [
-        "Kernel: bwrap needs user namespaces: General setup ---> Namespaces support ---> [*] User namespace [CONFIG_USER_NS]. Without it bwrap fails at runtime, and so does everything that sandboxes through it (e.g. glycin, which gdk-pixbuf uses to load images). Check with: grep -E 'CONFIG_USER_NS=' /boot/config-$(uname -r)",
         "bwrap is installed without the setuid bit, as the book advises; it relies on unprivileged user namespaces instead."
     ]
 }

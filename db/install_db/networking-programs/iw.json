@@ -25,6 +25,25 @@
         "user: make -j{build_jobs}",
         "root: make install"
     ],
+    "kernel": [
+        {
+            "for": "Wi-Fi (BLFS: Configuring the Linux Kernel for Wireless); then the driver for your card under Wireless LAN",
+            "config": {
+                "NET": "y",
+                "WIRELESS": "y",
+                "CFG80211": "y/m",
+                "NETDEVICES": "y",
+                "WLAN": "y"
+            }
+        },
+        {
+            "for": "the mac80211 stack, which most Wi-Fi drivers (soft-MAC cards) need",
+            "optional": true,
+            "config": {
+                "MAC80211": "y/m"
+            }
+        }
+    ],
     "installed_programs": [
         "iw"
     ]

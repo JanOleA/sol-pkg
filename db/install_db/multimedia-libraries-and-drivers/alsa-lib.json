@@ -43,6 +43,15 @@
         "root[opt:docs]: install -v -m644 doc/doxygen/html/*.* /usr/share/doc/alsa-lib-{version}/html",
         "root[opt:docs]: install -v -m644 doc/doxygen/html/search/* /usr/share/doc/alsa-lib-{version}/html/search"
     ],
+    "kernel": [
+        {
+            "for": "sound through ALSA; then, in its submenu, the drivers for your sound hardware",
+            "config": {
+                "SOUND": "y/m",
+                "SND": "y/m"
+            }
+        }
+    ],
     "installed_programs": [
         "aserver"
     ],

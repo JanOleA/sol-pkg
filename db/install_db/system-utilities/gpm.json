@@ -63,6 +63,15 @@
             "description": "start gpm with other parameters than '-m /dev/input/mice -t imps2' (edit 99-user.conf first)"
         }
     },
+    "kernel": [
+        {
+            "for": "the mouse, which gpm reads through /dev/input/mice",
+            "config": {
+                "INPUT": "y",
+                "INPUT_MOUSEDEV": "y/m"
+            }
+        }
+    ],
     "installed_programs": [
         "disable-paste",
         "display-buttons",

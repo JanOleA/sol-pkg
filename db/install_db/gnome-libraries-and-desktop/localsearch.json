@@ -101,7 +101,7 @@
             "off": "-D seccomp=false"
         },
         "landlock": {
-            "description": "the Landlock file access sandbox for the metadata extractor; the running kernel must have Landlock (see the notes), or configure stops. Switching it off is not recommended",
+            "description": "the Landlock file access sandbox for the metadata extractor; the running kernel must have Landlock (sol-pkg kernel localsearch), or configure stops. Switching it off is not recommended",
             "off": "-D landlock=disabled",
             "default": true
         },
@@ -120,6 +120,17 @@
             "off": "-D libav=disabled"
         }
     },
+    "kernel": [
+        {
+            "for": "the landlock option: configure checks that the running kernel has Landlock, and stops without it",
+            "when": "opt:landlock",
+            "config": {
+                "SECURITY": "y",
+                "SECURITY_LANDLOCK": "y",
+                "LSM": "has:landlock"
+            }
+        }
+    ],
     "installed_programs": [
         "localsearch"
     ],
@@ -128,7 +139,6 @@
         "/usr/share/localsearch3"
     ],
     "notes": [
-        "Kernel: Security options ---> [*] Enable different security models [CONFIG_SECURITY], [*] Landlock support [CONFIG_SECURITY_LANDLOCK], and landlock in the ordered list of enabled LSMs [CONFIG_LSM] are needed for the landlock option: configure checks the running kernel and stops without it. Check with: grep -E 'CONFIG_SECURITY_LANDLOCK=|CONFIG_LSM=' /boot/config-$(uname -r)",
         "The first steps remove files left by tracker-miners, this package's earlier name, which would conflict; they do nothing if it was never installed.",
         "The tests have a 10 second timeout per test (TRACKER_TESTS_AWAIT_TIMEOUT, 20 here) and one per group of functional tests (120 seconds, 200 with the longer-test-timeout option); on a spinning disk some may time out."
     ]

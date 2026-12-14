@@ -139,6 +139,42 @@
             ]
         }
     },
+    "kernel": [
+        {
+            "for": "what they were found to need (it may not be all)",
+            "when": "test",
+            "config": {
+                "NET": "y",
+                "INET": "y",
+                "NET_IPIP": "y/m",
+                "NET_IPGRE_DEMUX": "y/m",
+                "NET_IPGRE": "y/m",
+                "IPV6": "y",
+                "IPV6_SIT": "y/m",
+                "IPV6_GRE": "y/m",
+                "IPV6_MULTIPLE_TABLES": "y",
+                "MPTCP": "y",
+                "MPTCP_IPV6": "y",
+                "VLAN_8021Q": "y/m",
+                "NET_SCHED": "y",
+                "NET_SCH_SFQ": "y",
+                "NET_SCH_TBF": "y",
+                "NET_SCH_FQ_CODEL": "y",
+                "NET_SCH_INGRESS": "y",
+                "NETDEVICES": "y",
+                "NET_CORE": "y",
+                "BONDING": "y/m",
+                "DUMMY": "y/m",
+                "NET_TEAM": "y/m",
+                "MACVLAN": "y/m",
+                "MACVTAP": "y/m",
+                "IPVLAN": "y/m",
+                "VXLAN": "y/m",
+                "VETH": "y/m",
+                "NET_VRF": "y/m"
+            }
+        }
+    ],
     "installed_programs": [
         "NetworkManager",
         "nmcli",

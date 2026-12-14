@@ -32,7 +32,10 @@ below):
 - the configuration files under `db/install_db/<category>/<package>/` that come
   from the books;
 - the source URLs and checksums;
-- the commands from the books in `docs/`, such as those in `install-lfs.md`.
+- the commands from the books in `docs/`, such as those in `install-lfs.md`;
+- the way `dev/kernel_menus.py` reads the kernel's Kconfig files, adapted from
+  `kernel-config.py` in the SLFS book's sources (Copyright 2023 The LFS
+  Editors), the script that draws the books' menuconfig trees.
 
 sol-pkg has changed them: it has put them into its own step format, made `make`
 parallel (`make -j{build_jobs}`), turned the book's choices into options, and
@@ -46,8 +49,9 @@ in `meta.book_differences`.
 - the rest of the package files in `db/`: the notes (`notes`), the descriptions
   of dependencies (`meta.dependency_notes`) and of options (many from the books'
   "Command Explanations"), `meta.book_differences`, and the books' data:
-  versions, dependencies, sizes, build times, and the lists of installed
-  programs, libraries and directories.
+  versions, dependencies, sizes, build times, the kernel options packages need
+  and what for (`kernel`, and `kernel.json`'s `system`), and the lists of
+  installed programs, libraries and directories.
 
 That text is taken from the books, shortened, reworded, and mixed with
 sol-pkg's own notes. As the license asks of an adaptation, the text and data of
@@ -63,7 +67,8 @@ release.
 
 Copyright © 1999-2026 Gerard Beekmans\
 Copyright © 1999-2026 The BLFS Development Team\
-Copyright © 2024-2026 The GLFS Development Team
+Copyright © 2024-2026 The GLFS Development Team\
+Copyright © 2023 The LFS Editors (kernel-config.py)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
 this software and associated documentation files (the "Software"), to deal in

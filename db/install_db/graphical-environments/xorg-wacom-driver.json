@@ -29,12 +29,22 @@
         "user[test]: make check",
         "root: make install"
     ],
+    "kernel": [
+        {
+            "for": "Wacom tablets on USB (a serial or Bluetooth tablet may need more)",
+            "config": {
+                "HID_SUPPORT": "y",
+                "HID": "y/m",
+                "HID_WACOM": "y/m",
+                "USB_HID": "y/m",
+                "USB_SUPPORT": "y",
+                "USB": "y/m"
+            }
+        }
+    ],
     "installed_programs": [
         "isdv4-serial-debugger",
         "isdv4-serial-inputattach",
         "xsetwacom"
-    ],
-    "notes": [
-        "Certain Kernel configurations are required. Check the book page: https://www.linuxfromscratch.org/blfs/view/stable-systemd/x/x7driver.html"
     ]
 }

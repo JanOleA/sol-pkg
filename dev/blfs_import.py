@@ -1434,9 +1434,19 @@ class Converter:
                 steps[i] = f"{role}[{','.join(tags + [t for t in session if t not in tags])}]: {body}"
             self.note(f"{step_range(tested[0], tested[-1])} tagged [{','.join(session)}] because of: "
                       + " / ".join(f"'{w}'" for w in why))
+        kernel_needs = []
         for section in self.scope.find_all("div", "kernel"):
-            self.note("the book has a kernel configuration section; check your kernel and add a note: "
-                      f"'{section.text()[:300]}'")
+            groups = kernel_groups(section)
+            if groups:
+                kernel_needs += groups
+            else:
+                self.note("the book has a kernel configuration section without options to draft; add a "
+                          f"\"kernel\" list if it names any (docs/packages.md): '{section.text()[:300]}'")
+        if kernel_needs:
+            self.note("\"kernel\" is drafted from the book's kernel configuration: reword each \"for\" (what "
+                      "the options are needed for), and check \"when\" (test: only for the tests), \"any\" "
+                      "(one of them will do) and \"optional\"; then dev/kernel_menus.py KERNEL_TREE adds "
+                      "the symbols kernel.json doesn't have yet")
         self.rebuild_hints()
         for cls in ("using", "starting", "testing", "use"):
             for section in self.scope.find_all("div", cls):
@@ -1468,6 +1478,8 @@ class Converter:
         self._switch_options(draft, deps)
         if self.options:
             draft["options"] = self.options
+        if kernel_needs:
+            draft["kernel"] = kernel_needs
         draft.update(self.contents())
 
         # {version} instead of the spelled-out version
@@ -1484,6 +1496,63 @@ class Converter:
             self.note("plain 'make' was changed to 'make -j{build_jobs}'")
         draft["_review"] = self.review
         return self.chapter(), draft
+
+
+# ---------------------------------------------------------------- kernel configuration
+
+# a line of the books' menuconfig trees: "  <*/M> FUSE (Filesystem in Userspace) support  [FUSE_FS]"
+KERNEL_LINE_RE = re.compile(r"^\s*(<[^>]*>|\[[^\]]*\]|\{[^}]*\}|-\*-|\([^)]*\))\s+(.*?)\s*(?:\[([A-Z0-9_]+)\])?\s*$")
+KERNEL_MORE_RE = re.compile(r"^\s*\.\.\.\s+\[([A-Z0-9_]+)\]\s*$")  # a long prompt's symbol, on the next line
+KERNEL_VALUES = {"*/M": "y/m", "*": "y", "M": "m", " ": "n", "": "n"}
+
+
+def kernel_value(marker: str) -> tuple[str, bool] | None:
+    """The book's marker -> (value, soft): soft is "< /*/M>", "[ /*]": as the
+    hardware or the use needs."""
+    if marker == "-*-":
+        return "y", False
+    inner = marker[1:-1]
+    if marker[0] == "(":
+        return ("y", False) if inner == "X" else (f"={inner}", False)
+    soft = inner.startswith(" /")
+    inner = inner[2:] if soft else inner
+    value = KERNEL_VALUES.get(inner)
+    return (value, soft) if value else None
+
+
+def kernel_groups(section: "Node") -> list[dict]:
+    """A draft "kernel" list from a book page's kernel configuration section: one
+    group for each menuconfig tree, with the text before it as what it is for."""
+    groups, text = [], ""
+    for node in section.iter():
+        if node.tag == "p":
+            text = node.text()
+        elif node.tag == "pre" and "screen" in node.classes:
+            hard, soft, last = {}, {}, None
+            for line in node.raw_text().splitlines():
+                if line.strip().startswith("#"):
+                    continue
+                more = KERNEL_MORE_RE.match(line)
+                if more and last:
+                    sym = more.group(1)
+                    (soft if last[1] else hard)[sym] = last[0]
+                    last = None
+                    continue
+                m = KERNEL_LINE_RE.match(line)
+                last = None
+                if not m or not (v := kernel_value(m.group(1))):
+                    continue
+                if m.group(3):
+                    (soft if v[1] else hard)[m.group(3)] = v[0]
+                else:
+                    last = v  # its symbol is on the next line
+            when = {"when": "test"} if re.search(r"(?i)\btest", text) else {}
+            if hard:
+                groups.append({"for": text, **when, "config": hard})
+            if soft:
+                groups.append({"for": f"{text} (marked as needed: one of them, or for some hardware)", **when,
+                               "optional": True, "config": soft})
+    return groups
 
 
 # ---------------------------------------------------------------- loop pages

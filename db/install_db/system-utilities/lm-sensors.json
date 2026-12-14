@@ -34,6 +34,43 @@
         "root: install -v -m755 -d /usr/share/doc/lm-sensors-3-6-{version}",
         "root: cp -rv              README INSTALL doc/* /usr/share/doc/lm-sensors-3-6-{version}"
     ],
+    "kernel": [
+        {
+            "for": "hardware monitoring, which sensors reads",
+            "config": {
+                "HWMON": "y/m"
+            }
+        },
+        {
+            "for": "your CPU's temperature sensor (sensors-detect tells which drivers the machine needs; there are many more)",
+            "any": true,
+            "optional": true,
+            "config": {
+                "SENSORS_K8TEMP": "y/m",
+                "SENSORS_K10TEMP": "y/m",
+                "SENSORS_FAM15H_POWER": "y/m",
+                "SENSORS_CORETEMP": "y/m"
+            }
+        },
+        {
+            "for": "a laptop's battery and thermal zones",
+            "optional": true,
+            "config": {
+                "ACPI": "y",
+                "ACPI_BATTERY": "y/m",
+                "ACPI_THERMAL": "y/m"
+            }
+        },
+        {
+            "for": "NVMe drive temperatures: HWMON built in, not a module, or NVME_HWMON doesn't show up",
+            "optional": true,
+            "config": {
+                "HWMON": "y",
+                "BLK_DEV_NVME": "y",
+                "NVME_HWMON": "y"
+            }
+        }
+    ],
     "installed_programs": [
         "fancontrol",
         "isadump",

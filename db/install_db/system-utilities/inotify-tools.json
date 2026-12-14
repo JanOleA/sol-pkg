@@ -29,6 +29,14 @@
             "needs": ["doxygen"]
         }
     },
+    "kernel": [
+        {
+            "for": "inotify, which inotifywait and inotifywatch use",
+            "config": {
+                "INOTIFY_USER": "y"
+            }
+        }
+    ],
     "installation": [
         "user: ./autogen.sh",
         "user: ./configure --prefix=/usr --disable-static {opt:docs}",

@@ -71,6 +71,51 @@
             "default": false
         }
     },
+    "kernel": [
+        {
+            "for": "the kernel's DRM drivers, which Mesa's drivers use",
+            "config": {
+                "DRM": "y/m"
+            }
+        },
+        {
+            "for": "the DRM driver for your GPU, by Mesa's Gallium3D driver: r300 and r600: DRM_RADEON; radeonsi: DRM_AMDGPU; nouveau: DRM_NOUVEAU; i915, crocus and iris: DRM_I915; iris: DRM_XE; llvmpipe and softpipe: DRM_VGEM (built in, or X clients may fail with \"couldn't get an RGB, Double-buffered visual\"); svga: DRM_VMWGFX. RADEON, AMDGPU, NOUVEAU, I915 and XE may need firmware, so better as modules",
+            "any": true,
+            "config": {
+                "DRM_RADEON": "y/m",
+                "DRM_AMDGPU": "y/m",
+                "DRM_NOUVEAU": "y/m",
+                "DRM_I915": "y/m",
+                "DRM_XE": "y/m",
+                "DRM_VGEM": "y",
+                "DRM_VMWGFX": "y/m"
+            }
+        },
+        {
+            "for": "radeonsi on every GPU amdgpu supports: the display engine",
+            "when": "kernel:DRM_AMDGPU",
+            "config": {
+                "DRM_AMD_DC": "y"
+            }
+        },
+        {
+            "for": "radeonsi on Southern Islands (SI) and Sea Islands (CIK) GPUs",
+            "when": "kernel:DRM_AMDGPU",
+            "optional": true,
+            "config": {
+                "DRM_AMDGPU_SI": "y",
+                "DRM_AMDGPU_CIK": "y"
+            }
+        },
+        {
+            "for": "the Xe driver (iris): display support, and probing every GPU it supports (FORCE_PROBE \"*\": i915 keeps those it supports itself)",
+            "when": "kernel:DRM_XE",
+            "config": {
+                "DRM_XE_DISPLAY": "y",
+                "DRM_XE_FORCE_PROBE": "=*"
+            }
+        }
+    ],
     "installation": [
         "user: patch -Np1 -i ../mesa-add_xdemos-5.patch",
         "user: mkdir build",

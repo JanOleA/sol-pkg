@@ -26,6 +26,7 @@ import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import options as package_options
 from options import NAME_RE as OPTION_NAME_RE, option_tag
 from packages import (PACKAGE_NAME_RE, VERSION_FIELDS, JSONLoadError, build_index, download_filename,  # noqa: F401
                       expand_version, group_of, load_index, load_installed_names, load_json, one_of_groups,
@@ -55,6 +56,7 @@ OPTIONAL_TOP_KEYS = {
     "options": dict,   # the book's choices for this package; see options.py
     "settings": dict,  # defaults for the {setting:NAME} values its steps use; see step_settings.py
     "components": dict,  # a list of tarballs built in one loop (x7lib, frameworks6); see components.py
+    "kernel": list,  # the kernel options it needs, and what for; see kernel.py
 }
 
 REQUIRED_META_KEYS = {
@@ -96,7 +98,7 @@ OPTIONAL_META_KEYS = {
 }
 
 BOOK_PAGE_RE = re.compile(r"^(BLFS|SLFS|LFS) \S+\.html$")
-BOOK_DIFFERENCE_KEY_RE = re.compile(r"^(version|(dep|switch|choice|tied|one_of|component):\S+)$")
+BOOK_DIFFERENCE_KEY_RE = re.compile(r"^(version|(dep|switch|choice|tied|one_of|component|kernel):\S+)$")
 
 REQUIRED_DEPS_KEYS = {
     "required": list,
@@ -489,7 +491,8 @@ def validate_item(name: str, path: Path, known_packages: set[str],
             for key, why in meta["book_differences"].items():
                 if not BOOK_DIFFERENCE_KEY_RE.match(key):
                     errors.append(f"[{name}] meta.book_differences: '{key}' is not a bookdiff key "
-                                  "(version, dep:NAME, switch:NAME, choice:NAME, tied:NAME, one_of:A/B or component:NAME)")
+                                  "(version, dep:NAME, switch:NAME, choice:NAME, tied:NAME, one_of:A/B, component:NAME or "
+                                  "kernel:SYMBOL)")
                 elif not isinstance(why, str) or not why.strip():
                     errors.append(f"[{name}] meta.book_differences: '{key}' needs the reason as a string")
         if isinstance(deps, dict):
@@ -783,6 +786,13 @@ def check_database(db_root: Path, installed_path: Path | None = None, extra: dic
         errors.append(f"[deps] required dependency cycle: {' -> '.join(cycle)}")
 
     validate_named_options(packages, errors)
+
+    import kernel
+    menus = kernel.check_table(db_root, known_packages, errors, warnings)
+    for pkg, data in packages.items():
+        if "kernel" in data:
+            names = set(package_options.definitions(data)) | set(package_options.STANDARD)
+            kernel.check_groups(f"[{pkg}] kernel", data["kernel"], menus, names, known_packages, errors, warnings)
 
     validate_groups(known_packages, errors, warnings, other_database_packages(db_root.parent, db_root),
                     db_root / "groups.json")

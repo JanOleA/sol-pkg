@@ -20,9 +20,14 @@ Usage:
     --rebuilds         also rebuild installed packages outside the plan that a
                        planned package lists in meta.rebuilds (otherwise they
                        are only marked; see `sol-pkg list --needs-rebuild`)
-    --skip-tests       leave the time for tests out of the estimates
+    --skip-tests       leave the time for tests out of the estimates, and what
+                       only the tests need out of the kernel notes
     --installed FILE   read installed packages from FILE instead of
                        installed.json in the state directory, e.g. a test copy
+                       (another system's: no kernel notes)
+
+The plan's notes include the kernel options the packages it builds need that
+the running kernel lacks (see kernel.py, `sol-pkg kernel`); they only warn.
 
 Which dependencies are pulled in:
   * required: always; recommended: unless --no-recommended, --without or
@@ -523,8 +528,9 @@ def _sbu_of(plan: Plan, name: str) -> tuple[float | None, float | None]:
     return plan.sbu[name]
 
 
-def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False) -> None:
-    """skip_tests: leave the book's extra time for tests out of the estimates."""
+def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False, kernel_notes: list[str] = ()) -> None:
+    """skip_tests: leave the book's extra time for tests out of the estimates.
+    kernel_notes: kernel.notes() for the plan, printed with the others."""
     if plan.cycle:
         print("Cannot order these: they need each other to build:")
         print("  " + " -> ".join(plan.cycle))
@@ -578,6 +584,8 @@ def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False) -> None
         for n, rs in plan.marks.items():
             print(f"note: {n} lists {', '.join(rs)} in meta.rebuilds; {'it is' if len(rs) == 1 else 'they are'} "
                   "installed and will be marked as needing a rebuild (--rebuilds: rebuild in this run)")
+        for line in kernel_notes:
+            print(line)
     else:
         print(f"Nothing to install: {', '.join(targets)} {'is' if len(targets) == 1 else 'are'} installed.")
     names = sorted(n for n in plan.installed if n not in targets and n not in plan.provided_in_plan)
@@ -691,7 +699,15 @@ def main(argv: list[str]) -> int:
         return 1
     plan = resolve(targets, installed, recommended, frozenset(with_optional), rebuild_installed,
                    frozenset(without), config, cli_options, all_options)
-    print_plan(targets, plan, skip_tests)
+    kernel_notes = []
+    # with --installed the plan is another system's: the running kernel isn't its
+    if plan.ok and installed_path is None:
+        import kernel
+        kernel_notes = kernel.notes(
+            kernel.plan_sources(plan, targets, installed, config, cli_options, all_options, skip_tests,
+                                frozenset(without)),
+            kernel.hint_args(skip_tests, use_config, without, cli_options, all_options), targets)
+    print_plan(targets, plan, skip_tests, kernel_notes)
     return 0 if plan.ok else 1
 
 

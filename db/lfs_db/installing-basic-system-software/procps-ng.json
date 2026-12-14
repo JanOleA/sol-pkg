@@ -27,6 +27,16 @@
         "root[test,may-fail]: su tester -c \"PATH=$PATH make check\"",
         "root: make install"
     ],
+    "kernel": [
+        {
+            "for": "the ps test with the output flags bsdtime,cputime,etime,etimes (the tests run on the host's kernel)",
+            "when": "test",
+            "optional": true,
+            "config": {
+                "BSD_PROCESS_ACCT": "y"
+            }
+        }
+    ],
     "installed_programs": [
         "free",
         "pgrep",

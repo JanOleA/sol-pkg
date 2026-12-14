@@ -71,6 +71,33 @@
             "off": "-D secure-rpc=false"
         }
     },
+    "kernel": [
+        {
+            "for": "the modesetting driver: the kernel's DRM driver for your GPU (Mesa lists the usual ones)",
+            "config": {
+                "DRM": "y/m"
+            }
+        },
+        {
+            "for": "the virtual GPUs of virtual machines: VMware, QEMU's stdvga (bochs), VirtualBox",
+            "any": true,
+            "optional": true,
+            "config": {
+                "DRM_VMWGFX": "y/m",
+                "DRM_BOCHS": "y/m",
+                "DRM_VBOXVIDEO": "y/m"
+            }
+        },
+        {
+            "for": "the simple framebuffer driver (the UEFI or VESA framebuffer), as a fallback without a DRM driver for the GPU, or when it fails; built in for early boot messages unless there is an initramfs",
+            "optional": true,
+            "config": {
+                "SYSFB_SIMPLEFB": "y",
+                "DRM": "y",
+                "DRM_SIMPLEDRM": "y"
+            }
+        }
+    ],
     "installation": [
         "user[opt:tearfree]: patch -Np1 -i ../xorg-server-{version}-tearfree_backport-1.patch",
         "user: mkdir build",
@@ -98,8 +125,5 @@
         "$XORG_PREFIX/include/xorg",
         "$XORG_PREFIX/lib/xorg",
         "$XORG_PREFIX/share/X11/xorg.conf.d"
-    ],
-    "notes": [
-        "Certain Kernel configurations are required. Check the book page: https://www.linuxfromscratch.org/blfs/view/stable-systemd/x/x7driver.html"
     ]
 }

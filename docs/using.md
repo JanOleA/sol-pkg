@@ -11,6 +11,7 @@ to write a package file is in [packages.md](packages.md).
 - [Installing a plan](#installing-a-plan)
 - [Running an install](#running-an-install)
 - [Rebuilds](#rebuilds)
+- [Kernel options](#kernel-options)
 - [Install records](#install-records)
 - [Upgrading from lfs-installer](#upgrading-from-lfs-installer)
 
@@ -235,7 +236,9 @@ defines them is in [packages.md](packages.md#options).
 `sol-pkg deps PKG` lists what installing PKG takes, in the order to install it,
 why each package is there, and roughly how long each takes to build (see
 `sbu_minutes` in [Settings](#settings); `--skip-tests` leaves the time for tests
-out). `sol-pkg install PKG --with-deps` shows the same list.
+out). `sol-pkg install PKG --with-deps` shows the same list. Its notes include
+the kernel options the packages need that the running kernel lacks (see
+[Kernel options](#kernel-options)).
 
 A machine's package list can live in a file: `@FILE` in place of package names
 reads them from FILE, any number to a line, with `#` comments and blank lines
@@ -524,6 +527,87 @@ sol-pkg install plasma-all --only discover,flatpak-kcm
   and `components_rebuilt` with the date of each (`sol-pkg info` shows them).
   Other packages' `meta.rebuilds` marks are not set, and its own stay.
 - `--resume` continues such a run, also without `--only`.
+
+## Kernel options
+
+Some packages need options in the kernel: FUSE to mount anything, user
+namespaces for bubblewrap's sandboxes, a DRM driver for Mesa, more for their
+tests. Package files record them, with what each is for (from the book's
+Kernel Configuration sections and its text: see
+[packages.md](packages.md#kernel-options)); `sol-pkg kernel` lists them and
+checks them against a kernel configuration:
+
+```
+sol-pkg kernel fuse bubblewrap            what these need, checked against the running kernel
+sol-pkg kernel @packages.txt --with-deps  ... for their whole plan (takes deps' options)
+sol-pkg kernel --system --lfs             everything installed, and what LFS 10.3 asks for
+sol-pkg kernel --all --no-check           everything the database records
+sol-pkg kernel ... --missing              only what the configuration doesn't have
+sol-pkg kernel ... --config FILE          check FILE: a .config, a kernel tree, a config.gz
+```
+
+The options are shown as `make menuconfig` shows them, under their menus, as
+the books draw them: `<*/M>` built in or a module, `<*>` or `[*]` built in,
+`<M>` a module, `[ ]` off, `(text)` a string; `< /*/M>` is one of several, or
+optional. Each has its symbol, whether the configuration has it (`ok`,
+`MISSING`, `SET` for one that should be off, `-` for one that is optional or
+one of several), and the packages that need it. Then comes what each package
+needs them for:
+
+```
+File systems --->
+  <*/M> FUSE (Filesystem in Userspace) support   [FUSE_FS]  ok (y)            fuse
+    <*/M> Character device in Userspace support  [CUSE]     MISSING (absent)  fuse (tests)
+
+What for:
+  fuse: mounting FUSE file systems
+      FUSE_FS ok
+  fuse, tests: test_cuse fails without CUSE
+      FUSE_FS ok, CUSE MISSING
+
+Missing: CUSE (fuse, tests)
+In make menuconfig, / searches for a symbol (without CONFIG_); the number by a result jumps to it.
+```
+
+What applies depends on the build, as for its steps: what only the tests need
+counts when a test step would run (not with `--skip-tests`, nor when they are
+behind an option that is off), and what an option needs when the option is on
+(as `deps` and `install` decide it, from `--opt`, system.toml and what is
+installed). For installed packages (`--system`, and the installed part of a
+`--with-deps` plan) the options their install record has count, and their tests
+don't. What is left out is listed under "Not needed here". `--all` shows
+everything.
+
+The running kernel's configuration is `/proc/config.gz` (with
+`CONFIG_IKCONFIG_PROC`) or `/boot/config-RELEASE`, as LFS 10.3 installs it. The
+exit status is 1 when something that isn't optional is missing.
+
+Plans and installs check it too. The plan that `deps` and `install` print has a
+note for each package that will be built and needs something the running
+kernel lacks, by the same rules (its tests only when they run, an option only
+when it is on). Optional features are counted on one line. A last note gives the
+`sol-pkg kernel` command that shows where they are in menuconfig. A single
+`install PKG` (and `steps PKG`) prints the same notes before it starts:
+
+```
+note: the running kernel lacks NET_SCH_SFQ=y, NET_SCH_TBF=y, NET_SCH_INGRESS=y (networkmanager, tests)
+note: the running kernel lacks 1 optional kernel feature (gtk4)
+note: `sol-pkg kernel networkmanager gtk4 --opt tests --missing` shows where they are in menuconfig
+```
+
+They only warn; the install goes ahead (many are for tests, or for hardware the
+machine may not have). There are none when the running kernel's configuration
+isn't there, nor for `deps --installed FILE`, a plan for another system.
+
+For a new kernel, before building it, check its `.config` against what the
+system will need; in the LFS chroot (10.3), with the packages planned for later:
+
+```
+(lfs chroot) # sol-pkg kernel @packages.txt --with-deps --lfs --config /sources/linux-<version>
+```
+
+`sol-pkg --db lfs_tools_db kernel --system` checks the host for what LFS asks
+of its kernel (2.2).
 
 ## Install records
 

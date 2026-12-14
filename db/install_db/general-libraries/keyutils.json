@@ -30,6 +30,26 @@
         "root[opt:tests,test,may-fail]: sed 's/\\$\\$/self/' -i tests/toolbox.inc.sh",
         "root[opt:tests,test,may-fail]: make -k test"
     ],
+    "kernel": [
+        {
+            "for": "what the test suite uses; X509_CERTIFICATE_PARSER built in (as a module, SYSTEM_TRUSTED_KEYRING doesn't show up)",
+            "when": "test",
+            "config": {
+                "KEYS": "y",
+                "BIG_KEYS": "y",
+                "KEY_DH_OPERATIONS": "y",
+                "CRYPTO": "y",
+                "CRYPTO_RSA": "y/m",
+                "CRYPTO_SHA1": "y/m",
+                "ASYMMETRIC_KEY_TYPE": "y",
+                "ASYMMETRIC_PUBLIC_KEY_SUBTYPE": "y",
+                "X509_CERTIFICATE_PARSER": "y",
+                "SYSTEM_TRUSTED_KEYRING": "y",
+                "SECONDARY_TRUSTED_KEYRING": "y",
+                "SYSTEM_BLACKLIST_KEYRING": "y"
+            }
+        }
+    ],
     "installed_programs": [
         "keyctl",
         "key.dns_resolver",
@@ -42,8 +62,5 @@
         "/etc/keyutils",
         "/etc/request-key.d",
         "/usr/share/keyutils"
-    ],
-    "notes": [
-        "The book has a kernel configuration section for features required for the tests; check your kernel if you wish to run the tests."
     ]
 }
