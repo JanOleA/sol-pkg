@@ -1,0 +1,45 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gexiv2/0.16/gexiv2-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "ed530cddf2f30e1903e983e5542262f9"}
+        }
+    ],
+    "dl_size": 0.4,
+    "inst_size": 6.7,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.16.2",
+        "dependencies": {
+            "required": [
+                "exiv2"
+            ],
+            "recommended": [
+                "vala"
+            ],
+            "optional": [
+                "gtk-doc"
+            ]
+        },
+        "dependency_notes": {
+            "gtk-doc": "for documentation"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "user[test]: meson configure -D tests=true",
+        "user[test]: ninja test",
+        "root: ninja install"
+    ],
+    "installed_libraries": [
+        "libgexiv2.so"
+    ],
+    "installed_directories": [
+        "/usr/include/gexiv2"
+    ]
+}

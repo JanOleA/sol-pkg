@@ -1,0 +1,51 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/libgxps/0.3/libgxps-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "0527ac7c8c405445e96a5baa6019a0c3"}
+        }
+    ],
+    "dl_size": 0.08,
+    "inst_size": 5.4,
+    "sbu": 0.1,
+    "meta": {
+        "version": "0.3.2",
+        "dependencies": {
+            "required": [
+                "gtk3",
+                "lcms2",
+                "libarchive",
+                "libjpeg",
+                "tiff",
+                "libxslt"
+            ],
+            "recommended": [],
+            "optional": [
+                "git",
+                "gtk-doc"
+            ]
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "xpstojpeg",
+        "xpstopdf",
+        "xpstopng",
+        "xpstops",
+        "xpstosvg"
+    ],
+    "installed_libraries": [
+        "libgxps.so"
+    ],
+    "installed_directories": [
+        "/usr/include/libgxps"
+    ]
+}

@@ -1,0 +1,46 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/xdg-desktop-portal-gnome/50/xdg-desktop-portal-gnome-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "6ef350f31272babbb536cc745746adad"}
+        }
+    ],
+    "dl_size": 0.2,
+    "inst_size": 11.0,
+    "sbu": 0.2,
+    "meta": {
+        "version": "50.0",
+        "dependencies": {
+            "required": [
+                "gnome-desktop",
+                "gtk4",
+                "libadwaita",
+                "xdg-desktop-portal",
+                "xdg-desktop-portal-gtk"
+            ],
+            "recommended": [],
+            "optional": [],
+            "runtime": [
+                "xdg-desktop-portal-gtk"
+            ]
+        },
+        "dependency_notes": {
+            "xdg-desktop-portal-gtk": "at runtime"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "/usr/libexec"
+    ],
+    "installed_directories": [
+        "/usr/share/xdg-desktop-portal"
+    ]
+}

@@ -1,0 +1,208 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://webkitgtk.org/releases/webkitgtk-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "84bddd5381f3a518c7caac66ad98646e"}
+        }
+    ],
+    "dl_size": 66.0,
+    "inst_size": 1433.6,
+    "sbu": 46,
+    "meta": {
+        "version": "2.52.5",
+        "dependencies": {
+            "required": [
+                "cairo",
+                "cmake",
+                "gst10-plugins-base",
+                "gst10-plugins-bad",
+                "gtk3",
+                "gtk4",
+                "icu",
+                "lcms2",
+                "libgudev",
+                "libsecret",
+                "libsoup3",
+                "libtasn1",
+                "libwebp",
+                "mesa",
+                "openjpeg2",
+                "ruby",
+                "unifdef",
+                "which"
+            ],
+            "recommended": [
+                "bubblewrap",
+                "enchant",
+                "geoclue2",
+                "glib2",
+                "hicolor-icon-theme",
+                "libavif",
+                "libjxl",
+                "libseccomp",
+                "xdg-dbus-proxy"
+            ],
+            "optional": [
+                "gi-docgen",
+                "harfbuzz",
+                "wayland",
+                "woff2",
+                "ccache",
+                "flite",
+                "hyphen",
+                "libbacktrace",
+                "libmanette",
+                "libspiel",
+                "sysprof"
+            ],
+            "runtime": [
+                "geoclue2"
+            ]
+        },
+        "dependency_notes": {
+            "geoclue2": "runtime",
+            "glib2": "with GObject Introspection",
+            "woff2": "deprecated"
+        }
+    },
+    "installation": [
+        "user: mkdir -vp build",
+        "user: cd        build",
+        "user[opt:gtk3,opt:gtk4]: cmake -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_SKIP_INSTALL_RPATH=ON -D PORT=GTK -D LIB_INSTALL_DIR=/usr/lib {opt:backtrace} {opt:hyphen} {opt:gamepad} -D ENABLE_MINIBROWSER=ON {opt:gi-docgen} -D ENABLE_WEBDRIVER=OFF {opt:woff2} -D USE_GTK4=OFF {opt:bubblewrap-sandbox} {opt:sysprof} {opt:speech} {opt:system-malloc} {opt:geolocation} {opt:avif} {opt:jpegxl} -W no-author -G Ninja ..",
+        "user[opt:gtk3,opt-not:gtk4]: cmake -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_SKIP_INSTALL_RPATH=ON -D PORT=GTK -D LIB_INSTALL_DIR=/usr/lib {opt:backtrace} {opt:hyphen} {opt:gamepad} -D ENABLE_MINIBROWSER=ON {opt:gi-docgen} {opt:woff2} -D USE_GTK4=OFF {opt:bubblewrap-sandbox} {opt:sysprof} {opt:speech} {opt:system-malloc} {opt:geolocation} {opt:avif} {opt:jpegxl} -W no-author -G Ninja ..",
+        "user[opt:gtk3]: ninja -j{build_jobs}",
+        "root[opt:gtk3]: ninja install",
+        "user[opt:gtk4]: rm -rf * .[^.]*",
+        "user[opt:gtk4]: cmake -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_SKIP_INSTALL_RPATH=ON -D PORT=GTK -D LIB_INSTALL_DIR=/usr/lib {opt:backtrace} {opt:hyphen} {opt:gamepad} -D ENABLE_MINIBROWSER=ON {opt:gi-docgen} {opt:woff2} -D USE_GTK4=ON {opt:bubblewrap-sandbox} {opt:sysprof} {opt:speech} {opt:system-malloc} {opt:geolocation} {opt:avif} {opt:jpegxl} -W no-author -G Ninja ..",
+        "user[opt:gtk4]: ninja -j{build_jobs}",
+        "root[opt:gtk4]: ninja install",
+        "root[opt:docs,opt:gtk4]: install -vdm755 /usr/share/gtk-doc/html",
+        "root[opt:docs,opt:gtk4]: cp -rv ../Documentation/* /usr/share/gtk-doc/html"
+    ],
+    "options": {
+        "gtk3": {
+            "description": "the GTK-3 version (webkit2gtk-4.1), which Evolution and Balsa need",
+            "default": true
+        },
+        "gtk4": {
+            "description": "the GTK-4 version (webkitgtk-6.0), which Epiphany needs; it also installs WebKitWebDriver",
+            "default": true
+        },
+        "docs": {
+            "description": "install the pre-built API documentation (it comes with the GTK-4 version only; gi-docgen rebuilds it for both)"
+        },
+        "gi-docgen": {
+            "description": "rebuild the API documentation with gi-docgen, in each version built",
+            "needs": [
+                "gi-docgen"
+            ],
+            "off": "-D ENABLE_DOCUMENTATION=OFF",
+            "default": false
+        },
+        "bubblewrap-sandbox": {
+            "description": "the Bubblewrap sandbox, which limits the harm most security holes in WebKitGTK can do; without it you are more at risk",
+            "needs": [
+                "bubblewrap",
+                "libseccomp",
+                "xdg-dbus-proxy"
+            ],
+            "on": "-D ENABLE_BUBBLEWRAP_SANDBOX=ON",
+            "off": "-D ENABLE_BUBBLEWRAP_SANDBOX=OFF"
+        },
+        "geolocation": {
+            "description": "geolocation through GeoClue, which is only needed at run time (installed after WebKitGTK): switch off if you won't install GeoClue",
+            "off": "-D ENABLE_GEOLOCATION=OFF",
+            "default": true
+        },
+        "avif": {
+            "description": "AVIF images",
+            "needs": [
+                "libavif"
+            ],
+            "off": "-D USE_AVIF=OFF"
+        },
+        "jpegxl": {
+            "description": "JPEG XL images",
+            "needs": [
+                "libjxl"
+            ],
+            "off": "-D USE_JPEGXL=OFF"
+        },
+        "backtrace": {
+            "description": "stack traces when WebKitGTK crashes, with libbacktrace",
+            "needs": [
+                "libbacktrace"
+            ],
+            "off": "-D USE_LIBBACKTRACE=OFF"
+        },
+        "hyphen": {
+            "description": "automatic hyphenation, with Hyphen",
+            "needs": [
+                "hyphen"
+            ],
+            "off": "-D USE_LIBHYPHEN=OFF"
+        },
+        "gamepad": {
+            "description": "gamepad support, with libmanette",
+            "needs": [
+                "libmanette"
+            ],
+            "off": "-D ENABLE_GAMEPAD=OFF"
+        },
+        "speech": {
+            "description": "speech synthesis, with flite and libspiel",
+            "needs": [
+                "flite",
+                "libspiel"
+            ],
+            "off": "-D ENABLE_SPEECH_SYNTHESIS=OFF"
+        },
+        "sysprof": {
+            "description": "tracing with sysprof's capture library",
+            "needs": [
+                "sysprof"
+            ],
+            "off": "-D USE_SYSPROF_CAPTURE=NO"
+        },
+        "woff2": {
+            "description": "WOFF2 fonts with the deprecated WOFF2 library; upstream prefers FreeType's own WOFF2 support (FreeType built with Brotli), which is used whenever it is there",
+            "needs": [
+                "woff2"
+            ],
+            "off": "-D USE_WOFF2=OFF",
+            "default": false
+        },
+        "system-malloc": {
+            "description": "build with the system's malloc instead of WebKit's own allocator",
+            "on": "-D USE_SYSTEM_MALLOC=ON",
+            "default": false
+        }
+    },
+    "installed_programs": [
+        "WebKitWebDriver"
+    ],
+    "installed_libraries": [
+        "libjavascriptcoregtk-4.1.so",
+        "libjavascriptcoregtk-6.0.so",
+        "libwebkit2gtk-4.1.so",
+        "libwebkitgtk-6.0.so"
+    ],
+    "installed_directories": [
+        "/usr/include/webkitgtk-4.1",
+        "/usr/include/webkitgtk-6.0",
+        "/usr/lib{,exec}/webkit2gtk-4.1",
+        "/usr/lib{,exec}/webkitgtk-6.0",
+        "/usr/share/gtk-doc/html/{jsc-glib,webkit2gtk{,-web-extension}}-4.1",
+        "/usr/share/gtk-doc/html/{jsc-glib,webkit2gtk{,-web-process-extension}}-6.0"
+    ],
+    "max_build_jobs": "{mem_gb} / 4",
+    "notes": [
+        "Each build job can need more than 4 GiB of memory, so ninja runs at most one job per 4 GB (max_build_jobs).",
+        "The two versions are built one after the other and both are installed, side by side; switch one off with the gtk3 or gtk4 option. Each takes about as long as the other.",
+        "When both are built, the GTK-3 build leaves out WebKitWebDriver (-D ENABLE_WEBDRIVER=OFF), since the GTK-4 build installs it over that one; with gtk4 off, the GTK-3 build installs it.",
+        "There is no test suite. The MiniBrowser is installed in /usr/libexec/webkit2gtk-4.1 and /usr/libexec/webkitgtk-6.0: if it doesn't start, something is wrong with the build.",
+        "Enchant is a hard requirement upstream (for spell checking), although the book lists it as recommended."
+    ]
+}

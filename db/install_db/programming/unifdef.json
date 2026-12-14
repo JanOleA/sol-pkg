@@ -1,0 +1,32 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://dotat.at/prog/unifdef/unifdef-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "b225312c110cd2600ca7166bd0419751"}
+        }
+    ],
+    "dl_size": 0.09,
+    "inst_size": 1.9,
+    "sbu": 0.1,
+    "meta": {
+        "version": "2.12",
+        "dependencies": {
+            "required": [],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: sed -i 's/constexpr/unifdef_&/g' unifdef.c",
+        "user: sed -i 's/ln -s/ln -sf/' Makefile",
+        "user: make -j{build_jobs}",
+        "user[test]: LC_ALL=C make test",
+        "root: make prefix=/usr install"
+    ],
+    "installed_programs": [
+        "unifdef",
+        "unifdefall"
+    ]
+}

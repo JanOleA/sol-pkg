@@ -1,0 +1,66 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/tinysparql/3.11/tinysparql-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "aa793424c64c06b50248969f3e9d553d"}
+        }
+    ],
+    "dl_size": 2.3,
+    "inst_size": 61.0,
+    "sbu": 0.4,
+    "meta": {
+        "version": "3.11.1",
+        "dependencies": {
+            "required": [
+                "json-glib",
+                "vala"
+            ],
+            "recommended": [
+                "glib2",
+                "icu",
+                "libsoup3",
+                "localsearch"
+            ],
+            "optional": [
+                "asciidoc",
+                "avahi",
+                "graphviz",
+                "pygobject3",
+                "bash-completion",
+                "libstemmer"
+            ],
+            "runtime": [
+                "localsearch"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection",
+            "localsearch": "runtime",
+            "asciidoc": "for the man pages"
+        }
+    },
+    "installation": [
+        "user: rm -fv /usr/lib/systemd/user/tracker-xdg-portal-3.service",
+        "user[opt:docs]: sed -e \"s/'generate'/&, '--no-namespace-dir'/\" -e \"/--output-dir/s/@OUTPUT@/&\\/tinysparql-{version}/\" -i docs/reference/meson.build",
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release -D man=false -D tests=false ..",
+        "user: ninja",
+        "user[if:asciidoc]: meson configure -D man=true && ninja",
+        "root: ninja install",
+        "user[test,may-fail,graphical,if:pygobject3]: meson configure -D debug=true -D tests=true && LC_ALL=C.UTF-8 ninja test"
+    ],
+    "installed_programs": [
+        "tinysparql"
+    ],
+    "installed_libraries": [
+        "libtinysparql-3.0.so",
+        "libtracker-sparql-3.0.so"
+    ],
+    "installed_directories": [
+        "/usr/{include,lib}/tinysparql-3.0",
+        "/usr/share/doc/tinysparql-{version}"
+    ]
+}

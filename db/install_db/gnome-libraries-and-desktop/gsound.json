@@ -1,0 +1,48 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.gnome.org/sources/gsound/1.0/gsound-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "7338c295034432a6e782fd20b3d04b68"}
+        }
+    ],
+    "dl_size": 0.02,
+    "inst_size": 0.8,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.0.3",
+        "dependencies": {
+            "required": [
+                "libcanberra"
+            ],
+            "recommended": [
+                "glib2",
+                "vala"
+            ],
+            "optional": [
+                "gtk-doc"
+            ]
+        },
+        "dependency_notes": {
+            "glib2": "with GObject Introspection",
+            "gtk-doc": "for generating documentation"
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: meson setup --prefix=/usr --buildtype=release ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "installed_programs": [
+        "gsound-play"
+    ],
+    "installed_libraries": [
+        "libgsound.so"
+    ],
+    "installed_directories": [
+        "/usr/share/gtk-doc/html/gsound"
+    ]
+}
