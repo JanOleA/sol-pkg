@@ -90,7 +90,7 @@
     "installation": [
         "user: python3 -m venv --system-site-packages pyvenv",
         "user[test,opt:tests]: ./pyvenv/bin/pip3 install cryptography pyasn1 iso8601",
-        "user: PYTHON=$PWD/pyvenv/bin/python3 ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --with-piddir=/run/samba --with-pammodulesdir=/usr/lib/security --enable-fhs {opt:ad-dc} {opt:mitkrb5} --with-systemd --enable-selftest --disable-rpath-install --systemd-install-services",
+        "user: PYTHON=$PWD/pyvenv/bin/python3 ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --with-piddir=/run/samba --with-pammodulesdir=/usr/lib/security --enable-fhs {opt:ad-dc} {opt:mitkrb5} --with-systemd {opt:tests} --disable-rpath-install --systemd-install-services",
         "user: make -j{build_jobs}",
         "user[test,opt:tests,may-fail]: PATH=$PWD/pyvenv/bin:$PATH make quicktest",
         "user: sed '1s@^.*$@#!/usr/bin/python3@' -i ./bin/default/source4/scripting/bin/*.inst",
@@ -127,7 +127,8 @@
             "default": false
         },
         "tests": {
-            "description": "the test suite (make quicktest), which needs Python modules pip fetches from the network (cryptography, pyasn1, iso8601) into a virtual environment"
+            "description": "the test suite (make quicktest): configure's --enable-selftest, which needs Python modules pip fetches from the network (cryptography, pyasn1, iso8601) into a virtual environment",
+            "on": "--enable-selftest"
         },
         "cups": {
             "description": "the smb backend for CUPS (/usr/lib/cups/backend/smb), for printing to printers shared by SMB hosts",
@@ -158,7 +159,8 @@
     },
     "notes": [
         "The client-config option writes the book's Scenario 1 smb.conf (a workgroup and the character sets), enough for smbclient, mounting shares, and libsmbclient's users (GVfs, gnome-control-center). Its unix charset defaults to UTF-8 instead of the book's ISO-8859-1, since it has to match `locale charmap`, which is UTF-8 in a UTF-8 locale.",
-        "For a file and print server (the book's Scenario 2), start from /etc/samba/smb.conf.default or `sol-pkg book samba -s config`, add each user with smbpasswd -a, and turn the service option on."
+        "For a file and print server (the book's Scenario 2), start from /etc/samba/smb.conf.default or `sol-pkg book samba -s config`, add each user with smbpasswd -a, and turn the service option on.",
+        "The book always configures with --enable-selftest, which makes configure require the Python modules cryptography and pyasn1 (python/wscript checks them only with ENABLE_SELFTEST), and installs them with pip for that. Here --enable-selftest and the pip step are the tests option, so a build without the test suite needs neither the modules nor network access. Don't combine the tests option with --skip-tests: the pip step is a [test] step and is left out, but configure still gets --enable-selftest and stops without the modules."
     ],
     "installed_programs": [
         "cifsdd",
