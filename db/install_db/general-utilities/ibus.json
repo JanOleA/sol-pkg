@@ -107,6 +107,17 @@
             "default": false
         }
     },
+    "kernel": [
+        {
+            "for": "the ibus-keypress test",
+            "when": "test",
+            "optional": true,
+            "config": {
+                "INPUT_MISC": "y",
+                "INPUT_UINPUT": "y/m"
+            }
+        }
+    ],
     "installed_programs": [
         "ibus",
         "ibus-daemon",

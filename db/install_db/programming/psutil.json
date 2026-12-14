@@ -35,6 +35,16 @@
         "user[test,if:pytest,may-fail]: testenv/bin/pip3 install colorama pytest-{instafail,subtests,xdist} psleak pyperf pypinfo",
         "user[test,if:pytest,may-fail]: PSUTIL_DEBUG=1 testenv/bin/python3 -m pytest"
     ],
+    "kernel": [
+        {
+            "for": "the TestAvailProcessAPIs::test_io_counters test",
+            "when": "test",
+            "optional": true,
+            "config": {
+                "TASK_IO_ACCOUNTING": "y"
+            }
+        }
+    ],
     "installed_directories": [
         "/usr/lib/python3.14/site-packages/psutil-{version}.dist-info"
     ]

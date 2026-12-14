@@ -1,0 +1,332 @@
+"""kernel.py (sol-pkg kernel): the kernel options packages need, checked against a
+kernel configuration; dev/kernel_menus.py, which finds them in the menus; and the
+"kernel" lists the importer drafts and bookdiff compares."""
+import contextlib
+import gzip
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "lib"), str(ROOT / "dev")]
+
+import kernel  # noqa: E402
+import settings as st  # noqa: E402
+
+MENUS = {
+    "NAMESPACES": {"prompt": "Namespaces support", "type": "bool", "path": ["General setup"], "pos": 1,
+                   "submenu": True},
+    "USER_NS": {"prompt": "User namespace", "type": "bool", "path": ["General setup", "NAMESPACES"], "pos": 2},
+    "PID_NS": {"prompt": "PID Namespaces", "type": "bool", "path": ["General setup", "NAMESPACES"], "pos": 3},
+    "PARTITION_ADVANCED": {"prompt": "Advanced partition selection", "type": "bool", "path": ["Partition Types"],
+                           "pos": 4},
+    "EFI_PARTITION": {"prompt": "EFI GUID Partition support", "type": "bool",
+                      "path": ["Partition Types", "PARTITION_ADVANCED"], "pos": 5,
+                      "visible_if": "PARTITION_ADVANCED"},
+    "DRM": {"prompt": "Direct Rendering Manager", "type": "tristate", "path": ["Device Drivers"], "pos": 6},
+    "DRM_AMDGPU": {"prompt": "AMD GPU", "type": "tristate", "path": ["Device Drivers", "DRM"], "pos": 7},
+    "DRM_I915": {"prompt": "Intel Graphics", "type": "tristate", "path": ["Device Drivers", "DRM"], "pos": 8},
+    "FUSE_FS": {"prompt": "FUSE support", "type": "tristate", "path": ["File systems"], "pos": 9},
+    "CUSE": {"prompt": "Character device in Userspace", "type": "tristate", "path": ["File systems", "FUSE_FS"],
+             "pos": 10},
+    "LSM": {"prompt": "Ordered list of enabled LSMs", "type": "string", "path": ["Security options"], "pos": 11},
+    "WERROR": {"prompt": "Warnings as errors", "type": "bool", "path": ["General setup"], "pos": 0},
+}
+
+
+def need(config, who="p", label="", **group):
+    return kernel.Need(who, {"for": "x", "config": config, **group}, label)
+
+
+class Values(unittest.TestCase):
+    def test_satisfied(self):
+        s = kernel.satisfied
+        self.assertTrue(s("y", "y") and s("m", "m") and s("y/m", "m") and s("y/m", "y"))
+        self.assertFalse(s("y", "m") or s("m", "y") or s("y/m", None) or s("y/m", "n"))
+        self.assertTrue(s("n", None) and s("n", "n"))
+        self.assertFalse(s("n", "y"))
+        self.assertTrue(s("=*", "*") and s("has:landlock", "lockdown,landlock,yama"))
+        self.assertFalse(s("=*", "") or s("has:landlock", "lockdown,yama") or s("has:landlock", None))
+
+    def test_read_config(self):
+        text = ('CONFIG_FUSE_FS=y\nCONFIG_CUSE=m\n# CONFIG_WERROR is not set\nCONFIG_LSM="landlock,yama"\n'
+                'CONFIG_NR_CPUS=64\n# a comment\n')
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, ".config").write_text(text)
+            Path(d, "config.gz").write_bytes(gzip.compress(text.encode()))
+            want = {"FUSE_FS": "y", "CUSE": "m", "WERROR": "n", "LSM": "landlock,yama", "NR_CPUS": "64"}
+            self.assertEqual(kernel.read_config(Path(d, ".config")), want)
+            self.assertEqual(kernel.read_config(Path(d)), want)  # a kernel tree: its .config
+            self.assertEqual(kernel.read_config(Path(d, "config.gz")), want)
+            # the LFS chroot's Python has no zlib, so no gzip module: gzip -dc reads it
+            with mock.patch.dict(sys.modules, {"gzip": None}):
+                self.assertEqual(kernel.read_config(Path(d, "config.gz")), want)
+
+
+class Applies(unittest.TestCase):
+    def test_tags(self):
+        ctx = kernel.Context(tests=False, options={"landlock": True}, present={"python-dbusmock"})
+        a = kernel.applies
+        self.assertEqual(a({"when": "test"}, ctx, None), (False, "tests not run"))
+        self.assertEqual(a({"when": "opt:landlock"}, ctx, None), (True, "option landlock"))
+        self.assertEqual(a({"when": "opt-not:landlock"}, ctx, None), (False, "option landlock on"))
+        self.assertEqual(a({"when": "opt:other"}, ctx, None), (False, "option other off"))
+        self.assertEqual(a({"when": "if:python-dbusmock"}, ctx, None), (True, "with python-dbusmock"))
+        self.assertEqual(a({"when": "if-not:python-dbusmock"}, ctx, None)[0], False)
+        # kernel:SYMBOL: only when the configuration has it; without one, shown with the condition
+        self.assertEqual(a({"when": "kernel:DRM_AMDGPU"}, ctx, {"DRM_AMDGPU": "m"}), (True, "if DRM_AMDGPU is set"))
+        self.assertEqual(a({"when": "kernel:DRM_AMDGPU"}, ctx, {}), (False, "DRM_AMDGPU not set"))
+        self.assertEqual(a({"when": "kernel:DRM_AMDGPU"}, ctx, None), (True, "if DRM_AMDGPU is set"))
+        self.assertEqual(a({"any": True}, ctx, None), (True, "one of"))
+        # --all: everything applies
+        self.assertTrue(a({"when": "test,opt:other"}, kernel.Context(everything=True), {})[0])
+
+
+class Report(unittest.TestCase):
+    def report(self, needs, config, missing_only=False):
+        lines, unmet = kernel.report(needs, MENUS, config, missing_only)
+        return "\n".join(lines), unmet
+
+    def test_tree_and_status(self):
+        out, unmet = self.report([need({"FUSE_FS": "y/m"}, "fuse"), need({"CUSE": "y/m"}, "fuse", "tests")],
+                                 {"FUSE_FS": "y"})
+        self.assertIn("File systems --->", out)
+        self.assertRegex(out, r"\n  <\*/M> FUSE support +\[FUSE_FS\] +ok \(y\) +fuse\n")
+        self.assertRegex(out, r"\n    <\*/M> Character device in Userspace +\[CUSE\] +MISSING \(absent\) +fuse \(tests\)")
+        self.assertEqual([n.who for n in unmet], ["fuse"])
+
+    def test_a_menu_symbol_above_is_needed_too(self):
+        out, unmet = self.report([need({"USER_NS": "y"}, "bubblewrap")], {})
+        self.assertRegex(out, r"\[\*\] Namespaces support ---> +\[NAMESPACES\] +MISSING \(absent\)")
+
+    def test_but_not_one_that_only_shows_it(self):
+        # EFI_PARTITION is on, and only shown, with PARTITION_ADVANCED: that isn't needed
+        out, unmet = self.report([need({"EFI_PARTITION": "y"}, "LFS")], {"EFI_PARTITION": "y"})
+        self.assertRegex(out, r"Advanced partition selection +\[PARTITION_ADVANCED\] +\(absent\)\n")
+        self.assertEqual(unmet, [])
+
+    def test_any_and_optional(self):
+        gpus = need({"DRM_AMDGPU": "y/m", "DRM_I915": "y/m"}, "mesa", "one of", any=True)
+        out, unmet = self.report([gpus], {"DRM_I915": "m"})
+        self.assertEqual(unmet, [])
+        self.assertRegex(out, r"< /\*/M> AMD GPU +\[DRM_AMDGPU\] +- \(absent\)")
+        out, unmet = self.report([gpus], {})
+        self.assertEqual(len(unmet), 1)
+        self.assertIn("DRM_AMDGPU MISSING or DRM_I915 MISSING", out)
+        # optional: shown, but not missing
+        out, unmet = self.report([need({"PID_NS": "y"}, "q", "optional", optional=True)], {})
+        self.assertEqual(unmet, [])
+
+    def test_off_and_strings(self):
+        out, unmet = self.report([need({"WERROR": "n", "LSM": "has:landlock"}, "LFS")],
+                                 {"WERROR": "y", "LSM": "yama"})
+        self.assertRegex(out, r"\[ \] Warnings as errors +\[WERROR\] +SET \(y\)")
+        self.assertRegex(out, r"\(landlock\) Ordered list of enabled LSMs +\[LSM\] +MISSING \(\"yama\"\)")
+        self.assertIn("WERROR=n SET, LSM has landlock MISSING", out)
+
+    def test_missing_only(self):
+        needs = [need({"FUSE_FS": "y/m"}, "fuse"), need({"USER_NS": "y"}, "bubblewrap")]
+        out, _ = self.report(needs, {"FUSE_FS": "m", "NAMESPACES": "y"}, missing_only=True)
+        self.assertNotIn("FUSE_FS", out)
+        self.assertIn("[USER_NS]", out)
+        self.assertIn("[NAMESPACES]", out)  # the menu it is in, for finding it
+
+    def test_a_symbol_kernel_json_lacks(self):
+        # a package newer than the database's kernel.json: shown, not a crash
+        out, unmet = self.report([need({"NEW_THING": "y/m"}, "p")], {"NEW_THING": "m"})
+        self.assertRegex(out, r"^<\*/M> \(not in kernel.json: its menu isn't known\) +\[NEW_THING\] +ok \(m\)")
+
+    def test_unchecked(self):
+        out, unmet = self.report([need({"FUSE_FS": "y/m"}, "fuse")], None)
+        self.assertRegex(out, r"<\*/M> FUSE support +\[FUSE_FS\] +fuse\n")
+        self.assertEqual(unmet, [])
+
+
+class Validate(unittest.TestCase):
+    def errors(self, groups, options=frozenset({"landlock"})):
+        errors, warnings = [], []
+        kernel.check_groups("[p] kernel", groups, MENUS, set(options), {"glibc"}, errors, warnings)
+        return errors + warnings
+
+    def test_good(self):
+        self.assertEqual(self.errors([{"for": "x", "config": {"FUSE_FS": "y/m"}},
+                                      {"for": "y", "when": "test,opt:landlock,kernel:DRM,if:glibc",
+                                       "any": True, "config": {"DRM_AMDGPU": "m", "DRM_I915": "y/m"}},
+                                      {"for": "z", "optional": True, "config": {"LSM": "has:landlock",
+                                                                                "WERROR": "n"}}]), [])
+
+    def test_bad(self):
+        def one(group, expect):
+            errs = self.errors([group])
+            self.assertTrue(any(expect in e for e in errs), (expect, errs))
+        one({"for": "x", "config": {"CONFIG_FUSE_FS": "y"}}, "leave out CONFIG_")
+        one({"for": "x", "config": {"NOT_THERE": "y"}}, "not in kernel.json's menus")
+        one({"for": "x", "config": {"FUSE_FS": "yes"}}, "is not a value")
+        one({"for": "x", "config": {}}, "'config' maps kernel symbols")
+        one({"config": {"FUSE_FS": "y"}}, "'for' says what")
+        one({"for": "x", "any": True, "config": {"FUSE_FS": "y"}}, "two or more")
+        one({"for": "x", "when": "opt:nope", "config": {"FUSE_FS": "y"}}, "has no option 'nope'")
+        one({"for": "x", "when": "sometimes", "config": {"FUSE_FS": "y"}}, "unknown 'when' tag")
+        one({"for": "x", "when": "if:nopkg", "config": {"FUSE_FS": "y"}}, "not in the database")
+        one({"for": "x", "config": {"FUSE_FS": "y"}, "why": "x"}, "unknown key 'why'")
+
+    def test_the_databases(self):
+        # every symbol the packages and the LFS lists name is in their database's menus
+        for db in ("install_db", "lfs_db", "lfs_tools_db"):
+            errors, warnings = [], []
+            kernel.check_table(ROOT / "db" / db, set(), errors, warnings)
+            self.assertEqual(errors, [], db)
+
+
+class Command(unittest.TestCase):
+    """sol-pkg kernel, on a database of its own."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        d = Path(self.tmp.name)
+        self.db = d / "db" / "test_db"
+        (self.db / "cat").mkdir(parents=True)
+        base = {"download": [], "dl_size": 0, "inst_size": 0, "meta": {"version": "1",
+                                                                       "dependencies": {"required": []}}}
+        (self.db / "cat" / "fuse.json").write_text(json.dumps({
+            **base, "installation": ["user: make", "user[test]: make check"],
+            "kernel": [{"for": "mounting", "config": {"FUSE_FS": "y/m"}},
+                       {"for": "test_cuse", "when": "test", "config": {"FUSE_FS": "y/m", "CUSE": "y/m"}}]}))
+        (self.db / "cat" / "plain.json").write_text(json.dumps({**base, "installation": ["user: make"]}))
+        (self.db / "kernel.json").write_text(kernel.dump_table({"system": [
+            {"for": "booting", "config": {"WERROR": "n"}}], "menus": MENUS}))
+        self.config = d / ".config"
+        self.config.write_text("CONFIG_FUSE_FS=m\n")
+        state = d / "state"
+        state.mkdir()
+        self.ctx = st.override(db_root=self.db, state_dir=state)
+        self.ctx.__enter__()
+
+    def tearDown(self):
+        self.ctx.__exit__(None, None, None)
+        self.tmp.cleanup()
+
+    def run_(self, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = kernel.main([*args, "--no-config"])
+        return code, out.getvalue()
+
+    def test_check(self):
+        code, out = self.run_("fuse", "--config", str(self.config))
+        self.assertEqual(code, 1)
+        self.assertIn(f"Checked against {self.config}.", out)
+        self.assertIn("Missing: CUSE (fuse, tests)", out)
+        self.assertIn("/ searches for a symbol", out)
+        code, out = self.run_("fuse", "--config", str(self.config), "--skip-tests")
+        self.assertEqual(code, 0)
+        self.assertIn("Not needed here: fuse (tests not run)", out)
+        self.assertIn("Everything needed is set.", out)
+
+    def test_no_check(self):
+        code, out = self.run_("fuse", "--no-check")
+        self.assertEqual(code, 0)
+        self.assertIn("Not checked (--no-check).", out)
+        self.assertIn("[CUSE]", out)
+
+    def test_nothing_recorded(self):
+        code, out = self.run_("plain", "--no-check")
+        self.assertEqual((code, "None recorded." in out), (0, True))
+
+    def test_all_and_the_databases_own_list(self):
+        code, out = self.run_("--all", "--config", str(self.config))
+        self.assertIn("test_db: booting", out)
+        self.assertIn("fuse, tests: test_cuse", out)
+
+    def test_usage(self):
+        self.assertEqual(self.run_()[0], 2)
+        self.assertEqual(self.run_("fuse", "--all")[0], 2)
+        self.assertEqual(self.run_("--system", "--with-deps")[0], 2)
+        self.assertEqual(self.run_("nope")[0], 1)
+
+
+class Menus(unittest.TestCase):
+    """dev/kernel_menus.py: where menuconfig shows each option, from Kconfig."""
+
+    def test_paths(self):
+        import kernel_menus
+        with tempfile.TemporaryDirectory() as d:
+            t = Path(d)
+            (t / "fs").mkdir()
+            (t / "Kconfig").write_text(
+                'mainmenu "Linux"\n'
+                'menu "General setup"\n'
+                'menuconfig NAMESPACES\n\tbool "Namespaces support"\n'
+                'if NAMESPACES\n'
+                'config USER_NS\n\tbool "User namespace"\n'
+                'endif\n'
+                'menuconfig EXPERT\n\tbool "Configure standard kernel features (expert users)"\n'
+                'config TIMERFD\n\tbool "Enable timerfd() system call" if EXPERT\n\tdefault y\n'
+                'endmenu\n'
+                'source "fs/Kconfig"\n'
+                'source "arch/arm/Kconfig"\n')
+            (t / "fs" / "Kconfig").write_text(
+                'menu "File systems"\n'
+                'config FUSE_FS\n\ttristate "FUSE support"\n'
+                'config CUSE\n\ttristate "Character device in Userspace"\n\tdepends on FUSE_FS\n'
+                'config HIDDEN\n\tbool\n'
+                'endmenu\n')
+            kc = kernel_menus.Kconfig(t)
+            menus = kc.menus({"USER_NS", "CUSE", "TIMERFD"})
+            # with the symbols above them, in menuconfig's order
+            self.assertEqual(list(menus), ["NAMESPACES", "USER_NS", "EXPERT", "TIMERFD", "FUSE_FS", "CUSE"])
+            self.assertEqual(menus["USER_NS"]["path"], ["General setup", "NAMESPACES"])
+            self.assertTrue(menus["NAMESPACES"]["submenu"])
+            self.assertEqual(menus["CUSE"]["path"], ["File systems", "FUSE_FS"])
+            self.assertEqual(menus["CUSE"]["type"], "tristate")
+            # shown only with EXPERT (and on by default): EXPERT isn't needed for it
+            self.assertEqual(menus["TIMERFD"]["path"], ["General setup", "EXPERT"])
+            self.assertEqual(menus["TIMERFD"]["visible_if"], "EXPERT")
+            self.assertNotIn("visible_if", menus["CUSE"])
+            with self.assertRaises(KeyError):
+                kc.menus({"HIDDEN"})  # no prompt: not something to set
+            with self.assertRaises(KeyError):
+                kc.menus({"NOT_THERE"})
+
+
+class Drafts(unittest.TestCase):
+    """The importer drafts "kernel" from a page's kernel configuration; bookdiff
+    reports the options a book names that a package doesn't."""
+
+    PAGE = ('<div class="kernel"><h2>Kernel Configuration</h2><p>Enable the following options:</p>'
+            '<pre class="screen">File systems ---&gt;\n'
+            '  &lt;*/M&gt; FUSE (Filesystem in Userspace) support            [FUSE_FS]\n'
+            '  # a comment\n'
+            '  &lt; /*/M&gt; Something for your hardware                    [HW_ONE]\n'
+            '  [ ]   Debugging                                              [FUSE_DEBUG]\n'
+            '  (landlock) Ordered list of enabled LSMs                      [LSM]\n'
+            '  &lt;*&gt; A very long prompt that goes on\n'
+            '                                                     ...  [LONG_ONE]</pre>'
+            '<p>For running the tests:</p>'
+            '<pre class="screen">  [*] Character device                                   [CUSE]</pre></div>')
+
+    def test_draft(self):
+        import blfs_import as b
+        section = b.parse_html(self.PAGE).find("div", "kernel")
+        self.assertEqual(b.kernel_groups(section), [
+            {"for": "Enable the following options:",
+             "config": {"FUSE_FS": "y/m", "FUSE_DEBUG": "n", "LSM": "=landlock", "LONG_ONE": "y"}},
+            {"for": "Enable the following options: (marked as needed: one of them, or for some hardware)",
+             "optional": True, "config": {"HW_ONE": "y/m"}},
+            {"for": "For running the tests:", "when": "test", "config": {"CUSE": "y"}}])
+
+    def test_bookdiff(self):
+        import bookdiff
+        draft = {"kernel": [{"for": "mounting", "config": {"FUSE_FS": "y/m", "CUSE": "y/m"}},
+                            {"for": "pid", "config": {"PID_NS": "y"}}]}
+        data = {"kernel": [{"for": "x", "config": {"FUSE_FS": "y"}},
+                           {"for": "y", "when": "kernel:PID_NS", "config": {"NAMESPACES": "y"}}]}
+        self.assertEqual([d.key for d in bookdiff.compare_kernel(data, draft)], ["kernel:CUSE"])
+
+
+if __name__ == "__main__":
+    unittest.main()

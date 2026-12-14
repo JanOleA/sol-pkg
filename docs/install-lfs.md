@@ -681,7 +681,16 @@ mostly), goes into `$LFS/lib/firmware` first, from the live system:
 ```
 
 Then in the chroot, in short (the book's page has the details, and the
-configuration options systemd needs):
+configuration options systemd needs). `sol-pkg kernel` checks a `.config`
+against those, and against what the packages you will install later need (see
+[using.md](using.md#kernel-options)), each shown where menuconfig has it:
+
+```
+(lfs chroot) # sol-pkg --db lfs_db kernel --all --config /sources/linux-<version>   # LFS 10.3's list
+(lfs chroot) # sol-pkg kernel @packages.txt --with-deps --lfs --config /sources/linux-<version>
+```
+
+The build:
 
 ```
 (lfs chroot) # cd /sources && tar -xf linux-<version>.tar.xz && cd linux-<version>

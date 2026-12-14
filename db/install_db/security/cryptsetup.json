@@ -46,5 +46,47 @@
             "default": false
         }
     },
-    "notes": ["Encrypted block devices need kernel support: Device mapper support (BLK_DEV_DM), Crypt target support (DM_CRYPT), AES (CRYPTO_AES), XTS (CRYPTO_XTS), SHA-224 and SHA-256 (CRYPTO_SHA256) and Symmetric key cipher algorithms (CRYPTO_USER_API_SKCIPHER). Some tests fail without further options (Twofish, CRYPTO_USER, SCSI_DEBUG, ...: see the book page)."]
+    "kernel": [
+        {
+            "for": "encrypted block devices (dm-crypt, LUKS)",
+            "config": {
+                "MD": "y",
+                "BLK_DEV_DM": "y/m",
+                "DM_CRYPT": "y/m",
+                "CRYPTO": "y",
+                "CRYPTO_AES": "y/m",
+                "CRYPTO_XTS": "y/m",
+                "CRYPTO_SHA256": "y/m",
+                "CRYPTO_USER_API_SKCIPHER": "y/m"
+            }
+        },
+        {
+            "for": "Twofish, which some of them use",
+            "when": "test",
+            "config": {
+                "CRYPTO_TWOFISH": "y/m"
+            }
+        },
+        {
+            "for": "more that some of them may need (the book also names BLK_DEV_DM_BUILTIN and CRC_T10DIF, which other options select, and CRYPTO_AES_TI, which Linux 7.3 no longer has)",
+            "when": "test",
+            "optional": true,
+            "config": {
+                "SCSI_LOWLEVEL": "y",
+                "SCSI_DEBUG": "m",
+                "CRYPTO_USER": "y/m",
+                "CRYPTO_CRYPTD": "y/m",
+                "CRYPTO_LRW": "y/m",
+                "CRYPTO_ESSIV": "y/m",
+                "CRYPTO_AES_NI_INTEL": "y/m",
+                "CRYPTO_BLOWFISH": "y/m",
+                "CRYPTO_CAST5": "y/m",
+                "CRYPTO_SERPENT": "y/m",
+                "CRYPTO_SERPENT_SSE2_X86_64": "y/m",
+                "CRYPTO_SERPENT_AVX_X86_64": "y/m",
+                "CRYPTO_SERPENT_AVX2_X86_64": "y/m",
+                "CRYPTO_TWOFISH_X86_64": "y/m"
+            }
+        }
+    ]
 }

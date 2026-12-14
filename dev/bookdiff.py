@@ -23,6 +23,8 @@ compared with the package file:
                   only the book or only the package lists, another version or
                   checksum, or built on one side and commented out on the other;
                   component:order if they are built in another order
+  kernel:SYMBOL   a kernel option the book's kernel configuration section names,
+                  which the package's "kernel" list doesn't have
   tied:NAME       a switch both use, which the book's explanation ties to a
                   dependency that isn't required ("use this if you have not
                   installed X"): a candidate for an option with "needs"
@@ -301,7 +303,20 @@ def compare(data: dict, draft: dict, conv: "b.Converter | None" = None,
             why = explained.get(name, ("",))[0]
             out.append(Difference(f"choice:{name}", f"the book offers {choices[name]}, no option here"
                                   + (f": \"{why[:120]}\"" if why else ""), minor=True))
+    out += compare_kernel(data, draft)
     return out
+
+
+def compare_kernel(data: dict, draft: dict) -> list[Difference]:
+    """kernel:SYMBOL for an option the book's kernel configuration names that the
+    package's "kernel" list doesn't (the other way round isn't one: a package also
+    lists what the book only mentions in its text)."""
+    have = {s for g in data.get("kernel", []) for s in g.get("config", {})}
+    have |= {w.strip()[len("kernel:"):] for g in data.get("kernel", []) for w in (g.get("when") or "").split(",")
+             if w.strip().startswith("kernel:")}
+    book = {s: g["for"] for g in draft.get("kernel", []) for s in g["config"]}
+    return [Difference(f"kernel:{s}", f"the book's kernel configuration has it, the package's \"kernel\" "
+                       f"doesn't: \"{why[:120]}\"") for s, why in book.items() if s not in have]
 
 
 def compare_components(data: dict, draft: dict) -> list[Difference]:

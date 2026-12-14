@@ -43,6 +43,22 @@
             "description": "install and enable iptables.service from blfs-systemd-units: To set up the iptables firewall at boot (it loads the rules in /etc/systemd/scripts/iptables)"
         }
     },
+    "kernel": [
+        {
+            "for": "netfilter for iptables: enough for the book's firewall (Creating a Personal Firewall With iptables); add the connection tracking protocols and matches your rules use",
+            "config": {
+                "NET": "y",
+                "NETFILTER": "y",
+                "NETFILTER_ADVANCED": "y",
+                "NF_CONNTRACK": "y/m",
+                "NETFILTER_XTABLES": "y/m",
+                "NETFILTER_XTABLES_LEGACY": "y",
+                "NETFILTER_XT_TARGET_LOG": "y/m",
+                "IP_NF_IPTABLES": "y/m",
+                "IP_NF_NAT": "y/m"
+            }
+        }
+    ],
     "installed_programs": [
         "ip6tables",
         "ip6tables-apply",

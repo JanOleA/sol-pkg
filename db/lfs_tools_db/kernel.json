@@ -1,0 +1,16 @@
+{
+    "name": "the host (LFS 2.2)",
+    "kernel": "7.3.8",
+    "system": [
+        {
+            "for": "UNIX 98 pseudo terminals (PTY)",
+            "config": {
+                "UNIX98_PTYS": "y"
+            }
+        }
+    ],
+    "menus": {
+        "TTY": {"prompt": "Enable TTY", "type": "bool", "path": ["Device Drivers", "Character devices"], "pos": 6052},
+        "UNIX98_PTYS": {"prompt": "Unix98 PTY support", "type": "bool", "path": ["Device Drivers", "Character devices", "TTY"], "pos": 6058}
+    }
+}

@@ -56,6 +56,15 @@
             "off": "-D man=false"
         }
     },
+    "kernel": [
+        {
+            "for": "the upower service, which runs in its own user namespace (PrivateUsers=yes)",
+            "config": {
+                "NAMESPACES": "y",
+                "USER_NS": "y"
+            }
+        }
+    ],
     "installation": [
         "user: mkdir build",
         "user: cd    build",

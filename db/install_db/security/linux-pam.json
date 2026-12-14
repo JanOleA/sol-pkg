@@ -76,6 +76,14 @@
 
         "root[opt:docs]: tar -C / -xvf ../../Linux-PAM-{version}-docs.tar.xz"
     ],
+    "kernel": [
+        {
+            "for": "pam_loginuid.so (in system-session once systemd is rebuilt with PAM): without auditing it does nothing",
+            "config": {
+                "AUDIT": "y"
+            }
+        }
+    ],
     "notes": [
         "shadow and systemd must be reinstalled and reconfigured after configuring Linux-PAM"
     ],

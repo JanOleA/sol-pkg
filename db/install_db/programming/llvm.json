@@ -73,6 +73,17 @@
         "user[opt:tests,test]: systemd-run --user --pty -d -G -p LimitCORE=0 ninja check-all",
         "root: ninja install"
     ],
+    "kernel": [
+        {
+            "for": "the Linux/clone_setns.cpp test",
+            "when": "test",
+            "optional": true,
+            "config": {
+                "NAMESPACES": "y",
+                "USER_NS": "y"
+            }
+        }
+    ],
     "installed_programs": [
         "amdgpu-arch",
         "analyze-build",

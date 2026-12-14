@@ -47,6 +47,22 @@
         "root: install -v -m644   doc/{README.NFS,kernel.txt} /usr/share/doc/fuse-{version}",
         "root: {config-file:etc/fuse.conf}"
     ],
+    "kernel": [
+        {
+            "for": "mounting FUSE file systems",
+            "config": {
+                "FUSE_FS": "y/m"
+            }
+        },
+        {
+            "for": "test_cuse fails without CUSE",
+            "when": "test",
+            "config": {
+                "FUSE_FS": "y/m",
+                "CUSE": "y/m"
+            }
+        }
+    ],
     "installed_programs": [
         "fusermount3",
         "mount.fuse3"
@@ -57,8 +73,5 @@
     "installed_directories": [
         "/usr/include/fuse3",
         "/usr/share/doc/fuse-{version}"
-    ],
-    "notes": [
-        "Kernel: File systems ---> <*/M> FUSE (Filesystem in Userspace) support [CONFIG_FUSE_FS] is needed to mount FUSE file systems. For the tests also <*/M> Character device in Userspace support [CONFIG_CUSE]; without it, test_cuse fails. Check with: grep -E 'CONFIG_(FUSE_FS|CUSE)=' /boot/config-$(uname -r)"
     ]
 }

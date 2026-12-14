@@ -68,6 +68,16 @@
             "off": "-D man=false"
         }
     },
+    "kernel": [
+        {
+            "for": "some of them need user namespaces",
+            "when": "test",
+            "config": {
+                "NAMESPACES": "y",
+                "USER_NS": "y"
+            }
+        }
+    ],
     "installation": [
         "root: getent group polkitd > /dev/null || groupadd -fg 27 polkitd",
         "root: getent passwd polkitd > /dev/null || useradd -c \"PolicyKit Daemon Owner\" -d /etc/polkit-1 -u 27 -g polkitd -s /bin/false polkitd",

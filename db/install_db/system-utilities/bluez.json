@@ -25,6 +25,9 @@
         },
         "dependency_notes": {
             "docutils": "to generate man pages"
+        },
+        "book_differences": {
+            "kernel:EXPERT": "the book shows EXPERT only as the menu TIMERFD and EVENTFD are in, and advises against setting it: they are on without it"
         }
     },
     "options": {
@@ -42,6 +45,49 @@
             "off": "--disable-manpages"
         }
     },
+    "kernel": [
+        {
+            "for": "using Bluetooth devices (not needed when bluez is only a build dependency); TIMERFD and EVENTFD are on by default and only shown with EXPERT, which the book advises against",
+            "config": {
+                "TIMERFD": "y",
+                "EVENTFD": "y",
+                "NET": "y",
+                "BT": "y/m",
+                "BT_BREDR": "y",
+                "BT_RFCOMM": "y/m",
+                "BT_RFCOMM_TTY": "y",
+                "BT_BNEP": "y/m",
+                "BT_BNEP_MC_FILTER": "y",
+                "BT_BNEP_PROTO_FILTER": "y",
+                "BT_HIDP": "y/m",
+                "RFKILL": "y/m"
+            }
+        },
+        {
+            "for": "the driver for your Bluetooth hardware (there are more vendor-specific ones under Bluetooth device drivers)",
+            "any": true,
+            "optional": true,
+            "config": {
+                "BT_HCIBTUSB": "y/m",
+                "BT_HCIBTSDIO": "y/m",
+                "BT_HCIUART": "y/m"
+            }
+        },
+        {
+            "for": "the options in the Cryptographic API section",
+            "when": "test",
+            "config": {
+                "CRYPTO": "y",
+                "CRYPTO_USER": "y/m",
+                "CRYPTO_AES": "y/m",
+                "CRYPTO_CCM": "y/m",
+                "CRYPTO_CMAC": "y/m",
+                "CRYPTO_USER_API_HASH": "y/m",
+                "CRYPTO_USER_API_SKCIPHER": "y/m",
+                "CRYPTO_USER_API_AEAD": "y/m"
+            }
+        }
+    ],
     "installation": [
         "user: ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --enable-library {opt:manpages}",
         "user: make -j{build_jobs}",
@@ -76,8 +122,5 @@
         "/etc/bluetooth",
         "/usr/{include,libexec}/bluetooth",
         "/usr/share/doc/bluez-{version}"
-    ],
-    "notes": [
-        "Certain Kernel configurations are required to use bluetooth devices. Check the book page: https://www.linuxfromscratch.org/blfs/view/stable-systemd/general/bluez.html"
     ]
 }

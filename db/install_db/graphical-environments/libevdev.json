@@ -33,6 +33,23 @@
         "user: ninja",
         "root: ninja install"
     ],
+    "kernel": [
+        {
+            "for": "input devices through /dev/input/event* (libinput and the X drivers read them)",
+            "config": {
+                "INPUT": "y",
+                "INPUT_EVDEV": "y/m"
+            }
+        },
+        {
+            "for": "full coverage",
+            "when": "test",
+            "config": {
+                "INPUT_MISC": "y",
+                "INPUT_UINPUT": "y/m"
+            }
+        }
+    ],
     "installed_programs": [
         "libevdev-tweak-device",
         "mouse-dpi-tool",
@@ -43,8 +60,5 @@
     ],
     "installed_directories": [
         "$XORG_PREFIX/include/libevdev-1.0"
-    ],
-    "notes": [
-        "Certain Kernel configurations are required. Check the book page: https://www.linuxfromscratch.org/blfs/view/stable-systemd/x/x7driver.html"
     ]
 }

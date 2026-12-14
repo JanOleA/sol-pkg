@@ -19,7 +19,7 @@ package or the tools.
   - `completion.py` (with `completion/`): shell completion; a test checks it
     knows every flag the scripts' usage texts name
   - `runner.py` (with `stepscript.py`, for `steps --script`), `deps.py`, `options.py`, `components.py`, `installed_db.py`,
-    `system_config.py`, `step_settings.py` (`{setting:NAME}`: defaults, `--set`), `sbu.py` (`sbu_minutes = "auto"`), `validate_db.py`, `status.py`, `lfs_host.py` (`sol-pkg lfs prepare|chroot|backup`), `version.py` (with `VERSION`), `update.py` (`sync` in an
+    `system_config.py`, `step_settings.py` (`{setting:NAME}`: defaults, `--set`), `sbu.py` (`sbu_minutes = "auto"`), `kernel.py` (`sol-pkg kernel`: the kernel options packages need, checked), `validate_db.py`, `status.py`, `lfs_host.py` (`sol-pkg lfs prepare|chroot|backup`), `version.py` (with `VERSION`), `update.py` (`sync` in an
     installed copy: the latest release)
 - `db/install_db/<category>/<pkg>.json`: one package. `db/install_db/<category>/<pkg>/`
   holds its config files, if it has any. `db/lfs_db/` is LFS chapter 8, built
@@ -29,6 +29,9 @@ package or the tools.
   - `promote.py` moves finished drafts into the database (`sol-pkg promote`).
   - `bookdiff.py` compares the databases with the books.
   - `book.py` shows a package's book page (`sol-pkg book PKG -s explanations`).
+  - `kernel_menus.py KERNEL_TREE` writes each database's `kernel.json` (where
+    menuconfig has the kernel options packages name) from a kernel tree's Kconfig;
+    the dev machine's `/usr/lib/modules/*-arch*/build` has them.
   - `release.sh VERSION` tags a release and makes `dist/sol-pkg-VERSION.tar.xz`.
   - `books/`, `.book-cache/` and `drafts/` are not in git.
 - `docs/`: the documentation (README.md only gives an overview).
@@ -68,6 +71,9 @@ tools, add a test that fails without the fix.
   `tests` and `service`.
 - Step tags: `test`, `may-fail`, `graphical`, `session-bus`, `if:PKG`/`if-not:PKG`
   and `opt:`/`opt-not:`. docs/packages.md "Tags" covers them.
+- Kernel options a package needs (the book's Kernel Configuration section, and
+  CONFIG_ names in its text) go in its `kernel` list, with what for, never in a
+  note; docs/packages.md "Kernel options".
 - Keep the validator's warnings about `if:`/`if-not:` tags naming packages not in
   the database. The user uses them as a to-do list.
 - For packages BLFS doesn't have, check SLFS (`dev/books/slfs-*`) for

@@ -14,6 +14,7 @@ feature, and `sol-pkg validate` checks all of this.
 - [Config files](#config-files)
 - [Options](#options)
 - [Rebuilds](#rebuilds)
+- [Kernel options](#kernel-options)
 - [Loop pages](#loop-pages)
 
 ## Format
@@ -39,6 +40,7 @@ feature, and `sol-pkg validate` checks all of this.
 | `options` | no | the book's choices for the package (see [Options](#options)) |
 | `settings` | no | defaults for the `{setting:NAME}` values its steps use, by name: `{"hostname": {"description": "the computer's name", "default": "lfs"}}` (a string or a list); `--set` and the config file's `[settings]` override them (see [using.md](using.md#choices-systemtoml)) |
 | `components` | no | the tarballs a loop page builds (x7lib, frameworks6, plasma-all; see [Loop pages](#loop-pages)) |
+| `kernel` | no | the kernel options the package needs, and what for (see [Kernel options](#kernel-options)) |
 | `notes` | no | printed after a successful install |
 | `installed_programs`, `installed_libraries`, `installed_directories` | no | from the book's "Contents" section |
 
@@ -242,6 +244,52 @@ switches for each build.
 
 The importer can't fill `rebuilds` in, but it adds a `_review` note for each
 sentence in the book about rebuilding a package after another, or about a cycle.
+
+## Kernel options
+
+What the book's "Kernel Configuration" section asks for, and what its text says
+a feature or a test needs, goes in `kernel`: a list of groups, each with what
+it is for. `sol-pkg kernel` shows them under the menus `make menuconfig` has
+them in, and checks a kernel configuration (see
+[using.md](using.md#kernel-options)).
+
+```
+"kernel": [
+    {"for": "mounting FUSE file systems", "config": {"FUSE_FS": "y/m"}},
+    {"for": "test_cuse fails without CUSE", "when": "test",
+     "config": {"FUSE_FS": "y/m", "CUSE": "y/m"}},
+    {"for": "the DRM driver for your GPU, by Mesa's Gallium3D driver: ...", "any": true,
+     "config": {"DRM_RADEON": "y/m", "DRM_AMDGPU": "y/m", "DRM_I915": "y/m", "DRM_VGEM": "y"}},
+    {"for": "radeonsi on every GPU amdgpu supports: the display engine", "when": "kernel:DRM_AMDGPU",
+     "config": {"DRM_AMD_DC": "y"}}
+]
+```
+
+| key | meaning |
+|---|---|
+| `for` | what the options are for, in a few words (the book's reason; "the tests" is said by `when`) |
+| `config` | symbol (without `CONFIG_`) -> value: `y` built in, `m` a module, `y/m` either, `n` off, `=TEXT` a string option set to TEXT (`"DRM_PANIC_SCREEN": "=kmsg"`), `has:WORD` a list with WORD in it (`"LSM": "has:landlock"`) |
+| `when` | tags, comma-separated, as on steps: `test` (only when a test step runs: not with `--skip-tests`, and not when the test steps' `opt:` tags are off), `opt:NAME`/`opt-not:NAME`, `if:PKG`/`if-not:PKG`, and `kernel:SYMBOL`: only when the configuration has SYMBOL (what a driver needs on top of itself) |
+| `any` | one of them is enough: the driver for your hardware |
+| `optional` | worth having, not needed: the book's "optionally" and "if needed", one test of many, a fallback |
+
+The book's markers translate as `<*/M>` `y/m`, `<*>` `[*]` `-*-` `y`, `<M>` `m`,
+`[ ]` `n`, `(text)` `=text`. Its `< /*/M>` and `[ /*]` ("as your hardware needs")
+become an `any` group, or an `optional` one. The menus above an option the book
+shows with a marker (`[*] Networking support`) are listed too: the check would
+call them missing anyway, since what is in them can't be set without them.
+
+Options a book names only in its text ("the test named X fails if the kernel
+does not have CONFIG_Y") belong here too, usually `"when": "test"` and
+`"optional": true`. A package outside the books lists what upstream says it
+needs.
+
+Where each symbol is in the menus comes from the database's `kernel.json`,
+which `dev/kernel_menus.py` writes from a kernel tree's Kconfig; `sol-pkg
+validate` reports a symbol it doesn't have (see
+[maintaining.md](maintaining.md#kernel-options)). Its `system` list, in the same
+form, holds what the system itself needs: lfs_db's is LFS's chapter 10.3, and
+lfs_tools_db's what LFS 2.2 asks of the host.
 
 ## Loop pages
 

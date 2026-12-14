@@ -72,6 +72,17 @@
             "off": "-D libwacom=false"
         }
     },
+    "kernel": [
+        {
+            "for": "uinput (as a module, load it before the tests run)",
+            "when": "test",
+            "config": {
+                "INPUT": "y",
+                "INPUT_MISC": "y",
+                "INPUT_UINPUT": "y/m"
+            }
+        }
+    ],
     "installation": [
         "user: mkdir build",
         "user: cd    build",
@@ -93,8 +104,5 @@
         "$XORG_PREFIX/libexec/libinput",
         "$XORG_PREFIX/share/libinput",
         "$XORG_PREFIX/share/doc/libinput-{version}"
-    ],
-    "notes": [
-        "Certain Kernel configurations are required. Check the book page: https://www.linuxfromscratch.org/blfs/view/stable-systemd/x/x7driver.html"
     ]
 }

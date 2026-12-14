@@ -55,6 +55,31 @@
             "default": false
         }
     },
+    "kernel": [
+        {
+            "for": "CPU frequency scaling, which the profiles switch",
+            "config": {
+                "CPU_FREQ": "y",
+                "CPU_FREQ_GOV_PERFORMANCE": "y",
+                "CPU_FREQ_GOV_POWERSAVE": "y/m"
+            }
+        },
+        {
+            "for": "the P-state driver for your CPU: Intel or AMD",
+            "any": true,
+            "config": {
+                "X86_INTEL_PSTATE": "y",
+                "X86_AMD_PSTATE": "y"
+            }
+        },
+        {
+            "for": "platform profiles: under X86 Platform Specific Device Drivers, the driver for your machine, if there is one",
+            "optional": true,
+            "config": {
+                "X86_PLATFORM_DEVICES": "y"
+            }
+        }
+    ],
     "installed_programs": [
         "powerprofilesctl"
     ]

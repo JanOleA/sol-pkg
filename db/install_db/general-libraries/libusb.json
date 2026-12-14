@@ -34,6 +34,25 @@
             "on": "--enable-tests-build"
         }
     },
+    "kernel": [
+        {
+            "for": "raw USB devices (those not handled as disks by the mass-storage driver)",
+            "config": {
+                "USB_SUPPORT": "y",
+                "USB": "y/m",
+                "USB_PCI": "y"
+            }
+        },
+        {
+            "for": "your USB host controller's driver (on modern systems often just xHCI, even for USB 2.0 ports)",
+            "any": true,
+            "config": {
+                "USB_XHCI_HCD": "y/m",
+                "USB_EHCI_HCD": "y/m",
+                "USB_OHCI_HCD": "y/m"
+            }
+        }
+    ],
     "installation": [
         "user: ./configure --prefix=/usr --disable-static {opt:tests-build}",
         "user: make -j{build_jobs}",
@@ -49,8 +68,5 @@
     "installed_directories": [
         "/usr/include/libusb-1.0",
         "/usr/share/doc/libusb-{version}"
-    ],
-    "notes": [
-        "Certain Kernel configurations are required. Check the book page: https://www.linuxfromscratch.org/blfs/view/stable-systemd/general/libusb.html"
     ]
 }

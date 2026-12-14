@@ -57,6 +57,25 @@
         "root: {config-file:etc/pam.d/cups}",
         "root: systemctl enable cups"
     ],
+    "kernel": [
+        {
+            "for": "the kernel's usblp driver for USB printers (CUPS's own libusb backend works without it; Gutenprint's escputil needs it)",
+            "optional": true,
+            "config": {
+                "USB_SUPPORT": "y",
+                "USB_PRINTER": "y/m"
+            }
+        },
+        {
+            "for": "a parallel printer",
+            "optional": true,
+            "config": {
+                "PARPORT": "y/m",
+                "PARPORT_PC": "y/m",
+                "PRINTER": "y/m"
+            }
+        }
+    ],
     "installed_programs": [
         "cancel",
         "cupsaccept",

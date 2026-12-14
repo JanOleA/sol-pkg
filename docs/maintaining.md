@@ -29,6 +29,7 @@ lib/                        the tool: what install.sh installs, with db/
     step_settings.py        {setting:NAME} values: --set, [settings], the package's defaults
     components.py           loop pages: several tarballs built in one package
     deps.py                 dependencies of packages, in build order (sol-pkg deps)
+    kernel.py               the kernel options packages need, checked against a configuration (sol-pkg kernel)
     status.py               the install running now, or the last one (sol-pkg status)
     version.py              the version: VERSION, plus the commit (git, or VERSION.git in a tarball)
     update.py               sol-pkg sync in an installed copy: install the latest release
@@ -37,18 +38,20 @@ lib/                        the tool: what install.sh installs, with db/
 db/                         the package databases (db_dir)
     install_db/             BLFS and the rest, on top of a finished LFS
         groups.json             named groups of packages (e.g. base-lfs)
+        kernel.json             where menuconfig has the kernel options the packages need (kernel_menus.py)
         item_example.json       example package, kept valid by the validator
         <category>/<pkg>.json   one package
         <category>/<pkg>/       the package's config files (optional), e.g.
                                 security/linux-pam/etc/pam.d/system-auth
-    lfs_db/                 LFS chapter 8 (see lfs.md)
-    lfs_tools_db/           LFS chapters 5 to 7 (see lfs.md)
+    lfs_db/                 LFS chapter 8 (see lfs.md); its kernel.json: also LFS 10.3's kernel options
+    lfs_tools_db/           LFS chapters 5 to 7 (see lfs.md); its kernel.json: also what 2.2 asks of the host
 dev/                        for maintaining the databases; not installed (install.sh --with-dev: the scripts)
     blfs_import.py          draft a package from a BLFS, SLFS or LFS book page (sol-pkg import)
     promote.py              move finished drafts into the database (sol-pkg promote)
     bookdiff.py             compare the databases with the books (sol-pkg bookdiff)
     book.py                 a package's book page: in the browser, as text, its URL (sol-pkg book)
     logcheck.py             check a machine's build logs against the database (sol-pkg logcheck)
+    kernel_menus.py         write the databases' kernel.json from a kernel tree's Kconfig
     release.sh              tag a version and make its tarball in dist/ (see Versions)
     books/                  the books (not in git)
     .book-cache/            unpacked and rendered books (not in git)
@@ -150,10 +153,17 @@ reviewed before it can be used. To finish one:
 
 1. Go through `_review`.
 2. Fix the steps.
-3. Delete the key.
-4. Move the draft and its config files into `db/install_db/`:
+3. If the page has a kernel configuration section, the draft has a `kernel`
+   list, one group per menuconfig tree with the text before it as `for`: say
+   what each is for, and check `when`, `any` and `optional` (see
+   [packages.md](packages.md#kernel-options)). Add what the page's text names
+   ("fails if the kernel does not have CONFIG_X").
+4. Delete the key.
+5. Move the draft and its config files into `db/install_db/`:
    `sol-pkg promote NAME` puts it in the category directory the draft is in. The
    tools find it there by its file name; there is no index file to update.
+6. If it has kernel options kernel.json doesn't have yet, run
+   `dev/kernel_menus.py` ([Kernel options](#kernel-options)).
 
 ```
 sol-pkg promote wget                     # dev/drafts/networking-programs/wget.json (and wget/)
@@ -220,6 +230,7 @@ difference can be accepted:
 | `switch:NAME` | a build switch (`-D NAME=…`, `--enable-NAME`, `--with-NAME`, …): the book's commands use it and the package doesn't (and has no option for it), the package uses one the book doesn't, the values differ, or the book offers it as a choice and the package has it written into a command instead of an option |
 | `tied:NAME` | both use a switch that the book's explanation makes depend on a dependency that isn't required ("Remove this if you have X installed"): a candidate for an option with `needs` |
 | `choice:NAME` | the book offers a switch the package has no option for |
+| `kernel:SYMBOL` | the book's kernel configuration section names an option the package's `kernel` list doesn't (one only the package has isn't a difference: it may come from the page's text, or upstream) |
 
 ```
 sol-pkg bookdiff                 every package in install_db
@@ -249,6 +260,31 @@ It is then only shown with `-a` (`--accepted`). An entry that no longer matches 
 difference (the book caught up, or the package changed) is reported, so it can
 be removed. An accepted `version` covers only a newer version here: once the
 book has a newer one than the package, the difference is shown again.
+
+### Kernel options
+
+Where `make menuconfig` has each kernel option the packages name (its prompt,
+its type, the menus above it) is in each database's `kernel.json`, under
+`menus`. `dev/kernel_menus.py` writes it from a kernel tree's Kconfig files,
+for every symbol the database's packages and its `system` list name, and the
+symbols above them:
+
+```
+dev/kernel_menus.py /usr/src/linux-7.1.8          # a kernel source tree
+dev/kernel_menus.py /usr/lib/modules/$(uname -r)/build   # or a distribution's headers
+dev/kernel_menus.py TREE --check                  # exit 1 if a kernel.json would change
+```
+
+A distribution's kernel headers often have the Kconfig files (Arch's do);
+the script says which of the files it reads are missing. It parses them as
+the books' own script does (kernel-config.py in the SLFS sources): an entry that
+depends on the one above it is shown under it. An option that is only shown
+with another (`bool "Enable timerfd() system call" if EXPERT`, on by default)
+gets `visible_if`, so `sol-pkg kernel` doesn't count that one as needed.
+`sol-pkg validate` reports a symbol that isn't in kernel.json, and a symbol the
+tree doesn't have stops the script: newer kernels rename and remove options
+(CRYPTO_AES_TI is gone in 7.3). The menus can change a little between kernel
+versions; `kernel` in kernel.json says which tree they are from.
 
 ### Packages outside the books
 

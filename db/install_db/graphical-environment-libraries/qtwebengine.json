@@ -61,6 +61,16 @@
         "user: ninja",
         "root: ninja install"
     ],
+    "kernel": [
+        {
+            "for": "the sandbox: with user namespaces on (as some unit files' hardening needs), PID namespaces must be on too; it needs neither otherwise",
+            "when": "kernel:USER_NS",
+            "config": {
+                "NAMESPACES": "y",
+                "PID_NS": "y"
+            }
+        }
+    ],
     "installed_programs": [
         "qtwebengine_convert_dict",
         "QtWebEngineProcess"
@@ -83,8 +93,5 @@
         "$QT6DIR/include/QtWebEngineWidgets",
         "$QT6DIR/qml/QtWebEngine",
         "$QT6DIR/translations/qtwebengine_locales"
-    ],
-    "notes": [
-        "Kernel Configuration: check the BLFS page: https://www.linuxfromscratch.org/blfs/view/stable-systemd/x/qtwebengine.html"
     ]
 }

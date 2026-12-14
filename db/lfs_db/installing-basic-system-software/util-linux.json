@@ -28,6 +28,25 @@
         "root[opt:tests,test,may-fail]: su tester -c \"make -k check\"",
         "root: make install"
     ],
+    "kernel": [
+        {
+            "for": "the tests that need scsi_debug, run as root from the finished system: a module only, built in it keeps the system from booting",
+            "when": "test",
+            "optional": true,
+            "config": {
+                "SCSI_LOWLEVEL": "y",
+                "SCSI_DEBUG": "m"
+            }
+        },
+        {
+            "for": "the lsfd: inotify test",
+            "when": "test",
+            "optional": true,
+            "config": {
+                "NETLINK_DIAG": "y/m"
+            }
+        }
+    ],
     "installed_programs": [
         "addpart",
         "agetty",

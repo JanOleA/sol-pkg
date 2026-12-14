@@ -44,7 +44,7 @@
     ],
     "options": {
         "tests": {
-            "description": "the regression tests (about 48 SBU; some failures are expected upstream). They need the Device Mapper kernel options and Magic SysRq (see the notes), remount /tmp with dev, and install the tools, udev rules and libdevmapper first; lvconvert-raid-reshape.sh, which may hang, is removed",
+            "description": "the regression tests (about 48 SBU; some failures are expected upstream). They need the Device Mapper kernel options and Magic SysRq (sol-pkg kernel lvm2), remount /tmp with dev, and install the tools, udev rules and libdevmapper first; lvconvert-raid-reshape.sh, which may hang, is removed",
             "default": false
         },
         "dmeventd": {
@@ -58,6 +58,45 @@
             "default": false
         }
     },
+    "kernel": [
+        {
+            "for": "logical volumes (the device mapper)",
+            "config": {
+                "MD": "y",
+                "BLK_DEV_DM": "y/m"
+            }
+        },
+        {
+            "for": "the device mapper targets your volumes use: encryption, snapshots, thin pools, caches, mirrors",
+            "optional": true,
+            "config": {
+                "DM_CRYPT": "y/m",
+                "DM_SNAPSHOT": "y/m",
+                "DM_THIN_PROVISIONING": "y/m",
+                "DM_CACHE": "y/m",
+                "DM_MIRROR": "y/m",
+                "DM_ZERO": "y/m"
+            }
+        },
+        {
+            "for": "every device mapper target (the tests fail or are skipped inconsistently without them, and with their own optional packages missing); without Magic SysRq they all time out",
+            "when": "test",
+            "config": {
+                "BLK_DEV": "y",
+                "BLK_DEV_RAM": "y/m",
+                "MD": "y",
+                "BLK_DEV_DM": "y/m",
+                "DM_CRYPT": "y/m",
+                "DM_SNAPSHOT": "y/m",
+                "DM_THIN_PROVISIONING": "y/m",
+                "DM_CACHE": "y/m",
+                "DM_MIRROR": "y/m",
+                "DM_ZERO": "y/m",
+                "DM_DELAY": "y/m",
+                "MAGIC_SYSRQ": "y"
+            }
+        }
+    ],
     "installed_programs": [
         "blkdeactivate",
         "dmeventd",
@@ -78,6 +117,5 @@
         "libdevmapper-event-lvm2thin.so",
         "libdevmapper-event-lvm2vdo.so"
     ],
-    "installed_directories": ["/etc/lvm", "/usr/lib/device-mapper"],
-    "notes": ["The kernel needs Device mapper support (BLK_DEV_DM) and the targets you use: Crypt (DM_CRYPT), Snapshot, Thin provisioning, Cache, Mirror, Zero; the tests need all of those plus RAM block device support (BLK_DEV_RAM), the I/O delaying target (DM_DELAY) and Magic SysRq (MAGIC_SYSRQ), or they time out."]
+    "installed_directories": ["/etc/lvm", "/usr/lib/device-mapper"]
 }
