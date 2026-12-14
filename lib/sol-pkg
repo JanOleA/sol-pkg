@@ -50,7 +50,8 @@ Installed packages (installed_db.py):
                               kernel's configuration (--config FILE: another one);
                               --with-deps: for its whole plan (deps' options), --system:
                               the installed packages, --all: everything recorded, --lfs:
-                              also what LFS needs; --missing, --no-check, --skip-tests
+                              also what LFS needs; --missing, --no-check, --skip-tests,
+                              --fragment: as a fragment to merge into a kernel's .config
   add PKG[=VERSION]...        record packages installed by hand
   forget PKG... [--force]     drop install records (files are left alone); --force for
                               packages the runner installed (removes their file list)

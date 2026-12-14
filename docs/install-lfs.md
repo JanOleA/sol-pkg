@@ -692,12 +692,17 @@ against those, and against what the packages you will install later need (see
 (lfs chroot) # sol-pkg kernel @packages.txt --with-deps --lfs --config /sources/linux-<version>
 ```
 
-The build:
+The build. `--fragment` writes what the `.config` lacks as a fragment, to
+merge in instead of setting each option in menuconfig; its comments list what
+is yours to choose, such as your GPU's driver:
 
 ```
 (lfs chroot) # cd /sources && tar -xf linux-<version>.tar.xz && cd linux-<version>
 (lfs chroot) # make mrproper
 (lfs chroot) # make menuconfig                # or: cp <your config> .config && make olddefconfig
+(lfs chroot) # sol-pkg kernel @packages.txt --with-deps --lfs --config . --fragment --missing > /tmp/needs.config
+(lfs chroot) # scripts/kconfig/merge_config.sh -m .config /tmp/needs.config && make olddefconfig
+(lfs chroot) # sol-pkg kernel @packages.txt --with-deps --lfs --config . --missing   # anything left?
 (lfs chroot) # make && make modules_install
 (lfs chroot) # cp -iv arch/x86/boot/bzImage /boot/vmlinuz-<version>-lfs-13.1-systemd
 (lfs chroot) # cp -iv System.map /boot/System.map-<version>

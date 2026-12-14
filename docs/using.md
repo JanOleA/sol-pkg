@@ -544,6 +544,7 @@ sol-pkg kernel --system --lfs             everything installed, and what LFS 10.
 sol-pkg kernel --all --no-check           everything the database records
 sol-pkg kernel ... --missing              only what the configuration doesn't have
 sol-pkg kernel ... --config FILE          check FILE: a .config, a kernel tree, a config.gz
+sol-pkg kernel ... --fragment             a fragment to merge into a .config (--missing: what it lacks)
 ```
 
 The options are shown as `make menuconfig` shows them, under their menus, as
@@ -605,6 +606,32 @@ system will need; in the LFS chroot (10.3), with the packages planned for later:
 ```
 (lfs chroot) # sol-pkg kernel @packages.txt --with-deps --lfs --config /sources/linux-<version>
 ```
+
+`--fragment` prints the same as a kernel configuration fragment, to merge into
+a kernel tree's `.config` rather than set each option in menuconfig:
+
+```
+sol-pkg kernel @packages.txt --with-deps --lfs --config . --fragment --missing > needs.config
+scripts/kconfig/merge_config.sh -m .config needs.config && make olddefconfig
+sol-pkg kernel @packages.txt --with-deps --lfs --config . --missing   # what didn't take
+```
+
+It has a line for each option to set (with `--missing`, only those the
+configuration lacks), and for the menus above it, under comments that say who
+needs it:
+
+- one that may be built in or a module keeps what the configuration has, or
+  else is a module; built in when something under it has to be, or when the
+  configuration has no `CONFIG_MODULES`;
+- a list such as `LSM` gets the word added to what the configuration has;
+- what is a choice is left to you, as comments at the end: one of several (your
+  GPU's driver), what is optional, and, without a configuration (`--no-check`),
+  what applies only when the configuration has an option (`kernel:SYMBOL`), and
+  the lists.
+
+`make olddefconfig` drops a value whose dependencies aren't met (one that isn't
+under the menus the fragment sets), so check again after it. The exit status is
+0, whatever is missing.
 
 `sol-pkg --db lfs_tools_db kernel --system` checks the host for what LFS asks
 of its kernel (2.2).

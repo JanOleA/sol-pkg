@@ -253,6 +253,76 @@ class Command(TempDB):
         self.assertEqual(self.run_("--system", "--with-deps")[0], 2)
         self.assertEqual(self.run_("nope")[0], 1)
 
+    def test_fragment(self):
+        code, out = self.run_("fuse", "--config", str(self.config), "--fragment")
+        self.assertEqual(code, 0)   # not 1 for the missing CUSE: the output is the point
+        self.assertTrue(out.startswith("# Kernel options for fuse, from sol-pkg kernel --fragment (checked"), out)
+        self.assertIn("scripts/kconfig/merge_config.sh -m .config FILE && make olddefconfig", out)
+        self.assertIn("\nCONFIG_FUSE_FS=m\n", out)   # what the configuration has
+        self.assertIn("\nCONFIG_CUSE=m\n", out)
+        code, out = self.run_("fuse", "--config", str(self.config), "--fragment", "--missing")
+        self.assertNotIn("CONFIG_FUSE_FS", out)
+        self.assertIn("\nCONFIG_CUSE=m\n", out)
+        code, out = self.run_("fuse", "--config", str(self.config), "--fragment", "--skip-tests", "--missing")
+        self.assertIn("# Not needed here: fuse (tests not run)", out)
+        self.assertIn("# The configuration has every one of them.", out)
+
+
+class Fragment(unittest.TestCase):
+    """--fragment: the lines to merge into a .config."""
+
+    def lines(self, groups, config=None, missing_only=False, ctx=None):
+        needs, _ = kernel.collect([("p", groups, ctx or kernel.Context())], config)
+        return kernel.fragment(needs, MENUS, config, missing_only)
+
+    def settings(self, *args, **kw):
+        return [ln for ln in self.lines(*args, **kw) if ln.startswith("CONFIG_") or ln.endswith(" is not set")]
+
+    def test_values(self):
+        g = [{"for": "x", "config": {"FUSE_FS": "y/m", "USER_NS": "y/m", "WERROR": "n", "LSM": "has:landlock",
+                                     "DRM_AMDGPU": "m"}}]
+        # without a configuration: a tristate is a module, a bool built in; the menus above
+        # them are set (NAMESPACES), not the one that only shows a prompt
+        self.assertEqual(self.settings(g), ["# CONFIG_WERROR is not set", "CONFIG_NAMESPACES=y", "CONFIG_USER_NS=y",
+                                            "CONFIG_DRM=m", "CONFIG_DRM_AMDGPU=m", "CONFIG_FUSE_FS=m"])
+        self.assertIn("# - p: LSM has to include landlock: add it to its list", "\n".join(self.lines(g)))
+        # with one: what it has, and the list with the word added
+        config = {"FUSE_FS": "y", "LSM": "lockdown,yama", "MODULES": "y"}
+        self.assertIn("CONFIG_FUSE_FS=y", self.settings(g, config))
+        self.assertIn('CONFIG_LSM="lockdown,yama,landlock"', self.settings(g, config))
+        # a tristate built in makes the one above it built in; without modules all are
+        self.assertEqual(self.settings([{"for": "x", "config": {"CUSE": "y"}}]), ["CONFIG_FUSE_FS=y", "CONFIG_CUSE=y"])
+        self.assertEqual(self.settings([{"for": "x", "config": {"CUSE": "y/m"}}], {"MODULES": "n"}),
+                         ["CONFIG_FUSE_FS=y", "CONFIG_CUSE=y"])
+        self.assertEqual(self.settings([{"for": "x", "config": {"LSM": '=a "b"'}}]), ['CONFIG_LSM="a \\"b\\""'])
+
+    def test_missing_only(self):
+        g = [{"for": "x", "config": {"FUSE_FS": "y/m", "CUSE": "y/m", "WERROR": "n"}}]
+        self.assertEqual(self.settings(g, {"FUSE_FS": "m", "MODULES": "y"}, missing_only=True), ["CONFIG_CUSE=m"])
+
+    def test_choices_are_comments(self):
+        g = [{"for": "your GPU's driver", "any": True, "config": {"DRM_AMDGPU": "y/m", "DRM_I915": "y/m"}},
+             {"for": "extra", "optional": True, "config": {"CUSE": "m"}},
+             {"for": "the driver's own", "when": "kernel:DRM_AMDGPU", "config": {"PID_NS": "y"}}]
+        self.assertEqual(self.settings(g), [])   # without a configuration DRM_AMDGPU isn't switched on
+        text = "\n".join(self.lines(g))
+        self.assertIn("# - p: your GPU's driver: one of DRM_AMDGPU, DRM_I915", text)
+        self.assertIn("# - p, optional: extra: CUSE=m", text)
+        self.assertIn("# - p, if DRM_AMDGPU is set: the driver's own: PID_NS=y", text)
+        # the configuration has the driver: what it needs then is set, and one of them is
+        config = {"DRM_AMDGPU": "m", "MODULES": "y"}
+        self.assertEqual(self.settings(g, config), ["CONFIG_NAMESPACES=y", "CONFIG_PID_NS=y"])
+        self.assertNotIn("one of", "\n".join(self.lines(g, config)))
+
+    def test_no_comment_looks_like_a_setting(self):
+        """merge_config.sh takes `# CONFIG_X ...` for a setting of X, and drops the .config's."""
+        g = [{"for": "CONFIG_FUSE_FS " * 20, "config": {"FUSE_FS": "y/m", "WERROR": "n"}},
+             {"for": "CONFIG_CUSE", "optional": True, "config": {"CUSE": "y"}}]
+        settings = set(self.settings(g))
+        for ln in self.lines(g):
+            if ln.startswith("# CONFIG_"):
+                self.assertIn(ln, settings)
+
 
 class Notes(unittest.TestCase):
     """The notes plans and installs print: what the running kernel lacks."""

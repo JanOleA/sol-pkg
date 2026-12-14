@@ -23,12 +23,23 @@ Usage:
                    (CONFIG_IKCONFIG_PROC) or /boot/config-RELEASE (the running kernel's)
     --missing      show only what the configuration doesn't have
     --no-check     only list them
+    --fragment     print them as a kernel configuration fragment instead, to merge
+                   into a kernel tree's .config (with --missing: only what the
+                   configuration lacks); exit status 0
 
 The options are shown as menuconfig shows them, under the menus they are in,
 each with its symbol (CONFIG_ left out), whether the configuration has it, and
 the packages that need it; then what each package needs them for. In
 `make menuconfig`, / searches for a symbol and the number by a result jumps
 there.
+
+A fragment (--fragment) has a line for each option to set, and for the menus
+above it; one of several, or optional, is left as a comment. One that may be
+built in or a module keeps what the configuration has, else is a module (built
+in when something under it has to be); without a configuration (--no-check),
+string lists such as LSM are left as comments too. Its first lines give the
+command that merges it into a .config (the kernel's merge_config.sh, then make
+olddefconfig).
 
 Exit status: 0 if every option that isn't optional is set (or nothing was
 checked), 1 if one is missing, 2 for a usage error.
@@ -271,6 +282,11 @@ class Need:
     def name(self) -> str:
         return f"{self.who}, {self.label}" if self.label else self.who
 
+    @property
+    def when(self) -> str:
+        """The label without "one of" and "optional": what the need depends on."""
+        return ", ".join(p for p in self.label.split(", ") if p not in ("", "one of", "optional"))
+
 
 def applies(group: dict, ctx: Context, config: dict | None) -> tuple[bool, str]:
     """(whether the group applies, its label or why it doesn't)."""
@@ -397,27 +413,51 @@ class Line:
     who: str = ""
 
 
-def report(needs: list[Need], menus: dict, config: dict | None, missing_only: bool) -> tuple[list[str], list[Need]]:
-    """The menu tree and the purposes, as lines; and the needs that aren't met
-    (that aren't optional: any group with none set, or a required option missing)."""
+UNKNOWN_PROMPT = "(not in kernel.json: its menu isn't known)"
+
+
+def wanted(needs: list[Need]) -> dict[str, list[tuple[str, Need]]]:
+    """symbol -> [(value, the need that wants it)]."""
     wants: dict[str, list[tuple[str, Need]]] = {}
     for n in needs:
         for sym, value in n.group["config"].items():
             wants.setdefault(sym, []).append((value, n))
-    # one kernel.json doesn't have (a package newer than it): at the top, unplaced
-    unknown = {s: {"prompt": "(not in kernel.json: its menu isn't known)", "type": "tristate", "path": [],
-                   "pos": -1} for s in wants if s not in menus}
-    menus = {**menus, **unknown}
-    # the symbols above them: set, or what is under them can't be
-    implicit: dict[str, bool] = {}   # symbol -> needed by something that isn't soft
+    return wants
+
+
+def placed(wants: dict, menus: dict) -> dict:
+    """menus, with one kernel.json doesn't have (a package newer than it): at the
+    top, unplaced."""
+    return {**menus, **{s: {"prompt": UNKNOWN_PROMPT, "type": "tristate", "path": [], "pos": -1}
+                        for s in wants if s not in menus}}
+
+
+def parents(sym: str, menus: dict) -> list[str]:
+    """The symbols above sym in the menus that have to be set for it to be: not one
+    that only shows its prompt (EFI_PARTITION is on without PARTITION_ADVANCED)."""
+    m = menus.get(sym, {})
+    return [p for p in m.get("path", []) if p in menus and p != m.get("visible_if")]
+
+
+def implicit_parents(wants: dict, menus: dict) -> dict[str, bool]:
+    """The symbols above the wanted ones, which have to be set too, or what is
+    under them can't be: symbol -> needed by something that isn't soft."""
+    implicit: dict[str, bool] = {}
     for sym, ws in wants.items():
-        hard_child = any(v != "n" and not n.soft for v, n in ws)
         if not any(v != "n" for v, _ in ws):
             continue
-        m = menus.get(sym, {})
-        for p in m.get("path", []):
-            if p in menus and p != m.get("visible_if"):  # EFI_PARTITION is on without PARTITION_ADVANCED
-                implicit[p] = implicit.get(p, False) or hard_child
+        hard_child = any(v != "n" and not n.soft for v, n in ws)
+        for p in parents(sym, menus):
+            implicit[p] = implicit.get(p, False) or hard_child
+    return implicit
+
+
+def report(needs: list[Need], menus: dict, config: dict | None, missing_only: bool) -> tuple[list[str], list[Need]]:
+    """The menu tree and the purposes, as lines; and the needs that aren't met
+    (that aren't optional: any group with none set, or a required option missing)."""
+    wants = wanted(needs)
+    menus = placed(wants, menus)
+    implicit = implicit_parents(wants, menus)
 
     def ok(sym: str, value: str) -> bool | None:
         return None if config is None else satisfied(value, config.get(sym))
@@ -515,6 +555,120 @@ def report(needs: list[Need], menus: dict, config: dict | None, missing_only: bo
     return out, unmet_hard
 
 
+# ---- the fragment ---------------------------------------------------------------------
+
+FRAGMENT_USE = ("# Merge it into a kernel tree's .config, and let Kconfig settle the rest:",
+                "#   scripts/kconfig/merge_config.sh -m .config FILE && make olddefconfig",
+                "# then `sol-pkg kernel ... --config .config --missing` shows what didn't take.")
+
+
+def comment(text: str, width: int = 78) -> list[str]:
+    """Comment lines. Never `# CONFIG_...`: merge_config.sh takes such a line for a
+    setting of that symbol and drops the .config's own."""
+    lines = textwrap.wrap(text, width - 2, break_on_hyphens=False) or [""]
+    return [f"# {lines[0]}"] + [f"#   {ln}" for ln in lines[1:]]
+
+
+def setting(sym: str, value: str, kind: str | None, text: bool = False) -> str:
+    """A .config line: CONFIG_X=y, # CONFIG_X is not set, CONFIG_X="text", CONFIG_X=64.
+    text: value is a string's or a number's (kind None: a symbol kernel.json lacks)."""
+    if value == "n" and not text:
+        return f"# CONFIG_{sym} is not set"
+    if text and (kind == "string" or kind is None and not re.fullmatch(r"-?\d+|0x[0-9a-fA-F]+", value)):
+        return f'CONFIG_{sym}="' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return f"CONFIG_{sym}={value}"
+
+
+def fragment(needs: list[Need], menus: dict, config: dict | None, missing_only: bool) -> list[str]:
+    """The needs as a kernel configuration fragment: a line for each option that
+    has to be set, and for the menus above it; what is a choice (one of several,
+    optional) as comments. An option that may be built in or a module keeps what
+    the configuration has, else is a module (built in when something under it has
+    to be, or without CONFIG_MODULES). missing_only: what the configuration
+    doesn't have yet. Without a configuration, what applies only when it has an
+    option (kernel:SYMBOL) is a comment too: setting it would switch SYMBOL on."""
+    def choice(n: Need) -> bool:
+        return n.soft or config is None and any(t.startswith("kernel:") for t in when_tags(n.group))
+
+    hard = wanted([n for n in needs if not choice(n)])
+    known = menus
+    menus = placed(hard, menus)
+    implicit = {p for p, h in implicit_parents(hard, menus).items() if h and p not in hard}
+    modules = (config or {}).get("MODULES") != "n"
+
+    def kind(sym: str) -> str | None:
+        return known.get(sym, {}).get("type")
+
+    def have(sym: str) -> str:
+        return (config or {}).get(sym) or "n"
+
+    # deepest first, so that a tristate built in makes the ones above it built in too
+    symbols = sorted(set(hard) | implicit, key=lambda s: -len(menus[s].get("path", [])))
+    chosen: dict[str, str] = {}
+    text: set[str] = set()   # chosen is a string's or a number's
+    problems: dict[str, str] = {}
+    must_be_y: set[str] = set()
+    for s in symbols:
+        values = [v for v, _ in hard.get(s, [])] or ["y/m"]
+        if "n" in values and any(v != "n" for v in values):
+            problems[s] = "is needed off by some, on by others"
+            continue
+        texts = {v[1:] for v in values if v.startswith("=")}
+        words = [v[4:] for v in values if v.startswith("has:")]
+        if len(texts) > 1:
+            problems[s] = f"is needed with different values: {', '.join(map(json.dumps, sorted(texts)))}"
+            continue
+        if texts or words:
+            text.add(s)
+        if texts:
+            chosen[s] = texts.pop()
+        elif words:
+            current = [w.strip() for w in have(s).split(",") if w.strip()] if have(s) != "n" else []
+            if not current:
+                problems[s] = (f"has to include {', '.join(words)}: add {'it' if len(words) == 1 else 'them'} "
+                               "to its list (there is no configuration to take the list from)")
+                continue
+            chosen[s] = ",".join(current + [w for w in dict.fromkeys(words) if w not in current])
+        elif "n" in values:
+            chosen[s] = "n"
+        elif "y" in values or s in must_be_y or kind(s) != "tristate" or not modules:
+            chosen[s] = "y"
+        elif "m" in values:
+            chosen[s] = "m"
+        else:  # y/m
+            chosen[s] = have(s) if have(s) in ("y", "m") else "m"
+        if chosen[s] == "y" and s not in text and kind(s) == "tristate":
+            must_be_y.update(parents(s, menus))
+
+    out = []
+    pos = {s: m.get("pos", 0) for s, m in menus.items()}
+    top = None
+    for s in sorted(chosen, key=lambda s: pos[s]):
+        if missing_only and config is not None and have(s) == chosen[s]:
+            continue
+        path = menus[s].get("path", [])
+        head = (menus[path[0]]["prompt"] if path[0] in menus else path[0]) if path else menus[s]["prompt"]
+        if head != top:
+            out += ["", *comment(head)]
+            top = head
+        who = who_needs([n for _, n in hard.get(s, [])]) or "for what is under it"
+        out += comment(f"{menus[s]['prompt']}: {who}") + [setting(s, chosen[s], kind(s), s in text)]
+    left = [f"{'; '.join(dict.fromkeys(n.name for _, n in hard[s]))}: {s} {why}" for s, why in problems.items()]
+    for n in needs:
+        if choice(n) and group_met(n, config) is not True:
+            syms = list(n.group["config"])
+            what = (f"one of {', '.join(syms)}" if n.group.get("any") else ", ".join(
+                need_text(s, v) for s, v in n.group["config"].items()
+                if config is None or not satisfied(v, config.get(s))))
+            who = ", ".join([n.who] + [n.when] * bool(n.when) + ["optional"] * bool(n.group.get("optional")))
+            left.append(f"{who}: {n.group['for']}: {what}")
+    if left:
+        out += ["", *comment("Not set here, yours to choose or settle (in menuconfig, / finds a symbol):")]
+        for text in left:
+            out += comment(f"- {text}")
+    return out
+
+
 # ---- the command ----------------------------------------------------------------------
 
 def read_installed(path: Path | None) -> dict:
@@ -602,7 +756,7 @@ def notes(sources: list[tuple[str, list, Context]], args: tuple[list[str], list[
         if n.group.get("optional"):
             optional[n.who] = optional.get(n.who, 0) + 1
             continue
-        when = ", ".join(p for p in n.label.split(", ") if p and p != "one of")
+        when = n.when
         bad = [need_text(s, v) for s, v in n.group["config"].items() if not satisfied(v, config.get(s))]
         text = (" or " if n.group.get("any") else ", ").join(bad)
         lacks.setdefault(f"{n.who}, {when}" if when else n.who, []).append(text)
@@ -620,7 +774,7 @@ def notes(sources: list[tuple[str, list, Context]], args: tuple[list[str], list[
 
 def main(argv: list[str]) -> int:
     targets, with_deps, system, everything, lfs = [], False, False, False, False
-    config_path, missing_only, no_check, skip_tests = None, False, False, False
+    config_path, missing_only, no_check, skip_tests, as_fragment = None, False, False, False, False
     recommended, with_optional, without, use_config = True, set(), set(), True
     cli_options, all_options, installed_path = {}, False, None
     it = iter(argv)
@@ -643,6 +797,8 @@ def main(argv: list[str]) -> int:
                 missing_only = True
             elif a == "--no-check":
                 no_check = True
+            elif a == "--fragment":
+                as_fragment = True
             elif a == "--skip-tests":
                 skip_tests = True
             elif a == "--no-recommended":
@@ -763,6 +919,20 @@ def main(argv: list[str]) -> int:
                            Context(everything=everything, present=set(installed))))
 
     needs, left_out = collect(sources, config)
+    if as_fragment:
+        where = ("no configuration given: an option that can be a module is set as one" if config is None
+                 else f"checked against {config_file}" + (", the running kernel" if config_path is None else ""))
+        lines = [*comment(f"Kernel options for {title}, from sol-pkg kernel --fragment ({where})."),
+                 *FRAGMENT_USE]
+        if left_out:
+            lines += comment(f"Not needed here: {', '.join(left_out)}")
+        body = fragment(needs, menus, config, missing_only)
+        if not needs:
+            body = ["", *comment("None recorded." if not left_out else "None that apply.")]
+        elif not any(ln and not ln.startswith("#") for ln in body) and config is not None:
+            body = ["", *comment("The configuration has every one of them.")] + body
+        print("\n".join(lines + body))
+        return 0
     print(f"Kernel options for {title}")
     if no_check:
         print("Not checked (--no-check).")
