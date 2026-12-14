@@ -41,7 +41,8 @@
         "user[opt:docs,if:gi-docgen]: sed \"/output/s/librest-1.0/librest-{version}/\" -i ../docs/meson.build",
         "user[opt:docs,if:gi-docgen]: meson configure -D gtk_doc=true",
         "user[opt:docs,if:gi-docgen]: ninja",
-        "user[test]: ninja test",
+        "user[test]: meson test --no-rebuild --print-errorlogs --no-suite rest-extras",
+        "user[opt:tests,test,may-fail]: meson test --no-rebuild --print-errorlogs --suite rest-extras",
         "root: ninja install"
     ],
     "options": {
@@ -60,6 +61,10 @@
                 "gtksourceview5"
             ],
             "default": false
+        },
+        "tests": {
+            "description": "the rest-extras test suite: its flickr and lastfm tests call the live Flickr and Last.fm web services, which reject them (Flickr answers stat=fail, Last.fm 403 Forbidden), so they fail even with network access",
+            "default": false
         }
     },
     "installed_programs": [
@@ -72,5 +77,8 @@
     "installed_directories": [
         "/usr/include/rest-1.0",
         "/usr/share/gtk-doc/html/librest-{version}"
+    ],
+    "notes": [
+        "The book runs the whole test suite (ninja test). Its rest-extras suite, the flickr and lastfm tests and the extras library's test-runner, is the tests option, off unless switched on: flickr and lastfm call the real web services, and failed on vegalfs on 2026-12-14 (Flickr: stat=fail; Last.fm: 403 Forbidden). The rest suite tests against a local test server and always runs."
     ]
 }
