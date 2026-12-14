@@ -1,0 +1,10 @@
+# sol-pkg's machine settings: /etc/sol-pkg/sol-pkg.toml (on the LFS host:
+# $LFS/etc/sol-pkg/sol-pkg.toml, with SOL_PKG_SETTINGS pointing at it).
+# `sol-pkg help settings` lists every key; `sol-pkg settings` shows what's in effect.
+
+# MAKEFLAGS=-j{build_jobs} for every step, as the book assumes
+parallel_make = true
+
+# How long one SBU takes here, in minutes: plans use it for their time estimates.
+# Time binutils (LFS 5.2) and put the result here.
+# sbu_minutes = 3

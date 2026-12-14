@@ -1,0 +1,13 @@
+# The BLFS packages to install in the chroot after LFS chapter 8, before the
+# first boot. lfs-host.toml's firstboot names this file, so `sol-pkg lfs prepare`
+# copies their sources in, since nothing can be downloaded there yet.
+#
+#   sol-pkg install @/etc/sol-pkg/firstboot.txt --with-deps     # in the chroot
+#
+# With a wired network, systemd-networkd (LFS 9.2) is enough to get online after
+# the first boot. For wifi, add libnl, wpa_supplicant and iw here.
+
+efibootmgr    # grub-install needs it for the UEFI boot entry (lfs.toml's efi64)
+make-ca       # CA certificates, for sol-pkg's own downloads. Its last step fetches
+              # them, so copy the host's resolv.conf in first
+              # (cp -L /etc/resolv.conf $LFS/etc/), or move it to packages.txt

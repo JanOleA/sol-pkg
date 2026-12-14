@@ -1,0 +1,30 @@
+# GNOME, a minimal desktop: what to install after the first boot. The plan
+# pulls in what these need (see system.toml in this directory for the choices).
+#
+#   sol-pkg deps @/etc/sol-pkg/packages.txt                 # check the plan
+#   sol-pkg install @/etc/sol-pkg/packages.txt --with-deps
+#
+# Set desktop_user in system.toml and create that user first.
+
+# The desktop
+gnome-shell
+gnome-session
+gdm                     # the login screen; system.toml enables it
+gnome-control-center    # Settings: nothing else pulls it in
+gnome-backgrounds       # the default wallpaper: without it the background is plain
+
+# Applications
+gnome-terminal
+nautilus                # files
+
+# A font: GNOME 48 and later prefer the Adwaita fonts (BLFS's TTF and OTF
+# fonts page), which aren't packaged yet; fontconfig falls back to DejaVu.
+# noto-fonts covers more scripts, and fontconfig prefers it when both are there.
+dejavu-fonts
+
+# More, if you like:
+# gnome-tweaks
+# gnome-shell-extensions
+# yelp gnome-user-docs   # help
+# tecla                  # the keyboard layout viewer the Shell's input menu opens
+# sudo openssh

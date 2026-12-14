@@ -1,0 +1,44 @@
+# Xfce, a minimal desktop: the build choices, /etc/sol-pkg/system.toml.
+# It goes with packages.txt in this directory. The format is in
+# ../../system.toml.example; `sol-pkg choices` checks this file.
+#
+#   SOL_PKG_CONFIG=examples/xfce/system.toml sol-pkg deps @examples/xfce/packages.txt
+#
+# The book's recommended dependencies are pulled in, except those left out
+# below, each with its reason.
+
+[defaults]
+# skip_tests = true   # leave out the [test] steps: about 45% of the build time
+
+[settings]
+# desktop_user = "me"   # your login (or a list): only needed with the xinitrc option
+#                       # below. Create the user first (useradd -m, passwd).
+#
+# system-setup (LFS chapter 9's files), if not its defaults:
+# hostname = "lfs"
+# timezone = "Europe/London"   # empty: /etc/localtime stays as glibc set it
+# keymap = "us"
+# locale = "en_US.UTF-8"
+
+[packages.lightdm]
+options = { service = true }
+reason = "the graphical login at boot (lightdm.service, as display-manager.service)"
+
+# Xfce is a GTK-3 desktop. Nothing here needs GTK-4, which these two recommend;
+# leaving it out of both also leaves out what GTK-4 brings (GStreamer's plugins,
+# libvpx, the portals): about 35 packages and 24 SBU
+[packages.libnotify]
+without = ["gtk4"]
+reason = "the book recommends GTK-4 for libnotify's tests only"
+
+[packages.vte]
+without = ["gtk4"]
+reason = "xfce4-terminal uses VTE's GTK-3 version; the GTK-4 one would go unused"
+
+# Starting Xfce with startx instead of LightDM: drop lightdm from packages.txt,
+# add xinit, and write the desktop user's ~/.xinitrc:
+# [packages.xfce4-session]
+# options = { xinitrc = true }
+# reason = "startx from a TTY"
+#
+# Xfce runs on X11 only here: its Wayland session needs labwc, which isn't packaged.

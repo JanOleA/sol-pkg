@@ -1,6 +1,6 @@
 #!/bin/sh
-# Install sol-pkg: the tool (lib/, with the sol-pkg command), the package databases (db/) and docs/,
-# without the books, drafts and maintainer tools.
+# Install sol-pkg: the tool (lib/, with the sol-pkg command), the package databases (db/),
+# docs/ and examples/, without the books, drafts and maintainer tools.
 #
 #   ./install.sh [--with-dev]
 #
@@ -45,6 +45,7 @@ copy_dir "$src/lib" "$dest/lib"
 chmod 755 "$dest/lib/sol-pkg"
 copy_dir "$src/db" "$dest/db"
 copy_dir "$src/docs" "$dest/docs"
+copy_dir "$src/examples" "$dest/examples"
 cp "$src/system.toml.example" "$src/lfs.toml.example" "$src/lfs-host.toml.example" "$src/README.md" "$src/LICENSE" "$src/NOTICE.md" "$dest/"
 # the version with the commit it came from, since the copy has no .git
 python3 "$src/lib/version.py" > "$dest/lib/VERSION"

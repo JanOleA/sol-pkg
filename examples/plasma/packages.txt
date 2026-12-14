@@ -1,0 +1,22 @@
+# KDE Plasma, a minimal desktop: what to install after the first boot. The plan
+# pulls in what these need (see system.toml in this directory for the choices).
+#
+#   sol-pkg deps @/etc/sol-pkg/packages.txt                 # check the plan
+#   sol-pkg install @/etc/sol-pkg/packages.txt --with-deps
+#
+# Set desktop_user in system.toml and create that user first.
+
+# The desktop: Plasma (the book's whole Plasma page) and its login screen
+plasma-all
+plasma-login-manager
+
+# Applications
+konsole
+dolphin                 # files
+
+# A font: Plasma's default, Noto Sans (noto-fonts), isn't required by anything
+noto-fonts
+
+# More, if you like:
+# ark okular gwenview
+# sudo openssh

@@ -1,0 +1,43 @@
+# GNOME, a minimal desktop: the build choices, /etc/sol-pkg/system.toml.
+# It goes with packages.txt in this directory. The format is in
+# ../../system.toml.example; `sol-pkg choices` checks this file.
+#
+#   SOL_PKG_CONFIG=examples/gnome/system.toml sol-pkg deps @examples/gnome/packages.txt
+#
+# The book's recommended dependencies are pulled in, except those left out
+# below, each with its reason.
+
+[defaults]
+# skip_tests = true   # leave out the [test] steps: about half of the build time
+
+[settings]
+# desktop_user = "me"   # set this: your login (or a list). networkmanager adds it to
+#                       # the netdev group; the install stops until it's set.
+#                       # Create the user first (useradd -m, passwd).
+#
+# system-setup (LFS chapter 9's files), if not its defaults:
+# hostname = "lfs"
+# timezone = "Europe/London"   # empty: /etc/localtime stays as glibc set it
+# keymap = "us"
+# locale = "en_US.UTF-8"
+
+[packages.gdm]
+options = { service = true }
+reason = "the graphical login at boot (gdm.service, as display-manager.service)"
+
+[packages.evolution-data-server]
+without = ["webkitgtk"]
+reason = "WebKitGTK is the longest build here (about 46 SBU), and is only for the built-in OAuth2 sign-in window for online accounts"
+
+[packages.poppler]
+without = ["qt6", "boost"]
+reason = "the Qt 6 frontend is for Okular, and Boost is for its Splash backend; GNOME uses poppler-glib. Leaves out Qt 6 altogether (14 SBU)"
+
+[packages.gjs]
+without = ["valgrind"]
+reason = "only gjs's test suite uses Valgrind (8 SBU)"
+
+# Not left out, though you could:
+# - cups (printing) can't be: gnome-control-center requires it.
+# - [packages.gdm] options = { wayland-anyway = true }: GDM hides the Wayland
+#   session on NVIDIA GPUs and in virtual machines (qemu), which leaves only X11.

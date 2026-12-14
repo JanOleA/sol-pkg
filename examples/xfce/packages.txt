@@ -1,0 +1,23 @@
+# Xfce, a minimal desktop: what to install after the first boot. The plan
+# pulls in what these need (see system.toml in this directory for the choices).
+#
+#   sol-pkg deps @/etc/sol-pkg/packages.txt                 # check the plan
+#   sol-pkg install @/etc/sol-pkg/packages.txt --with-deps
+#
+# Networking: Xfce has no network applet here; systemd-networkd (LFS 9.2)
+# handles a wired connection. Add networkmanager and use nmtui otherwise.
+
+# The desktop: xfce4-session brings the panel, window manager, settings,
+# desktop and Thunar (files) with it
+xfce4-session
+lightdm                 # the login screen; system.toml enables it
+
+# Applications
+xfce4-terminal
+
+# A font: nothing in the plan brings one
+dejavu-fonts
+
+# More, if you like:
+# networkmanager
+# sudo openssh

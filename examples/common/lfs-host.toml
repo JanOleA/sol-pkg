@@ -1,0 +1,23 @@
+# The live system that builds LFS chapters 5 to 7 (sol-pkg lfs check|prepare|backup),
+# next to sol-pkg.toml: $LFS/etc/sol-pkg/lfs-host.toml. Every key is optional;
+# ../../lfs-host.toml.example explains each one.
+
+# The lfs user's uid and gid (4.3), fixed so that the lfs user made again after
+# the live system reboots owns what the first one built
+lfs_uid = 1001
+
+# What pacman installs when the book's version-check.sh finds something missing
+# (an Arch live ISO; boot it with cow_spacesize=8G, or set cowspace)
+host_packages = ["base-devel"]
+# cowspace = "8G"
+
+# Copies of the sources, so prepare doesn't download them
+# sources_from = "/mnt/usb/lfs-sources"
+# blfs_sources_from = "/mnt/usb/blfs_sources"
+
+# Where `sol-pkg lfs backup` writes the temporary tools (7.15.2)
+# backup_dir = "/mnt/usb/backup"
+
+# The BLFS packages to build in the chroot after chapter 8: prepare puts their
+# sources (and their dependencies') into $LFS/blfs_sources
+firstboot = "firstboot.txt"

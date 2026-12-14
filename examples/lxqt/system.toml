@@ -1,0 +1,38 @@
+# LXQt, a minimal desktop: the build choices, /etc/sol-pkg/system.toml.
+# It goes with packages.txt in this directory. The format is in
+# ../../system.toml.example; `sol-pkg choices` checks this file.
+#
+#   SOL_PKG_CONFIG=examples/lxqt/system.toml sol-pkg deps @examples/lxqt/packages.txt
+#
+# The book's recommended dependencies are all pulled in. They are what make
+# LXQt usable: Openbox for the X11 session, Wayfire for the Wayland one,
+# QTerminal, and the Breeze icons. Nothing here is worth leaving out.
+
+[defaults]
+# skip_tests = true   # leave out the [test] steps: about 45% of the build time
+
+[settings]
+# desktop_user = "me"   # set this: your login (or a list). Wayfire writes its config
+#                       # into the user's home; the install stops until it's set.
+#                       # Create the user first (useradd -m, passwd).
+#
+# system-setup (LFS chapter 9's files), if not its defaults:
+# hostname = "lfs"
+# timezone = "Europe/London"   # empty: /etc/localtime stays as glibc set it
+# keymap = "us"
+# locale = "en_US.UTF-8"
+
+[packages.lightdm]
+options = { service = true }
+reason = "the graphical login at boot (lightdm.service, as display-manager.service); its greeter lists both LXQt sessions"
+
+# Only one session: leave out the other one's window manager, e.g. for Wayland only
+# (the book recommends both):
+# [packages.lxqt-post-install]
+# without = ["openbox", "obconf-qt"]
+# reason = "Wayland only"
+#
+# Printing: Qt 6 recommends CUPS. Without it (about 14 SBU less):
+# [packages.qt6]
+# without = ["cups"]
+# reason = "no printer"

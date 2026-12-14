@@ -252,6 +252,8 @@ The settings go on the LFS partition too, in `$LFS/etc/sol-pkg/`, which is
 
 See [lfs-host.toml.example](../lfs-host.toml.example) and
 [lfs.toml.example](../lfs.toml.example) for what they can hold.
+[examples/](../examples/README.md) has a complete set of these files for a
+minimal GNOME, Plasma, Xfce or LXQt desktop, to start from.
 
 ### 3.3 Check the settings
 

@@ -53,8 +53,10 @@ dev/                        for maintaining the databases; not installed (instal
     .book-cache/            unpacked and rendered books (not in git)
     drafts/                 the drafts blfs_import.py writes (not in git)
 docs/                       this documentation
+examples/                   config files for a whole install, one set per desktop (examples/README.md);
+                            tests/test_examples.py checks them against the databases
 tests/                      the tools' own tests (sol-pkg test)
-install.sh                  install lib/, db/ and docs/
+install.sh                  install lib/, db/, docs/ and examples/
 LICENSE                     sol-pkg's license (MIT)
 NOTICE.md                   the books' copyright and licenses, and what in db/ comes from them
 system.toml.example         the system's choices (optional deps wanted, recommended ones left out,

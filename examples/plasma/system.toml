@@ -1,0 +1,37 @@
+# KDE Plasma, a minimal desktop: the build choices, /etc/sol-pkg/system.toml.
+# It goes with packages.txt in this directory. The format is in
+# ../../system.toml.example; `sol-pkg choices` checks this file.
+#
+#   SOL_PKG_CONFIG=examples/plasma/system.toml sol-pkg deps @examples/plasma/packages.txt
+#
+# The book's recommended dependencies are all pulled in. Plasma uses Qt 6
+# anyway, and what plasma-all recommends is small (sensors, Thunderbolt,
+# tablets, DrKonqi's crash reports): nothing here is worth leaving out.
+# `sol-pkg choices plasma-all` lists them.
+
+[defaults]
+# skip_tests = true   # leave out the [test] steps: about a third of the build time
+
+[settings]
+# desktop_user = "me"   # set this: your login (or a list). networkmanager adds it to
+#                       # the netdev group; the install stops until it's set.
+#                       # Create the user first (useradd -m, passwd).
+#
+# system-setup (LFS chapter 9's files), if not its defaults:
+# hostname = "lfs"
+# timezone = "Europe/London"   # empty: /etc/localtime stays as glibc set it
+# keymap = "us"
+# locale = "en_US.UTF-8"
+
+# plasma-login-manager enables itself (plasmalogin.service, as display-manager.service).
+#
+# Plasma's own options, all off: Discover (the software center), its Flatpak
+# settings, the SDK, browser integration:
+# [packages.plasma-all]
+# options = { discover = true, flatpak-kcm = true }
+# reason = "..."
+#
+# Printing: Qt 6 recommends CUPS. Without it (about 10 SBU less):
+# [packages.qt6]
+# without = ["cups"]
+# reason = "no printer"

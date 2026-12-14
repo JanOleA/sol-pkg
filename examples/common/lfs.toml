@@ -1,0 +1,13 @@
+# Choices for LFS chapter 8 (lfs_db): /etc/sol-pkg/lfs.toml in the chroot.
+# All the keys are in ../../lfs.toml.example.
+#
+#   sol-pkg --db lfs_db choices glibc     what there is to choose for glibc
+
+[settings]
+timezone = "UTC"          # set this: glibc's /etc/localtime, e.g. "Europe/Oslo" (under /usr/share/zoneinfo)
+paper = "A4"              # groff's default paper size: A4 or letter
+# extra_locales = ["de_DE.UTF-8"]    # besides the book's minimal set, e.g. for system.toml's locale
+
+[packages.grub]
+options = { bios = false, efi64 = true }
+reason = "boots with 64-bit UEFI; for a BIOS machine, remove this table (the book's default)"
