@@ -5,6 +5,7 @@
     "sbu": 0,
     "meta": {
         "version": "2026",
+        "book_page": "BLFS pst/tex-path.html",
         "dependencies": {
             "required": [
                 "bash-startup-files"

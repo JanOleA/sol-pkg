@@ -2,6 +2,7 @@
 its book page, accepted differences, and a few real pages (skipped when the
 book isn't in books/)."""
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -139,6 +140,74 @@ class Accepted(unittest.TestCase):
         self.assertEqual(stale, ["version"])  # the book caught up
 
 
+def downloads(*urls, upstream=None) -> dict:
+    data = pkg("2.25")
+    data["download"] = [{"urls": list(urls)}] if urls else []
+    if upstream:
+        data["meta"]["upstream"] = upstream
+    return data
+
+
+class BookPages(unittest.TestCase):
+    def test_page_names_the_download(self):
+        """A package from a page that isn't a package page (BLFS's which.html) is
+        compared by the download's file name on the page: once the book moves on to
+        another version, that's a version difference."""
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "general").mkdir()
+            (Path(d) / "general/which.html").write_text(
+                '<a href="https://ftpmirror.gnu.org/which/which-2.25.tar.gz">which-2.25.tar.gz</a>')
+            data = downloads("https://example.org/which-{version}.tar.gz",
+                             "https://ftpmirror.gnu.org/which/which-{version}.tar.gz")
+            self.assertEqual(bd.page_differences(data, Path(d), "general/which.html"), [])
+            data["meta"]["version"] = "2.26"
+            self.assertEqual(list(keys(bd.page_differences(data, Path(d), "general/which.html"))), ["version"])
+            self.assertEqual(bd.page_differences(downloads(), Path(d), "general/which.html"), [])
+
+    def test_book_page_format(self):
+        self.assertEqual(bd.BOOK_PAGE_RE.match("BLFS postlfs/profile.html").groups(),
+                         ("BLFS", "postlfs/profile.html"))
+        self.assertIsNone(bd.BOOK_PAGE_RE.match("postlfs/profile.html"))
+
+
+class Outside(unittest.TestCase):
+    def test_release_page(self):
+        cases = {
+            "https://github.com/sharkdp/bat/archive/v{version}/bat-{version}.tar.gz":
+                "https://github.com/sharkdp/bat/releases",
+            "https://gitlab.freedesktop.org/wlroots/wlroots/-/archive/{version}/wlroots-{version}.tar.bz2":
+                "https://gitlab.freedesktop.org/wlroots/wlroots/-/releases",
+            "https://git.outfoxxed.me/quickshell/quickshell/archive/v{version}.tar.gz":
+                "https://git.outfoxxed.me/quickshell/quickshell/releases",
+            "https://files.pythonhosted.org/packages/source/i/i3ipc/i3ipc-{version}.tar.gz":
+                "https://pypi.org/project/i3ipc/",
+            "https://static.crates.io/crates/swayr/swayr-{version}.crate": "https://crates.io/crates/swayr",
+            "https://download.kde.org/stable/plasma/{version}/plasma-login-manager-{version}.tar.xz":
+                "https://download.kde.org/stable/plasma/",
+            "https://ftpmirror.gnu.org/stow/stow-{version}.tar.bz2": "https://ftpmirror.gnu.org/stow/",
+        }
+        for url, page in cases.items():
+            with self.subTest(url=url):
+                self.assertEqual(bd.release_page(downloads(url)), page)
+        self.assertEqual(bd.release_page(downloads("https://github.com/golang/go/archive/go{version}.tar.gz",
+                                                   upstream="https://go.dev/dl/")), "https://go.dev/dl/")
+        self.assertIsNone(bd.release_page(downloads()))
+
+    def test_report_groups(self):
+        newer = downloads("https://curl.se/download/curl-{version}.tar.xz")
+        newer["meta"].update(version="8.23.0", book_differences={"version": "8.23.0: security fixes"})
+        rows = [("bat", "outside", downloads("https://github.com/sharkdp/bat/archive/v{version}.tar.gz"), None),
+                ("curl", "newer", newer, "8.21.0"),
+                ("dotfiles", "here", downloads(), None)]
+        index = {"bat": "general-utilities/bat.json", "curl": "networking-libraries/curl.json",
+                 "dotfiles": "wayland-compositors/dotfiles.json"}
+        text = bd.outside_report(rows, index)
+        self.assertRegex(text, r"Not in the books.*\(1\):\n  bat +2\.25 +general-utilities +https://github\.com/sharkdp/bat/releases\n")
+        self.assertRegex(text, r"Newer than the book.*\(1\):\n  curl +8\.23\.0 +networking-libraries +book 8\.21\.0 +https://curl\.se/download/\n +8\.23\.0: security fixes\n")
+        self.assertRegex(text, r"Written here, no download \(1\):\n  dotfiles +2\.25 +wayland-compositors\n")
+        self.assertLess(text.index("Not in the books"), text.index("Newer than the book"))
+
+
 class RealPages(unittest.TestCase):
     def test_switch_tied_to_a_dependency(self):
         # "The loader is useless when gdk-pixbuf is built with ... glycin": named, not linked.
@@ -146,6 +215,19 @@ class RealPages(unittest.TestCase):
         _, _, draft, conv = bd.book_draft("libavif", {"blfs": book("blfs")})
         got = keys(bd.compare(draft, draft, conv, {n.lower() for n in bd.load_index()}))
         self.assertIn("gdk-pixbuf", got["tied:AVIF_BUILD_GDK_PIXBUF"])
+
+    def test_book_pages_exist(self):
+        """Every meta.book_page names a page of the book (a page renamed in a new
+        book shows here)."""
+        import json
+        import settings
+        roots = {"blfs": book("blfs")}
+        for name, rel in bd.load_index().items():
+            ref = json.loads((settings.get().db_root / rel).read_text())["meta"].get("book_page")
+            m = bd.BOOK_PAGE_RE.match(ref or "")
+            if m and m[1].lower() in roots:
+                with self.subTest(name=name):
+                    self.assertTrue((roots[m[1].lower()] / m[2]).is_file(), ref)
 
     def test_options_cover_the_books_choices(self):
         # appstream offers -D qt=true and -D man=false; the importer's options for them

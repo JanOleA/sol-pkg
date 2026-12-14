@@ -19,6 +19,7 @@
     "sbu_tests": 8.4,
     "meta": {
         "version": "3.134",
+        "upstream": "https://archive.mozilla.org/pub/security/nss/releases/",
         "dependencies": {
             "required": [
                 "nspr"

@@ -5,6 +5,7 @@
     "sbu": 0,
     "meta": {
         "version": "13.1",
+        "book_page": "BLFS lxqt/post-install.html",
         "dependencies": {
             "required": [
                 "lxqt-kwindowsystem",

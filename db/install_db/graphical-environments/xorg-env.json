@@ -5,6 +5,7 @@
     "sbu": 0,
     "meta": {
         "version": "13.1",
+        "book_page": "BLFS x/xorg7.html",
         "dependencies": {
             "required": [
                 "bash-startup-files"

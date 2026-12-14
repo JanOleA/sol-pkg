@@ -12,6 +12,7 @@
     "sbu": 0,
     "meta": {
         "version": "20251204",
+        "book_page": "BLFS introduction/systemd-units.html",
         "dependencies": {
             "required": [],
             "recommended": [],

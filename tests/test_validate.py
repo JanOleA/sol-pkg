@@ -173,6 +173,15 @@ class ValidateItem(unittest.TestCase):
         self.assertTrue(any("'linux-pam' is not a bookdiff key" in e for e in errors), errors)
         self.assertTrue(any("'dep:x' needs the reason" in e for e in errors), errors)
 
+    def test_book_page_and_upstream(self):
+        data = package()
+        data["meta"].update(book_page="BLFS postlfs/profile.html", upstream="https://example.org/releases/")
+        self.assertEqual(self.check(data), ([], []))
+        data["meta"].update(book_page="postlfs/profile.html", upstream="example.org")
+        errors, _ = self.check(data)
+        self.assertTrue(any("meta.book_page: 'postlfs/profile.html' is not a book page" in e for e in errors), errors)
+        self.assertTrue(any("meta.upstream: 'example.org' is not a URL" in e for e in errors), errors)
+
     def test_dependency_options(self):
         data = package()
         data["meta"]["dependencies"]["required"] = ["libcanberra"]

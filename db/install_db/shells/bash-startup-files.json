@@ -5,6 +5,7 @@
     "sbu": 0,
     "meta": {
         "version": "13.1",
+        "book_page": "BLFS postlfs/profile.html",
         "dependencies": {
             "required": [],
             "recommended": [],

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """bookdiff: compare install_db with the BLFS/SLFS books in books/.
 
-Usage: bookdiff.py [PKG...] [-v] [-a] [--strict] [--book blfs|slfs]
+Usage: bookdiff.py [PKG...] [-v] [-a] [--strict] [--outside] [--book blfs|slfs]
 
 Each package's book page is converted as `sol-pkg import` would, and the draft
 compared with the package file:
@@ -36,12 +36,25 @@ A difference that is on purpose goes into the package file with the reason:
 It is then shown as accepted (-a), and an entry that no longer matches a
 difference is reported, so it can be removed.
 
+A package made from a book page that isn't a package page (The Bash Shell
+Startup Files, Which, the Xorg build environment) names it in meta.book_page:
+  "meta": {"book_page": "BLFS postlfs/profile.html"}
+It then counts as from the books; there is nothing to convert, but if it has a
+download, the file name at its version has to be on the page (version: when
+the book has moved on). Only a version entry of its book_differences is
+checked; its other entries are notes nothing compares.
+
   PKG...       only these packages (default: all of install_db)
   -v           also list optional-dependency differences, choices, and the
                packages that aren't in the books
   -a, --accepted
                also list the accepted differences, with their reasons
   --strict     exit 1 if a difference that isn't accepted is found
+  --outside    instead of the differences, the packages whose new versions come
+               from upstream, not the books: those not in the books, and those
+               with a newer version than the book's (an accepted version
+               difference), with their version and where releases are announced
+               (meta.upstream, else worked out from the download URL)
   --book NAME  only look in that book
 """
 import contextlib
@@ -56,7 +69,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))  # the r
 import blfs_import as b
 import book
 import components
-from packages import compare_versions, load_index, one_of_groups
+from packages import compare_versions, download_filename, expand_version, load_index, one_of_groups
 import settings
 
 KINDS = ("required", "recommended", "optional")
@@ -366,8 +379,77 @@ def page_link(name: str, book_name: str, root: Path, page: Path, tty: bool | Non
     return hyperlink(text, book.file_uri(root / page, anchor))
 
 
+BOOK_PAGE_RE = re.compile(r"^(BLFS|SLFS|LFS) (\S+\.html)$")
+
+
+def page_differences(data: dict, root: Path, page: str) -> list[Difference]:
+    """A package made from a book page that isn't a package page (meta.book_page:
+    BLFS's which.html, introduction/systemd-units.html): nothing to convert, but a
+    download's file name at the package's version should be on the page, so a
+    version the book has moved on from shows up."""
+    text = (root / page).read_text(encoding="utf-8")
+    for item in expand_version(data).get("download") or []:
+        files = [download_filename(u) for u in item.get("urls") or []]
+        if files and not any(f in text for f in files):
+            return [Difference("version", f"the page doesn't name {files[0]}: the book has another version?")]
+    return []
+
+
+def release_page(data: dict) -> str | None:
+    """Where a package's new versions are announced: meta.upstream, else worked out
+    from its first download URL (a GitHub, GitLab or Forgejo project's releases,
+    PyPI's or crates.io's page, or the download directory); None without a download."""
+    upstream = data["meta"].get("upstream")
+    if upstream:
+        return upstream
+    url = next((u for item in data.get("download") or [] for u in item.get("urls") or []), None)
+    if url is None:
+        return None
+    for pattern, page in ((r"(https://github\.com/[^/]+/[^/]+)/", r"\1/releases"),
+                          (r"(https://[^/]+/.+?)/-/(?:archive|releases)/", r"\1/-/releases"),
+                          (r"(https://[^/]+/[^/]+/[^/]+)/archive/", r"\1/releases"),
+                          (r"https://files\.pythonhosted\.org/packages/source/./([^/]+)/", r"https://pypi.org/project/\1/"),
+                          (r"https://static\.crates\.io/crates/([^/]+)/", r"https://crates.io/crates/\1")):
+        m = re.match(pattern, url)
+        if m:
+            return m.expand(page)
+    cut = url.find("{version}")  # the directory above the first part with the version in it
+    return url[:url.rfind("/", 0, cut if cut >= 0 else len(url)) + 1]
+
+
+def outside_report(rows: list[tuple[str, str, dict, str | None]], index: dict[str, str]) -> str:
+    """The packages to follow upstream, for --outside: rows of (name, kind, package
+    data, the book's version); kind is "outside" (no book page), "here" (outside,
+    with no download: written here) or "newer" (an accepted newer version than the
+    book's)."""
+    heads = {"outside": "Not in the books: new versions come from upstream",
+             "newer": "Newer than the book (an accepted version difference): upstream until the book catches up",
+             "here": "Written here, no download"}
+    out = []
+    for kind in ("outside", "newer", "here"):
+        group = [r for r in rows if r[1] == kind]
+        if not group:
+            continue
+        nw = max(len(r[0]) for r in group)
+        vw = max(len(r[2]["meta"]["version"]) for r in group)
+        cw = max(len(index[r[0]].split("/")[0]) for r in group)
+        out.append(f"{heads[kind]} ({len(group)}):")
+        for name, _, data, book_version in group:
+            line = f"  {name:<{nw}}  {data['meta']['version']:<{vw}}  {index[name].split('/')[0]:<{cw}}"
+            if kind == "newer":
+                line += f"  book {book_version}"
+            page = release_page(data)
+            if page:
+                line += f"  {page}"
+            out.append(line.rstrip())
+            if kind == "newer":
+                out.append(f"  {'':<{nw}}  {data['meta']['book_differences']['version']}")
+        out.append("")
+    return "\n".join(out)
+
+
 def main(argv: list[str]) -> int:
-    names, verbose, show_accepted, strict, only_book = [], False, False, False, None
+    names, verbose, show_accepted, strict, only_book, outside = [], False, False, False, None, False
     it = iter(argv)
     for a in it:
         if a in ("-h", "--help"):
@@ -379,6 +461,8 @@ def main(argv: list[str]) -> int:
             show_accepted = True
         elif a == "--strict":
             strict = True
+        elif a == "--outside":
+            outside = True
         elif a == "--book":
             only_book = next(it, None)
             if only_book not in b.BOOK_NAMES:
@@ -408,24 +492,51 @@ def main(argv: list[str]) -> int:
     packaged = {n.lower() for n in index}
     differing = accepted_total = 0
     unaccepted = False
-    not_in_books = []
+    not_in_books, from_pages, report = [], [], []
+    page_roots = dict(roots)
     for name in names or sorted(index, key=str.lower):
         data = json.loads((settings.get().db_root / index[name]).read_text())
-        found = book_draft(name, roots)
-        if found is None:
-            not_in_books.append(name)
-            continue
-        book_name, page, draft, conv = found
-        diffs = compare(data, draft, conv, packaged)
         accepted = data["meta"].get("book_differences", {})
+        page_ref = BOOK_PAGE_RE.match(data["meta"].get("book_page") or "")
+        if page_ref:
+            from_pages.append(name)
+            book_name, page = page_ref[1].lower(), Path(page_ref[2])
+            if book_name not in page_roots and not only_book:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    page_roots[book_name] = b.book_root(book_name)
+            root = page_roots.get(book_name)
+            if root is None:
+                continue  # that book isn't here (or --book names another)
+            if not (root / page).is_file():
+                unaccepted = True
+                differing += 1
+                if not outside:
+                    print(f"== {name} ({index[name]})\n   meta.book_page: {book_name.upper()} has no {page}")
+                continue
+            diffs = page_differences(data, root, str(page))
+            # only the version is compared; a dependency difference noted there stays as it is
+            accepted = {k: v for k, v in accepted.items() if k == "version"}
+        else:
+            found = book_draft(name, roots)
+            if found is None:
+                not_in_books.append(name)
+                if outside:
+                    report.append((name, "outside" if data.get("download") else "here", data, None))
+                continue
+            book_name, page, draft, conv = found
+            root = roots[book_name]
+            diffs = compare(data, draft, conv, packaged)
+            if outside and "version" in accepted and compare_versions(data["meta"]["version"], draft["meta"]["version"]) > 0:
+                report.append((name, "newer", data, draft["meta"]["version"]))
         major, minor, acc, stale = sort_out(diffs, accepted)
         accepted_total += len(acc)
         if major:
             unaccepted = True
-        if not (major or stale or (verbose and minor) or (show_accepted and acc)):
+        if outside or not (major or stale or (verbose and minor) or (show_accepted and acc)):
+            differing += bool(major or stale)
             continue
         differing += bool(major or stale)
-        print(f"== {name} ({index[name]}; {page_link(name, book_name, roots[book_name], page)})")
+        print(f"== {name} ({index[name]}; {page_link(name, book_name, root, page)})")
         shown = major + (minor if verbose else []) + (acc if show_accepted else [])
         width = max([len(d.key) for d in shown] + [len(k) for k in stale], default=0)
         for d in major + (minor if verbose else []):
@@ -439,11 +550,18 @@ def main(argv: list[str]) -> int:
             count = {p: sum(d.key.startswith(p + ":") for d in minor) for p in MINOR_LABELS}
             parts = [plural(n, *MINOR_LABELS[p]) for p, n in count.items() if n]
             print(f"   (+ {', '.join(parts)}; -v lists them)")
+    if outside:
+        print(outside_report(report, index), end="")
+        if differing:
+            print(f"({plural(differing, 'package differs', 'packages differ')} from the books besides; bookdiff without --outside lists them)")
+        return 1 if strict and unaccepted else 0
     checked = len(names or index) - len(not_in_books)
     print(f"\nbookdiff: {differing} of {checked} packages differ from the books"
-          f" ({plural(accepted_total, 'accepted difference', 'accepted differences')}{'' if show_accepted or not accepted_total else ', -a lists them'});"
+          f" ({plural(accepted_total, 'accepted difference', 'accepted differences')}{'' if show_accepted or not accepted_total else ', -a lists them'}"
+          + (f"; {plural(len(from_pages), 'package', 'packages')} from a book page that isn't a package page"
+             + (f": {', '.join(from_pages)}" if verbose else "") if from_pages else "") + ");"
           f" {len(not_in_books)} not in the books"
-          + (f": {', '.join(not_in_books)}" if verbose and not_in_books else " (-v lists them)"
+          + (f": {', '.join(not_in_books)}" if verbose and not_in_books else " (-v lists them; --outside with versions and release pages)"
              if not_in_books else ""))
     return 1 if strict and unaccepted else 0
 

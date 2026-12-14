@@ -12,6 +12,7 @@
     "sbu": 0.1,
     "meta": {
         "version": "2.25",
+        "book_page": "BLFS general/which.html",
         "dependencies": {
             "required": [],
             "recommended": [],

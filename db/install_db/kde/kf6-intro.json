@@ -5,6 +5,7 @@
     "sbu": 0,
     "meta": {
         "version": "13.1",
+        "book_page": "BLFS kde/kf6-intro.html",
         "dependencies": {
             "required": [
                 "bash-startup-files",

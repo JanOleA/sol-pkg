@@ -219,6 +219,7 @@ sol-pkg bookdiff -v              also optional dependencies, choices without an 
                                  packages that aren't in the books
 sol-pkg bookdiff -a              also the accepted differences, with their reasons
 sol-pkg bookdiff --strict        exit 1 if a difference isn't accepted
+sol-pkg bookdiff --outside       the packages to follow upstream (below)
 ```
 
 Differences in optional dependencies, `choice:` lines, and `tied:` lines whose
@@ -238,6 +239,50 @@ It is then only shown with `-a` (`--accepted`). An entry that no longer matches 
 difference (the book caught up, or the package changed) is reported, so it can
 be removed. An accepted `version` covers only a newer version here: once the
 book has a newer one than the package, the difference is shown again.
+
+### Packages outside the books
+
+A few packages come from a book page that isn't a package page: The Bash Shell
+Startup Files, Which, the Xorg build environment, the KF6 and TeX Live
+prefixes, blfs-systemd-units, LXQt's final instructions. There is nothing on
+the page to convert, so the package names the page:
+
+```json
+"meta": {"book_page": "BLFS general/which.html"}
+```
+
+bookdiff then counts it as from the books, and if it has a download, checks
+that the download's file name at the package's version (`which-2.25.tar.gz`) is
+on the page; when a new book has another version, that's a `version`
+difference. Of its `book_differences`, only `version` is checked. A test
+checks that every `book_page` is a page of the book in `dev/books/`.
+
+Everything else bookdiff can't find a page for is outside the books: its new
+versions come from upstream. So do those of a package with an accepted
+`version` difference (a security fix), until the book catches up. `sol-pkg
+bookdiff --outside` lists both, for going through them before an upgrade:
+
+```
+Not in the books: new versions come from upstream (22):
+  bat           0.26.1  general-utilities     https://github.com/sharkdp/bat/releases
+  ...
+Newer than the book (an accepted version difference): upstream until the book catches up (13):
+  curl          8.23.0  networking-libraries  book 8.21.0  https://curl.se/download/
+                8.23.0: sa-13.1-070 (...), not in the book yet
+  ...
+Written here, no download (3):
+  dotfiles      2       wayland-compositors
+```
+
+The address is where releases are announced, worked out from the first
+download URL: a GitHub, GitLab or Forgejo project's releases, the PyPI or
+crates.io page, or else the download directory above the first part with the
+version in it. When that's not the right place (Go's tags on GitHub, NSS's
+directory named after the version), `meta.upstream` gives it:
+
+```json
+"meta": {"upstream": "https://go.dev/dl/"}
+```
 
 ### Looking at a book page
 

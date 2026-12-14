@@ -85,8 +85,17 @@ OPTIONAL_META_KEYS = {
     # differences from the book that are on purpose, with the reason; keys as
     # `sol-pkg bookdiff` prints them: "version", "dep:NAME", "switch:NAME", "choice:NAME", "tied:NAME", "one_of:A/B", "component:NAME"
     "book_differences": dict,
+    # a package made from a book page that isn't a package page, which bookdiff
+    # can't convert: "BLFS postlfs/profile.html" (the book, and the page as the
+    # book's directory has it); bookdiff then counts it as from the books
+    "book_page": str,
+    # where new versions are announced, for a package bookdiff can't follow (not
+    # in the books, or a newer version than the book's): `bookdiff --outside`
+    # lists it; without it, bookdiff works one out from the download URL
+    "upstream": str,
 }
 
+BOOK_PAGE_RE = re.compile(r"^(BLFS|SLFS|LFS) \S+\.html$")
 BOOK_DIFFERENCE_KEY_RE = re.compile(r"^(version|(dep|switch|choice|tied|one_of|component):\S+)$")
 
 REQUIRED_DEPS_KEYS = {
@@ -471,6 +480,11 @@ def validate_item(name: str, path: Path, known_packages: set[str],
             for r in always:
                 if r not in (meta.get("rebuilds") or []):
                     errors.append(f"[{name}] meta.rebuilds_always: '{r}' is not in meta.rebuilds")
+        if isinstance(meta.get("book_page"), str) and meta["book_page"] and not BOOK_PAGE_RE.match(meta["book_page"]):
+            errors.append(f"[{name}] meta.book_page: '{meta['book_page']}' is not a book page "
+                          "(BLFS, SLFS or LFS, a space, and the page: \"BLFS postlfs/profile.html\")")
+        if isinstance(meta.get("upstream"), str) and meta["upstream"] and not re.match(r"^https?://\S+$", meta["upstream"]):
+            errors.append(f"[{name}] meta.upstream: '{meta['upstream']}' is not a URL")
         if isinstance(meta.get("book_differences"), dict):
             for key, why in meta["book_differences"].items():
                 if not BOOK_DIFFERENCE_KEY_RE.match(key):
