@@ -91,7 +91,17 @@ VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link",
 OPTIONAL_HINT_RE = re.compile(r"\b(if you(?! are building on\b)|if desired|optional(ly)?|you (can|may)|documentation(?! recommends))\b", re.I)
 DOC_HINT_RE = re.compile(r"\b(doc|docs|documentation|doxygen|gtk-?doc|gi-docgen|sphinx|api|manual|man[ -]?pages?|"
                          r"html|pdf|postscript|texi\w*|dvi)\b|/share/doc/|\bdoc/", re.I)
-TEST_HINT_RE = re.compile(r"\b(to test|test suite|run the tests?|tests?,? (issue|run))\b", re.I)
+TEST_HINT_RE = re.compile(r"\b(to test|test suite|run the tests?|tests?,? (issue|run)|test the results"
+                          r"|tests? (can|should|must|may) be run)\b", re.I)
+# a command that runs a test suite, wherever it is: the Perl modules' standard
+# "perl Makefile.PL && make && make test" has it in the build's block
+# LFS's box before a test suite that must not be skipped ("the test suite for Glibc is
+# considered critical"; GCC's "considered important"): its tests run even with
+# --skip-tests (no [test]), and are may-fail (docs/lfs.md)
+CRITICAL_TESTS_RE = re.compile(r"\btest suite\b.*\bconsidered (critical|important)\b", re.I | re.S)
+TEST_CMD_IN_RE = re.compile(r"\b(make|ninja)\b.*\b(check|test)\b")
+TEST_CMD_RE = re.compile(r"^(?:\w+=\S+\s+)*(?:make(?:\s+-[jksi]\S*)*\s+(?:test|check)|ninja(?:\s+-j\S*)*\s+test"
+                         r"|meson\s+test|ctest)(?:\s|$)")
 SIZE_RE = re.compile(r"([\d.]+)\s*([KMG])B", re.I)
 # a sentence saying the tests need a graphical session or a D-Bus session bus
 # ("An already active graphical session with a bus address is necessary to run the
@@ -1111,12 +1121,15 @@ class Converter:
     def steps(self, section: Node, where: str, steps: list[str]) -> None:
         """Append the section's commands to steps (so step numbers in notes are global)."""
         last_text = ""
+        critical = False  # after LFS's "the test suite ... is considered critical" box
         for kind, node in flatten_blocks(section):
             if kind == "h":
                 last_text = ""
+                critical = False
                 continue
             if kind == "admon":
                 text = node.text()
+                critical = critical or bool(CRITICAL_TESTS_RE.search(text))
                 text = re.sub(r"^(Note|Important|Warning|Caution|Tip)\s*", "", text)
                 self.note(f"{where} has a {node.classes[-1]} box: '{text[:300]}'")
                 continue
@@ -1139,7 +1152,7 @@ class Converter:
                 continue
             role = "root" if "root" in cls else "user"
             tags = []
-            if "test" in cls or TEST_HINT_RE.search(last_text):
+            if ("test" in cls or TEST_HINT_RE.search(last_text)) and not critical:
                 tags.append("test")
             if OPTIONAL_HINT_RE.search(last_text):
                 tags.insert(0, f"opt:{self._option_for(last_text, node.raw_text(), tags)}")
@@ -1192,6 +1205,7 @@ class Converter:
                     if any(looks) and not all(looks):
                         not_docs = looks.index(True)
                 untagged = [x for x in tags if x != "opt:docs"]
+                ran_critical = False
                 for n_cmd, c in enumerate(cmds):
                     m = UNIT_INSTALL_RE.match(c.strip()) if units else None
                     if m:
@@ -1221,7 +1235,18 @@ class Converter:
                         continue
                     if self.venv:
                         c = in_venv(c, self.venv)
-                    steps.append(self._step(role, untagged if n_cmd < not_docs else tags, c))
+                    step_tags = untagged if n_cmd < not_docs else tags
+                    if critical and TEST_CMD_IN_RE.search(c):
+                        step_tags = step_tags + ["may-fail"]
+                        ran_critical = True
+                        self.note(f"step {len(steps)} runs a test suite the book calls critical: no [test], so "
+                                  "--skip-tests keeps it; may-fail, so look at its results")
+                    elif "test" not in step_tags and TEST_CMD_RE.match(c.strip()):
+                        step_tags = step_tags + ["test"]
+                        self.note(f"step {len(steps)} tagged [test]: '{c.strip()[:80]}' runs the test suite")
+                    steps.append(self._step(role, step_tags, c))
+                if ran_critical:
+                    critical = False  # what follows (checking the results) is an ordinary test step
             if tags:
                 why = f"'{last_text[:200]}'" if last_text else "the block's class"
                 self.note(f"{step_range(first, len(steps) - 1)} tagged [{','.join(tags)}] because of {why}")

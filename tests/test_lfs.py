@@ -285,6 +285,22 @@ class LfsBook(unittest.TestCase):
         self.assertTrue(any(f.startswith("tzdata") for f in files), files)  # used by a step
         self.assertTrue(any(f.endswith(".patch") for f in files), files)
 
+    def test_critical_test_suites_always_run(self):
+        """The test suites LFS calls critical ("considered critical", GCC's "considered
+        important") have no [test], so --skip-tests keeps them, and are may-fail
+        (docs/lfs.md); the steps checking their results after them are ordinary
+        [test] steps."""
+        for page, cmd in (("glibc", "make check"), ("binutils", "make -k check"), ("gmp", "make check"),
+                          ("mpfr", "make check"), ("gcc", 'su tester -c "PATH=$PATH make -k check"')):
+            with self.subTest(page=page):
+                _, d = self.convert(page)
+                self.assertIn(f"root[may-fail]: {cmd}", d["installation"])
+        _, d = self.convert("glibc")
+        self.assertIn('root[test,may-fail]: grep "Timed out" $(find -name \\*.out)', d["installation"])
+        _, d = self.convert("gcc")
+        self.assertIn("root: chown -R tester .", d["installation"])
+        self.assertIn("root[test,may-fail]: ../contrib/test_summary -t", d["installation"])
+
     def test_steps(self):
         _, d = self.convert("gmp")
         steps = d["installation"]

@@ -109,6 +109,22 @@ class BLFS(unittest.TestCase):
         draft, _ = import_page("sane")["sane"]
         self.assertIn("sane-backends", draft["download"][0]["urls"][0])
 
+    def test_test_commands_are_tagged(self):
+        """A test suite's command is [test] wherever it is: in a Perl module's
+        standard "perl Makefile.PL && make && make test" (once untagged, so
+        --skip-tests still ran it), and after wordings like lsof's "The tests should
+        be run as the root user" and xwayland's "Then the tests can be run with"."""
+        draft, _ = import_page("perl-parse-yapp")["perl-parse-yapp"]
+        self.assertIn("user[test]: make test", draft["installation"])
+        self.assertIn("user: make -j{build_jobs}", draft["installation"])
+        draft, _ = import_page("lsof")["lsof"]
+        self.assertIn("root[test]: make check", draft["installation"])
+        draft, _ = import_page("xwayland")["xwayland"]
+        self.assertIn("test", parse_tags(next(s for s in draft["installation"] if s.endswith("ninja test"))))
+        # fltk's "make -C test ... install-linux" installs from the test directory
+        draft, _ = import_page("fltk")["fltk"]
+        self.assertNotIn("test", parse_tags(next(s for s in draft["installation"] if "make -C test" in s)))
+
     def test_section_page_by_anchor(self):
         got = import_page("x7driver#libinput")
         self.assertEqual(list(got), ["libinput"])

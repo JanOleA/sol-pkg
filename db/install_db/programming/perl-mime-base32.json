@@ -21,7 +21,7 @@
     "installation": [
         "user: perl Makefile.PL",
         "user: make -j{build_jobs}",
-        "user: make test",
+        "user[test]: make test",
         "root: make install"
     ],
     "notes": [
