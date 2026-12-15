@@ -579,6 +579,9 @@ def gather(p: Prompter, host: Host, devs: list[Dev], examples: Path) -> Answers:
                      "rebooted)?", True):
                 return Answers(root=Choice(root), resume=True, boot=host.boot)
         c = ask_format(p, root, "ext4", keep_other=True)
+        if c and c.format_as and host.lfs_dev == root.path and ROOT.resolve().is_relative_to(LFS):
+            raise StartError(f"this sol-pkg runs from {root.path} ({ROOT}), which formatting erases: "
+                             "run the one on the data partition to format it")
         if c:
             break
     a = Answers(root=c, boot=host.boot)
@@ -614,8 +617,10 @@ def gather(p: Prompter, host: Host, devs: list[Dev], examples: Path) -> Answers:
         ask_settings(p, host, a, examples)
         if machine:
             there = [f for f in FILES if (machine / f).exists()]
-            a.save = p.yes(f"Save them in {machine}, for the next time"
-                           f"{f' (in place of the {len(there)} files there)' if there else ''}?", not there)
+            p.say(f"Your answers make the settings files for {LFS}/etc/sol-pkg/: {', '.join(FILES)}.")
+            a.save = p.yes(f"Also save a copy of them in {machine}, so the next `sol-pkg lfs start` can use "
+                           f"them as they are{f' (replacing the {len(there)} files there)' if there else ''}?",
+                           not there)
     a.prepare = p.yes("At the end, run `sol-pkg lfs prepare`: the build tools (pacman), the lfs user, "
                       "the sources (the network, unless the data partition has them)", True)
     return a
@@ -710,13 +715,31 @@ class Executor:
                 f.write(f"{line}\n")
 
 
+def to_unmount(a: Answers) -> list[str]:
+    """Where the partitions to format are mounted (only under /mnt/lfs, as
+    ask_partition allows): mkfs refuses a mounted file system. umount -R takes
+    what is mounted under one too, so that isn't named again."""
+    out: list[str] = []
+    for mp in sorted({c.dev.mountpoint for _, c in a.partitions()
+                      if c.format_as and c.dev.mountpoint and c.dev.mountpoint.startswith("/")}):
+        if not any(mp.startswith(o.rstrip("/") + "/") for o in out):
+            out.append(mp)
+    return out
+
+
+def stays_mounted(a: Answers, host: Host) -> bool:
+    """Whether the LFS partition is at /mnt/lfs already and stays there (it isn't
+    formatted, which unmounts it)."""
+    return host.lfs_dev == a.root.dev.path and not a.root.format_as
+
+
 def plan_lines(a: Answers, host: Host, examples: Path) -> list[str]:
     """What it will do, for the last look."""
-    out = []
+    out = [f"unmount {mp}, and what is mounted under it, to format it" for mp in to_unmount(a)]
     for mount, c in a.partitions():
         if c.format_as:
             out.append(f"FORMAT {c.dev.path} as {c.format_as} (ERASES everything on it), for {mount}")
-    if host.lfs_dev != a.root.dev.path:
+    if not stays_mounted(a, host):
         out.append(f"mount {a.root.dev.path} at {LFS}")
     out.append(f"copy sol-pkg {version()} to {LFS}/sources/sol-pkg{' (if it is newer than the copy there)' * a.resume}; "
                f"{WRAPPER} runs it")
@@ -779,10 +802,14 @@ def copy_is_older(src: Path, dest: Path) -> str | None:
 
 
 def execute(a: Answers, host: Host, ex: Executor, examples: Path, files: dict[str, str] | None) -> int:
+    for mp in to_unmount(a):
+        if ex.run(["umount", "-Rv", mp], check=False):
+            raise StartError(f"couldn't unmount {mp} to format it: is a shell or a program in it "
+                             f"(cd out of it), or a chroot still running?")
     for mount, c in a.partitions():
         if c.format_as:
             ex.run(MKFS[c.format_as] + [c.dev.path])
-    if host.lfs_dev != a.root.dev.path:
+    if not stays_mounted(a, host):
         ex.run(["mkdir", "-pv", LFS])
         ex.run(["mount", "-v", a.root.dev.path, LFS])
 
@@ -790,7 +817,7 @@ def execute(a: Answers, host: Host, ex: Executor, examples: Path, files: dict[st
     older = "a new build" if not a.resume else copy_is_older(ROOT, dest)
     if ROOT.resolve() == dest.resolve():
         pass
-    elif a.resume and ex.dry and host.lfs_dev != a.root.dev.path:   # not mounted: can't look
+    elif a.resume and ex.dry and not stays_mounted(a, host):   # not mounted: can't look
         ex.say(f"+ (replace {dest} if this sol-pkg is newer than it)")
     elif older:
         if a.resume:

@@ -216,6 +216,9 @@ class Questions(unittest.TestCase):
         self.assertEqual((a.home.dev.path, a.home.format_as), ("/dev/sda4", None))
         self.assertEqual((a.desktop, a.user, a.hostname, a.timezone, a.paper), ("xfce", "tester", "lfs", "UTC", "A4"))
         self.assertEqual((a.wireless, a.skip_tests, a.save, a.prepare, a.resume), (False, False, True, True, False))
+        saving = said.index(f"Your answers make the settings files for {L.LFS}/etc/sol-pkg/: "
+                            + ", ".join(L.FILES) + ".")   # what the next question saves
+        self.assertTrue(said[saving + 1].startswith(f"Also save a copy of them in {d}/machine,"))
 
     def test_checks(self):
         p, said = scripted(["sda3",            # BIOS: no EFI system partition asked for
@@ -257,6 +260,16 @@ class Questions(unittest.TestCase):
             L.gather(p, host(None, lfs_dev="/dev/sda4"), devs, EXAMPLES)
         self.assertIn(f"  /dev/sda4 is mounted at {L.LFS}: choose it, or unmount it first", said)
         self.assertEqual(said[-1], "The partition for LFS (/) [/dev/sda4]: ")   # asked again
+
+    def test_not_the_partition_it_runs_from(self):
+        """/usr/local/bin/sol-pkg runs the copy on the LFS partition: formatting
+        that would erase the sol-pkg that runs."""
+        devs = devices()
+        devs[4].mountpoint = str(L.LFS)   # sda4, ext4
+        p, said = scripted(["", "y"])      # the one at /mnt/lfs; format it
+        with mock.patch.object(L, "ROOT", L.LFS / "sources" / "sol-pkg"):
+            with self.assertRaisesRegex(L.StartError, "run the one on the data partition"):
+                L.gather(p, host(None, lfs_dev="/dev/sda4"), devs, EXAMPLES)
 
     def test_a_build_to_go_on_with(self):
         p, said = scripted(["sda4", ""])
@@ -328,6 +341,29 @@ class Execute(unittest.TestCase):
         self.assertEqual(cmds.index(f"write {L.WRAPPER}") < cmds.index(f"{L.LFS}/sources/sol-pkg/lib/sol-pkg"),
                          True)
         self.assertEqual(ex.done[-1][0:2], ["cp", "-r"])   # the firmware, after prepare
+
+    def mounted(self, root_format: str | None) -> L.Answers:
+        root = L.Dev("/dev/sda3", "sda3", 100 * G, "part", "ext4", pkname="sda", mountpoint=str(L.LFS))
+        home = L.Dev("/dev/sda4", "sda4", 300 * G, "part", "ext4", pkname="sda", mountpoint=f"{L.LFS}/home")
+        return L.Answers(root=L.Choice(root, root_format), home=L.Choice(home, "ext4"), prepare=False)
+
+    def test_formats_what_is_mounted(self):
+        """mkfs refuses a mounted file system, and the partition at /mnt/lfs is the
+        one it suggests: unmounted first (with what is under it), mounted again after."""
+        ex, a = Recorder(), self.mounted("ext4")
+        L.execute(a, host(None, lfs_dev="/dev/sda3"), ex, EXAMPLES, {})
+        self.assertEqual(ex.done[:5], [["umount", "-Rv", str(L.LFS)], ["mkfs.ext4", "-F", "/dev/sda3"],
+                                       ["mkfs.ext4", "-F", "/dev/sda4"], ["mkdir", "-pv", str(L.LFS)],
+                                       ["mount", "-v", "/dev/sda3", str(L.LFS)]])
+        plan = L.plan_lines(a, host(None, lfs_dev="/dev/sda3"), EXAMPLES)
+        self.assertEqual(plan[0], f"unmount {L.LFS}, and what is mounted under it, to format it")
+        self.assertIn(f"mount /dev/sda3 at {L.LFS}", plan)
+
+    def test_unmounts_only_what_it_formats(self):
+        ex = Recorder()
+        L.execute(self.mounted(None), host(None, lfs_dev="/dev/sda3"), ex, EXAMPLES, {})
+        self.assertEqual(ex.done[:2], [["umount", "-Rv", f"{L.LFS}/home"], ["mkfs.ext4", "-F", "/dev/sda4"]])
+        self.assertNotIn("mount", [c[0] for c in ex.done])   # / stays mounted
 
     def test_going_on(self):
         ex = Recorder(prepare_status=1)
