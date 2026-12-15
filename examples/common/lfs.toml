@@ -7,6 +7,8 @@
 timezone = "UTC"          # set this: glibc's /etc/localtime, e.g. "Europe/Oslo" (under /usr/share/zoneinfo)
 paper = "A4"              # groff's default paper size: A4 or letter
 # extra_locales = ["de_DE.UTF-8"]    # besides the book's minimal set, e.g. for system.toml's locale
+# release_codename = "nova"         # only for lfs-release (the book's release files, instead of
+#                                   # sol-release): your codename, lower case without spaces
 
 [packages.grub]
 options = { bios = false, efi64 = true }

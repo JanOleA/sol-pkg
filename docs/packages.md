@@ -100,7 +100,7 @@ Each step is one string, `role[tags]: command`:
 | `opt-not:NAME` | runs only when option NAME is off |
 | `test` | skipped with `--skip-tests` |
 | `may-fail` | if it fails, the install continues and the failure is recorded |
-| `if:PKG` | runs only if PKG is in `installed.json` |
+| `if:PKG` | runs only if PKG is in `installed.json`. PKG may be another database's: install_db's appstream and efibootmgr use `if:sol-release` (lfs_db's), and the validator only warns about a PKG that no database has and isn't installed |
 | `if-not:PKG` | runs only if PKG is not in `installed.json` |
 | `graphical` | runs only in a graphical session (`DISPLAY` or `WAYLAND_DISPLAY` set when sol-pkg starts), with `DISPLAY`, `WAYLAND_DISPLAY`, `XAUTHORITY` and `XDG_RUNTIME_DIR` passed on; from a text console it's skipped, with a note |
 | `session-bus` | runs under `dbus-run-session`, with a D-Bus session bus of its own (the build user can't use the desktop's) |

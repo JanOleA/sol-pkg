@@ -112,6 +112,12 @@ chapter in the chroot, about 106 SBU:
 # sol-pkg lfs chroot sol-pkg --db lfs_db install sol-release --with-deps --yes
 ```
 
+`sol-release`, last, writes the release files (11.1) for Sol, sol-pkg's own
+system. For the book's files, which describe Linux From Scratch, use `lfs-release`
+instead. Before you do, set `release_codename` (your name for the system) in
+`$LFS/etc/sol-pkg/lfs.toml`. [install-lfs.md 8.2](install-lfs.md#82-build-the-chapter)
+compares the two.
+
 ## 4 The first BLFS packages (→ 9)
 
 The packages of `firstboot.txt`. make-ca needs name resolution, so the live

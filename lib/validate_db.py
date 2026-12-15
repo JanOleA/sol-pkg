@@ -265,7 +265,8 @@ def package_file_listing(files_dir: Path) -> set[str]:
 def _check_commands(name: str, field: str, cmds: list, files_dir: Path, used_files: set[str],
                     known_packages: set[str], errors: list[str], warnings: list[str],
                     placeholders: frozenset[str] = frozenset()) -> None:
-    """placeholders: allowed besides ALLOWED_PLACEHOLDERS ({name} and {args} in component steps)."""
+    """placeholders: allowed besides ALLOWED_PLACEHOLDERS ({name} and {args} in component steps).
+    known_packages: what if:/if-not: tags may name."""
     for i, cmd in enumerate(cmds):
         where = f"[{name}] {field}[{i}]"
         if not isinstance(cmd, str):
@@ -302,8 +303,11 @@ def _check_commands(name: str, field: str, cmds: list, files_dir: Path, used_fil
 
 
 def validate_item(name: str, path: Path, known_packages: set[str],
-                  errors: list[str], warnings: list[str], verbose: bool = False) -> dict | None:
-    """Validate one package file. Returns the parsed data (or None if unreadable)."""
+                  errors: list[str], warnings: list[str], verbose: bool = False,
+                  other_packages: set[str] = frozenset()) -> dict | None:
+    """Validate one package file. Returns the parsed data (or None if unreadable).
+    other_packages: the other databases' (lfs_db's), which if:/if-not: tags may name
+    too (appstream's if:sol-release), while dependencies stay this database's."""
     try:
         data = load_json(path)
     except JSONLoadError as e:
@@ -399,11 +403,11 @@ def validate_item(name: str, path: Path, known_packages: set[str],
     used_files: set[str] = set()
     if isinstance(data.get("installation"), list):
         _check_commands(name, "installation", data["installation"], files_dir, used_files,
-                        known_packages, errors, warnings)
+                        known_packages | other_packages, errors, warnings)
     import components
     for field, cmds in components.check(name, data, errors, warnings):
-        _check_commands(name, field, cmds, files_dir, used_files, known_packages, errors, warnings,
-                        frozenset(components.PLACEHOLDERS))
+        _check_commands(name, field, cmds, files_dir, used_files, known_packages | other_packages, errors,
+                        warnings, frozenset(components.PLACEHOLDERS))
     for f in sorted(package_file_listing(files_dir) - used_files):
         warnings.append(f"[{name}] {files_dir.name}/{f} is never used by a {{config-file:...}} step")
 
@@ -768,19 +772,21 @@ def check_database(db_root: Path, installed_path: Path | None = None, extra: dic
     files.update(extra or {})
 
     known_packages = set(files) | load_installed_names(errors, installed_path or settings.get().installed_path)
+    others = other_database_packages(db_root.parent, db_root)
 
     packages: dict[str, dict] = {}
     for pkg, p in files.items():
         if verbose:
             print(f"Validating {pkg} -> {p.relative_to(db_root) if p.is_relative_to(db_root) else p}")
-        data = validate_item(pkg, p, known_packages, errors, warnings, verbose=verbose)
+        data = validate_item(pkg, p, known_packages, errors, warnings, verbose=verbose, other_packages=others)
         if data is not None:
             packages[pkg] = data
 
     # the documented example must stay a valid package too
     example = db_root / "item_example.json"
     if example.exists():
-        validate_item(example.stem, example, known_packages, errors, warnings, verbose=verbose)
+        validate_item(example.stem, example, known_packages, errors, warnings, verbose=verbose,
+                      other_packages=others)
 
     for cycle in find_required_cycles(packages):
         errors.append(f"[deps] required dependency cycle: {' -> '.join(cycle)}")
@@ -794,8 +800,7 @@ def check_database(db_root: Path, installed_path: Path | None = None, extra: dic
             names = set(package_options.definitions(data)) | set(package_options.STANDARD)
             kernel.check_groups(f"[{pkg}] kernel", data["kernel"], menus, names, known_packages, errors, warnings)
 
-    validate_groups(known_packages, errors, warnings, other_database_packages(db_root.parent, db_root),
-                    db_root / "groups.json")
+    validate_groups(known_packages, errors, warnings, others, db_root / "groups.json")
 
     import system_config  # here: it imports this module
     try:

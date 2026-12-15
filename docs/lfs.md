@@ -31,12 +31,20 @@ sol-pkg --db lfs_db bookdiff             # compare with the book
 - Each package requires the one before it in the book, so a plan for the last
   (`e2fsprogs`) builds the whole chapter in order. Names are the ones base-lfs
   uses (`elfutils` for "Libelf from Elfutils", `flit_core`).
-- `sol-release` (in `the-end/`) comes after them: LFS 11.1's
-  `/etc/lfs-release`, with `/etc/lsb-release` and `/etc/os-release` describing
-  Sol instead of LFS (config files in `the-end/sol-release/etc/`). It
-  requires e2fsprogs, so a plan for it builds the whole chapter and writes these
-  files last; systemd's tests leave a placeholder `/etc/os-release` before that.
-  It isn't in the book, so bookdiff lists it as such.
+- The release files of LFS 11.1 come after them, from one of two packages in
+  `the-end/`, as you choose (install-lfs.md 8.2):
+  - `sol-release`: `/etc/lfs-release` as the book has it, with
+    `/etc/lsb-release` and `/etc/os-release` describing Sol instead of LFS
+    (config files in `the-end/sol-release/etc/`);
+  - `lfs-release`: the book's three files, describing Linux From Scratch, with
+    the codename the book leaves to you from the `release_codename` setting.
+
+  Both require e2fsprogs, so a plan for either builds the whole chapter and
+  writes these files last; systemd's tests leave a placeholder `/etc/os-release`
+  before that. They aren't in the book's chapter 8, so bookdiff lists them as
+  such. In install_db, appstream (the system's metainfo) and efibootmgr (its
+  folder on the EFI system partition) use Sol's names when sol-release is
+  installed, and the book's otherwise.
 - Sources come from the book's `wget-list-systemd` and `md5sums`: the package's
   tarball, and every listed file its commands use (patches, tzdata, the systemd
   man pages; documentation tarballs only with `docs`).
@@ -67,6 +75,8 @@ without the ssl, zlib, bz2 and lzma modules.
    ```
    ./lib/sol-pkg --db lfs_db install sol-release --with-deps --yes --no-download
    ```
+
+   (or `lfs-release`, with `release_codename` in `[settings]`)
 
 Each package gets its own install record and file list, so BLFS on top of it
 (install_db, the same installed.json) starts from a base that the tools know

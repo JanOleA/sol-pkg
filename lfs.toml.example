@@ -12,6 +12,8 @@
 # timezone = "Europe/London"         # glibc: /etc/localtime (a name under /usr/share/zoneinfo)
 # paper = "A4"                       # groff: the default paper size (A4 or letter)
 # extra_locales = ["de_DE.UTF-8"]    # glibc: besides the book's minimal set (NAME.CHARSET)
+# release_codename = "nova"         # lfs-release (the book's release files, instead of sol-release):
+#                                   # your codename, lower case without spaces
 
 # [packages.grub]
 # options = { bios = false, efi64 = true }

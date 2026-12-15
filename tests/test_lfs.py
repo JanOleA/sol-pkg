@@ -350,6 +350,54 @@ class LfsBook(unittest.TestCase):
         self.assertEqual(draft["meta"]["dependencies"]["required"][:1], ["glibc"])
 
 
+class ReleaseFiles(unittest.TestCase):
+    """The End (11.1): sol-release or lfs-release, one of them. Both name base-lfs's
+    LFS book, so a move to a new book can't leave one behind; and appstream's
+    operating system metainfo follows them."""
+    END = ROOT / "db" / "lfs_db" / "the-end"
+
+    def test_the_book_they_name(self):
+        version = json.loads((ROOT / "db" / "install_db" / "groups.json").read_text())["base-lfs"]["version"]
+        self.assertEqual((self.END / "sol-release" / "etc" / "lfs-release").read_text().strip(), version)
+        self.assertIn(f'SOL_LFS_VERSION="{version}"', (self.END / "sol-release" / "etc" / "os-release").read_text())
+        lfs = json.loads((self.END / "lfs-release.json").read_text())
+        steps = "\n".join(lfs["installation"]).replace("{version}", lfs["meta"]["version"])
+        for line in (f"echo {version} > /etc/lfs-release", f'DISTRIB_RELEASE="{version}"', f'VERSION="{version}"',
+                     f'PRETTY_NAME="Linux From Scratch {version}"'):
+            self.assertIn(line, steps)
+        for name in ("sol-release", "lfs-release"):
+            meta = json.loads((self.END / f"{name}.json").read_text())["meta"]
+            self.assertEqual((meta["version"], meta["dependencies"]["required"]),
+                             (version.split("-")[0], ["e2fsprogs"]))   # after the whole chapter
+
+    def test_the_codename_is_yours(self):
+        data = json.loads((self.END / "lfs-release.json").read_text())
+        steps = "\n".join(data["installation"])
+        self.assertNotIn("<your name here>", steps)
+        self.assertEqual(steps.count('CODENAME="{setting:release_codename}"'), 2)
+        self.assertNotIn("default", data["settings"]["release_codename"])   # the plan stops without it
+
+    def test_appstreams_metainfo(self):
+        import xml.dom.minidom
+        app = ROOT / "db" / "install_db" / "general-libraries" / "appstream"
+        steps = json.loads(app.with_suffix(".json").read_text())["installation"]
+        sol = [s for s in steps if "no.akerholm.sol.xml" in s]
+        lfs = [s for s in steps if "org.linuxfromscratch.lfs.xml" in s]
+        self.assertEqual([s.split(":")[0] for s in sol + lfs], ["root[if", "root[if-not"])
+        self.assertTrue(sol[0].startswith("root[if:sol-release]:") and lfs[0].startswith("root[if-not:sol-release]:"))
+        for text in ((app / "usr" / "share" / "metainfo" / "no.akerholm.sol.xml").read_text(),
+                     lfs[0].split("<< EOF\n", 1)[1].rsplit("EOF", 1)[0]):
+            xml.dom.minidom.parseString(text.encode())   # the book's has a <releases> too many
+
+    def test_efibootmgrs_folder(self):
+        """The book's EFIDIR=LFS, Sol with sol-release."""
+        steps = json.loads((ROOT / "db" / "install_db" / "file-systems-and-disk-management" /
+                            "efibootmgr.json").read_text())["installation"]
+        for s in steps:
+            self.assertIn("EFIDIR=Sol" if "[if:sol-release]" in s else "EFIDIR=LFS", s)
+        self.assertEqual(len(steps), 4)
+
+
 TOOLS_DB = {"book": "lfs", "chapters": ["chapter05", "chapter06", "chapter07"]}
 
 

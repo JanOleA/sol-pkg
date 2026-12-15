@@ -22,16 +22,18 @@
         }
     },
     "installation": [
-        "user: make -j{build_jobs} EFIDIR=Sol EFI_LOADER=grubx64.efi",
-        "root: make install EFIDIR=Sol"
+        "user[if:sol-release]: make -j{build_jobs} EFIDIR=Sol EFI_LOADER=grubx64.efi",
+        "user[if-not:sol-release]: make -j{build_jobs} EFIDIR=LFS EFI_LOADER=grubx64.efi",
+        "root[if:sol-release]: make install EFIDIR=Sol",
+        "root[if-not:sol-release]: make install EFIDIR=LFS"
     ],
     "installed_programs": [
         "efibootdump",
         "efibootmgr"
     ],
     "notes": [
-        "EFIDIR=Sol: the distro's folder on the EFI System Partition (/boot/efi/EFI/Sol), where grub-install --bootloader-id=Sol puts GRUB; efibootmgr's default loader is \\EFI\\Sol\\grubx64.efi. The book uses LFS.",
-        "With efibootmgr installed, grub-install no longer needs --removable: grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Sol installs GRUB in /boot/efi/EFI/Sol and adds a Sol boot entry to the firmware, first in the boot order. That matters on firmware that only offers its stored boot entries and never the EFI/BOOT/BOOTX64.EFI fallback.",
+        "EFIDIR follows the release files of LFS 11.1 (lfs_db's the-end): Sol with sol-release, otherwise (lfs-release) the book's LFS. It is the distro's folder on the EFI System Partition (/boot/efi/EFI/Sol), where grub-install --bootloader-id=Sol puts GRUB; efibootmgr's default loader is \\EFI\\Sol\\grubx64.efi. After installing the other release package, install efibootmgr again.",
+        "With efibootmgr installed, grub-install no longer needs --removable: grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Sol (LFS with lfs-release) installs GRUB in /boot/efi/EFI/Sol and adds a Sol boot entry to the firmware, first in the boot order. That matters on firmware that only offers its stored boot entries and never the EFI/BOOT/BOOTX64.EFI fallback.",
         "efibootmgr needs the EFI variable file system; systemd mounts it at boot. In a chroot that hasn't been rebooted: mountpoint /sys/firmware/efi/efivars || mount -v -t efivarfs efivarfs /sys/firmware/efi/efivars",
         "efibootmgr on its own lists the boot entries and the BootOrder; efibootmgr -o XXXX,YYYY sets the order."
     ]

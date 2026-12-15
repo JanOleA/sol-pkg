@@ -507,9 +507,38 @@ This time, enter the chroot and work in it:
 # sol-pkg lfs chroot
 ```
 
-The settings are `/etc/sol-pkg/` there, so nothing needs to be exported. See the
-plan: the book's 79 packages in order, then `sol-release` (the release
-files of 11.1):
+The settings are `/etc/sol-pkg/` there, so nothing needs to be exported.
+
+The plan's last package writes the release files of
+[11.1](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter11/theend.html),
+which tell programs what the system is: `/etc/lfs-release`, `/etc/lsb-release`
+and `/etc/os-release`. What they say is your choice. Two packages write the
+same three files, so install one of them:
+
+- **`sol-release`**: the system is Sol, sol-pkg's own system built from the
+  books. `/etc/os-release` has `NAME="Sol"` and `ID=sol`, and describes a
+  rolling release: no version, with the LFS book it started from in
+  `SOL_LFS_VERSION`. This guide uses it.
+- **`lfs-release`**: the system is Linux From Scratch, with the book's files as
+  they are: `NAME="Linux From Scratch"`, `ID=lfs`, `VERSION="13.1-systemd"`, and
+  a codename of your own. The book asks you to choose it, so set it in
+  `/etc/sol-pkg/lfs.toml` first. Without it the plan stops before it starts:
+
+  ```
+  [settings]
+  release_codename = "nova"     # lower case, no spaces
+  ```
+
+Both write the book's `/etc/lfs-release` (`13.1-systemd`). Two BLFS packages
+follow the choice when they are built: appstream installs the system's metainfo
+(`no.akerholm.sol.xml` for Sol, the book's `org.linuxfromscratch.lfs.xml` for
+LFS), and efibootmgr names the system's folder on the EFI system partition
+(`EFI/Sol`, or the book's `EFI/LFS`). Desktops' About pages, GNOME Software,
+Discover and tools such as fastfetch show the name these files give.
+
+The commands below use `sol-release`. For the book's files, put `lfs-release`
+in its place. See the plan: the book's 79 packages in order, then the release
+files:
 
 ```
 (lfs chroot) # sol-pkg --db lfs_db deps sol-release
@@ -530,6 +559,10 @@ And build it (about 106 SBU). Its sources are in `/sources` already
   each package's page for which.
 - To build one package at a time instead, as in chapters 5 to 7, name each in the
   plan's order: `sol-pkg --db lfs_db install man-pages`, and so on.
+- To change the release files later, also on the finished system: install the
+  other package, drop the first one's record (`sol-pkg --db lfs_db forget
+  sol-release`), and install appstream and efibootmgr again if they are
+  installed. Remove the old metainfo file from `/usr/share/metainfo` by hand.
 
 ### 8.3 Finishing
 
@@ -756,7 +789,8 @@ installs it.
 ```
 
 With efibootmgr installed (from [9](#9-the-first-blfs-packages)), grub-install
-adds its own boot entry, under a name you choose:
+adds its own boot entry, under a name you choose. `Sol` (with sol-release) or
+`LFS` (with lfs-release) matches efibootmgr's folder:
 
 ```
 (lfs chroot) # grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=<name>
@@ -775,7 +809,8 @@ safer choice).
 
 ## 12 Rebooting (chapter 11)
 
-`sol-release` has written the release files of
+`sol-release` (or `lfs-release`, see [8.2](#82-build-the-chapter)) has written
+the release files of
 [11.1](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter11/theend.html).
 Remove the resolver copy from [9](#9-the-first-blfs-packages), so that
 systemd-resolved makes its own on the first boot, then leave the chroot and

@@ -59,6 +59,22 @@ class ValidateItem(unittest.TestCase):
     def test_minimal_package_is_valid(self):
         self.assertEqual(self.check(package()), ([], []))
 
+    def test_tags_may_name_another_databases_packages(self):
+        """appstream's if:sol-release names an lfs_db package: no warning. A
+        dependency on another database's package still warns (BLFS's gcc isn't
+        lfs_db's), and so does a tag naming a package of none."""
+        data = package(installation=["root[if:there]: true", "root[if-not:nowhere]: true"])
+        data["meta"]["dependencies"]["optional"] = ["there"]
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "foo.json"
+            p.write_text(json.dumps(data))
+            errors, warnings = [], []
+            v.validate_item("foo", p, set(), errors, warnings, other_packages={"there"})
+        self.assertEqual(errors, [])
+        self.assertEqual(warnings, [
+            "[foo] installation[1]: 'if-not:nowhere' refers to a package not in the database or installed packages",
+            "[foo] meta.dependencies.optional: 'there' is not in the database or installed packages"])
+
     def test_missing_required_key(self):
         data = package()
         del data["dl_size"]

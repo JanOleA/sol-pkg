@@ -1,0 +1,31 @@
+{
+    "download": [],
+    "dl_size": 0,
+    "inst_size": 0,
+    "sbu": 0,
+    "meta": {
+        "version": "13.1",
+        "dependencies": {
+            "required": [
+                "e2fsprogs"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "settings": {
+        "release_codename": {
+            "description": "your name for the system, the book's \"<your name here>\": DISTRIB_CODENAME in /etc/lsb-release and VERSION_CODENAME in /etc/os-release (os-release(5) asks for lower case letters, digits, '.', '_' and '-', no spaces)"
+        }
+    },
+    "installation": [
+        "root: echo {version}-systemd > /etc/lfs-release",
+        "root: cat > /etc/lsb-release << \"EOF\"\nDISTRIB_ID=\"Linux From Scratch\"\nDISTRIB_RELEASE=\"{version}-systemd\"\nDISTRIB_CODENAME=\"{setting:release_codename}\"\nDISTRIB_DESCRIPTION=\"Linux From Scratch\"\nEOF",
+        "root: cat > /etc/os-release << \"EOF\"\nNAME=\"Linux From Scratch\"\nVERSION=\"{version}-systemd\"\nID=lfs\nPRETTY_NAME=\"Linux From Scratch {version}-systemd\"\nVERSION_CODENAME=\"{setting:release_codename}\"\nHOME_URL=\"https://www.linuxfromscratch.org/lfs/\"\nRELEASE_TYPE=\"stable\"\nEOF"
+    ],
+    "notes": [
+        "LFS 11.1 (The End) as the book has it: /etc/lfs-release, and /etc/lsb-release and /etc/os-release describing Linux From Scratch 13.1-systemd (ID=lfs). The alternative to sol-release, which describes Sol instead; install one of them, as both write these three files. Like sol-release, it requires e2fsprogs, the last package of chapter 8, so a plan for it builds the whole chapter and writes these last (systemd's tests leave a placeholder /etc/os-release).",
+        "release_codename is the codename the book asks you to customize, to make the system uniquely yours: set it in lfs.toml's [settings] (or --set release_codename=NAME). A plan stops before it starts without it.",
+        "AppStream's operating system metainfo follows the release files: appstream installs the book's org.linuxfromscratch.lfs.xml unless sol-release is installed. Update these files when the base moves to a new LFS book."
+    ]
+}
