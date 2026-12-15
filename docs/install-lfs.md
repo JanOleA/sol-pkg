@@ -315,7 +315,7 @@ Then let it:
 | `$LFS` is a mount point, root's with mode 755, without nosuid/nodev/noexec, with room | [2.7](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter02/mounting.html) |
 | The live system's overlay is enlarged (`cowspace`) | |
 | `/etc/bash.bashrc` is moved aside | [4.4](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter04/settingenvironment.html) |
-| The book's `version-check.sh`; if it finds errors, pacman installs `host_packages` | [2.2](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter02/hostreqs.html) |
+| The book's `version-check.sh`; if it finds errors, pacman installs `host_packages` (with `-Sy`, `archlinux-keyring` first) | [2.2](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter02/hostreqs.html) |
 | The `lfs` user and group with a fixed uid, its `.bash_profile` and `.bashrc` | [4.3](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter04/addinguser.html), [4.4](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter04/settingenvironment.html) |
 | `$LFS`'s directories, owned by lfs | [4.2](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter04/creatingminlayout.html), [4.3](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter04/addinguser.html) |
 | `$LFS/sources`, writable by all and sticky | [3.1](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter03/introduction.html) |
@@ -850,7 +850,8 @@ Nothing on the LFS partition is lost, but the live system forgets the mounts,
 the lfs user and its settings. If `sol-pkg lfs start` set the build up, mount
 the data partition and run it again: it finds the build on the LFS partition,
 and mounts it, puts sol-pkg back and runs `prepare` (the settings stay as they
-are):
+are). If the sol-pkg on the data partition is newer than the copy on the LFS
+partition (a higher version, or a fix copied there since), it replaces the copy:
 
 ```
 # mount --mkdir LABEL=lfsdata /mnt/usb

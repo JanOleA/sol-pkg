@@ -33,7 +33,9 @@ machine/ directory as they are. After one last look at what it will do:
      the sources), and copies the data partition's firmware/ into $LFS.
 
 Then chapter 5 can start. After the live system reboots, run it again: it finds
-the build on the partition and does 2, 3, 5 and 6 again.
+the build on the partition and does 2, 3, 5 and 6 again; 3 only if this
+sol-pkg is newer than the copy (a higher version, or a fix put on the data
+partition since), so a fixed sol-pkg can take over.
 """
 import json
 import os
@@ -716,7 +718,7 @@ def plan_lines(a: Answers, host: Host, examples: Path) -> list[str]:
             out.append(f"FORMAT {c.dev.path} as {c.format_as} (ERASES everything on it), for {mount}")
     if host.lfs_dev != a.root.dev.path:
         out.append(f"mount {a.root.dev.path} at {LFS}")
-    out.append(f"copy sol-pkg {version()} to {LFS}/sources/sol-pkg{' (unless it is there)' * a.resume}; "
+    out.append(f"copy sol-pkg {version()} to {LFS}/sources/sol-pkg{' (if it is newer than the copy there)' * a.resume}; "
                f"{WRAPPER} runs it")
     if not a.resume:
         where = (f"copied from {a.machine}" if a.machine else
@@ -739,6 +741,43 @@ def version() -> str:
         return "(no VERSION)"
 
 
+OWN_FILES = ("lib", "db", "examples", "install.sh")   # what the build uses; not dev/, docs/ or .git
+
+
+def version_key(root: Path) -> tuple[int, ...] | None:
+    """root's lib/VERSION as numbers: 0.5.2, or 0.5.2 (git c0e7c05) in an installed copy."""
+    try:
+        m = re.match(r"\d+(\.\d+)*", (root / "lib" / "VERSION").read_text().strip())
+    except OSError:
+        return None
+    return tuple(int(x) for x in m.group().split(".")) if m else None
+
+
+def newest_change(root: Path) -> int:
+    """When a file of sol-pkg's own in root last changed; not __pycache__, which
+    running it writes."""
+    times = [0]
+    for name in OWN_FILES:
+        p = root / name
+        for f in [p] if p.is_file() else p.rglob("*") if p.is_dir() else []:
+            if f.is_file() and "__pycache__" not in f.relative_to(root).parts:
+                times.append(f.stat().st_mtime_ns)
+    return max(times)
+
+
+def copy_is_older(src: Path, dest: Path) -> str | None:
+    """Why dest's copy of sol-pkg gives way to src's on a rerun, or None to keep
+    it: a higher version wins; at the same version, files changed later (a fix
+    put on the data partition before a release has it; an edit made to the copy
+    itself keeps the copy). cp -a keeps the times, so a fresh copy is as new."""
+    if not (dest / "lib" / "sol-pkg").is_file():
+        return "there is none"
+    new, old = version_key(src), version_key(dest)
+    if new and old and new != old:
+        return f"it is {'.'.join(map(str, old))}" if new > old else None
+    return "this one has changes it hasn't" if newest_change(src) > newest_change(dest) else None
+
+
 def execute(a: Answers, host: Host, ex: Executor, examples: Path, files: dict[str, str] | None) -> int:
     for mount, c in a.partitions():
         if c.format_as:
@@ -748,10 +787,19 @@ def execute(a: Answers, host: Host, ex: Executor, examples: Path, files: dict[st
         ex.run(["mount", "-v", a.root.dev.path, LFS])
 
     dest = LFS / "sources" / "sol-pkg"
-    if ROOT.resolve() != dest.resolve() and not (a.resume and (dest / "lib" / "sol-pkg").is_file()):
+    older = "a new build" if not a.resume else copy_is_older(ROOT, dest)
+    if ROOT.resolve() == dest.resolve():
+        pass
+    elif a.resume and ex.dry and host.lfs_dev != a.root.dev.path:   # not mounted: can't look
+        ex.say(f"+ (replace {dest} if this sol-pkg is newer than it)")
+    elif older:
+        if a.resume:
+            ex.say(f"Replacing the sol-pkg in {dest} with {version()}: {older}")
         ex.run(["rm", "-rf", dest])
         ex.run(["mkdir", "-pv", dest])
         ex.run(["cp", "-a", "--no-preserve=ownership", f"{ROOT}/.", dest])
+    else:
+        ex.say(f"Keeping the sol-pkg in {dest}: it is as new as this one ({version()})")
 
     etc = LFS / "etc" / "sol-pkg"
     if not a.resume:

@@ -34,9 +34,12 @@ class FakeHost(lh.Host):
         self.errors = []  # what version-check.sh reports, in turn
         self.owners = {}  # path -> uid, where it isn't the file's own (root's)
         self.remote, self.fetched = {}, []  # what the mirrors have (name -> contents); what was downloaded
+        self.not_installed = set()  # for pacman -Q
 
     def run(self, argv, **kw):
         self.commands.append(argv)
+        if argv[:2] == ["pacman", "-Q"] and argv[2] in self.not_installed:
+            return subprocess.CompletedProcess(argv, 1, "", "")
         if argv[0] == "useradd":
             self.user = pwd.struct_passwd(("lfs", "x", self.uid, self.uid, "", str(self.home), "/bin/bash"))
             self.home.mkdir(exist_ok=True)
@@ -224,7 +227,17 @@ class Prepare(unittest.TestCase):
         with mock.patch.object(lh.shutil, "which", return_value="/usr/bin/pacman"):
             status, out = self.go(h)
         self.assertEqual(status, 0, out)
-        self.assertIn(["pacman", "-S", "--needed", "--noconfirm", "base-devel"], h.commands)
+        # the live ISO has no package databases: -y fetches them first; and the keyring
+        # comes before the packages signed with keys an older ISO lacks
+        installs = [c for c in h.commands if c[0] == "pacman" and c[1].startswith("-S")]
+        self.assertEqual(installs, [["pacman", "-Sy", "--needed", "--noconfirm", "archlinux-keyring"],
+                                    ["pacman", "-S", "--needed", "--noconfirm", "base-devel"]])
+        h = self.host()
+        h.errors, h.not_installed = [["ERROR: Cannot find bison (Bison)"], []], {"archlinux-keyring"}
+        with mock.patch.object(lh.shutil, "which", return_value="/usr/bin/pacman"):
+            self.go(h)
+        self.assertEqual([c for c in h.commands if c[0] == "pacman" and c[1].startswith("-S")],
+                         [["pacman", "-Sy", "--needed", "--noconfirm", "base-devel"]])
         h = self.host(host_packages=["base-devel", "python"])
         h.errors = [["ERROR: Cannot find bison (Bison)"], ["ERROR: Cannot find bison (Bison)"]]
         with mock.patch.object(lh.shutil, "which", return_value="/usr/bin/pacman"), \

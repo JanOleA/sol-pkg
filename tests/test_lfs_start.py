@@ -3,6 +3,7 @@ settings files it makes from examples/ (which sol-pkg has to accept), the fstab,
 and what it runs, in order. Nothing here formats, mounts or runs anything."""
 import io
 import json
+import os
 import sys
 import tempfile
 import tomllib
@@ -352,6 +353,69 @@ class Execute(unittest.TestCase):
         self.assertIn("sol-pkg --db lfs_tools_db install cleanup --with-deps", text)
         self.assertIn("mount -v /dev/sda1 $LFS/boot/efi", text)
         self.assertIn("useradd -m tester", text)
+
+
+class CopyOnRerun(unittest.TestCase):
+    """A rerun replaces $LFS/sources/sol-pkg when the data partition's sol-pkg is
+    newer (a release, or a fix put there since), and otherwise keeps it."""
+
+    def make(self, root: Path, version: str, when: int) -> Path:
+        for name in ("lib/sol-pkg", "lib/VERSION", "db/install_db/a/x.json"):
+            self.touch(root / name, when, version if name == "lib/VERSION" else "")
+        return root
+
+    def touch(self, path: Path, when: int, text: str = "") -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        os.utime(path, (when, when))
+
+    def test_none_there(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(L.copy_is_older(self.make(Path(d) / "src", "0.5.2", 1000), Path(d) / "dest"),
+                             "there is none")
+
+    def test_the_higher_version_wins(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, dest = Path(d) / "src", Path(d) / "dest"
+            self.make(src, "0.5.3", 1000)
+            self.make(dest, "0.5.2 (git c0e7c05)", 2000)   # an installed copy's VERSION; later files
+            self.assertEqual(L.copy_is_older(src, dest), "it is 0.5.2")
+            self.make(dest, "0.10.0", 500)
+            self.assertIsNone(L.copy_is_older(src, dest))
+
+    def test_the_same_version_changed_since(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, dest = self.make(Path(d) / "src", "0.5.2", 1000), self.make(Path(d) / "dest", "0.5.2", 1000)
+            self.assertIsNone(L.copy_is_older(src, dest))
+            self.touch(src / "lib" / "__pycache__" / "x.pyc", 5000)   # running it writes these
+            self.touch(src / "dev" / "x.py", 5000)
+            self.assertIsNone(L.copy_is_older(src, dest))
+            self.touch(src / "lib" / "lfs_host.py", 2000)              # a fix
+            self.assertEqual(L.copy_is_older(src, dest), "this one has changes it hasn't")
+            self.touch(dest / "lib" / "lfs_host.py", 3000)             # edited in the copy: kept
+            self.assertIsNone(L.copy_is_older(src, dest))
+
+    def run_rerun(self, d: Path, dest_version: str) -> tuple[list, list]:
+        src = self.make(d / "src", "0.5.2", 1000)
+        self.make(d / "lfs" / "sources" / "sol-pkg", dest_version, 1000)
+        ex, said = Recorder(), []
+        ex.say = said.append
+        a = L.Answers(root=L.Choice(devices()[3]), resume=True)
+        with mock.patch.multiple(L, LFS=d / "lfs", ROOT=src, LIB=src / "lib"):
+            L.execute(a, host(None, lfs_dev="/dev/sda3"), ex, EXAMPLES, None)
+        return [c[0] for c in ex.done], said
+
+    def test_a_rerun_replaces_an_older_copy(self):
+        with tempfile.TemporaryDirectory() as d:
+            cmds, said = self.run_rerun(Path(d), "0.5.1")
+        self.assertEqual(cmds[:3], ["rm", "mkdir", "cp"])
+        self.assertIn("with 0.5.2: it is 0.5.1", said[0])
+
+    def test_a_rerun_keeps_a_copy_as_new(self):
+        with tempfile.TemporaryDirectory() as d:
+            cmds, said = self.run_rerun(Path(d), "0.5.2")
+        self.assertNotIn("cp", cmds)
+        self.assertIn("Keeping the sol-pkg", said[0])
 
 
 class Command(unittest.TestCase):

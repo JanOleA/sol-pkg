@@ -37,8 +37,9 @@ skipped when it's done. In order:
      mode 755 (2.7), not mounted nosuid/nodev/noexec, with room to spare
   2. the live ISO's overlay (/run/archiso/cowspace) remounted at `cowspace`
   3. /etc/bash.bashrc moved aside (4.4)
-  4. the book's version-check.sh (2.2); if it finds errors, pacman installs
-     host_packages and it runs again
+  4. the book's version-check.sh (2.2); if it finds errors, pacman fetches its
+     package databases, updates archlinux-keyring, installs host_packages, and
+     it runs again
   5. the lfs user and group with lfs_uid (4.3), and its .bash_profile and
      .bashrc (4.4: lfs_tools_db's profile.sh, with LFS set, and MAKEFLAGS)
   6. the layout of $LFS (4.2), owned by lfs (4.3) until chapter 7's changingowner
@@ -235,6 +236,17 @@ class Host:
         out = self.run(["bash", str(script)], capture_output=True, text=True)
         return [line for line in (out.stdout + out.stderr).splitlines() if re.match(r"(ERROR|FATAL)\b", line)]
 
+    def pacman_commands(self) -> list[list[str]]:
+        """What installs host_packages. The live ISO has no package databases until
+        -y fetches them; and an older ISO's keyring lacks the keys newer packages are
+        signed with, so archlinux-keyring comes first, where it is installed."""
+        sync = ["pacman", "-Sy", "--needed", "--noconfirm"]
+        keyring = self.run(["pacman", "-Q", "archlinux-keyring"], capture_output=True).returncode == 0
+        if keyring:
+            return [sync + ["archlinux-keyring"], ["pacman", "-S", "--needed", "--noconfirm",
+                                                   *self.cfg["host_packages"]]]
+        return [sync + self.cfg["host_packages"]]
+
     def check_host_tools(self) -> None:
         errors = self.version_check()
         if not errors:
@@ -242,12 +254,12 @@ class Host:
             return
         for e in errors:
             print(f"        {e}")
-        cmd = ["pacman", "-S", "--needed", "--noconfirm", *self.cfg["host_packages"]]
         if not shutil.which("pacman"):
             raise PrepareError("version-check.sh found errors, and there is no pacman to install "
                                "host_packages with: install what it lists yourself")
-        if self.todo(" ".join(cmd)):
-            if self.run(cmd).returncode != 0:
+        cmds = self.pacman_commands()
+        if self.todo(" && ".join(" ".join(c) for c in cmds)):
+            if any(self.run(c).returncode != 0 for c in cmds):
                 raise PrepareError("pacman failed (is the network up? iwctl on the live ISO)")
             errors = self.version_check()
             if errors:

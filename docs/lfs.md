@@ -141,7 +141,9 @@ each task is skipped when it's done.
 2. The live ISO's overlay remounted at `cowspace`, if set.
 3. `/etc/bash.bashrc` moved aside (4.4).
 4. The book's `version-check.sh` (2.2, kept in db/lfs_tools_db/): if it finds
-   errors, pacman installs `host_packages` and it runs again.
+   errors, pacman installs `host_packages` and it runs again. The live ISO has
+   no package databases, so it fetches them (`pacman -Sy`), and updates
+   `archlinux-keyring` first: an older ISO's keyring lacks newer packagers' keys.
 5. The `lfs` user and group with the fixed `lfs_uid` (4.3), and its
    `.bash_profile` and `.bashrc` (4.4): lfs_tools_db's profile.sh with `LFS` set,
    and `MAKEFLAGS`.
@@ -179,7 +181,9 @@ to), mounts the LFS partition, copies sol-pkg onto it, writes the settings
 (made from examples/) and `etc/sol-pkg/fstab` for chapter 10, puts a
 `/usr/local/bin/sol-pkg` that runs the copy with those settings, writes
 `/root/lfs-env.sh`, and runs `prepare`. After a reboot it finds the build on
-the partition and only mounts, links and prepares again. `--dry-run` asks and
+the partition and only mounts, links and prepares again; it replaces the copy
+of sol-pkg if the data partition's is newer (a higher version, or files changed
+since, as a fix put there), and keeps it otherwise. `--dry-run` asks and
 shows what it would do. install-lfs.md 2.2 has more.
 
 ### Chapter 7 in the chroot
