@@ -501,6 +501,9 @@ cairo after HarfBuzz. The triggering package lists them in `meta.rebuilds`
   comes right after, unless it needs the package that pulled the first one in:
   librsvg recommends gdk-pixbuf, built without glycin, and glycin recommends
   librsvg, so glycin (and the gdk-pixbuf rebuild) wait until librsvg is built.
+  It waits only for that package (or one further up that it also needs), not
+  for the rest of the plan: what is built in between gets gdk-pixbuf without
+  glycin, which loads no images (appstream-glib's tests fail with it).
 
 ### Rebuilding some components of a loop page
 

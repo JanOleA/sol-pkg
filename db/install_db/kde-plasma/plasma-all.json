@@ -74,7 +74,9 @@
                 "packagekit-qt",
                 "qapt",
                 "scim",
-                "libkexiv2"
+                "libkexiv2",
+                "cups",
+                "qt6"
             ],
             "runtime": [
                 "accountsservice",
@@ -104,7 +106,9 @@
             "dep:flatpak": "flatpak-kcm, which the book comments out, needs it; an optional dependency so the flatpak-kcm option can pull it in",
             "dep:xorg-libinput-driver": "plasma-desktop's kcm_mouse needs the Xorg libinput driver (xorg-libinput.pc) to build its X11 part; the book only lists it as xorg-server's runtime dependency, so a plan built plasma-all before it",
             "dep:socat": "socat is for pam_kwallet, which needs it for runtime",
-            "dep:libkexiv2": "plasma-workspace uses it when it finds it (its CMake summary lists it); the book doesn't name it, so a plan could build plasma-all before it and leave the feature out"
+            "dep:libkexiv2": "plasma-workspace uses it when it finds it (its CMake summary lists it); the book doesn't name it, so a plan could build plasma-all before it and leave the feature out",
+            "dep:cups": "the book assumes Qt was built with CUPS (one of qt6's recommended dependencies): print-manager needs libcups, and xdg-desktop-portal-kde's print portal Qt's private CUPS header; optional here, for the printing option, so Plasma also builds without CUPS",
+            "dep:qt6": "for the printing option's need qt6:cups (Qt built with CUPS); frameworks6 requires Qt anyway"
         }
     },
     "options": {
@@ -128,6 +132,13 @@
             "description": "the PAM configuration for logging in to Plasma and unlocking its screen locker (/etc/pam.d/kde, kde-np, kscreensaver)",
             "needs": [
                 "linux-pam"
+            ]
+        },
+        "printing": {
+            "description": "printing: print-manager (the printer settings and print queue) and xdg-desktop-portal-kde's print portal, which need CUPS and Qt built with it (the book assumes both); off, print-manager isn't built and the print portal is left out of xdg-desktop-portal-kde",
+            "needs": [
+                "cups",
+                "qt6:cups"
             ]
         }
     },
@@ -325,7 +336,20 @@
             },
             {
                 "name": "xdg-desktop-portal-kde",
-                "md5sum": "3973cb7ade619898813fbb17a6dd39a1"
+                "md5sum": "3973cb7ade619898813fbb17a6dd39a1",
+                "steps": [
+                    "user[opt-not:printing]: sed -i '/^    print\\.cpp$/d; /^    print\\.h$/d' src/CMakeLists.txt",
+                    "user[opt-not:printing]: sed -i '/#include \"print\\.h\"/d; /m_print(new PrintPortal(this))/d' src/desktopportal.cpp",
+                    "user[opt-not:printing]: sed -i '/class PrintPortal;/d; /PrintPortal \\*const m_print;/d' src/desktopportal.h",
+                    "user[opt-not:printing]: sed -i 's/org\\.freedesktop\\.impl\\.portal\\.Print;//' data/kde.portal",
+                    "user[opt-not:printing]: ! grep -n -e PrintPortal -e 'print\\.[ch]' -e 'portal\\.Print;' src/desktopportal.cpp src/desktopportal.h src/CMakeLists.txt data/kde.portal",
+                    "user: mkdir build",
+                    "user: cd    build",
+                    "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..",
+                    "user: make -j{build_jobs}",
+                    "root: make install",
+                    "root: /sbin/ldconfig"
+                ]
             },
             {
                 "name": "drkonqi",
@@ -397,7 +421,8 @@
             },
             {
                 "name": "print-manager",
-                "md5sum": "7e54089100df8684ce3e421f0f85b26e"
+                "md5sum": "7e54089100df8684ce3e421f0f85b26e",
+                "option": "printing"
             },
             {
                 "name": "wacomtablet",

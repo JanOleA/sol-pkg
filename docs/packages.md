@@ -318,7 +318,10 @@ whose `components` say what to download and build; a `{components}` step in
   are the component's.
 - `skip` keeps a component the book comments out in the list, with the reason,
   so bookdiff can still compare the list; `option` builds it only when that
-  option is on (plasma-all's discover, flatpak-kcm, plasma-sdk).
+  option is on (plasma-all's discover, flatpak-kcm, plasma-sdk, and
+  print-manager with printing). A component's own `steps` may carry option
+  tags too: xdg-desktop-portal-kde's `[opt-not:printing]` steps take its print
+  portal out when Qt has no CUPS support.
 - The runner unpacks each component in the sources directory, runs its steps
   there, and removes the tree after it (`--keep` keeps them). `--resume`
   continues at the step that failed, inside the component it was building.

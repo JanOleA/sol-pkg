@@ -31,7 +31,9 @@
 # options = { discover = true, flatpak-kcm = true }
 # reason = "..."
 #
-# Printing: Qt 6 recommends CUPS. Without it (about 10 SBU less):
+# Printing: Qt 6 recommends CUPS. Without it (about 10 SBU less), plasma-all's
+# printing option is off: no print-manager, and no print portal in
+# xdg-desktop-portal-kde:
 # [packages.qt6]
 # without = ["cups"]
 # reason = "no printer"

@@ -92,6 +92,16 @@
             "quickshell"
         ]
     },
+    "options": {
+        "cups": {
+            "description": "printing through CUPS: QtPrintSupport's CUPS backend, and its private header that KDE's print portal (plasma-all's printing) builds against",
+            "needs": [
+                "cups"
+            ],
+            "on": "-feature-cups",
+            "off": "-no-feature-cups"
+        }
+    },
     "installation": [
         "user: export QT6PREFIX=/opt/qt6",
         "user: echo 'installing qt6 to:'",
@@ -102,7 +112,7 @@
         "root: : \"${QT6PREFIX:?is not set for root}\"",
         "user: if [ \"$(uname -m)\" == \"i686\" ]; then\n    sed -e \"/^#elif defined(Q_CC_GNU_ONLY)/s/.*/& \\&\\& 0/\" \\\n        -i qtbase/src/corelib/global/qtypes.h                          &&\n    export CXXFLAGS+=\"-DDISABLE_SIMD -DPFFFT_SIMD_DISABLE\"\nfi",
         "user: rm -rf qtwebengine qt3d qtquick3dphysics qtopcua",
-        "user: ./configure -prefix $QT6PREFIX -release -sysconfdir /etc/xdg -dbus-linked -openssl-linked -system-sqlite -nomake examples -no-rpath -no-sbom -journald",
+        "user: ./configure -prefix $QT6PREFIX -release -sysconfdir /etc/xdg -dbus-linked -openssl-linked -system-sqlite -nomake examples -no-rpath -no-sbom -journald {opt:cups}",
         "user: ninja -j{build_jobs}",
         "root: ninja install",
         "root: find $QT6PREFIX/ -name \\*.prl -exec sed -i -e '/^QMAKE_PRL_BUILD_DIR/d' {} \\;",

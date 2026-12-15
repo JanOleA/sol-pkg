@@ -272,6 +272,25 @@ class Cycles(unittest.TestCase):
         self.assertTrue(plan.ok, plan.cycle)
         self.assertEqual(plan.order[:2], ["gdk-pixbuf", "glycin"])
 
+    def test_deferred_package_waits_only_for_what_it_needs(self):
+        # Regression (a Plasma plan): gtk3 pulls in gdk-pixbuf, built without glycin,
+        # and glycin needs libheif, which needs gtk3, so glycin can't come right
+        # after gdk-pixbuf. It used to wait for all of plasma's dependencies, so
+        # appstream-glib was built against a gdk-pixbuf that loads no images and
+        # its tests failed; it comes right after gtk3 instead
+        db = {"plasma": pkg(required=["gtk3", "appstream-glib"]),
+              "gtk3": pkg(required=["gdk-pixbuf"]),
+              "appstream-glib": pkg(required=["gdk-pixbuf"]),
+              "gdk-pixbuf": pkg(recommended=["glycin"]),
+              "glycin": pkg(required=["libheif"], recommended=["librsvg"], rebuilds=["gdk-pixbuf"]),
+              "libheif": pkg(recommended=["gtk3"]),
+              "librsvg": pkg(recommended=["gdk-pixbuf"])}
+        plan = plan_for(db, ["plasma"])
+        self.assertTrue(plan.ok, plan.cycle)
+        self.assertEqual(plan.order, ["gdk-pixbuf", "gtk3", "libheif", "librsvg", "glycin", "appstream-glib",
+                                      "plasma"])
+        self.assertEqual(plan.rebuilds, {"glycin": ["gdk-pixbuf"]})
+
     def test_runtime_dependency_before_a_rebuild(self):
         # glycin needs bubblewrap only to run, but gdk-pixbuf, rebuilt right after
         # glycin, loads images through it: bubblewrap must be there before glycin
