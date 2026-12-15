@@ -3,6 +3,9 @@
 to 4, after you have partitioned, made the file system and mounted it at $LFS.
 
 Usage:
+    lfs_host.py start [--dry-run]         on the Arch live system: asks for the partitions
+                                          and the settings, sets all this up and runs
+                                          prepare (lfs_start.py)
     lfs_host.py check [--config FILE]     what prepare would do; changes nothing
     lfs_host.py prepare [--config FILE]   do it (as root)
     lfs_host.py mount                     mount the virtual file systems in $LFS (7.3)
@@ -653,6 +656,9 @@ ACTIONS = ("check", "prepare", "mount", "umount", "chroot", "backup")
 
 
 def main(argv: list[str]) -> int:
+    if argv[:1] == ["start"]:
+        import lfs_start
+        return lfs_start.main(argv[1:])
     if not argv or argv[0] in ("-h", "--help") or argv[0] not in ACTIONS:
         print(__doc__)
         return 0 if argv and argv[0] in ("-h", "--help") else 2

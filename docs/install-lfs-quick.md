@@ -15,9 +15,10 @@ Everything here is explained, section by section, in
   partition labelled `lfsdata` (see [0](#0-the-usb-drive--13)), booted on the target machine, with
   network (wired, or `iwctl` for wireless);
 - a partition for LFS (and an EFI system partition for UEFI);
-- on `lfsdata`: sol-pkg (`sol-pkg/`) and the machine's settings (`machine/`:
-  sol-pkg.toml, lfs.toml, system.toml, lfs-host.toml, firstboot.txt,
-  packages.txt), and optionally copies of the sources (→
+- on `lfsdata`: sol-pkg (`sol-pkg/`), optionally the machine's settings
+  (`machine/`: sol-pkg.toml, lfs.toml, system.toml, lfs-host.toml, firstboot.txt,
+  packages.txt; `sol-pkg lfs start` makes them if they aren't there), and
+  optionally copies of the sources (→
   [1.1](install-lfs.md#11-what-you-need)); what isn't there is downloaded;
 - `firstboot.txt` to suit the machine: make-ca, plus efibootmgr for UEFI and
   wpa_supplicant, libnl and iw for wireless (→ [9](install-lfs.md#9-the-first-blfs-packages));
@@ -47,8 +48,21 @@ Turn Secure Boot off, boot from the drive, and pick the Arch ISO in Ventoy's men
 
 ## 1 The live system (→ 2 to 4)
 
-Format and mount the LFS partition, mount the data partition, and set sol-pkg up on the
-partition:
+Partition the disk (`fdisk` or `cfdisk`: a partition for LFS, the EFI system
+partition for UEFI, swap and `/home` if you like). Then mount the data partition
+and let `sol-pkg lfs start` do the rest. It asks which partitions to use, and
+for the settings (or uses those in `machine/`), formats what has no file system
+yet, mounts the LFS partition, copies sol-pkg and the settings onto it, and runs
+`sol-pkg lfs prepare` (→ [2.2](install-lfs.md#22-partition-and-format)):
+
+```
+# mount --mkdir LABEL=lfsdata /mnt/usb
+# /mnt/usb/sol-pkg/lib/sol-pkg lfs start
+# . /root/lfs-env.sh
+```
+
+Or by hand: format and mount the LFS partition, mount the data partition, set
+sol-pkg up on the partition,
 
 ```
 # mkfs -v -t ext4 /dev/<xxx>
@@ -63,7 +77,7 @@ partition:
 # ln -sfv $LFS/sources/sol-pkg/lib/sol-pkg /usr/local/bin/sol-pkg
 ```
 
-Prepare the host: the build tools, the lfs user, `$LFS`'s layout, and every
+and prepare the host: the build tools, the lfs user, `$LFS`'s layout, and every
 source the install needs, copied or downloaded, and checked:
 
 ```
@@ -114,7 +128,7 @@ before the reboot (see 5), so that systemd-resolved makes its own
 ## 5 Configure and boot (→ 8.3, 10 to 12)
 
 These are yours. On the live system, bring in the firmware the kernel needs (if
-any) and a newer kernel's tarball (if you want one, → [11.2](install-lfs.md#112-the-kernel)),
+any; `sol-pkg lfs start` copied `/mnt/usb/firmware` in already) and a newer kernel's tarball (if you want one, → [11.2](install-lfs.md#112-the-kernel)),
 mount the EFI system partition (UEFI), and enter the chroot:
 
 ```
@@ -132,7 +146,8 @@ In the chroot:
    options (wired is on by default), then `sol-pkg install system-setup`
    (→ [10](install-lfs.md#10-system-configuration-chapter-9)).
 3. Wireless: wpa_supplicant's configuration (→ [10.1](install-lfs.md#101-the-network)).
-4. `/etc/fstab` (→ [11.1](install-lfs.md#111-fstab)).
+4. `/etc/fstab`: `sol-pkg lfs start` wrote `/etc/sol-pkg/fstab`; check it and
+   copy it there (→ [11.1](install-lfs.md#111-fstab)).
 5. The kernel (→ [11.2](install-lfs.md#112-the-kernel)).
 6. GRUB and `/boot/grub/grub.cfg` (→ [11.3](install-lfs.md#113-grub)); for UEFI:
 
@@ -176,6 +191,7 @@ Then:
 - **A build failed:** fix the cause, then run the same command again with
   `--resume` added. The logs are in `.logs/` in the sources directory
   (→ [14.1](install-lfs.md#141-a-build-failed)).
-- **The live system rebooted:** mount the partitions again, `export` the two
-  variables and `umask 022`, link sol-pkg again, run `sol-pkg lfs prepare`, and
+- **The live system rebooted:** mount the data partition and run `sol-pkg lfs
+  start` again (or by hand: mount the partitions again, `export` the two
+  variables and `umask 022`, link sol-pkg again, run `sol-pkg lfs prepare`), and
   go on (→ [14.2](install-lfs.md#142-the-live-system-rebooted)).

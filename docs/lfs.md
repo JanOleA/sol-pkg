@@ -171,6 +171,17 @@ After a reboot of the live system: mount, `sol-pkg lfs prepare` again (it brings
 back the lfs user, its files and `/etc/bash.bashrc` moved aside, and the
 overlay), then go on where you were.
 
+`sol-pkg lfs start` (lib/lfs_start.py) does all of this from the Arch live system
+in one go, once the partitions exist: it asks which to use (LFS, the EFI system
+partition, swap, `/home`) and for the settings files, or takes those in the data
+partition's `machine/`; it formats what has no file system (and what you say
+to), mounts the LFS partition, copies sol-pkg onto it, writes the settings
+(made from examples/) and `etc/sol-pkg/fstab` for chapter 10, puts a
+`/usr/local/bin/sol-pkg` that runs the copy with those settings, writes
+`/root/lfs-env.sh`, and runs `prepare`. After a reboot it finds the build on
+the partition and only mounts, links and prepares again. `--dry-run` asks and
+shows what it would do. install-lfs.md 2.2 has more.
+
 ### Chapter 7 in the chroot
 
 A package with `"chroot": true` is built by the runner on the host, as for

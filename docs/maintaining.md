@@ -23,6 +23,7 @@ lib/                        the tool: what install.sh installs, with db/
     runner.py               build and install one package (sol-pkg install, steps, download)
     stepscript.py           a package's steps as a script to run by hand (sol-pkg steps --script)
     lfs_host.py             the host for LFS chapters 5 to 7 (sol-pkg lfs prepare, chroot, backup)
+    lfs_start.py            from the Arch live system to chapter 5: questions, then all of it (sol-pkg lfs start)
     installed_db.py         list, info, files, owner, add, forget, unmark, available
     system_config.py        the system's build choices in system.toml (sol-pkg choices)
     options.py              package options: the book's choices for one package

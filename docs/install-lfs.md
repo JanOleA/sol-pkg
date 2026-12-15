@@ -44,7 +44,9 @@ details behind the commands are in [lfs.md](lfs.md).
   and holds, on its data partition `lfsdata`:
   - `sol-pkg/`: a checkout or an unpacked release of sol-pkg;
   - `machine/`: the machine's sol-pkg files: `sol-pkg.toml`, `lfs.toml`,
-    `system.toml`, `lfs-host.toml`, `firstboot.txt` and `packages.txt`;
+    `system.toml`, `lfs-host.toml`, `firstboot.txt` and `packages.txt`; or let
+    `sol-pkg lfs start` make them from the questions it asks (see
+    [2.2](#22-partition-and-format)), and keep them there for the next time;
   - optionally, copies of the sources, which save downloading them again on
     every install: `sources/`, the LFS sources (the book's
     [wget-list-systemd](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/wget-list-systemd)
@@ -188,6 +190,27 @@ Partitioning and making the file system are left to you
 # fdisk /dev/<disk>
 # mkfs -v -t ext4 /dev/<xxx>
 ```
+
+> **The short way:** once the partitions exist, `sol-pkg lfs start` does the rest
+> of this chapter, and 3 and 4. It asks which partitions to use: the one for LFS,
+> the EFI system partition (UEFI), and optionally swap and a separate `/home`.
+> Then it asks what the settings files need (the desktop for later, your login,
+> the host name, time zone, keymap, locale, paper size, wifi, the BLFS tests), or
+> uses the files in `/mnt/usb/machine/` as they are. After one last look at what
+> it will do, it formats the partitions that have no file system yet (and those
+> you said to), mounts the LFS partition, copies sol-pkg and the settings onto it
+> (and, if you like, the settings to `/mnt/usb/machine/`), writes an fstab for
+> [11.1](#111-fstab), and runs `sol-pkg lfs prepare`:
+>
+> ```
+> # mount --mkdir LABEL=lfsdata /mnt/usb
+> # /mnt/usb/sol-pkg/lib/sol-pkg lfs start
+> # . /root/lfs-env.sh                     # LFS, SOL_PKG_SETTINGS, umask: new shells have them
+> ```
+>
+> Then go on with [5](#5-the-cross-toolchain-chapter-5). `--dry-run` asks the same
+> and shows what it would do, and the files it would write. The sections up to 5
+> are what it does, by hand.
 
 ### 2.3 Mount the partition
 
@@ -646,7 +669,15 @@ for more.
 
 ### 11.1 fstab
 
-Write `/etc/fstab` as in
+If `sol-pkg lfs start` set the build up, it wrote `/etc/sol-pkg/fstab` from the
+partitions you named, by UUID. Check it, and copy it:
+
+```
+(lfs chroot) # cat /etc/sol-pkg/fstab
+(lfs chroot) # cp -v /etc/sol-pkg/fstab /etc/fstab
+```
+
+Otherwise, write `/etc/fstab` as in
 [10.2](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter10/fstab.html),
 and on a UEFI machine, add the EFI system partition at `/boot/efi`. `blkid` (on
 the live system) gives the UUIDs, which survive a change of disk order better
@@ -673,10 +704,11 @@ The kernel is configured and built by hand,
 > ```
 >
 > (The API headers of 5.4 are built from the linux-headers package's version;
-> the kernel needn't match it.)
+> the kernel doesn't need to match it.)
 
 Firmware that has to be built into the kernel, or that a driver loads (wifi,
-mostly), goes into `$LFS/lib/firmware` first, from the live system:
+mostly), goes into `$LFS/lib/firmware` first, from the live system
+(`sol-pkg lfs start` copied `/mnt/usb/firmware` there already):
 
 ```
 # cp -rv /mnt/usb/firmware/. $LFS/lib/firmware/
@@ -815,8 +847,19 @@ failed:
 ### 14.2 The live system rebooted
 
 Nothing on the LFS partition is lost, but the live system forgets the mounts,
-the lfs user and its settings. Mount again, put sol-pkg back in the `PATH`, and
-let `prepare` bring the rest back:
+the lfs user and its settings. If `sol-pkg lfs start` set the build up, mount
+the data partition and run it again: it finds the build on the LFS partition,
+and mounts it, puts sol-pkg back and runs `prepare` (the settings stay as they
+are):
+
+```
+# mount --mkdir LABEL=lfsdata /mnt/usb
+# /mnt/usb/sol-pkg/lib/sol-pkg lfs start
+# . /root/lfs-env.sh
+```
+
+By hand: mount again, put sol-pkg back in the `PATH`, and let `prepare` bring the
+rest back:
 
 ```
 # export LFS=/mnt/lfs SOL_PKG_DB=lfs_tools_db SOL_PKG_SETTINGS=/mnt/lfs/etc/sol-pkg/sol-pkg.toml

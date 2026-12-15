@@ -20,6 +20,10 @@ Installing (runner.py; run as root):
   status [--all]              the install running now (or the last one), e.g. from
                               another terminal: its plan, what's done, the step
                               running now with the time left, what's still to come
+  lfs start [--dry-run]       on the Arch live system, to begin: asks for the partitions
+                              and the settings files, then mounts, copies sol-pkg, writes
+                              the files and runs prepare (lfs_start.py); after a reboot of
+                              the live system, run it again
   lfs check|prepare [--config FILE]
                               set up the host for LFS chapters 5 to 7 (lfs_host.py):
                               the book's chapters 2 to 4 after you have mounted $LFS;
