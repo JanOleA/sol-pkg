@@ -886,7 +886,11 @@ the lfs user and its settings. If `sol-pkg lfs start` set the build up, mount
 the data partition and run it again: it finds the build on the LFS partition,
 and mounts it, puts sol-pkg back and runs `prepare` (the settings stay as they
 are). If the sol-pkg on the data partition is newer than the copy on the LFS
-partition (a higher version, or a fix copied there since), it replaces the copy:
+partition (a higher version, or a fix copied there since), it replaces the copy.
+Not while an install is running from it, and not without asking if a build is
+waiting for `--resume` whose package file the newer one changes: `--resume`
+refuses a build whose number of steps changed, so it would have to start over.
+Keeping the copy lets such builds finish first; run it again after that:
 
 ```
 # mount --mkdir LABEL=lfsdata /mnt/usb

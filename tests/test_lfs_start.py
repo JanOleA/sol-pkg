@@ -1,6 +1,7 @@
 """lfs_start.py (sol-pkg lfs start): the partitions it offers, the questions, the
 settings files it makes from examples/ (which sol-pkg has to accept), the fstab,
 and what it runs, in order. Nothing here formats, mounts or runs anything."""
+import fcntl
 import io
 import json
 import os
@@ -452,6 +453,83 @@ class CopyOnRerun(unittest.TestCase):
             cmds, said = self.run_rerun(Path(d), "0.5.2")
         self.assertNotIn("cp", cmds)
         self.assertIn("Keeping the sol-pkg", said[0])
+
+
+class RerunWithBuildsWaiting(unittest.TestCase):
+    """A rerun doesn't replace the copy under an install running from it, and asks
+    first when builds are waiting for --resume whose package files the newer
+    sol-pkg changes (plasma-all: new steps, so --resume refused and it started over)."""
+
+    def package(self, root: Path, steps: list[str], version: str) -> None:
+        (root / "lib").mkdir(parents=True, exist_ok=True)
+        (root / "lib" / "sol-pkg").write_text("")
+        (root / "lib" / "VERSION").write_text(version)
+        path = root / "db" / "install_db" / "kde-plasma" / "plasma-all.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"meta": {"version": "6.7.4"}, "installation": steps}))
+
+    def setup(self, d: Path, paused: bool = True) -> tuple[Path, Path, Path]:
+        src, lfs = d / "src", d / "lfs"
+        dest = lfs / "sources" / "sol-pkg"
+        self.package(src, ["user: make", "user: sed -i x y", "root: make install"], "0.5.3")
+        self.package(dest, ["user: make", "root: make install"], "0.5.2")
+        if paused:
+            state = lfs / "blfs_sources" / ".state" / "plasma-all-6.7.4"
+            state.mkdir(parents=True)
+            (state / "progress.json").write_text("{}")
+        return src, dest, lfs
+
+    def rerun(self, src: Path, lfs: Path, answer: bool) -> tuple[list, list, list]:
+        ex, said, asked = Recorder(), [], []
+        ex.say = said.append
+        ex.yes = lambda q, default: asked.append((q, default)) or answer
+        a = L.Answers(root=L.Choice(devices()[3]), resume=True)
+        with mock.patch.multiple(L, LFS=lfs, ROOT=src, LIB=src / "lib"):
+            L.execute(a, host(None, lfs_dev="/dev/sda3"), ex, EXAMPLES, None)
+        return [c[0] for c in ex.done], said, asked
+
+    def test_paused_builds_changed(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, dest, lfs = self.setup(Path(d))
+            self.assertEqual(L.paused_builds_changed(src, dest, lfs), ["plasma-all-6.7.4"])
+            self.package(src, ["user: make", "root: make install"], "0.5.3")   # the same file
+            self.assertEqual(L.paused_builds_changed(src, dest, lfs), [])
+
+    def test_asks_and_keeps_the_copy(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, _, lfs = self.setup(Path(d))
+            cmds, said, asked = self.rerun(src, lfs, answer=False)
+        self.assertNotIn("cp", cmds)
+        self.assertEqual(len(asked), 1)
+        self.assertFalse(asked[0][1])   # the default: keep it
+        self.assertIn("waiting for --resume: plasma-all-6.7.4", said[0])
+
+    def test_replaces_it_if_you_say_so(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, _, lfs = self.setup(Path(d))
+            cmds, _, _ = self.rerun(src, lfs, answer=True)
+        self.assertEqual(cmds[:3], ["rm", "mkdir", "cp"])
+
+    def test_nothing_waiting_nothing_asked(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, _, lfs = self.setup(Path(d), paused=False)
+            cmds, _, asked = self.rerun(src, lfs, answer=False)
+        self.assertEqual((cmds[:3], asked), (["rm", "mkdir", "cp"], []))
+
+    def test_not_under_a_running_install(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, _, lfs = self.setup(Path(d))
+            lock = lfs / "var" / "lib" / "sol-pkg" / "runner.lock"
+            lock.parent.mkdir(parents=True)
+            lock.write_text("pid 123: install plasma-all\n")
+            self.assertIsNone(L.install_running(lfs))   # nobody holds it
+            with lock.open() as held:
+                fcntl.flock(held, fcntl.LOCK_EX)
+                self.assertEqual(L.install_running(lfs), "pid 123: install plasma-all")
+                cmds, said, asked = self.rerun(src, lfs, answer=True)
+        self.assertNotIn("rm", cmds)
+        self.assertEqual(asked, [])
+        self.assertIn("an install is running from it (pid 123: install plasma-all)", said[0])
 
 
 class Command(unittest.TestCase):

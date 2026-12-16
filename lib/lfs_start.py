@@ -35,8 +35,13 @@ machine/ directory as they are. After one last look at what it will do:
 Then chapter 5 can start. After the live system reboots, run it again: it finds
 the build on the partition and does 2, 3, 5 and 6 again; 3 only if this
 sol-pkg is newer than the copy (a higher version, or a fix put on the data
-partition since), so a fixed sol-pkg can take over.
+partition since), so a fixed sol-pkg can take over. Not while an install is
+running from the copy; and if builds are waiting for --resume whose package
+files the newer one changes, it names them and asks first (no: keep the copy,
+so they finish as they began; --resume refuses a build whose number of steps
+changed).
 """
+import fcntl
 import json
 import os
 import re
@@ -676,8 +681,18 @@ def ask_settings(p: Prompter, host: Host, a: Answers, examples: Path) -> None:
 class Executor:
     """Runs and writes, or with dry only says what it would."""
 
-    def __init__(self, dry: bool, say=print):
-        self.dry, self.say = dry, say
+    def __init__(self, dry: bool, say=print, yes=None):
+        self.dry, self.say, self._yes = dry, say, yes
+
+    def yes(self, question: str, default: bool) -> bool:
+        """A question while it runs; a dry run only says it would ask (and the default)."""
+        if self.dry or self._yes is None:
+            self.say(f"+ (would ask: {question} default: {'yes' if default else 'no'})")
+            return default
+        try:
+            return self._yes(question, default)
+        except Stop:   # things have changed by now (mounts): go on with the default
+            return default
 
     def run(self, argv: list, env: dict | None = None, check: bool = True) -> int:
         argv = [str(a) for a in argv]
@@ -801,6 +816,61 @@ def copy_is_older(src: Path, dest: Path) -> str | None:
     return "this one has changes it hasn't" if newest_change(src) > newest_change(dest) else None
 
 
+# Where the builds on the LFS partition keep their runner locks and their --resume
+# state, seen from the live system: lfs_tools_db's (db/lfs_tools_db/settings.json),
+# and those of lfs_db and install_db, which run in the chroot (/var/lib/sol-pkg,
+# /sources and /blfs_sources there)
+LOCKS = ("sources/.sol-pkg-tools/runner.lock", "var/lib/sol-pkg/runner.lock")
+BUILD_STATES = ("sources/.state", "blfs_sources/.state")
+
+
+def install_running(lfs: Path) -> str | None:
+    """What install is running on the LFS partition (its runner holds a lock), if any."""
+    for rel in LOCKS:
+        lock = lfs / rel
+        if not lock.is_file():
+            continue
+        with lock.open() as f:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return f.read().strip() or str(lock)
+            fcntl.flock(f, fcntl.LOCK_UN)
+    return None
+
+
+def package_files(root: Path) -> dict[str, Path]:
+    """NAME-VERSION (as a build's state directory is named) -> its package file in
+    root's databases."""
+    out = {}
+    for path in (root / "db").glob("*/*/*.json"):
+        try:
+            version = json.loads(path.read_text())["meta"]["version"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        out.setdefault(f"{path.stem}-{version}", path)
+    return out
+
+
+def paused_builds_changed(src: Path, dest: Path, lfs: Path) -> list[str]:
+    """The builds waiting for --resume (a progress.json) whose package file src's
+    sol-pkg changes from dest's: with it, --resume refuses one whose number of
+    steps changed, and runs the changed steps in the others."""
+    paused = sorted(p.parent.name for rel in BUILD_STATES for p in (lfs / rel).glob("*/progress.json"))
+    if not paused:
+        return []
+    have = package_files(dest)
+    out = []
+    for build in paused:
+        old = have.get(build)
+        if old is None:
+            continue   # not dest's (a package added by hand): nothing to compare
+        new = src / old.relative_to(dest)
+        if not new.is_file() or new.read_bytes() != old.read_bytes():
+            out.append(build)
+    return out
+
+
 def execute(a: Answers, host: Host, ex: Executor, examples: Path, files: dict[str, str] | None) -> int:
     for mp in to_unmount(a):
         if ex.run(["umount", "-Rv", mp], check=False):
@@ -815,10 +885,23 @@ def execute(a: Answers, host: Host, ex: Executor, examples: Path, files: dict[st
 
     dest = LFS / "sources" / "sol-pkg"
     older = "a new build" if not a.resume else copy_is_older(ROOT, dest)
+    if older and a.resume and ROOT.resolve() != dest.resolve() and not (ex.dry and not stays_mounted(a, host)):
+        if (running := install_running(LFS)):
+            ex.say(f"Keeping the sol-pkg in {dest}, though this one ({version()}) is newer ({older}): an install "
+                   f"is running from it ({running}). Run this again when it is done to replace it.")
+            older = None
+        elif (changed := paused_builds_changed(ROOT, dest, LFS)):
+            ex.say(f"This sol-pkg ({version()}) is newer than the one in {dest} ({older}), but it changes the "
+                   f"package files of builds that stopped and are waiting for --resume: {', '.join(changed)}. "
+                   "With it, --resume refuses a build whose number of steps changed (it has to start over), "
+                   "and runs the changed steps in the others. Keeping the copy lets them finish as they began.")
+            if not ex.yes(f"Replace the sol-pkg in {dest} anyway?", False):
+                older = None
     if ROOT.resolve() == dest.resolve():
         pass
     elif a.resume and ex.dry and not stays_mounted(a, host):   # not mounted: can't look
-        ex.say(f"+ (replace {dest} if this sol-pkg is newer than it)")
+        ex.say(f"+ (replace {dest} if this sol-pkg is newer than it, no install is running from it, and "
+               "it changes no package file of a build waiting for --resume, or you say so)")
     elif older:
         if a.resume:
             ex.say(f"Replacing the sol-pkg in {dest} with {version()}: {older}")
@@ -923,7 +1006,7 @@ def main(argv: list[str]) -> int:
             p.say("Nothing was changed.")
             return 1
         os.umask(0o022)
-        status = execute(a, host, Executor(dry, p.say), examples, None if a.machine else files)
+        status = execute(a, host, Executor(dry, p.say, p.yes), examples, None if a.machine else files)
     except Stop:
         p.say("\nStopped: nothing was changed.")
         return 1

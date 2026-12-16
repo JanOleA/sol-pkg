@@ -193,7 +193,9 @@ to), mounts the LFS partition, copies sol-pkg onto it, writes the settings
 `/root/lfs-env.sh`, and runs `prepare`. After a reboot it finds the build on
 the partition and only mounts, links and prepares again; it replaces the copy
 of sol-pkg if the data partition's is newer (a higher version, or files changed
-since, as a fix put there), and keeps it otherwise. `--dry-run` asks and
+since, as a fix put there), and keeps it otherwise. It also keeps it while an
+install runs from it (a runner lock is held), and asks first (no: keep it) when
+builds waiting for `--resume` have package files the newer one changes. `--dry-run` asks and
 shows what it would do. install-lfs.md 2.2 has more.
 
 ### Chapter 7 in the chroot
