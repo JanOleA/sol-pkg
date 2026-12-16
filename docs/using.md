@@ -396,9 +396,16 @@ are in `/blfs_sources`, unpacks the source and runs the steps.
     of the same package created still counts as created. Lists from before
     this was added have no `.modified` file and don't tell the two apart; a
     reinstall adds it.
+  - writes `/var/lib/sol-pkg/files/<pkg>.dirs`: the directories the package
+    created (the snapshot has the directories too), which the list leaves out.
+    A package installed before this was added has none, and a reinstall doesn't
+    add it: the first install may have created some of the directories there now.
+  - writes `/var/lib/sol-pkg/files/<pkg>.sonames`: the shared libraries in the
+    list with the soname each provides, and the sonames its programs and
+    libraries need from other packages, read from the ELF files.
   - records the package in `installed.json`: its `meta` plus date,
     flags, failed `may-fail` steps, build time (time spent in steps, including
-    failed attempts) and the file list.
+    failed attempts), the database it came from (`db`) and the file list.
   - prints the package's notes.
 
 ### Steps as a script
@@ -650,8 +657,10 @@ into the installed copy, which has no `.git`.
 
 `sol-pkg owner /usr/bin/zsh` shows which package lists a file, with
 `(modified)` after a package that modified it rather than created it.
-`sol-pkg files PKG --created` lists only the files the package created, and
-`--modified` only the ones that were there before it.
+`sol-pkg files PKG --created` lists only the files the package created,
+`--modified` only the ones that were there before it, and `--dirs` the
+directories it created. `sol-pkg info PKG` also counts the sonames the package
+provides and needs.
 
 `sol-pkg add` records packages you installed some other way, e.g. by following
 the book by hand. They get no file list, but they count as installed for

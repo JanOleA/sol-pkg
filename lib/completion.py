@@ -56,7 +56,7 @@ COMMANDS = {
     "list": ("installed packages", {"--outdated": None, "--needs-rebuild": None, "--options-changed": None},
              INSTALLED),
     "info": ("details of installed packages", {}, INSTALLED),
-    "files": ("the files a package installed", {"--created": None, "--modified": None}, INSTALLED),
+    "files": ("the files a package installed", {"--created": None, "--modified": None, "--dirs": None}, INSTALLED),
     "owner": ("which package installed a file", {}, FILE),
     "available": ("packages not installed yet", {"--ready": None, "--installed": FILE}, PACKAGE),
     "deps": ("what installing a package takes",

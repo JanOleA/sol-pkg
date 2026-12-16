@@ -251,7 +251,7 @@ class Settings:
 
     @property
     def files_dir(self) -> Path:
-        """The file lists: <pkg>.list and <pkg>.modified."""
+        """The file lists: <pkg>.list, with <pkg>.modified, .dirs and .sonames."""
         return self.state_dir / "files"
 
     @property

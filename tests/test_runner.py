@@ -528,6 +528,67 @@ class FileLists(unittest.TestCase):
         self.assertEqual(runner.split_modified("other", [shells, new], {shells}),
                          (sorted([new, shells]), [shells]))
 
+    def test_directories_scanned(self):
+        (self.root / "usr/lib").mkdir(parents=True)
+        lib = self.touch("usr/lib/libz.so")
+        dirs = []
+        self.assertEqual(runner.installed_db.scan_existing({str(self.root / "files")}, top=str(self.root), dirs=dirs),
+                         [lib])
+        self.assertEqual(dirs, [str(self.root / "usr"), str(self.root / "usr/lib")])
+        # changed during the build: the new directory, and usr whose entries changed
+        start = time.time_ns()
+        time.sleep(0.05)
+        (self.root / "usr/include").mkdir()
+        changed = []
+        runner.installed_db.scan_changed_during([[start, None]], {str(self.root / "files")}, top=str(self.root),
+                                                dirs=changed)
+        self.assertEqual(changed, [str(self.root / "usr"), str(self.root / "usr/include")])
+
+    def test_split_dirs(self):
+        usr, inc, old, gone = (str(self.root / d) for d in ("usr", "usr/include/foo", "usr/share/foo", "gone"))
+        os.makedirs(inc)
+        os.makedirs(old)
+        # first install: the changed ones that weren't there before
+        self.assertEqual(runner.split_dirs("foo", [usr, inc], {usr}), [inc])
+        self.assertIsNone(runner.split_dirs("foo", [usr, inc], None))  # no snapshot of the directories
+        # a reinstall keeps those of the previous install's still there
+        runner.installed_db.write_list("foo", [])
+        runner.installed_db.write_dirs("foo", [old, gone])
+        self.assertEqual(runner.split_dirs("foo", [usr, inc], {usr, inc, old}), [old])
+        # the previous install didn't record them: which it created isn't known
+        runner.installed_db.write_dirs("foo", None)
+        self.assertIsNone(runner.split_dirs("foo", [usr, inc], {usr, inc, old}))
+
+    def test_finish_install_records_directories_and_sonames(self):
+        from tests import test_elf
+        fs = self.root / "fs"
+        (fs / "usr/lib").mkdir(parents=True)
+        existing_dirs = {str(fs / "usr"), str(fs / "usr/lib")}
+        start = time.time_ns()
+        time.sleep(0.05)
+        (fs / "usr/include/foo").mkdir(parents=True)
+        (fs / "usr/bin").mkdir()
+        header = self.touch("fs/usr/include/foo/foo.h")
+        lib = test_elf.make_elf(fs / "usr/lib/libfoo.so.1.0", "libfoo.so.1", ["libc.so.6"])
+        prog = test_elf.make_elf(fs / "usr/bin/foo", None, ["libfoo.so.1", "libz.so.1"], e_type=2)
+        (self.root / "installed.json").write_text(json.dumps({"installed_groups": [], "installed_packages": {}}))
+        real = runner.installed_db.scan_changed_during
+        data = {"meta": {"version": "1.0", "dependencies": {}}, "installation": []}
+        opts = {"values": {}, "skip_tests": False, "reason": "requested"}
+        with mock.patch.object(runner.installed_db, "scan_changed_during",
+                               lambda w, ex, dirs=None: real(w, ex, top=str(fs), dirs=dirs)), \
+                mock.patch("sys.stdout", io.StringIO()) as out:
+            runner.finish_install("foo", data, [[start, None]], opts, [], [], 60, set(), None, existing_dirs)
+        self.assertIn("3 directories created", out.getvalue())
+        idb = runner.installed_db
+        self.assertEqual(idb.read_list(idb.list_path("foo")), sorted([prog, header, lib]))
+        self.assertEqual(idb.read_dirs("foo"), [str(fs / "usr/bin"), str(fs / "usr/include"),
+                                                 str(fs / "usr/include/foo")])
+        self.assertEqual(idb.read_sonames("foo"), {"provides": {lib: "libfoo.so.1"},
+                                                   "needs": ["libc.so.6", "libz.so.1"]})
+        rec = json.loads((self.root / "installed.json").read_text())["installed_packages"]["foo"]["installed"]
+        self.assertEqual((rec["db"], rec["dir_count"], rec["file_count"]), (settings.get().db_label, 3, 3))
+
 
 class Checksums(unittest.TestCase):
     def test_checked_and_never_passed_without_a_sum(self):

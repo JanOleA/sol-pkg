@@ -51,6 +51,9 @@ class InstalledDB(unittest.TestCase):
         r = self.run_db("add", "zsh")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("dependencies", self.read()["zsh"])
+        self.assertEqual(self.read()["zsh"]["installed"]["db"], "install_db")
+        self.run_db("add", "not-a-package=1.0")  # not from a database
+        self.assertNotIn("db", self.read()["not-a-package"]["installed"])
 
     def test_forget_manual_record(self):
         self.run_db("add", "pyyaml=6.0", "PyYAML=6.0")
@@ -137,6 +140,32 @@ class InstalledDB(unittest.TestCase):
         self.assertIn("1 of them modified", self.run_db("info", "zsh").stdout)
         self.assertEqual(self.run_db("forget", "zsh", "--force").returncode, 0)
         self.assertFalse((self.state / "files" / "zsh.modified").exists())
+
+    def test_directories_and_sonames(self):
+        files = self.state / "files"
+        (files / "zsh.list").write_text("/usr/bin/zsh\n/usr/lib/libzsh.so.5\n")
+        (files / "zsh.modified").write_text("")
+        (files / "zsh.dirs").write_text("/usr/lib/zsh\n/usr/share/zsh\n")
+        (files / "zsh.sonames").write_text(json.dumps(
+            {"provides": {"/usr/lib/libzsh.so.5": "libzsh.so.5"}, "needs": ["libc.so.6", "libncursesw.so.6"]}))
+        self.write({"zsh": {"version": "5", "installed": {
+            "date": "2026-12-01T10:00:00", "sol_pkg": "1.0", "db": "install_db", "files": "files/zsh.list",
+            "file_count": 2, "modified_count": 0, "dir_count": 2}}})
+        self.assertEqual(self.run_db("files", "zsh", "--dirs").stdout, "/usr/lib/zsh\n/usr/share/zsh\n")
+        info = self.run_db("info", "zsh").stdout
+        self.assertIn("sol-pkg 1.0, from install_db", info)
+        self.assertIn("directories:  2 created", info)
+        self.assertIn("libraries:    provides 1, needs 2 from other packages", info)
+        # add keeps the list from the runner's install, and what goes with it
+        self.run_db("add", "zsh")
+        self.assertEqual(self.read()["zsh"]["installed"]["dir_count"], 2)
+        self.assertEqual(self.run_db("forget", "zsh", "--force").returncode, 0)
+        self.assertEqual(sorted(p.name for p in files.iterdir()), [])
+        # a list from before directories were recorded
+        (files / "zsh.list").write_text("/usr/bin/zsh\n")
+        r = self.run_db("files", "zsh", "--dirs")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("didn't record the directories", r.stderr)
 
     def test_created_unknown_for_older_lists(self):
         (self.state / "files" / "zsh.list").write_text("/usr/bin/zsh\n")

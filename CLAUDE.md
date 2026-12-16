@@ -18,7 +18,7 @@ package or the tools.
   - `packages.py`: reading package files and the index
   - `completion.py` (with `completion/`): shell completion; a test checks it
     knows every flag the scripts' usage texts name
-  - `runner.py` (with `stepscript.py`, for `steps --script`), `deps.py`, `options.py`, `components.py`, `installed_db.py`,
+  - `runner.py` (with `stepscript.py`, for `steps --script`), `deps.py`, `options.py`, `components.py`, `installed_db.py` (with `elf.py`: the sonames in a package's files),
     `system_config.py`, `step_settings.py` (`{setting:NAME}`: defaults, `--set`), `sbu.py` (`sbu_minutes = "auto"`), `kernel.py` (`sol-pkg kernel`: the kernel options packages need, checked), `validate_db.py`, `status.py`, `lfs_host.py` (`sol-pkg lfs prepare|chroot|backup`), `lfs_start.py` (`sol-pkg lfs start`: from the live system to chapter 5, asking for the partitions and settings), `version.py` (with `VERSION`), `update.py` (`sync` in an
     installed copy: the latest release)
 - `db/install_db/<category>/<pkg>.json`: one package. `db/install_db/<category>/<pkg>/`

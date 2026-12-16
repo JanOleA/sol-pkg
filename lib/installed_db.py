@@ -7,7 +7,7 @@ plus, for packages installed through this tool, an "installed" record:
     "installed": {
         "date": "2026-11-13T14:02:11",
         "options": {"docs": false}, "skip_tests": false, "may_failed": [],
-        "files": "files/zsh.list", "file_count": 1234
+        "db": "install_db", "files": "files/zsh.list", "file_count": 1234
     }
 
 "files" is set when there is a file list: files/<pkg>.list in the state
@@ -22,6 +22,15 @@ paused). It also includes files the package modified rather than created (e.g.
 before each build, those are also in files/<pkg>.modified, and the record has
 "modified_count". A list without one is from before this, and doesn't tell them
 apart.
+
+The directories the package created (those that weren't there before its first
+install) are in files/<pkg>.dirs, and the record has "dir_count"; the snapshot
+before the build has the directories too. A package installed before this has
+none, and neither does its reinstall: the first install may have created some of
+the directories there now. files/<pkg>.sonames (JSON) has the shared libraries in
+the list, {path: soname} under "provides", and the sonames its programs and
+libraries need from other packages under "needs" (elf.py reads them). A record
+from a build says which database it came from ("db": install_db, lfs_db).
 
 Every change to installed.json is made with updating(): read and written under
 a lock (installed.json.lock), so two commands changing it at once, such as
@@ -63,10 +72,11 @@ Usage:
                                        change them
     installed_db.py info PKG...        details of installed packages (exit 1 if
                                        one is not installed)
-    installed_db.py files PKG [--created | --modified]
+    installed_db.py files PKG [--created | --modified | --dirs]
                                        the package's file list; --created: only
                                        the files that weren't there before it,
-                                       --modified: only those that were
+                                       --modified: only those that were; --dirs:
+                                       the directories it created instead
     installed_db.py available [PATTERN...] [--ready] [--installed FILE]
                                        packages in install_db that are not
                                        installed, with their missing required
@@ -232,9 +242,10 @@ def _system_devices(top: str) -> set[int]:
     return devices
 
 
-def _walk(top: str, exclude: set[str]):
+def _walk(top: str, exclude: set[str], dirs: list | None = None):
     """(path, DirEntry) of every non-directory under top, outside exclude and on
-    the filesystems of SYSTEM_DIRS."""
+    the filesystems of SYSTEM_DIRS. dirs: a list to add the (path, DirEntry) of
+    the directories it goes into to."""
     devices = _system_devices(top)
     stack = [top]
     while stack:
@@ -248,32 +259,38 @@ def _walk(top: str, exclude: set[str]):
                     if e.is_dir(follow_symlinks=False):
                         if e.path not in exclude and _device(e.path) in devices:
                             stack.append(e.path)
+                            if dirs is not None:
+                                dirs.append((e.path, e))
                         continue
                 except OSError:
                     continue
                 yield e.path, e
 
 
-def scan_changed_during(windows: list, extra_exclude: set[str] = frozenset(), top: str = "/") -> list[str]:
+def scan_changed_during(windows: list, extra_exclude: set[str] = frozenset(), top: str = "/",
+                        dirs: list | None = None) -> list[str]:
     """Every non-directory path under / whose ctime falls in one of windows,
     [start_ns, end_ns] pairs (end None: until now), the times the build's steps
     ran. A file changed between them, while a resumed build was paused (e.g. by
     a dependency installed to fix the failure), isn't the build's.
+    dirs: a list to add the directories whose ctime falls in windows to, sorted
+    (a directory created then has it, as has one whose entries changed then).
 
     ctime rather than mtime: tar -x, cp -p and install -p keep old mtimes, but
     nothing can set a ctime back, and creating or rewriting a file updates it.
     """
-    exclude = SCAN_EXCLUDE | extra_exclude
-    found = []
-    for path, e in _walk(top, exclude):
-        if path in SHARED_FILES:
-            continue
+    def changed(e) -> bool:
         try:
             ct = e.stat(follow_symlinks=False).st_ctime_ns
         except OSError:
-            continue
-        if any(start <= ct and (end is None or ct <= end) for start, end in windows):
-            found.append(path)
+            return False
+        return any(start <= ct and (end is None or ct <= end) for start, end in windows)
+
+    exclude = SCAN_EXCLUDE | extra_exclude
+    walked = [] if dirs is not None else None
+    found = [path for path, e in _walk(top, exclude, walked) if path not in SHARED_FILES and changed(e)]
+    if dirs is not None:
+        dirs.extend(sorted(path for path, e in walked if changed(e)))
     return sorted(found)
 
 
@@ -282,10 +299,16 @@ def scan_changed_since(since_ns: int, extra_exclude: set[str] = frozenset(), top
     return scan_changed_during([(since_ns, None)], extra_exclude, top)
 
 
-def scan_existing(extra_exclude: set[str] = frozenset(), top: str = "/") -> list[str]:
+def scan_existing(extra_exclude: set[str] = frozenset(), top: str = "/", dirs: list | None = None) -> list[str]:
     """Every non-directory path the scans look at, as it is now: taken before a
-    build, so its file list can tell the files it created from those it modified."""
-    return sorted(path for path, _ in _walk(top, SCAN_EXCLUDE | extra_exclude))
+    build, so its file list can tell the files it created from those it modified.
+    dirs: a list to add every directory the scans look at to, sorted, so the
+    directories the build creates can be told apart too."""
+    walked = [] if dirs is not None else None
+    found = sorted(path for path, _ in _walk(top, SCAN_EXCLUDE | extra_exclude, walked))
+    if dirs is not None:
+        dirs.extend(sorted(path for path, _ in walked))
+    return found
 
 
 def list_path(name: str) -> Path:
@@ -323,6 +346,51 @@ def write_modified(name: str, files: list[str] | None) -> None:
         return
     settings.get().files_dir.mkdir(parents=True, exist_ok=True)
     _write_keeping_owner(modified_path(name), "".join(f + "\n" for f in files))
+
+
+def dirs_path(name: str) -> Path:
+    """files/<pkg>.dirs: the directories the package created (that weren't there
+    before its first install), e.g. /usr/include/zsh. The file list has no
+    directories."""
+    return settings.get().files_dir / f"{name}.dirs"
+
+
+def read_dirs(name: str) -> list[str] | None:
+    """The package's directories, or None if not known (an install from before
+    this was recorded)."""
+    path = dirs_path(name)
+    return read_list(path) if path.exists() else None
+
+
+def write_dirs(name: str, dirs: list[str] | None) -> None:
+    """None (not known) removes the file, so an old one isn't trusted."""
+    if dirs is None:
+        dirs_path(name).unlink(missing_ok=True)
+        return
+    settings.get().files_dir.mkdir(parents=True, exist_ok=True)
+    _write_keeping_owner(dirs_path(name), "".join(d + "\n" for d in dirs))
+
+
+def sonames_path(name: str) -> Path:
+    """files/<pkg>.sonames: the shared libraries in its file list, by the soname
+    they provide, and the sonames its programs and libraries need (elf.sonames)."""
+    return settings.get().files_dir / f"{name}.sonames"
+
+
+def read_sonames(name: str) -> dict | None:
+    path = sonames_path(name)
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def write_sonames(name: str, info: dict) -> None:
+    settings.get().files_dir.mkdir(parents=True, exist_ok=True)
+    _write_keeping_owner(sonames_path(name), json.dumps(info, indent=1) + "\n")
+
+
+def remove_lists(name: str) -> None:
+    """The package's file list and what goes with it."""
+    for path in (list_path(name), modified_path(name), dirs_path(name), sonames_path(name)):
+        path.unlink(missing_ok=True)
 
 
 def taken_by_later(name: str, files, since: str) -> dict[str, str]:
@@ -367,7 +435,7 @@ def cmd_add(args: list[str]) -> int:
     if not _db_exists():
         return 1
     index = load_index()
-    metas = {}
+    metas, dbs = {}, {}
     for arg in args:
         name, _, version = arg.partition("=")
         if not name:
@@ -378,6 +446,7 @@ def cmd_add(args: list[str]) -> int:
             if version and version != meta["version"]:
                 print(f"note: {name}: recording version {version}; {settings.get().db_label} has {meta['version']}")
                 meta["version"] = version
+            dbs[name] = settings.get().db_label
         elif version:
             meta = {"version": version,
                     "dependencies": {"required": [], "recommended": [], "optional": []}}
@@ -391,12 +460,14 @@ def cmd_add(args: list[str]) -> int:
     with updating() as db:
         for name, meta in metas.items():
             old = db["installed_packages"].get(name)
-            installed = {"date": date, "files": None}
+            installed = {"date": date, **({"db": dbs[name]} if name in dbs else {}), "files": None}
             # A file list from an earlier install by the runner still describes files on disk.
             old_files = (old or {}).get("installed", {}).get("files")
             if old_files:
                 installed["files"] = old_files
-                installed["file_count"] = old["installed"].get("file_count")
+                for key in ("file_count", "modified_count", "dir_count"):
+                    if key in old["installed"]:
+                        installed[key] = old["installed"][key]
             db["installed_packages"][name] = {**meta, "installed": installed}
             detail = "kept the file list from the earlier install" if old_files else "no file list"
             print(f"{'Updated' if old else 'Added'} {name}-{meta['version']} ({detail})")
@@ -435,8 +506,7 @@ def cmd_forget(args: list[str]) -> int:
             print(f"Forgot {name}" + (f" and removed {list_path(name)}" if files else "")
                   + (f"; still required by installed {', '.join(users)}" if users else ""))
     for name in lists:  # once the records that name them are gone
-        list_path(name).unlink(missing_ok=True)
-        modified_path(name).unlink(missing_ok=True)
+        remove_lists(name)
     return 0
 
 
@@ -696,11 +766,19 @@ def cmd_info(names: list[str]) -> int:
         if rec.get("build_seconds") is not None:
             print(f"  build time:   {_duration(rec['build_seconds'])}")
         if rec.get("sol_pkg"):
-            print(f"  built by:     sol-pkg {rec['sol_pkg']}")
+            print(f"  built by:     sol-pkg {rec['sol_pkg']}" + (f", from {rec['db']}" if rec.get("db") else ""))
+        elif rec.get("db"):
+            print(f"  recorded:     from {rec['db']}")
         if rec.get("files"):
             mod = rec.get("modified_count")
             print(f"  files:        {rec.get('file_count', '?')}, in {list_path(name)}"
                   + (f"; {mod} of them modified, not created (files {name} --modified)" if mod else ""))
+            if "dir_count" in rec:
+                print(f"  directories:  {rec['dir_count']} created, in {dirs_path(name)}")
+            libs = read_sonames(name)
+            if libs and (libs["provides"] or libs["needs"]):
+                print(f"  libraries:    provides {len(set(libs['provides'].values()))}, needs "
+                      f"{len(libs['needs'])} from other packages, in {sonames_path(name)}")
         else:
             print("  files:        no list (recorded with 'add')" if "skip_tests" not in rec else "  files:        no list")
     return status
@@ -756,17 +834,25 @@ def cmd_available(args: list[str]) -> int:
 
 
 def cmd_files(args: list[str]) -> int:
-    """files PKG [--created | --modified]"""
-    kinds = [a for a in args if a in ("--created", "--modified")]
+    """files PKG [--created | --modified | --dirs]"""
+    kinds = [a for a in args if a in ("--created", "--modified", "--dirs")]
     names = [a for a in args if a not in kinds]
     if len(names) != 1 or len(kinds) > 1:
-        print("usage: installed_db.py files PKG [--created | --modified]", file=sys.stderr)
+        print("usage: installed_db.py files PKG [--created | --modified | --dirs]", file=sys.stderr)
         return 2
     name = names[0]
     path = list_path(name)
     if not path.exists():
         print(f"error: no file list for '{name}' ({path})", file=sys.stderr)
         return 1
+    if kinds == ["--dirs"]:
+        dirs = read_dirs(name)
+        if dirs is None:
+            print(f"error: {name}'s install didn't record the directories it created "
+                  "(installed before this was recorded)", file=sys.stderr)
+            return 1
+        sys.stdout.write("".join(d + "\n" for d in dirs))
+        return 0
     if not kinds:
         sys.stdout.write(path.read_text())
         return 0

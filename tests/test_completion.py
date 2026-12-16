@@ -77,7 +77,7 @@ class Candidates(unittest.TestCase):
 
     def test_commands_and_flags(self):
         self.assertEqual(completion.candidates(["ins"]), ("described", ["install\tbuild and install packages"]))
-        self.assertEqual(self.words("files zsh --"), ["--created", "--modified"])
+        self.assertEqual(self.words("files zsh --"), ["--created", "--dirs", "--modified"])
         self.assertEqual(self.words("help se"), ["settings"])
 
     def test_packages_and_options(self):
