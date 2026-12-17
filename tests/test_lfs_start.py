@@ -266,11 +266,13 @@ class Questions(unittest.TestCase):
         """/usr/local/bin/sol-pkg runs the copy on the LFS partition: formatting
         that would erase the sol-pkg that runs."""
         devs = devices()
-        devs[4].mountpoint = str(L.LFS)   # sda4, ext4
-        p, said = scripted(["", "y"])      # the one at /mnt/lfs; format it
-        with mock.patch.object(L, "ROOT", L.LFS / "sources" / "sol-pkg"):
-            with self.assertRaisesRegex(L.StartError, "run the one on the data partition"):
-                L.gather(p, host(None, lfs_dev="/dev/sda4"), devs, EXAMPLES)
+        p, said = scripted(["", "y"])      # sda4 (ext4), the one at $LFS; format it
+        with tempfile.TemporaryDirectory() as d:   # not the machine's /mnt/lfs, which may hold a build
+            lfs = Path(d)
+            devs[4].mountpoint = str(lfs)
+            with mock.patch.multiple(L, LFS=lfs, ROOT=lfs / "sources" / "sol-pkg"):
+                with self.assertRaisesRegex(L.StartError, "run the one on the data partition"):
+                    L.gather(p, host(None, lfs_dev="/dev/sda4"), devs, EXAMPLES)
 
     def test_a_build_to_go_on_with(self):
         p, said = scripted(["sda4", ""])
