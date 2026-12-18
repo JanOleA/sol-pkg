@@ -94,6 +94,16 @@ class InstalledDB(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertFalse(lst.exists())
 
+    def test_info_shows_one_of_groups(self):
+        # llvm: "one_of": [["texlive", "tl-installer"]], groups of names, not names
+        self.write({"llvm": {"version": "22", "dependencies": {
+            "required": ["cmake"], "optional": ["texlive", "tl-installer"],
+            "one_of": [["texlive", "tl-installer"]]}}})
+        r = self.run_db("info", "llvm")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("required:     cmake", r.stdout)
+        self.assertIn("one of:       texlive / tl-installer", r.stdout)
+
     def test_forget_is_all_or_nothing(self):
         self.run_db("add", "a=1")
         r = self.run_db("forget", "a", "missing")

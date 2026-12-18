@@ -70,6 +70,12 @@
         }
     },
     "options": {
+        "man": {
+            "description": "rebuild the manual pages with xsltproc and the DocBook stylesheets (without them, the ones LFS installed from the man pages tarball stay)",
+            "needs": ["libxslt", "docbook", "docbook-xsl"],
+            "on": "-D man=auto",
+            "off": "-D man=disabled"
+        },
         "quiet-console": {
             "description": "only errors and worse on the console (/etc/sysctl.d/20-quiet-printk.conf, kernel.printk = 3 4 1 3), so kernel warnings don't fill the tty after boot; dmesg and the journal still have them (not from the book)",
             "default": false
@@ -80,7 +86,7 @@
         "user: sed -i -e 's/GROUP=\"render\"/GROUP=\"video\"/' -e 's/GROUP=\"sgx\", //' rules.d/50-udev-default.rules.in",
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup .. --prefix=/usr --buildtype=release -D default-dnssec=no -D firstboot=false -D install-tests=false -D ldconfig=false -D man=auto -D sysusers=false -D rpmmacrosdir=no -D homed=disabled -D mode=release -D pam=enabled -D pamconfdir=/etc/pam.d -D dev-kvm-mode=0660 -D nobody-group=nogroup -D sysupdate=disabled -D ukify=disabled -D docdir=/usr/share/doc/systemd-{version}",
+        "user: meson setup .. --prefix=/usr --buildtype=release -D default-dnssec=no -D firstboot=false -D install-tests=false -D ldconfig=false {opt:man} -D sysusers=false -D rpmmacrosdir=no -D homed=disabled -D mode=release -D pam=enabled -D pamconfdir=/etc/pam.d -D dev-kvm-mode=0660 -D nobody-group=nogroup -D sysupdate=disabled -D ukify=disabled -D docdir=/usr/share/doc/systemd-{version}",
         "user: ninja",
         "user[test,may-fail]: ninja test",
         "root: ninja install",

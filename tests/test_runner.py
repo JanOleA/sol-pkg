@@ -282,6 +282,22 @@ class StepOutput(unittest.TestCase):
                 self.assertEqual({f.name for f in logs.iterdir()}, kept or {"05-root.log"})
             self.assertEqual((logs / "05-vim-test.log").read_text(), "FAILED: 2\n")
 
+    def test_output_file_not_a_fifo(self):
+        # vim's test step reads its stdin from a FIFO (<>vim-test.stdin): copying that
+        # would block forever, so only the log is kept
+        vim = Path(__file__).parent.parent / "db/lfs_db/installing-basic-system-software/vim.json"
+        step = next(s for s in json.loads(vim.read_text())["installation"] if "make -j1 test" in s)
+        body = step.split(": ", 1)[1]
+        with tempfile.TemporaryDirectory() as d:
+            src, logs = Path(d) / "src", Path(d) / "logs"
+            src.mkdir(), logs.mkdir()
+            os.mkfifo(src / "vim-test.stdin")
+            (src / "vim-test.log").write_text("ok\n")
+            with (logs / "05-root.log").open("a") as log:
+                kept = runner.keep_output_files(body, src, logs / "05-root.log", log)
+            self.assertIn("vim-test.stdin", runner.OUTPUT_FILE_RE.findall(body))
+            self.assertEqual([p.name for p in kept], ["05-vim-test.log"])
+
     def test_output_file_names(self):
         names = lambda body: runner.OUTPUT_FILE_RE.findall(body)  # noqa: E731
         self.assertEqual(names('su tester -c "make -j1 test" &> vim-test.log'), ["vim-test.log"])

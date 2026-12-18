@@ -729,8 +729,13 @@ def cmd_info(names: list[str]) -> int:
             print(f"  {settings.get().db_label + ':':<14}no package file")
         else:
             print(f"  {settings.get().db_label + ':':<14}{index[name]} ({in_db}{', differs' if in_db != entry['version'] else ''})")
-        for kind, deps in entry.get("dependencies", {}).items():
-            if deps:
+        deps_of = entry.get("dependencies", {})
+        for kind, deps in deps_of.items():
+            if kind == "one_of":  # groups of alternatives, not names
+                groups = one_of_groups(deps_of)
+                if groups:
+                    print(f"  {'one of:':<13} {'; '.join(' / '.join(g) for g in groups)}")
+            elif deps:
                 print(f"  {kind + ':':<13} {', '.join(deps)}")
         if entry.get("needs_rebuild"):
             print(f"  rebuild:      needed, {' and '.join(entry['needs_rebuild'])} "

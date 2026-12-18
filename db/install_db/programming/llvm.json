@@ -63,14 +63,13 @@
     "installation": [
         "user: patch -Np1 -i ../llvm-{version}-upstream_fix-1.patch",
         "user: grep -rl '#!.*python$' | xargs sed -i '1s/python$/python3/'",
-        "user[test]: sed 's/utility/tool/' -i llvm/utils/FileCheck/CMakeLists.txt",
+        "user: # not only for tests: rustc's x.py build stops without /usr/bin/FileCheck\nsed 's/utility/tool/' -i llvm/utils/FileCheck/CMakeLists.txt",
         "root: mkdir -pv /etc/clang &&\nfor i in clang clang++; do\n  echo -fstack-protector-strong > /etc/clang/$i.cfg\ndone",
         "user: mkdir -v llvm/build",
         "user: cd       llvm/build",
         "user: CC=gcc CXX=g++ cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_SKIP_INSTALL_RPATH=ON -D LLVM_ENABLE_FFI=ON -D CMAKE_BUILD_TYPE=Release -D LLVM_BUILD_LLVM_DYLIB=ON -D LLVM_LINK_LLVM_DYLIB=ON -D LLVM_ENABLE_RTTI=ON -D LLVM_TARGETS_TO_BUILD=\"host;AMDGPU\" -D LLVM_ENABLE_PROJECTS=clang -D LLVM_ENABLE_RUNTIMES=compiler-rt -D LLVM_BINUTILS_INCDIR=/usr/include -D LLVM_INCLUDE_BENCHMARKS=OFF -D CLANG_DEFAULT_PIE_ON_LINUX=ON -D CLANG_CONFIG_FILE_SYSTEM_DIR=/etc/clang -W no-author -G Ninja ..",
         "user: ninja",
-        "user[opt:tests,test]: systemctl   --user start dbus",
-        "user[opt:tests,test]: systemd-run --user --pty -d -G -p LimitCORE=0 ninja check-all",
+        "user[opt:tests,test]: # without core dumps, as the book's systemd-run --user ... -p LimitCORE=0 ninja check-all\n# does; that needs the build user's own systemd manager, which steps don't have\nulimit -c 0\nninja check-all",
         "root: ninja install"
     ],
     "kernel": [
