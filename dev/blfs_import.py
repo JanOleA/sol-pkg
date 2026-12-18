@@ -215,15 +215,28 @@ def book_root(name: str) -> Path | None:
         return None
     if (src / "index.html").exists():
         return src
+    # XML sources first: a checkout may hold tarballs its Makefile made (LFS's
+    # lfs-bootscripts-*.tar.xz), which aren't the book
+    if (src / "index.xml").exists() and (src / "Makefile").exists():
+        return render_book(src)
     tarballs = sorted(src.glob("*.tar.*"))
     if len(tarballs) > 1:
         sys.exit(f"error: several book tarballs in {src.relative_to(ROOT)}/; keep only one: "
                  + ", ".join(t.name for t in tarballs))
     if tarballs:
         return unpack_book(tarballs[0])
-    if (src / "index.xml").exists() and (src / "Makefile").exists():
-        return render_book(src)
     sys.exit(f"error: {src.relative_to(ROOT)}/ has no index.html, HTML tarball or XML sources (index.xml)")
+
+
+def book_stab(src: Path) -> str:
+    """SLFS's STAB for rendering src: release for a copy without git or a checkout at
+    a release tag, development for one past it (its links and patch URLs are then the
+    development books', and its version git describe's, #c6f7)."""
+    if not (src / ".git").exists() or shutil.which("git") is None:
+        return "release"
+    r = subprocess.run(["git", "-C", str(src), "describe", "--tags", "--exact-match"],
+                       capture_output=True, text=True)
+    return "release" if r.returncode == 0 else "development"
 
 
 def render_book(src: Path) -> Path:
@@ -250,10 +263,10 @@ def render_book(src: Path) -> Path:
         # a copy with .git, which git-version.sh asks for the version (r13.1-50)
         work = Path(tmp) / src.name
         shutil.copytree(src, work, symlinks=True)
-        # REV=systemd: the systemd edition. STAB=release (SLFS): the stable book, not
-        # the development one. RENDERTMP: the intermediate files, which LFS's and
-        # BLFS's Makefiles put in ~/tmp. tidy is optional (the Makefile ignores it failing)
-        r = subprocess.run(["make", target, "REV=systemd", "STAB=release", f"BASEDIR={dest}",
+        # REV=systemd: the systemd edition. STAB (SLFS): the release or the development
+        # book (book_stab). RENDERTMP: the intermediate files, which LFS's and BLFS's
+        # Makefiles put in ~/tmp. tidy is optional (the Makefile ignores it failing)
+        r = subprocess.run(["make", target, "REV=systemd", f"STAB={book_stab(src)}", f"BASEDIR={dest}",
                             f"RENDERTMP={Path(tmp) / 'render'}"], cwd=work, capture_output=True, text=True)
     if r.returncode != 0 or not (dest / "index.html").exists():
         out = "\n".join((r.stdout + r.stderr).strip().splitlines()[-20:])

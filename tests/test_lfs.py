@@ -469,7 +469,7 @@ class LfsTemporaryTools(unittest.TestCase):
         conv, d = self.convert("cleanup")
         self.assertIsInstance(conv, b.LfsSetupConverter)
         self.assertEqual(d["download"], [])
-        self.assertRegex(d["meta"]["version"], r"^\d+\.\d+$")
+        self.assertRegex(d["meta"]["version"], r"^r?\d+\.\d+(-[\w.]+)*$")  # 13.1, or r13.1-50 from a checkout
         steps = d["installation"]
         self.assertIn("root: rm -rf /tools", steps)
         # "remove the documentation" is no choice; leaving the chroot and the backup are yours

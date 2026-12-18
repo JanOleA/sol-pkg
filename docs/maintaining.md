@@ -92,8 +92,12 @@ a draft for each page you name. A page is looked up in BLFS first, then SLFS
 - Any of the three can also be a git checkout of the book's XML sources
   (`books/lfs-git/`, say), rendered the same way: the systemd edition
   (`REV=systemd`), with the Makefile's `html` target (`book` in LFS), and its
-  intermediate files in a temporary directory instead of `~/tmp`. A git fetch
-  alone doesn't render it again; changed sources do. Its version is
+  intermediate files in a temporary directory instead of `~/tmp`. SLFS is
+  rendered as its release book (`STAB=release`) at a release tag, and as the
+  development book past one, so its links and patch URLs are the development
+  books'. Tarballs the Makefile leaves in the checkout (LFS's
+  `lfs-bootscripts-*.tar.xz`) are ignored. A git fetch alone doesn't render it
+  again; changed sources do. Its version is
   `git describe`'s, e.g. `r13.1-50` (50 commits after r13.1), which the
   chapter 7 setup pages get as their version, and `sol-pkg book` links to the
   development book on the website (`/lfs/view/systemd/`, `/blfs/view/systemd/`,

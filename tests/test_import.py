@@ -306,6 +306,40 @@ class RenderBook(unittest.TestCase):
                 out = b.render_book(src)
             return (out / "index.html").read_text(), home
 
+    def test_checkout_with_a_tarball_in_it(self):
+        # LFS's Makefile leaves lfs-bootscripts-*.tar.xz in the checkout: the XML is
+        # the book, not that tarball
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / "books" / "lfs-git"
+            src.mkdir(parents=True)
+            (src / "index.xml").write_text("<book/>")
+            (src / "Makefile").write_text("book:\n")
+            (src / "lfs-bootscripts-20250827.tar.xz").write_bytes(b"")
+            with mock.patch.multiple(b, BOOKS_DIR=Path(d) / "books", render_book=mock.Mock(return_value=Path(d))), \
+                    mock.patch.object(b, "unpack_book") as unpack:
+                self.assertEqual(b.book_root("lfs"), Path(d))
+                unpack.assert_not_called()
+
+    @unittest.skipUnless(shutil.which("git"), "needs git")
+    def test_stab_from_the_checkout(self):
+        # SLFS: the release book at a release tag (or without git), else the development one,
+        # whose links and patch URLs are the development books'
+        import subprocess
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / "slfs-git"
+            src.mkdir()
+            self.assertEqual(b.book_stab(src), "release")  # no git: a copy of a release
+            git = ["git", "-C", str(src), "-c", "user.name=t", "-c", "user.email=t@t"]
+            (src / "index.xml").write_text("<book/>")
+            subprocess.run([*git, "init", "-q"], check=True)
+            subprocess.run([*git, "add", "."], check=True)
+            subprocess.run([*git, "commit", "-qm", "a"], check=True)
+            subprocess.run([*git, "tag", "13.1"], check=True)
+            self.assertEqual(b.book_stab(src), "release")
+            (src / "index.xml").write_text("<book>new</book>")
+            subprocess.run([*git, "commit", "-qam", "b"], check=True)
+            self.assertEqual(b.book_stab(src), "development")
+
     def test_lfs_target_is_book(self):
         # LFS's Makefile has no html target; its chunked HTML is `book`, and its
         # RENDERTMP is a plain $(HOME)/tmp
