@@ -1926,12 +1926,19 @@ class LfsConverter(Converter):
 
 
 def lfs_book_version(book: Path) -> str:
-    """13.1 for LFS 13.1-systemd (index.html's subtitle)."""
-    m = re.search(r'class="subtitle"[^>]*>\s*Version\s+(\d[\w.]*?)(?:-systemd)?\s*<',
+    """The version in index.html's subtitle, without the edition: 13.1 for LFS
+    13.1-systemd. A book rendered from a git checkout has git-version.sh's version,
+    from `git describe`: r13.1-50 for r13.1-50-systemd (50 commits after r13.1), and
+    r13.1-50-wip for r13.1-50-systemd-wip (the checkout had changes)."""
+    m = re.search(r'class="subtitle"[^>]*>\s*Version\s+(\S+?)\s*<',
                   (book / "index.html").read_text(encoding="utf-8", errors="replace"))
     if not m:
         sys.exit(f"error: no version in {book / 'index.html'}")
-    return m.group(1)
+    version = re.sub(r"-systemd(?=-wip$|$)", "", m.group(1))
+    if not re.fullmatch(r"r?\d[\w.]*(?:-[\w.]+)*", version):
+        sys.exit(f"error: the book's version is {m.group(1)!r} in {book / 'index.html'}: rendered from "
+                 "a copy without git? (git-version.sh needs the checkout's git history)")
+    return version
 
 
 class LfsSetupConverter(LfsConverter):

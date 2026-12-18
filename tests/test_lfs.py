@@ -276,6 +276,20 @@ class LfsBook(unittest.TestCase):
         self.assertIsInstance(conv, b.LfsConverter)
         return conv.name, conv.convert()[1]
 
+    def test_book_version(self):
+        # a release book says 13.1-systemd; one rendered from a git checkout says what
+        # git-version.sh made of `git describe`: r13.1-50-systemd, -wip with local changes
+        cases = {"13.1-systemd": "13.1", "13.1": "13.1", "13.1-rc1-systemd": "13.1-rc1",
+                 "r13.1-50-systemd": "r13.1-50", "r13.1-50-systemd-wip": "r13.1-50-wip"}
+        with tempfile.TemporaryDirectory() as d:
+            index = Path(d) / "index.html"
+            for shown, version in cases.items():
+                index.write_text(f'<h2 class="subtitle">\n      Version {shown}\n    </h2>')
+                self.assertEqual(b.lfs_book_version(Path(d)), version, shown)
+            index.write_text('<h2 class="subtitle">Version unknown-systemd</h2>')  # rendered without git
+            with self.assertRaisesRegex(SystemExit, "git"):
+                b.lfs_book_version(Path(d))
+
     def test_downloads_from_the_books_lists(self):
         _, d = self.convert("zlib")
         self.assertTrue(d["download"][0]["urls"][0].endswith("zlib-{version}.tar.gz"))
