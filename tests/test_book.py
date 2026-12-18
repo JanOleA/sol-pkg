@@ -66,6 +66,19 @@ class SiteUrl(unittest.TestCase):
         self.assertEqual(self.url(index, anchor="libinput"),
                          "https://www.linuxfromscratch.org/blfs/view/13.1-systemd/x/foo.html#libinput")
 
+    def test_development_books(self):
+        # rendered from git checkouts: the development books' addresses, not /view/r13.1-50-systemd/
+        site = "https://www.linuxfromscratch.org"
+        lfs = '<title>Linux From Scratch</title><h2 class="subtitle">Version r13.1-50-systemd</h2>'
+        self.assertEqual(self.url(lfs, "chapter08/zlib.html", name="lfs"), f"{site}/lfs/view/systemd/chapter08/zlib.html")
+        lfs_wip = lfs.replace("systemd<", "systemd-wip<")
+        self.assertEqual(self.url(lfs_wip, "chapter08/zlib.html", name="lfs"), f"{site}/lfs/view/systemd/chapter08/zlib.html")
+        blfs = ('<title>Beyond Linux From Scratch (systemd Edition)</title>'
+                '<h2 class="subtitle">\n  Version r13.1-885-wip\n</h2>')
+        self.assertEqual(self.url(blfs), f"{site}/blfs/view/systemd/x/foo.html")
+        slfs = '<title>Supplemental Linux From Scratch</title><h2 class="subtitle">Version #ee5fb</h2>'
+        self.assertEqual(self.url(slfs, "general/foo.html", name="slfs"), f"{site}/slfs/view/dev/general/foo.html")
+
     def test_version_with_systemd(self):
         index = '<title>Linux From Scratch</title><h2 class="subtitle">Version 13.1-systemd</h2>'
         self.assertEqual(self.url(index, "chapter08/zlib.html", name="lfs"),

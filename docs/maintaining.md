@@ -82,13 +82,22 @@ tests check both.
 a draft for each page you name. A page is looked up in BLFS first, then SLFS
 (`--book blfs|slfs` to pick one):
 
-- `books/blfs-<version>/`: the HTML book, unpacked (`index.html` at the top) or as
-  its tarball (unpacked once into `.book-cache/`).
+- `books/blfs-<version>/` (and `books/lfs-<version>/`): the HTML book, unpacked
+  (`index.html` at the top) or as its tarball (unpacked once into `.book-cache/`).
 - `books/slfs-<version>/`: SLFS only comes as DocBook XML; it is rendered to HTML
   into `.book-cache/` with the book's own Makefile (needs make, xsltproc, xmllint
   and the DocBook XSL stylesheets), again whenever a source file is newer.
   SLFS pages have no sizes, checksums or build times, and link BLFS dependencies
   by URL; those are recorded by their BLFS page name.
+- Any of the three can also be a git checkout of the book's XML sources
+  (`books/lfs-git/`, say), rendered the same way: the systemd edition
+  (`REV=systemd`), with the Makefile's `html` target (`book` in LFS), and its
+  intermediate files in a temporary directory instead of `~/tmp`. A git fetch
+  alone doesn't render it again; changed sources do. Its version is
+  `git describe`'s, e.g. `r13.1-50` (50 commits after r13.1), which the
+  chapter 7 setup pages get as their version, and `sol-pkg book` links to the
+  development book on the website (`/lfs/view/systemd/`, `/blfs/view/systemd/`,
+  `/slfs/view/dev/`). Only one directory per book: two `lfs-*` is an error.
 
 ```
 sol-pkg import wget                      # -> dev/drafts/networking-programs/wget.json
@@ -219,7 +228,8 @@ Pages that build a list of tarballs in one bash loop become one package with a
 
 `sol-pkg bookdiff` converts each package's book page as the importer would and
 lists how the package file differs, one line per difference, keyed so a
-difference can be accepted:
+difference can be accepted (for moving to a new release of the books, and what
+bookdiff doesn't compare, see [new-book-version.md](new-book-version.md)):
 
 | key | difference |
 |---|---|

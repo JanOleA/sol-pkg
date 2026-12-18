@@ -3,10 +3,13 @@ there). Each test pins down something the importer once got wrong, or a page
 shape it has to handle."""
 import contextlib
 import io
+import os
 import shutil
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "lib"), str(ROOT / "dev")]
@@ -282,6 +285,39 @@ class BLFS(unittest.TestCase):
         text = steps_of(draft)
         self.assertNotIn("bin/activate", text)
         self.assertNotIn("deactivate", text)
+
+
+@unittest.skipUnless(shutil.which("make") and shutil.which("xsltproc") and shutil.which("xmllint"),
+                     "rendering needs make, xsltproc and xmllint")
+class RenderBook(unittest.TestCase):
+    """A book's XML sources (a git checkout) rendered with its own Makefile. The fake
+    Makefiles write what they were given into index.html."""
+    RECORD = '\tmkdir -p $(BASEDIR) && echo "$@ REV=$(REV) RENDERTMP=$(RENDERTMP)" > $(BASEDIR)/index.html\n'
+
+    def render(self, makefile: str) -> tuple[str, Path]:
+        with tempfile.TemporaryDirectory() as d:
+            src, cache, home = Path(d) / "books" / "lfs-git", Path(d) / "cache", Path(d) / "home"
+            src.mkdir(parents=True), home.mkdir()
+            (src / "index.xml").write_text("<book/>")
+            (src / "Makefile").write_text(makefile)
+            env = {**os.environ, "HOME": str(home)}
+            with mock.patch.multiple(b, ROOT=Path(d), CACHE_DIR=cache), mock.patch.dict(os.environ, env), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                out = b.render_book(src)
+            return (out / "index.html").read_text(), home
+
+    def test_lfs_target_is_book(self):
+        # LFS's Makefile has no html target; its chunked HTML is `book`, and its
+        # RENDERTMP is a plain $(HOME)/tmp
+        text, home = self.render("RENDERTMP = $(HOME)/tmp\nbook:\n" + self.RECORD)
+        self.assertTrue(text.startswith("book REV=systemd "), text)
+        self.assertNotIn(str(home), text)
+
+    def test_html_target_and_nothing_in_home(self):
+        # BLFS and SLFS: `html`; RENDERTMP would default to $(HOME)/tmp (BLFS)
+        text, home = self.render("RENDERTMP ?= $(HOME)/tmp\nblfs: html\nhtml:\n" + self.RECORD)
+        self.assertTrue(text.startswith("html REV=systemd "), text)
+        self.assertNotIn(str(home), text)
 
 
 class SLFS(unittest.TestCase):

@@ -20,6 +20,7 @@ Reads the books in books/: books/blfs-<version>/ is the HTML book, unpacked or a
 tarball (then unpacked once into .book-cache/); books/slfs-<version>/ holds SLFS's
 DocBook XML sources, rendered into .book-cache/ with the book's Makefile (make,
 xsltproc, xmllint and the DocBook XSL stylesheets), again when a source changes.
+Any book may be a git checkout of its XML sources (books/lfs-git/), rendered the same way.
 It writes drafts/<category>/<name>.json, plus drafts/<category>/<name>/ for config
 files the book creates with `cat > /etc/... << "EOF"`.
 
@@ -231,7 +232,9 @@ def render_book(src: Path) -> Path:
     copy, since the Makefile writes version.ent and conditional.ent next to the sources."""
     dest = CACHE_DIR / src.name
     stamp = dest / ".rendered"
-    newest = max(p.stat().st_mtime for p in src.rglob("*") if p.is_file())
+    # not .git's files: a git fetch changes them, not the book
+    newest = max(p.stat().st_mtime for p in src.rglob("*")
+                 if p.is_file() and ".git" not in p.relative_to(src).parts)
     if stamp.exists() and stamp.stat().st_mtime >= newest:
         return dest
     for tool in ("make", "xsltproc", "xmllint"):
@@ -240,13 +243,18 @@ def render_book(src: Path) -> Path:
     print(f"Rendering {src.relative_to(ROOT)}/ into {dest.relative_to(ROOT)}/ ...", file=sys.stderr)
     if dest.exists():
         shutil.rmtree(dest)
+    # the chunked HTML is `html` in BLFS's and SLFS's Makefiles, `book` in LFS's
+    makefile = (src / "Makefile").read_text(errors="replace")
+    target = "html" if re.search(r"^html\s*:", makefile, re.M) else "book"
     with tempfile.TemporaryDirectory() as tmp:
+        # a copy with .git, which git-version.sh asks for the version (r13.1-50)
         work = Path(tmp) / src.name
         shutil.copytree(src, work, symlinks=True)
-        # STAB=release: render the stable book, not the development one. tidy is
-        # optional (the Makefile ignores it failing)
-        r = subprocess.run(["make", "html", "STAB=release", f"BASEDIR={dest}"], cwd=work,
-                           capture_output=True, text=True)
+        # REV=systemd: the systemd edition. STAB=release (SLFS): the stable book, not
+        # the development one. RENDERTMP: the intermediate files, which LFS's and
+        # BLFS's Makefiles put in ~/tmp. tidy is optional (the Makefile ignores it failing)
+        r = subprocess.run(["make", target, "REV=systemd", "STAB=release", f"BASEDIR={dest}",
+                            f"RENDERTMP={Path(tmp) / 'render'}"], cwd=work, capture_output=True, text=True)
     if r.returncode != 0 or not (dest / "index.html").exists():
         out = "\n".join((r.stdout + r.stderr).strip().splitlines()[-20:])
         sys.exit(f"error: rendering {src.relative_to(ROOT)}/ failed:\n{out}")

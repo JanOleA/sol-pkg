@@ -80,7 +80,13 @@ def site_url(book_name: str, root: Path, path: Path, anchor: str | None = None) 
     version = re.search(r'class="subtitle"[^>]*>\s*Version\s+(\S+?)\s*<', index)
     version = version[1] if version else "stable"
     title = re.search(r"<title>(.*?)</title>", index, re.S)
-    if title and "systemd" in title[1] and "systemd" not in version:
+    systemd = "systemd" in version or bool(title and "systemd" in title[1])
+    if re.match(r"r\d|#", version):
+        # rendered from a git checkout (git describe: r13.1-50, SLFS #ee5fb): the
+        # development book, which has its own address
+        version = {"lfs": "systemd" if systemd else "development",
+                   "blfs": "systemd" if systemd else "svn"}.get(book_name, "dev")
+    elif systemd and "systemd" not in version:
         version += "-systemd"  # BLFS's title says "systemd Edition", its version doesn't
     return f"{SITE}/{book_name}/view/{version}/{path.relative_to(root).as_posix()}" + (f"#{anchor}" if anchor else "")
 
