@@ -4,14 +4,14 @@
             "urls": [
                 "https://ftpmirror.gnu.org/gzip/gzip-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "4bf5a10f287501ee8e8ebe00ef62b2c2"}
+            "sums": {"md5sum": "8b5711442bf246612d0c51de0bf79964"}
         }
     ],
     "dl_size": 0.8,
     "inst_size": 21.0,
     "sbu": 0.1,
     "meta": {
-        "version": "1.14",
+        "version": "1.15",
         "dependencies": {
             "required": [
                 "grub"

@@ -4,14 +4,14 @@
             "urls": [
                 "https://github.com/libffi/libffi/releases/download/v{version}/libffi-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "96fe46f2a7bb82559b35a268a2c000ba"}
+            "sums": {"md5sum": "eedea00daf95a05704cd910622f4992e"}
         }
     ],
-    "dl_size": 1.5,
+    "dl_size": 1.7,
     "inst_size": 12.0,
     "sbu": 1.7,
     "meta": {
-        "version": "3.8.0",
+        "version": "3.8.3",
         "dependencies": {
             "required": [
                 "elfutils"

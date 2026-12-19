@@ -4,14 +4,14 @@
             "urls": [
                 "https://www.greenwoodsoftware.com/less/less-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "c4c9eea5b1862783b078c67ca67c9185"}
+            "sums": {"md5sum": "c5b0ed0d7cebd3869feeae499c66a97b"}
         }
     ],
     "dl_size": 1.0,
     "inst_size": 17.0,
     "sbu": 0.1,
     "meta": {
-        "version": "704",
+        "version": "710",
         "dependencies": {
             "required": [
                 "inetutils"

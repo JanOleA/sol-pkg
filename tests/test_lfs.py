@@ -346,6 +346,18 @@ class LfsBook(unittest.TestCase):
                      "root: getent group flatpak > /dev/null || groupadd -g 67 flatpak"):
             self.assertEqual(b.rerunnable(same), same)
 
+    def test_rerunnable_twice(self):
+        # LFS pages go through it twice (convert, then lfs_steps): openssl's doc mv got
+        # two rm -rf lines
+        for step in ("root[opt:docs]: mv -v /usr/share/doc/openssl /usr/share/doc/openssl-{version}",
+                     "root: mv /usr/share/doc/pkgconf{,-{version}}", "root: ln -sv gawk.1 /usr/share/man/man1/awk.1",
+                     "root: groupadd -g 19 lpadmin"):
+            once = b.rerunnable(step)
+            self.assertEqual(b.rerunnable(once), once)
+        _, d = self.convert("openssl")
+        docs = next(s for s in d["installation"] if "mv -v /usr/share/doc/openssl" in s)
+        self.assertEqual(docs.count("rm -rf"), 1, docs)
+
     def test_doc_download_follows_its_steps(self):
         _, d = self.convert("tcl")
         html = next(i for i in d["download"] if "html" in i["urls"][0])

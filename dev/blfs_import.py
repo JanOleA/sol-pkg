@@ -2016,10 +2016,15 @@ def rerunnable(step: str) -> str:
     of the same version too: `ln -sv` -> `ln -sfnv` (n: replace a link to a
     directory, as vim's doc link, instead of putting a new one inside it), and
     `rm -rf` the target of a doc directory's `mv` first (else it moves inside), and
-    `useradd`/`groupadd` NAME only if there is no such user or group yet."""
+    `useradd`/`groupadd` NAME only if there is no such user or group yet. Doing it
+    again changes nothing (LFS pages go through it twice)."""
     head, sep, body = step.partition(": ")
     body = LN_NO_FORCE_RE.sub(lambda m: m.group(1) + m.group(2).replace("s", "sfn", 1), body)
-    body = DOC_MV_RE.sub(lambda m: f"{m.group(1)}rm -rf {m.group(4) or m.group(3) + m.group(5)}\n{m.group(0)}", body)
+
+    def rm_first(m: re.Match) -> str:
+        rm = f"{m.group(1)}rm -rf {m.group(4) or m.group(3) + m.group(5)}\n"
+        return m.group(0) if m.string[:m.start()].endswith(rm) else rm + m.group(0)
+    body = DOC_MV_RE.sub(rm_first, body)
     body = ACCOUNT_ADD_RE.sub(lambda m: f"{m.group(1)}getent {'passwd' if m.group(2) == 'useradd' else 'group'} "
                               f"{m.group(4)} > /dev/null || {m.group(0).strip()}", body)
     return head + sep + body

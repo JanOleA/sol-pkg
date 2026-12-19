@@ -4,14 +4,14 @@
             "urls": [
                 "https://www.kernel.org/pub/linux/utils/kernel/kmod/kmod-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "36f2cc483745e81ede3406fa55e1065a"}
+            "sums": {"md5sum": "5f83469509fe082ee4ef0e31cf4ab979"}
         }
     ],
     "dl_size": 0.4,
     "inst_size": 6.8,
     "sbu": 0.1,
     "meta": {
-        "version": "34.2",
+        "version": "34.4",
         "dependencies": {
             "required": [
                 "meson"

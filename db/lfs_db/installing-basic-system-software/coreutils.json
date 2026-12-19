@@ -4,20 +4,20 @@
             "urls": [
                 "https://ftpmirror.gnu.org/coreutils/coreutils-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "e52e9857e4aa9ae38ef32f8ed6a27604"}
+            "sums": {"md5sum": "d7451ac748c319e6e1bc30e9ec63956c"}
         },
         {
             "urls": [
-                "https://www.linuxfromscratch.org/patches/lfs/13.1/coreutils-{version}-i18n-1.patch"
+                "https://www.linuxfromscratch.org/patches/lfs/development/coreutils-{version}-i18n-1.patch"
             ],
-            "sums": {"md5sum": "900d64d9936516b68613271c9ebc0059"}
+            "sums": {"md5sum": "e776ce5c8e03e065dc07dc6f20ab65e9"}
         }
     ],
     "dl_size": 6.4,
     "inst_size": 194.0,
     "sbu": 1.2,
     "meta": {
-        "version": "9.11",
+        "version": "9.12",
         "dependencies": {
             "required": [
                 "kmod"

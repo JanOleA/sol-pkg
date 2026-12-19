@@ -4,14 +4,14 @@
             "urls": [
                 "https://github.com/westes/flex/releases/download/v{version}/flex-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "2882e3179748cc9f9c23ec593d6adc8d"}
+            "sums": {"md5sum": "916480e4253283675fd4bb90f245377b"}
         }
     ],
     "dl_size": 1.4,
     "inst_size": 33.0,
     "sbu": 0.1,
     "meta": {
-        "version": "2.6.4",
+        "version": "2.7.12",
         "dependencies": {
             "required": [
                 "bc"

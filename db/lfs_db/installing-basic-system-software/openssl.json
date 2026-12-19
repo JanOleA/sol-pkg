@@ -4,17 +4,14 @@
             "urls": [
                 "https://github.com/openssl/openssl/releases/download/openssl-{version}/openssl-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "dc334d00c9bfa2d165768a6f598e42a3"}
+            "sums": {"md5sum": "3878f92f7a4b22c315e767a6243d3728"}
         }
     ],
-    "dl_size": 52.5,
+    "dl_size": 53.3,
     "inst_size": 1024.0,
     "sbu": 1.9,
     "meta": {
-        "version": "4.0.3",
-        "book_differences": {
-            "version": "4.0.3: sa-13.1-046 (14 fixes, including a DTLS heap over-read, CVE-2026-84782; also sa-13.1-021 for 4.0.2), not in the book yet"
-        },
+        "version": "4.1.1",
         "dependencies": {
             "required": [
                 "automake"
@@ -31,20 +28,7 @@
         "root[opt:docs]: rm -rf /usr/share/doc/openssl-{version}\nmv -v /usr/share/doc/openssl /usr/share/doc/openssl-{version}",
         "root[opt:docs]: cp -vfr doc/* /usr/share/doc/openssl-{version}"
     ],
-    "kernel": [
-        {
-            "for": "the 30-test_afalg.t test: AF_ALG and AES in CBC mode (or CRYPTO_AES_NI_INTEL in place of AES and CBC, on a CPU with AES-NI); it can be ignored",
-            "when": "test",
-            "optional": true,
-            "config": {
-                "CRYPTO_USER_API_SKCIPHER": "y/m",
-                "CRYPTO_AES": "y/m",
-                "CRYPTO_CBC": "y/m"
-            }
-        }
-    ],
     "installed_programs": [
-        "c_rehash",
         "openssl"
     ],
     "installed_libraries": [
