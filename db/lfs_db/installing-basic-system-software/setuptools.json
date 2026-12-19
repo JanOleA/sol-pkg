@@ -4,14 +4,14 @@
             "urls": [
                 "https://pypi.org/packages/source/s/setuptools/setuptools-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "c6919a4b0862ca30604559e163a6cce9"}
+            "sums": {"md5sum": "251cbfc8f83414155e0e595cc4cffdd2"}
         }
     ],
-    "dl_size": 1.1,
+    "dl_size": 1.2,
     "inst_size": 19.0,
     "sbu": 0.1,
     "meta": {
-        "version": "84.0.0",
+        "version": "84.2.1",
         "dependencies": {
             "required": [
                 "wheel"
@@ -25,9 +25,9 @@
         "root: pip3 install --no-index --find-links dist setuptools"
     ],
     "installed_directories": [
-        "/usr/lib/python3.14/site-packages/_distutils_hack",
-        "/usr/lib/python3.14/site-packages/pkg_resources",
-        "/usr/lib/python3.14/site-packages/setuptools",
-        "/usr/lib/python3.14/site-packages/setuptools-{version}.dist-info"
+        "/usr/lib/python3.15/site-packages/_distutils_hack",
+        "/usr/lib/python3.15/site-packages/pkg_resources",
+        "/usr/lib/python3.15/site-packages/setuptools",
+        "/usr/lib/python3.15/site-packages/setuptools-{version}.dist-info"
     ]
 }

@@ -4,14 +4,14 @@
             "urls": [
                 "https://github.com/PCRE2Project/pcre2/releases/download/pcre2-{version}/pcre2-{version}.tar.bz2"
             ],
-            "sums": {"md5sum": "aded5840ab5a7d772dd4e16fc294b665"}
+            "sums": {"md5sum": "7b8509249cbd23ea76b6437bcce9be94"}
         }
     ],
-    "dl_size": 2.0,
+    "dl_size": 2.1,
     "inst_size": 28.0,
     "sbu": 0.2,
     "meta": {
-        "version": "10.47",
+        "version": "10.49",
         "dependencies": {
             "required": [
                 "readline"

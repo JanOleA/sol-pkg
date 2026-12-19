@@ -4,14 +4,14 @@
             "urls": [
                 "https://github.com/facebook/zstd/releases/download/v{version}/zstd-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "780fc1896922b1bc52a4e90980cdda48"}
+            "sums": {"md5sum": "b9ed8b476cd65a9c0122d630684237fc"}
         }
     ],
-    "dl_size": 2.3,
+    "dl_size": 2.4,
     "inst_size": 88.0,
     "sbu": 0.4,
     "meta": {
-        "version": "1.5.7",
+        "version": "1.6.0",
         "dependencies": {
             "required": [
                 "lz4"

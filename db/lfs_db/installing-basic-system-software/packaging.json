@@ -4,14 +4,14 @@
             "urls": [
                 "https://files.pythonhosted.org/packages/source/p/packaging/packaging-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "c6809ec56986682ceffe573b8778a1ce"}
+            "sums": {"md5sum": "88df38c3af84ee690290797ea28c701d"}
         }
     ],
     "dl_size": 0.3,
     "inst_size": 3.0,
     "sbu": 0.1,
     "meta": {
-        "version": "26.3",
+        "version": "26.4",
         "dependencies": {
             "required": [
                 "flit_core"
@@ -25,7 +25,7 @@
         "root: pip3 install --no-index --find-links dist packaging"
     ],
     "installed_directories": [
-        "/usr/lib/python3.14/site-packages/packaging",
-        "/usr/lib/python3.14/site-packages/packaging-{version}.dist-info"
+        "/usr/lib/python3.15/site-packages/packaging",
+        "/usr/lib/python3.15/site-packages/packaging-{version}.dist-info"
     ]
 }

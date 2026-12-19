@@ -4,14 +4,14 @@
             "urls": [
                 "https://github.com//tukaani-project/xz/releases/download/v{version}/xz-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "a02753f34e5546d20213b87f876a0933"}
+            "sums": {"md5sum": "6c5cfc5f2d9207997ba6cab375744501"}
         }
     ],
-    "dl_size": 1.5,
+    "dl_size": 1.6,
     "inst_size": 25.0,
     "sbu": 0.1,
     "meta": {
-        "version": "5.8.3",
+        "version": "5.8.5",
         "dependencies": {
             "required": [
                 "bzip2"
