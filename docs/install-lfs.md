@@ -698,6 +698,9 @@ for more.
 > So enable the service on the first boot (see [13](#13-after-the-first-boot)),
 > and rename the file then if the name differs. It needs no network to do that.
 
+This gets the system online. To use NetworkManager later, as desktops do, see
+[13.1](#131-switching-to-networkmanager).
+
 ## 11 Making the system bootable (chapter 10)
 
 ### 11.1 fstab
@@ -861,6 +864,74 @@ Then sol-pkg can download, and everything else is one plan away:
 
 See [using.md](using.md) for installing, updating and choosing options, and
 `sol-pkg list` for what is installed.
+
+### 13.1 Switching to NetworkManager
+
+The network from [10.1](#101-the-network) is systemd-networkd, with
+wpa_supplicant for wireless. To have NetworkManager manage it instead (a
+desktop's network applet, `nmcli`, `nmtui`), the book says to disable
+systemd-networkd, remove the interfaces' earlier configuration and bring them
+down first. The networkmanager package enables its service but doesn't start
+it, and leaves the old setup alone, so the switch is by hand.
+
+Install it while the old network still works:
+
+```
+# sol-pkg install networkmanager --with-deps
+```
+
+NetworkManager drives wpa_supplicant over D-Bus, which wpa_supplicant's `dbus`
+option builds (on by default). `sol-pkg info wpa_supplicant` should show it
+among the options on; if it doesn't, reinstall it with `--opt dbus`.
+
+Do the rest at the console: over ssh, the connection drops at the next step.
+Stop the old setup:
+
+```
+# systemctl disable --now wpa_supplicant@<iface>        # wireless
+# systemctl disable --now systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service
+# ip link set <iface> down
+```
+
+`systemd-networkd-wait-online` goes too: left enabled without systemd-networkd,
+it would hold up services that wait for the network at boot until it times out.
+NetworkManager has its own (`NetworkManager-wait-online`, which its
+`no-wait-online` option disables).
+
+Then have system-setup remove its `.network` files, so that installing it again
+doesn't bring them back. In `/etc/sol-pkg/system.toml`:
+
+```toml
+[packages.system-setup.options]
+dhcp-ether = false
+dhcp-wlan = false
+```
+
+```
+# sol-pkg install system-setup
+```
+
+Start NetworkManager and connect. A wired connection comes up by itself:
+
+```
+# systemctl start NetworkManager
+# nmcli --ask device wifi connect '<SSID>'   # wireless, or use nmtui
+# nmcli general
+# resolvectl status
+# ping -c 3 linuxfromscratch.org
+```
+
+Keep systemd-resolved: NetworkManager sees that `/etc/resolv.conf` links to its
+stub and gives it the DNS servers, so leave networkmanager's `no-dns-update`
+option off.
+
+Once it works, remove wpa_supplicant's file from [10.1](#101-the-network), since it
+holds the Wi-Fi passphrase. NetworkManager keeps its own copy in
+`/etc/NetworkManager/system-connections/`:
+
+```
+# rm -v /etc/wpa_supplicant/wpa_supplicant-<iface>.conf
+```
 
 ## 14 When something goes wrong
 
