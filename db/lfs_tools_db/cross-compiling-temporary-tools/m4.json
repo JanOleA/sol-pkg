@@ -21,7 +21,6 @@
         }
     },
     "installation": [
-        "user: cat > $LFS/usr/share/config.site << EOF\nac_cv_func_posix_spawn_file_actions_addchdir=yes\nac_cv_func_posix_spawn_file_actions_addfchdir=yes\nEOF",
         "user: ./configure --prefix=/usr --host=$LFS_TGT --build=$(build-aux/config.guess)",
         "user: make -j{build_jobs}",
         "user: make DESTDIR=$LFS install"

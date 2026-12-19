@@ -28,7 +28,7 @@
         "wheel"
     ],
     "installed_directories": [
-        "/usr/lib/python3.14/site-packages/wheel",
-        "/usr/lib/python3.14/site-packages/wheel-{version}.dist-info"
+        "/usr/lib/python3.15/site-packages/wheel",
+        "/usr/lib/python3.15/site-packages/wheel-{version}.dist-info"
     ]
 }

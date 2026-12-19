@@ -25,7 +25,7 @@
         "root: pip3 install --no-index --find-links dist flit_core"
     ],
     "installed_directories": [
-        "/usr/lib/python3.14/site-packages/flit_core",
-        "/usr/lib/python3.14/site-packages/flit_core-{version}.dist-info"
+        "/usr/lib/python3.15/site-packages/flit_core",
+        "/usr/lib/python3.15/site-packages/flit_core-{version}.dist-info"
     ]
 }

@@ -7,7 +7,7 @@
             "sums": {"md5sum": "7252eb0ea603064a64134ba7602c0089"}
         }
     ],
-    "dl_size": 1.7,
+    "dl_size": 1.6,
     "inst_size": 124.0,
     "sbu": 0.1,
     "sbu_tests": 1.1,
@@ -29,13 +29,13 @@
     ],
     "installed_programs": [
         "aclocal",
-        "aclocal-1.18",
+        "aclocal-1.20",
         "automake",
-        "automake-1.18"
+        "automake-1.20"
     ],
     "installed_directories": [
-        "/usr/share/aclocal-1.18",
-        "/usr/share/automake-1.18",
+        "/usr/share/aclocal-1.20",
+        "/usr/share/automake-1.20",
         "/usr/share/doc/automake-{version}"
     ]
 }

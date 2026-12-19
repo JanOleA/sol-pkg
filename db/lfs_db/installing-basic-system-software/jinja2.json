@@ -25,6 +25,6 @@
         "root: pip3 install --no-index --find-links dist Jinja2"
     ],
     "installed_directories": [
-        "/usr/lib/python3.14/site-packages/Jinja2-{version}.dist-info"
+        "/usr/lib/python3.15/site-packages/Jinja2-{version}.dist-info"
     ]
 }

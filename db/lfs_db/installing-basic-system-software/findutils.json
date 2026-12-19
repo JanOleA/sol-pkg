@@ -24,7 +24,7 @@
         "root: ./configure --prefix=/usr --localstatedir=/var/lib/locate",
         "root: make -j{build_jobs}",
         "root[test,may-fail]: chown -R tester .",
-        "root[test,may-fail]: su tester -c \"PATH=$PATH make check -k\"",
+        "root[test,may-fail]: su tester -c \"PATH=$PATH LANG=C.UTF-8 make check -k\"",
         "root: make install"
     ],
     "installed_programs": [
