@@ -8,13 +8,13 @@
         },
         {
             "urls": [
-                "https://www.linuxfromscratch.org/patches/lfs/13.1/glibc-{version}-upstream_fixes-5.patch"
+                "https://www.linuxfromscratch.org/patches/lfs/development/glibc-{version}-upstream_fixes-5.patch"
             ],
             "sums": {"md5sum": "52a3369f796e8b47d085cd14338352a5"}
         },
         {
             "urls": [
-                "https://www.linuxfromscratch.org/patches/lfs/13.1/glibc-fhs-1.patch"
+                "https://www.linuxfromscratch.org/patches/lfs/development/glibc-fhs-1.patch"
             ],
             "sums": {"md5sum": "9a5997c3452909b1769918c759eff8a2"}
         }

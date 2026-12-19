@@ -4,14 +4,14 @@
             "urls": [
                 "https://ftpmirror.gnu.org/coreutils/coreutils-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "e52e9857e4aa9ae38ef32f8ed6a27604"}
+            "sums": {"md5sum": "d7451ac748c319e6e1bc30e9ec63956c"}
         }
     ],
-    "dl_size": 6.3,
+    "dl_size": 6.4,
     "inst_size": 193.0,
     "sbu": 0.3,
     "meta": {
-        "version": "9.11",
+        "version": "9.12",
         "dependencies": {
             "required": [
                 "bash"

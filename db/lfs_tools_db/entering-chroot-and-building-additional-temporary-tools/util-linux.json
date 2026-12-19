@@ -4,14 +4,14 @@
             "urls": [
                 "https://www.kernel.org/pub/linux/utils/util-linux/v2.42/util-linux-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "1d70131b70abda3dec3b37e282a20c96"}
+            "sums": {"md5sum": "0d25a2070c56b1f9f0b5a0ac6b29135a"}
         }
     ],
     "dl_size": 10.2,
     "inst_size": 211.0,
     "sbu": 0.2,
     "meta": {
-        "version": "2.42.2",
+        "version": "2.42.4",
         "dependencies": {
             "required": [
                 "texinfo"
