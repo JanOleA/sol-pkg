@@ -43,6 +43,9 @@ Installed packages (installed_db.py):
   files PKG --created         ... only those it created (--modified: those there before it)
   files PKG --dirs            the directories PKG created
   owner PATH...               which package installed PATH
+  stale [PKG...]              files an upgrade left behind: the version before created
+                              them, the new one didn't install them (and those left alone)
+  stale PKG... --remove       remove them, and the directories they leave empty
   available [PATTERN...]      packages in install_db that are not installed, with
                               their missing required dependencies
   available --ready           ... only those whose required dependencies are installed
@@ -134,6 +137,7 @@ COMMANDS = {
     "files":    ("lib/installed_db.py", ["files"]),
     "available": ("lib/installed_db.py", ["available"]),
     "owner":    ("lib/installed_db.py", ["owner"]),
+    "stale":    ("lib/installed_db.py", ["stale"]),
     "add":      ("lib/installed_db.py", ["add"]),
     "forget":   ("lib/installed_db.py", ["forget"]),
     "unmark":   ("lib/installed_db.py", ["unmark"]),

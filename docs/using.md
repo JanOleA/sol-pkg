@@ -675,10 +675,52 @@ sol-pkg add flit-core=3.12.0 pip=25.2    # not in install_db: give the version
 are left alone, and `--force` is needed for a package the runner installed.
 `sol-pkg unmark PKG` drops a rebuild mark (see [Rebuilds](#rebuilds)).
 
+### Files an upgrade leaves behind
+
+An upgrade installs over the version before and removes nothing, so a file the
+old version installed and the new one doesn't stays: `/usr/bin/gawk-5.4.1`
+after gawk 5.4.2, the old version's doc directory, a library whose name
+changed. The install notes how many files of the previous list it didn't
+install again, and they stay in the package's list. Those the old version
+created (not ones it only modified) are in a report, `files/<pkg>.stale`, in
+two groups: those to remove, and those left alone, with why:
+
+- the whole lot, when the build may just not have run the steps that install
+  them: other options than the version before had (glibc's `running-system`
+  leaves out the timezone data), steps skipped with `--step`, or a step that
+  failed that isn't a test;
+- files in `/etc`;
+- files changed after the old version was installed: by another package, or by
+  hand;
+- a library whose soname another installed package needs and the new version
+  doesn't provide (`libfoo.so.1` after an upgrade to `libfoo.so.2`), and links
+  to it. The book's [Upgrade
+  Issues](https://www.linuxfromscratch.org/lfs/view/stable-systemd/chapter08/pkgmgt.html)
+  say to keep an old library until everything linked to it has been rebuilt.
+  Once none of the packages that needed it does (by their `.sonames`), it moves
+  to the files to remove.
+
+CMake's install leaves files that haven't changed as they are, printing
+`-- Up-to-date: PATH`, so their ctime doesn't show it installed them; the
+build's logs are read for those, and they count as installed again.
+
+```
+sol-pkg stale                # the packages with stale files, how many to remove and left alone
+sol-pkg stale gawk           # each file, and why the others are left alone
+sol-pkg stale gawk --remove  # remove the files to remove, and the package's directories they leave empty
+```
+
+`--remove` checks each file again first (one changed since is left alone),
+then takes the removed files out of the package's list, its directories and
+sonames, and runs `ldconfig` if a library went. Nothing is removed by an
+install itself: look at the reports for a while before trusting them. A
+reinstall writes a new report; a component's build (`--only`) leaves it as it
+is.
+
 ## Shell completion
 
 Tab completes sol-pkg's commands, their flags, package names (installed ones for
-`info`, `files`, `forget`, `unmark` and `list`), a package's options after
+`info`, `files`, `stale`, `forget`, `unmark` and `list`), a package's options after
 `--opt` (`NAME` and `NAME=off`, also in a comma list), a loop page's components
 after `--only`, and the databases after `--db`. sol-pkg itself works out what to
 offer (`sol-pkg __complete`, in `lib/completion.py`); the shell scripts in

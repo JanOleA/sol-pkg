@@ -32,6 +32,11 @@ the list, {path: soname} under "provides", and the sonames its programs and
 libraries need from other packages under "needs" (elf.py reads them). A record
 from a build says which database it came from ("db": install_db, lfs_db).
 
+files/<pkg>.stale (JSON), after an upgrade or reinstall: the files the install
+before created that this one didn't install again (gawk-5.4.1 after gawk 5.4.2),
+"files" to remove and "held" ones left alone, with why. They stay in the list
+until `stale PKG --remove` removes them (see sort_stale for what is left alone).
+
 Every change to installed.json is made with updating(): read and written under
 a lock (installed.json.lock), so two commands changing it at once, such as
 `sol-pkg unmark` during an install, can't undo each other's change. The file is
@@ -84,6 +89,12 @@ Usage:
                                        none missing; --installed FILE: read
                                        installed packages from FILE instead
                                        of installed.json, e.g. a test copy
+    installed_db.py stale [PKG...] [--remove]
+                                       the files an upgrade left behind: created
+                                       by the version before, not installed again;
+                                       with PKG, each file, and why some are left
+                                       alone; --remove: remove the others, and
+                                       the directories they leave empty
 
 SOL_PKG_STATE=DIR (or state_dir in /etc/sol-pkg/sol-pkg.toml) uses DIR instead of
 /var/lib/sol-pkg, e.g. to look at an LFS system from the host:
@@ -117,6 +128,7 @@ SYSTEM_DIRS = ("/", "/usr", "/usr/local", "/opt", "/etc", "/var", "/srv", "/boot
 SHARED_FILES = {"/etc/ld.so.cache", "/usr/share/info/dir", "/var/lib/systemd/timesync/clock"}
 
 SUMMARY_NAME_WIDTH = 30
+ETC = "/etc/"  # stale files there are left alone: configuration, maybe edited
 
 
 # ---------------------------------------------------------------- database
@@ -389,8 +401,113 @@ def write_sonames(name: str, info: dict) -> None:
 
 def remove_lists(name: str) -> None:
     """The package's file list and what goes with it."""
-    for path in (list_path(name), modified_path(name), dirs_path(name), sonames_path(name)):
+    for path in (list_path(name), modified_path(name), dirs_path(name), sonames_path(name), stale_path(name)):
         path.unlink(missing_ok=True)
+
+
+# ---------------------------------------------------------------- stale files
+
+def stale_path(name: str) -> Path:
+    """files/<pkg>.stale (JSON): the files the package's previous version created
+    that its last install didn't install again, those to remove and those left
+    alone, with why (see stale_report in runner.py)."""
+    return settings.get().files_dir / f"{name}.stale"
+
+
+def read_stale(name: str) -> dict | None:
+    path = stale_path(name)
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def write_stale(name: str, report: dict | None) -> None:
+    """None removes the report."""
+    if report is None:
+        stale_path(name).unlink(missing_ok=True)
+        return
+    settings.get().files_dir.mkdir(parents=True, exist_ok=True)
+    _write_keeping_owner(stale_path(name), json.dumps(report, indent=1) + "\n")
+
+
+def since_ns(date: str) -> int:
+    """An install record's date (local time, to the second) as the ctime after
+    which a file was changed by something else: the date is taken once the build's
+    steps are done, plus a second for its rounding."""
+    return int((datetime.fromisoformat(date).timestamp() + 1) * 1_000_000_000)
+
+
+def soname_needers(skip: str | None = None) -> dict[str, list[str]]:
+    """{soname: [the packages whose programs and libraries need it]}, from their
+    .sonames (packages without one aren't known to need anything)."""
+    needers: dict[str, list[str]] = {}
+    files_dir = settings.get().files_dir
+    if files_dir.is_dir():
+        for p in sorted(files_dir.glob("*.sonames")):
+            if p.stem != skip:
+                for so in json.loads(p.read_text()).get("needs", []):
+                    needers.setdefault(so, []).append(p.stem)
+    return needers
+
+
+def sort_stale(candidates, since: int, old_version: str, provides: dict[str, str], still_provided: set[str],
+               needers: dict[str, list[str]], held_all: str | None = None) -> tuple[list[str], dict[str, str]]:
+    """(the files to remove, {file: why it is left alone}) of candidates: files the
+    package's previous install (old_version) created that a later one didn't
+    install. One that is gone is left out. Left alone: all of them with held_all
+    (why none can be trusted, e.g. other options); files in /etc; files changed
+    after since (a ctime in ns: by another package, or by hand); a library whose
+    soname (provides: {file: soname}) another package needs and the package no
+    longer provides (still_provided), until those are rebuilt (the book's Upgrade
+    Issues); and a link to a file left alone (libfoo.so.1 to libfoo.so.1.0.0)."""
+    remove, held = [], {}
+    for f in sorted(candidates):
+        try:
+            ctime = os.lstat(f).st_ctime_ns
+        except OSError:  # gone
+            continue
+        so = provides.get(f)
+        if held_all:
+            held[f] = held_all
+        elif f.startswith(ETC):
+            held[f] = "in /etc"
+        elif ctime > since:
+            held[f] = f"changed since {old_version} was installed"
+        elif so and so not in still_provided and needers.get(so):
+            held[f] = f"{so} is still needed by {', '.join(needers[so])}"
+        else:
+            remove.append(f)
+    for f in [f for f in remove if os.path.islink(f)]:
+        target = os.path.realpath(f)
+        if target in held:
+            remove.remove(f)
+            held[f] = f"a link to {target}, which is left alone"
+    return remove, held
+
+
+def stale_now(name: str) -> tuple[dict, list[str], dict[str, str]] | None:
+    """(name's report, the files to remove, {file: why it is left alone}) as things
+    are now: a file gone since, or no longer in the list, is left out, one changed
+    since is left alone, and a library left alone because other packages needed it
+    can go once none of them does. None without a report."""
+    report = read_stale(name)
+    if report is None:
+        return None
+    listed = set(read_list(list_path(name))) if list_path(name).exists() else set()
+    candidates = (set(report["files"]) | set(report["held"])) & listed
+    provides = (read_sonames(name) or {}).get("provides", {})
+    still = {so for f, so in provides.items() if f not in candidates}
+    remove, held = sort_stale(candidates, since_ns(report["since"]), report["from"], provides, still,
+                              soname_needers(name), report.get("held_all"))
+    return report, remove, held
+
+
+def summarize_reasons(held: dict[str, str], most: int = 3) -> str:
+    """'2: in /etc; 1: changed since 1.0 was installed', the commonest reasons first."""
+    counts: dict[str, int] = {}
+    for why in held.values():
+        counts[why] = counts.get(why, 0) + 1
+    ranked = sorted(counts.items(), key=lambda kv: -kv[1])
+    text = "; ".join(f"{n}: {why}" for why, n in ranked[:most])
+    return text + (f"; {sum(n for _, n in ranked[most:])} for other reasons" if len(ranked) > most else "")
 
 
 def taken_by_later(name: str, files, since: str) -> dict[str, str]:
@@ -872,6 +989,117 @@ def cmd_files(args: list[str]) -> int:
     return 0
 
 
+def _stale_summary() -> int:
+    """stale: the packages with a report, and how many files each has to remove."""
+    files_dir = settings.get().files_dir
+    rows = []
+    for p in sorted(files_dir.glob("*.stale")) if files_dir.is_dir() else []:
+        report, remove, held = stale_now(p.stem)
+        if remove or held:
+            rows.append((p.stem, f"{report['from']} -> {report['to']}", str(len(remove)), str(len(held))))
+    if not rows:
+        print("no stale files: no upgrade left files of the version before behind")
+        return 1
+    head = ("NAME", "UPGRADE", "TO REMOVE", "LEFT ALONE")
+    widths = [max(len(r[i]) for r in rows + [head]) for i in range(3)]
+    for r in [head] + rows:
+        print(f"{r[0]:<{widths[0]}}  {r[1]:<{widths[1]}}  {r[2]:<{widths[2]}}  {r[3]}")
+    print("\n'sol-pkg stale PKG' lists a package's files, with --remove it removes those to remove.")
+    return 0
+
+
+def _remove_stale(name: str, remove: list[str]) -> tuple[list[str], list[str], bool]:
+    """Remove name's stale files, then the directories it created that are left
+    empty by it, and update its file list, directories, sonames and record. Returns
+    (the files removed, the directories removed, whether all went well)."""
+    import elf
+    dirs = read_dirs(name)
+    own_dirs = set(dirs or [])
+    removed, removed_dirs, ok = [], [], True
+    for f in remove:
+        try:
+            os.unlink(f)
+        except OSError as e:
+            print(f"error: can't remove {f}: {e.strerror}", file=sys.stderr)
+            ok = False
+            continue
+        removed.append(f)
+        print(f"removed {f}")
+    for d in sorted({os.path.dirname(f) for f in removed}, key=lambda d: -d.count("/")):
+        while d in own_dirs and d not in removed_dirs:
+            try:
+                os.rmdir(d)  # only when empty
+            except OSError:
+                break
+            removed_dirs.append(d)
+            print(f"removed {d}/")
+            d = os.path.dirname(d)
+    if not removed:
+        return removed, removed_dirs, ok
+    gone = set(removed)
+    files = [f for f in read_list(list_path(name)) if f not in gone]
+    write_list(name, files)
+    if dirs is not None:
+        dirs = [d for d in dirs if d not in removed_dirs]
+        write_dirs(name, dirs)
+    old_libs = set((read_sonames(name) or {}).get("provides", {}))
+    write_sonames(name, elf.sonames(files))
+    with updating() as db:
+        rec = (db["installed_packages"].get(name) or {}).get("installed")
+        if rec:
+            rec["file_count"] = len(files)
+            if dirs is not None:
+                rec["dir_count"] = len(dirs)
+    if gone & old_libs and os.geteuid() == 0 and os.path.exists("/usr/sbin/ldconfig"):
+        import subprocess
+        subprocess.run(["/usr/sbin/ldconfig"], check=False)  # the cache still names the removed libraries
+    return removed, removed_dirs, ok
+
+
+def cmd_stale(args: list[str]) -> int:
+    """stale [PKG...] [--remove]"""
+    remove_them = "--remove" in args
+    names = [a for a in args if a != "--remove"]
+    if not names:
+        if remove_them:
+            print("error: stale --remove needs the packages to remove stale files of", file=sys.stderr)
+            return 2
+        return _stale_summary()
+    status = 0
+    for i, name in enumerate(names):
+        if i:
+            print()
+        now = stale_now(name)
+        if now is None or not (now[1] or now[2]):
+            print(f"{name}: no stale files")
+            continue
+        report, remove, held = now
+        print(f"{name}: {report['from']} -> {report['to']} (installed {report['date'].replace('T', ' ')})")
+        if remove and not remove_them:
+            print(f"  to remove: created by {report['from']}, not installed again by {report['to']}")
+            for f in remove:
+                print(f"    {f}")
+        if held:
+            print("  left alone:")
+            for f, why in sorted(held.items()):
+                print(f"    {f}  ({why})")
+        if remove_them:
+            removed, removed_dirs, ok = _remove_stale(name, remove)
+            print(f"{name}: {plural(len(removed), 'file')} and {plural(len(removed_dirs), 'directory')} removed")
+            status = status or (0 if ok else 1)
+            if not held and ok:
+                write_stale(name, None)
+            elif removed:
+                write_stale(name, {**report, "files": [f for f in remove if f not in removed], "held": held})
+        elif remove:
+            print(f"  'sol-pkg stale {name} --remove' removes the {plural(len(remove), 'file')} to remove")
+    return status
+
+
+def plural(n: int, word: str) -> str:
+    return f"{n} {word}" if n == 1 else f"{n} {word[:-1] + 'ies' if word.endswith('y') else word + 's'}"
+
+
 def main(argv: list[str]) -> int:
     if len(argv) >= 2 and argv[0] == "add":
         return cmd_add(argv[1:])
@@ -889,6 +1117,8 @@ def main(argv: list[str]) -> int:
         return cmd_available(argv[1:])
     if len(argv) >= 2 and argv[0] == "files":
         return cmd_files(argv[1:])
+    if argv and argv[0] == "stale":
+        return cmd_stale(argv[1:])
     print(__doc__)
     return 2
 

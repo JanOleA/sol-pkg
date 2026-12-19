@@ -1227,6 +1227,69 @@ def split_dirs(name: str, changed: list[str], existing: set[str] | None) -> list
     return sorted({d for d in changed if d not in existing} | kept)
 
 
+UP_TO_DATE = "-- Up-to-date: /"
+
+
+def up_to_date_files(log_dir: Path) -> set[str]:
+    """The files the build's install left as they were because they hadn't changed:
+    CMake's install prints '-- Up-to-date: PATH' for those and doesn't touch them,
+    so their ctime doesn't show that this version installs them too."""
+    found: set[str] = set()
+    if log_dir.is_dir():
+        for log in log_dir.glob("*.log"):
+            with open(log, errors="replace") as f:  # line by line: a build's log can be large
+                found.update(line[len(UP_TO_DATE) - 1:].rstrip() for line in f if line.startswith(UP_TO_DATE))
+    return found
+
+
+def stale_report(name: str, data: dict, prev: dict, installed: dict, kept: list[str], old_modified: set[str] | None,
+                 sonames: dict, up_to_date: set[str]) -> dict | None:
+    """For files/<pkg>.stale: the files the previous install (prev, its record)
+    created that this one didn't install again, sorted into those to remove and
+    those to leave alone (installed_db.sort_stale). kept: the previous list's files
+    this build didn't change; sonames: elf.sonames of the new list. Everything is
+    left alone when this build may simply not have run the steps that install them:
+    other options than the previous one, steps skipped, or a step other than a test
+    that failed. None when not known: the previous record has no date, or its list
+    doesn't tell the files it created from those it modified."""
+    rec = prev.get("installed") or {}
+    if old_modified is None or not rec.get("date"):
+        return None
+    candidates = {f for f in kept if f not in old_modified and f not in up_to_date}
+    why_all = []
+    old_opts, new_opts = rec.get("options") or {}, installed["options"]
+    changed = [o for o in sorted(set(old_opts) & set(new_opts)) if old_opts[o] != new_opts[o]]
+    if changed:
+        why_all.append(f"built with other options than {prev['version']} ("
+                       + ", ".join(f"{o} {'on' if new_opts[o] else 'off'}" for o in changed) + ")")
+    if installed["skipped"]:
+        why_all.append(f"step {', '.join(map(str, installed['skipped']))} skipped (--step)")
+    steps = parse_steps(data)
+    failed = [i for i in installed["may_failed"] if i >= len(steps) or "test" not in steps[i].tags]
+    if failed:
+        why_all.append(f"step {', '.join(map(str, failed))} failed (may-fail)")
+    provides = {f: so for f, so in sonames["provides"].items() if f in candidates}
+    still = {so for f, so in sonames["provides"].items() if f not in candidates}
+    remove, held = installed_db.sort_stale(candidates, installed_db.since_ns(rec["date"]), prev["version"],
+                                           provides, still, installed_db.soname_needers(name),
+                                           "; ".join(why_all) or None)
+    return {"from": prev["version"], "to": data["meta"]["version"], "date": installed["date"],
+            "since": rec["date"], "held_all": "; ".join(why_all) or None, "files": remove, "held": held}
+
+
+def print_stale(name: str, report: dict) -> None:
+    """The install's note on its stale report."""
+    remove, held = report["files"], report["held"]
+    if remove:
+        print(f"      {len(remove)} of them {'looks' if len(remove) == 1 else 'look'} stale: "
+              f"{report['from']} created {'it' if len(remove) == 1 else 'them'} and {report['to']} didn't "
+              f"install {'it' if len(remove) == 1 else 'them'}; "
+              f"'{how_to_run(f'sol-pkg stale {name}', f'installed_db.py stale {name}')}' lists them, "
+              "with --remove it removes them")
+    if held:
+        print(f"      {len(held)} {'is' if len(held) == 1 else 'are'} left alone ({installed_db.summarize_reasons(held)})")
+
+
 def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_failed: list[int],
                    skipped: list[int], build_seconds: float, existing: set[str] | None = None,
                    sbu: float | None = None, existing_dirs: set[str] | None = None) -> None:
@@ -1262,25 +1325,37 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
         changed_dirs = []
         changed = installed_db.scan_changed_during(windows, scan_excludes(), dirs=changed_dirs)
         taken = {}
-        old_date = ((installed_db.load_db()["installed_packages"].get(name) or {}).get("installed") or {}).get("date") \
-            if settings.get().installed_path.exists() else None
-        if old_date and installed_db.list_path(name).exists():
+        prev = (installed_db.load_db()["installed_packages"].get(name) or {}) \
+            if settings.get().installed_path.exists() else {}
+        old_date = (prev.get("installed") or {}).get("date")
+        has_list = installed_db.list_path(name).exists()
+        if old_date and has_list:
             old = set(installed_db.read_list(installed_db.list_path(name)))
             taken = installed_db.taken_by_later(name, old - set(changed), old_date)
         if taken:
             others = sorted(set(taken.values()))
             print(f"note: {len(taken)} files of the previous list belong to {', '.join(others)}, installed "
                   f"after it; dropped from the list, e.g. {min(taken)} ({taken[min(taken)]})")
+        old_modified = installed_db.read_modified(name) if has_list else None
         files, modified = split_modified(name, changed, existing, set(taken))
-        kept = sorted(set(files) - set(changed))
+        up_to_date = up_to_date_files(settings.get().logs_dir / f"{name}-{data['meta']['version']}")
+        kept = sorted(set(files) - set(changed) - up_to_date)
         if kept:
             print(f"note: {len(kept)} files from the previous install were not reinstalled; they stay "
                   f"on disk and in the list, e.g. {kept[0]}")
         dirs = split_dirs(name, changed_dirs, existing_dirs)
+        sonames = elf.sonames(files)
         path = installed_db.write_list(name, files)
         installed_db.write_modified(name, modified)
         installed_db.write_dirs(name, dirs)
-        installed_db.write_sonames(name, elf.sonames(files))
+        installed_db.write_sonames(name, sonames)
+        if not opts.get("only"):  # a component's build leaves the others' files alone
+            stale = stale_report(name, data, prev, installed, kept, old_modified, sonames, up_to_date) \
+                if kept else None
+            report = stale if stale and (stale["files"] or stale["held"]) else None
+            installed_db.write_stale(name, report)
+            if report:
+                print_stale(name, report)
         installed["files"] = str(path.relative_to(settings.get().state_dir))  # files/<pkg>.list
         installed["file_count"] = len(files)
         if modified is not None:
