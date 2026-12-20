@@ -280,6 +280,26 @@ class AbiRebuilds(Base):
                       "which Python 3.15.3 installs nothing into", out)
         self.assertIn("marked for a rebuild: meson;", out)
 
+    def test_extension_modules_elsewhere(self):
+        # gobject-introspection's _giscanner (glib2) is built for cpython-314 outside
+        # python3.14; psutil's abi3 module in drkonqi loads in any Python 3
+        _, existing = self.python_314()
+        dynload = self.touch("usr/lib/python3.14/lib-dynload/_ssl.cpython-314-x86_64-linux-gnu.so")
+        idb.write_list("Python", idb.read_list(idb.list_path("Python")) + [dynload])
+        giscanner = self.touch("usr/lib/gobject-introspection/giscanner/_giscanner.cpython-314-x86_64-linux-gnu.so")
+        idb.write_list("glib2", [giscanner])
+        idb.write_list("plasma-all", [self.touch("opt/kf6/share/drkonqi/gdb/python/psutil/_psutil_linux.abi3.so")])
+        self.records(Python=("3.14.7", {}), meson=("1.12.0", {}), zsh=("5.9", {}), glib2=("2.88.1", {}),
+                     **{"plasma-all": ("6.6.5", {})})
+        start = time.time_ns()
+        time.sleep(0.05)
+        new = [self.touch("usr/lib/python3.15/os.py"),
+               self.touch("usr/lib/python3.15/lib-dynload/_ssl.cpython-315-x86_64-linux-gnu.so")]
+        out = self.install("Python", "3.15.3", new, existing | {dynload, giscanner}, start)
+        self.assertEqual(self.marks(), {"meson": ["Python"], "glib2": ["Python"]})
+        self.assertIn(f"note: 1 installed package has modules built for cpython-314, which Python 3.15.3 "
+                      f"doesn't load: glib2 ({giscanner})", out)
+
     def test_stale_files_wait_for_the_rebuilds(self):
         # Python 3.14's files are what meson's script still runs with: left alone
         # until meson, marked for a rebuild after Python, is rebuilt (or unmarked)

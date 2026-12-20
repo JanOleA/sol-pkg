@@ -563,6 +563,37 @@ def versioned_dirs(files, version: str) -> set[str]:
     return found
 
 
+# a CPython extension module's ABI tag: _giscanner.cpython-314-x86_64-linux-gnu.so
+# (a module built for the stable ABI, .abi3.so, loads in any Python 3)
+ABI_TAG_RE = re.compile(r"\.(cpython-\d+[a-z]*)(?:-[^/]*)?\.so$")
+
+
+def abi_tags(files) -> set[str]:
+    """The ABI tags of the extension modules among files: {'cpython-314'}."""
+    return {m.group(1) for f in files if (m := ABI_TAG_RE.search(f))}
+
+
+def modules_tagged(tags: set[str], skip: str | None = None) -> dict[str, list[str]]:
+    """{package: [its extension modules built for one of tags]}, of the packages
+    but skip, wherever they are: gobject-introspection's _giscanner in
+    /usr/lib/gobject-introspection. Only those a package created count."""
+    found: dict[str, list[str]] = {}
+    files_dir = settings.get().files_dir
+    if not tags or not files_dir.is_dir():
+        return found
+    for p in sorted(files_dir.glob("*.list")):
+        if p.stem == skip:
+            continue
+        text = p.read_text()
+        if not any(f".{t}" in text for t in tags):
+            continue
+        modified = read_modified(p.stem) or set()
+        hits = [f for f in text.splitlines() if (m := ABI_TAG_RE.search(f)) and m.group(1) in tags and f not in modified]
+        if hits:
+            found[p.stem] = hits
+    return found
+
+
 def files_in(dirs: list[str], skip: str | None = None) -> dict[str, list[str]]:
     """{package: [the files its list has in dirs]}, of the packages but skip. Only
     the files a package created count, when its list says which: one that only

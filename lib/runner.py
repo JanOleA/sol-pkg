@@ -1315,6 +1315,9 @@ def abi_rebuilds(name: str, data: dict, prev: dict, installed: dict, old_dirs: l
         installs nothing into: Python 3.15 leaves /usr/lib/python3.14 and the
         modules in it, which python3 no longer finds. Not when the options changed:
         a shared directory such as /usr/share/gtk-doc is left by turning docs off.
+      * those with extension modules built for an ABI tag the previous version's
+        had and this one's don't, wherever they are: cpython-314 after Python
+        3.15, gobject-introspection's _giscanner (in glib2) outside python3.14.
       * those that need a soname the previous version provided, and this one (or
         another package) doesn't: libfoo.so.1 after an upgrade to libfoo.so.2.
     old_dirs, old_sonames: the previous install's (None: not recorded); old_files:
@@ -1339,6 +1342,13 @@ def abi_rebuilds(name: str, data: dict, prev: dict, installed: dict, old_dirs: l
         if users:
             notes.append(f"{plural(len(users), 'installed package')} {'has' if len(users) == 1 else 'have'} files in "
                          f"{', '.join(hit)}, which {to} installs nothing into")
+    tags = installed_db.abi_tags(set(old_files) | set(kept)) - installed_db.abi_tags(new_files)
+    modules = installed_db.modules_tagged(tags, skip=name)
+    targets.update(modules)
+    if modules:
+        notes.append(f"{plural(len(modules), 'installed package')} {'has' if len(modules) == 1 else 'have'} "
+                     f"modules built for {', '.join(sorted(tags))}, which {to} doesn't load: "
+                     f"{', '.join(f'{p} ({min(fs)})' for p, fs in sorted(modules.items())[:3])}")
     kept_set = set(kept)
     had = set((old_sonames or {}).get("provides", {}).values()) \
         | {so for f, so in sonames["provides"].items() if f in kept_set}

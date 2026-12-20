@@ -491,6 +491,12 @@ cairo after HarfBuzz. The triggering package lists them in `meta.rebuilds`
     (`sol-pkg info` shows no "directories" line), the directories of its files
     named after its version count instead: `python3.14` for 3.14.7 (the whole
     version: jinja2 3.1.6's `3.1` isn't in `python3.14`);
+  - those with extension modules built for an ABI tag the version before's
+    modules had and the new one's don't, wherever they are: after Python 3.15,
+    glib2, whose gobject-introspection has
+    `/usr/lib/gobject-introspection/giscanner/_giscanner.cpython-314-x86_64-linux-gnu.so`,
+    so `g-ir-scanner` fails until it is rebuilt. A module built for the stable
+    ABI (`.abi3.so`) loads in any Python 3 and doesn't count;
   - those that need a soname the version before provided and neither the new
     version nor another package does (`libfoo.so.1` after an upgrade to
     `libfoo.so.2`), as the book's Upgrade Issues ask. The old library is left
