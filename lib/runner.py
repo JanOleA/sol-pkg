@@ -135,6 +135,7 @@ How steps run:
 """
 import ast
 import codecs
+import csv
 import fcntl
 import hashlib
 import json
@@ -1232,17 +1233,51 @@ def split_dirs(name: str, changed: list[str], existing: set[str] | None) -> list
 
 
 UP_TO_DATE = "-- Up-to-date: /"
+PIP_SATISFIED = "Requirement already satisfied: "
+# pip's "Requirement already satisfied: packaging>=19 in /usr/lib/python3.15/site-packages
+# (from meson-python==0.18.0) (25.0)": the name, where it is, and its version (the last brackets)
+PIP_SATISFIED_RE = re.compile(r"Requirement already satisfied: ([A-Za-z0-9][A-Za-z0-9._-]*)\S* in (/\S+) .*\(([^()\s]+)\)$")
+
+
+def pip_name(name: str) -> str:
+    """A distribution's name as pip compares them: Charset_Normalizer -> charset-normalizer."""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def pip_record_files(name: str, site: str, version: str) -> set[str]:
+    """The files of the distribution name-version installed in site, from its
+    dist-info's RECORD (its scripts too: ../../../bin/pip3)."""
+    infos = [d for d in Path(site).glob("*.dist-info") if pip_name(d.name[:-len(".dist-info")].partition("-")[0]) == pip_name(name)]
+    infos = [d for d in infos if d.name[:-len(".dist-info")].partition("-")[2] == version] or infos
+    files: set[str] = set()
+    for info in infos:
+        try:
+            with open(info / "RECORD", newline="", errors="replace") as f:
+                files.update(os.path.normpath(os.path.join(site, row[0])) for row in csv.reader(f) if row and row[0])
+        except OSError:
+            continue
+    return files
 
 
 def up_to_date_files(log_dir: Path) -> set[str]:
-    """The files the build's install left as they were because they hadn't changed:
-    CMake's install prints '-- Up-to-date: PATH' for those and doesn't touch them,
-    so their ctime doesn't show that this version installs them too."""
+    """The files the build's install left as they were because they hadn't changed,
+    so their ctime doesn't show that this version installs them too: CMake's
+    install prints '-- Up-to-date: PATH' for those and doesn't touch them, and pip
+    (ensurepip in Python's make install, or a module's pip3 install) prints
+    'Requirement already satisfied: NAME in SITE (VERSION)' and writes nothing of
+    that distribution (its files are in the dist-info's RECORD)."""
     found: set[str] = set()
+    satisfied: set[tuple[str, str, str]] = set()
     if log_dir.is_dir():
         for log in log_dir.glob("*.log"):
             with open(log, errors="replace") as f:  # line by line: a build's log can be large
-                found.update(line[len(UP_TO_DATE) - 1:].rstrip() for line in f if line.startswith(UP_TO_DATE))
+                for line in f:
+                    if line.startswith(UP_TO_DATE):
+                        found.add(line[len(UP_TO_DATE) - 1:].rstrip())
+                    elif line.startswith(PIP_SATISFIED) and (m := PIP_SATISFIED_RE.match(line.rstrip())):
+                        satisfied.add(m.groups())
+    for name, site, version in satisfied:
+        found |= pip_record_files(name, site, version)
     return found
 
 

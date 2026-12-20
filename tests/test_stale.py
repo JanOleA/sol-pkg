@@ -103,6 +103,34 @@ class Stale(Base):
         # they stay in the list until removed
         self.assertIn(gawk_old, idb.read_list(idb.list_path("foo")))
 
+    def test_pip_already_satisfied(self):
+        """A reinstall's ensurepip (or a module's pip3 install) finds the same version
+        installed and writes nothing: its files, from the dist-info's RECORD, are
+        installed again, not stale."""
+        site = "usr/lib/python3.15/site-packages"
+        pip = [self.touch(f"{site}/pip/__init__.py"), self.touch(f"{site}/pip/__pycache__/__init__.cpython-315.pyc"),
+               self.touch("usr/bin/pip3")]
+        dep = self.touch(f"{site}/charset_normalizer/__init__.py")
+        records = {"pip-26.3": "pip/__init__.py,sha256=x,1\npip/__pycache__/__init__.cpython-315.pyc,,\n"
+                               "../../../bin/pip3,sha256=y,170\npip-26.3.dist-info/RECORD,,\n",
+                   "charset_normalizer-3.4.0": "charset_normalizer/__init__.py,sha256=z,1\n"
+                                               "charset_normalizer-3.4.0.dist-info/RECORD,,\n"}
+        for info, record in records.items():
+            pip.append(self.touch(f"{site}/{info}.dist-info/RECORD"))
+            Path(pip[-1]).write_text(record)
+        old_lib = self.touch("usr/lib/python3.14/os.py")
+        old = pip + [dep, old_lib]
+        self.old_install("Python", "3.15.3", old)
+        (self.root / "logs/Python-3.15.3").mkdir(parents=True)
+        (self.root / "logs/Python-3.15.3/03-root.log").write_text(
+            f"Requirement already satisfied: pip in {self.fs / site} (26.3)\n"
+            f"Requirement already satisfied: Charset-Normalizer>=3 in {self.fs / site} (from requests) (3.4.0)\n")
+        start = time.time_ns()
+        time.sleep(0.05)
+        new = [self.touch("usr/bin/python3.15")]
+        self.install("Python", "3.15.3", new, set(old), start)
+        self.assertEqual(idb.read_stale("Python")["files"], [old_lib])
+
     def test_lfs_files_over_the_temporary_tools(self):
         """lfs_db: chapter 8 installs over chapters 6 and 7, so the first install
         "modified" the package's files; they are its own unless another package

@@ -735,8 +735,12 @@ installed first are in its `.modified` (Python's `/usr/lib/python3.14`, gawk's
 count as the package's own, unless another package's list has them as created.
 
 CMake's install leaves files that haven't changed as they are, printing
-`-- Up-to-date: PATH`, so their ctime doesn't show it installed them; the
-build's logs are read for those, and they count as installed again.
+`-- Up-to-date: PATH`, so their ctime doesn't show it installed them. pip does
+the same with a whole distribution when that version is installed already
+(`Requirement already satisfied: pip in /usr/lib/python3.15/site-packages (26.3)`
+from Python's ensurepip, or a module's `pip3 install` on a reinstall), and its
+files are those its dist-info's `RECORD` lists. The build's logs are read for
+both, and those files count as installed again.
 
 ```
 sol-pkg stale                # the packages with stale files, how many to remove and left alone
