@@ -104,6 +104,19 @@ class Stale(Base):
         # they stay in the list until removed
         self.assertIn(gawk_old, idb.read_list(idb.list_path("foo")))
 
+    def test_core_dumps_leave_the_list(self):
+        # ibus-compose crashed while ibus was built, before core dumps were left
+        # out of the scans: the next install drops it from the list
+        core = self.touch("var/lib/systemd/coredump/core.ibus-compose.1001.zst")
+        bus = self.touch("usr/bin/ibus")
+        self.old_install("ibus", "1.5.34", [bus, core])
+        start = time.time_ns()
+        time.sleep(0.05)
+        with mock.patch.object(idb, "DROPPED_FROM_LISTS", (str(self.fs / "var/lib/systemd/coredump") + "/",)):
+            self.install("ibus", "1.5.34", [self.touch("usr/bin/ibus")], {bus, core}, start)
+        self.assertEqual(idb.read_list(idb.list_path("ibus")), [bus])
+        self.assertIsNone(idb.read_stale("ibus"))
+
     def test_pip_already_satisfied(self):
         """A reinstall's ensurepip (or a module's pip3 install) finds the same version
         installed and writes nothing: its files, from the dist-info's RECORD, are
@@ -299,6 +312,32 @@ class AbiRebuilds(Base):
         self.assertEqual(self.marks(), {"meson": ["Python"], "glib2": ["Python"]})
         self.assertIn(f"note: 1 installed package has modules built for cpython-314, which Python 3.15.3 "
                       f"doesn't load: glib2 ({giscanner})", out)
+
+    def test_no_files_left_behind_there(self):
+        # a reinstall writes nothing into glib2's /usr/lib/gio/modules, which it
+        # creates empty, nor into frameworks6's mime/application, whose files
+        # update-mime-database rewrote since: neither is abandoned
+        gio, mime = self.fs / "usr/lib/gio/modules", self.fs / "opt/kf6/share/mime/application"
+        schema = self.touch("usr/share/glib-2.0/schemas/gschema.dtd")
+        xml = self.touch("opt/kf6/share/mime/application/x-kde.xml")
+        idb.write_list("glib2", [schema])
+        idb.write_dirs("glib2", [str(gio.parent), str(gio)])
+        idb.write_list("frameworks6", [xml])
+        idb.write_dirs("frameworks6", [str(mime)])
+        idb.write_list("gvfs", [self.touch("usr/lib/gio/modules/libgvfsdbus.so")])
+        idb.write_list("plasma-all", [self.touch("opt/kf6/share/mime/application/x-smb.xml")])
+        date = (datetime.now() - timedelta(seconds=10)).isoformat(timespec="seconds")
+        self.write_db({n: {"version": v, "installed": {"date": date, "options": {}, "files": f"files/{n}.list"}}
+                       for n, v in (("glib2", "2.88.3"), ("frameworks6", "6.29.0"), ("gvfs", "1.58"),
+                                    ("plasma-all", "6.6.5"))})
+        Path(xml).write_text("rewritten")  # by update-mime-database, for plasma-all, after the install
+        start = time.time_ns()
+        time.sleep(0.05)
+        self.install("glib2", "2.88.3", [self.touch("usr/share/glib-2.0/schemas/gschema.dtd")], {schema}, start)
+        start = time.time_ns()
+        time.sleep(0.05)
+        self.install("frameworks6", "6.29.0", [self.touch("opt/kf6/bin/kf6")], {xml}, start)
+        self.assertEqual(self.marks(), {})
 
     def test_stale_files_wait_for_the_rebuilds(self):
         # Python 3.14's files are what meson's script still runs with: left alone

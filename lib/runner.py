@@ -1200,13 +1200,15 @@ def split_modified(name: str, files: list[str], existing: set[str] | None,
 
     Files of the previous list that this build didn't touch and are still on disk
     stay in it, unless they are in taken: another package's since (see
-    installed_db.taken_by_later). A file that existed before counts as modified, unless the previous
+    installed_db.taken_by_later), or in a directory the scans leave out (a core
+    dump a list got before it was left out). A file that existed before counts as modified, unless the previous
     install created it (a reinstall rewrites its own files). The modified ones are
     None when the snapshot or the previous split isn't known."""
     old_path = installed_db.list_path(name)
     old = set(installed_db.read_list(old_path)) if old_path.exists() else set()
     old_mod = installed_db.read_modified(name) if old else set()
-    kept = {f for f in old - set(files) - set(taken) if os.path.lexists(f)}
+    kept = {f for f in old - set(files) - set(taken) if os.path.lexists(f)
+            and not f.startswith(installed_db.DROPPED_FROM_LISTS)}
     all_files = sorted(set(files) | kept)
     if existing is None:
         return all_files, None
@@ -1313,8 +1315,13 @@ def abi_rebuilds(name: str, data: dict, prev: dict, installed: dict, old_dirs: l
     against, and say so; returns those marked:
       * those with files in a directory the previous version created and this one
         installs nothing into: Python 3.15 leaves /usr/lib/python3.14 and the
-        modules in it, which python3 no longer finds. Not when the options changed:
-        a shared directory such as /usr/share/gtk-doc is left by turning docs off.
+        modules in it, which python3 no longer finds. Only one where the previous
+        version left files of its own that haven't changed since (stale ones):
+        not glib2's /usr/lib/gio/modules, which it creates empty, nor
+        frameworks6's /opt/kf6/share/mime/application, whose files
+        update-mime-database rewrites for other packages. Not when the options
+        changed: a shared directory such as /usr/share/gtk-doc is left by
+        turning docs off.
       * those with extension modules built for an ABI tag the previous version's
         had and this one's don't, wherever they are: cpython-314 after Python
         3.15, gobject-introspection's _giscanner (in glib2) outside python3.14.
@@ -1335,7 +1342,10 @@ def abi_rebuilds(name: str, data: dict, prev: dict, installed: dict, old_dirs: l
     if old_dirs is None:
         old_dirs = installed_db.versioned_dirs(old_files, prev["version"])
     if not other_options(prev, installed):
-        left = installed_db.abandoned_dirs(old_dirs, new_files)
+        since = installed_db.since_ns(prev["installed"]["date"])
+        left_behind = [f for f in kept if os.path.lexists(f) and os.lstat(f).st_ctime_ns <= since]
+        left = [d for d in installed_db.abandoned_dirs(old_dirs, new_files)
+                if any(f.startswith(d + "/") for f in left_behind)]
         users = installed_db.files_in(left, skip=name)
         hit = sorted({d for files in users.values() for d in left for f in files if f.startswith(d + "/")})
         targets.update(users)

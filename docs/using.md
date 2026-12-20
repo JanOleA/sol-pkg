@@ -484,7 +484,11 @@ cairo after HarfBuzz. The triggering package lists them in `meta.rebuilds`
     installs nothing into. Python 3.15 installs nothing into
     `/usr/lib/python3.14`, so every package with modules there (meson, kmod's
     bindings, pygobject3, ...) is marked: python3 no longer finds them. A
-    package that only modified a file there (compiled a module) isn't. This is
+    package that only modified a file there (compiled a module) isn't. Only a
+    directory where the version before left files of its own that haven't
+    changed since counts: not one it creates empty (glib2's
+    `/usr/lib/gio/modules`, for the other packages' modules), nor one whose
+    files other packages rewrote (the MIME database in `/opt/kf6/share/mime`). This is
     left out when the package was built with other options than the version
     before, since turning `docs` off can leave a shared directory such as
     `/usr/share/gtk-doc`. For a record from before directories were recorded
@@ -755,6 +759,10 @@ In lfs_db, a package's files that the temporary tools of chapters 6 and 7
 installed first are in its `.modified` (Python's `/usr/lib/python3.14`, gawk's
 `/usr/bin/gawk-5.4.1`), since they were there before its first build. There they
 count as the package's own, unless another package's list has them as created.
+
+Files in `/var/lib/systemd/coredump` (a program that crashed while a package
+was built) aren't recorded, and a list that got some before they were left out
+drops them at the package's next install.
 
 CMake's install leaves files that haven't changed as they are, printing
 `-- Up-to-date: PATH`, so their ctime doesn't show it installed them. pip does

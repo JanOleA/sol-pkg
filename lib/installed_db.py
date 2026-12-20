@@ -119,7 +119,11 @@ import settings
 SCAN_EXCLUDE = {
     "/proc", "/sys", "/dev", "/run", "/tmp", "/var/tmp", "/var/log", "/var/cache",
     "/home", "/root", "/mnt", "/media", "/lost+found",
+    "/var/lib/systemd/coredump",  # a program that crashed while a package was built (ibus-compose)
 }
+# directories left out of the scans after lists had files in them: those files go
+# from a list at the package's next install
+DROPPED_FROM_LISTS = ("/var/lib/systemd/coredump/",)
 # The scans cover the filesystems of these directories (one for all of them, or a
 # partition for /usr, /var or /boot), and no other filesystem mounted below them:
 # a data disk, a network share, a btrfs subvolume of its own.
