@@ -238,6 +238,21 @@ class InstalledAndMissing(unittest.TestCase):
         plan = plan_for(db, ["a"], installed)
         self.assertEqual(plan.outdated.get("b"), ("1.0", "2.0"))
 
+    def test_outdated_from_another_database(self):
+        """dbus in lfs_db's plan, installed from install_db (which has its version):
+        the note says where it came from."""
+        db = {"a": pkg(required=["dbus", "b"]), "dbus": pkg(version="1.16.6"), "b": pkg(version="2.0")}
+        installed = {"dbus": {"version": "1.16.2", "installed": {"db": "install_db"}},
+                     "b": {"version": "1.0", "installed": {"db": "lfs_db"}}}
+        with FakeDB(db, "lfs_db"):
+            plan = deps.resolve(["a"], installed)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                deps.print_plan(["a"], plan)
+        self.assertIn("note: dbus 1.16.2 is installed from install_db; lfs_db has 1.16.6 (not rebuilt)",
+                      out.getvalue())
+        self.assertIn("note: b 1.0 is installed; lfs_db has 2.0 (not rebuilt)", out.getvalue())
+
 
 class Cycles(unittest.TestCase):
     def test_cycle_broken_through_rebuilds(self):

@@ -109,6 +109,7 @@ class Plan:
     reason: dict[str, str] = field(default_factory=dict)        # pkg -> why it is in the plan
     installed: dict[str, str] = field(default_factory=dict)     # skipped -> why it was wanted
     outdated: dict[str, tuple[str, str]] = field(default_factory=dict)  # installed, install_db version
+    outdated_db: dict[str, str] = field(default_factory=dict)  # outdated -> the database it came from
     missing: dict[str, list[str]] = field(default_factory=dict)  # not in install_db -> wanted by
     cycle: list[str] | None = None                              # a build cycle, first == last
     versions: dict[str, str] = field(default_factory=dict)      # pkg -> install_db version
@@ -505,6 +506,8 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
             state[name] = "done"
             if installed[name].get("version") != meta(name)["version"]:
                 plan.outdated[name] = (installed[name].get("version", "?"), meta(name)["version"])
+                if (from_db := (installed[name].get("installed") or {}).get("db")):
+                    plan.outdated_db[name] = from_db
             # its build dependencies were there when it was built, but a runtime
             # one may be missing, e.g. when an earlier run stopped after it
             deps_wanted = wanted(name)
@@ -697,7 +700,10 @@ def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False, kernel_
               f"install {'it' if len(requested) == 1 else 'them'} without --with-deps to rebuild)")
     for n, (have, db) in sorted(plan.outdated.items()):
         older = " (older)" if compare_versions(db, have) < 0 else ""
-        print(f"note: {n} {have} is installed; {settings.get().db_label} has {db}{older} (not rebuilt)")
+        here = settings.get().db_label
+        # dbus in lfs_db's plan, installed from install_db, which has that version
+        source = f" from {plan.outdated_db[n]}" if plan.outdated_db.get(n, here) != here else ""
+        print(f"note: {n} {have} is installed{source}; {here} has {db}{older} (not rebuilt)")
     for n, (have, db) in sorted(plan.downgrades.items()):
         print(f"DOWNGRADE: {n} {have} is installed, and {settings.get().db_label} has the older {db}: the plan builds "
               f"{db} over it (install takes it only with --downgrade)")
