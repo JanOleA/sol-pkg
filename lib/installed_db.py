@@ -442,16 +442,37 @@ def since_ns(date: str) -> int:
     return int((datetime.fromisoformat(date).timestamp() + 1) * 1_000_000_000)
 
 
+def all_sonames(skip: str | None = None) -> dict[str, dict]:
+    """{package: its .sonames} of every package with a file list but skip. One
+    installed before they were recorded (lfs_db's chapter 8, built by 0.5.x) gets
+    them from its list now, saved when files/ can be written to: otherwise expect,
+    which needs libtcl8.6.so, wasn't known to, and tcl 9 left it unmarked and
+    libtcl8.6.so removable."""
+    found: dict[str, dict] = {}
+    files_dir = settings.get().files_dir
+    if not files_dir.is_dir():
+        return found
+    names = {p.stem for p in files_dir.glob("*.list")} | {p.stem for p in files_dir.glob("*.sonames")}
+    for name in sorted(names - {skip}):
+        info = read_sonames(name)
+        if info is None:
+            import elf
+            info = elf.sonames(read_list(list_path(name)))
+            try:
+                write_sonames(name, info)
+            except OSError:  # not root: worked out again next time
+                pass
+        found[name] = info
+    return found
+
+
 def soname_needers(skip: str | None = None) -> dict[str, list[str]]:
     """{soname: [the packages whose programs and libraries need it]}, from their
-    .sonames (packages without one aren't known to need anything)."""
+    .sonames (all_sonames)."""
     needers: dict[str, list[str]] = {}
-    files_dir = settings.get().files_dir
-    if files_dir.is_dir():
-        for p in sorted(files_dir.glob("*.sonames")):
-            if p.stem != skip:
-                for so in json.loads(p.read_text()).get("needs", []):
-                    needers.setdefault(so, []).append(p.stem)
+    for name, info in all_sonames(skip).items():
+        for so in info.get("needs", []):
+            needers.setdefault(so, []).append(name)
     return needers
 
 
@@ -641,13 +662,10 @@ def created_by_others(files, skip: str | None = None) -> set[str]:
 
 
 def soname_providers(skip: str | None = None) -> set[str]:
-    """The sonames the packages but skip provide, by their .sonames."""
+    """The sonames the packages but skip provide, by their .sonames (all_sonames)."""
     provided: set[str] = set()
-    files_dir = settings.get().files_dir
-    if files_dir.is_dir():
-        for p in files_dir.glob("*.sonames"):
-            if p.stem != skip:
-                provided.update(json.loads(p.read_text()).get("provides", {}).values())
+    for info in all_sonames(skip).values():
+        provided.update(info.get("provides", {}).values())
     return provided
 
 

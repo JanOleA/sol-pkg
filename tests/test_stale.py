@@ -503,6 +503,26 @@ class AbiRebuilds(Base):
         # the old library stays until bar is rebuilt
         self.assertEqual(idb.read_stale("foo")["held"][old], "libfoo.so.1 is still needed by bar")
 
+    def test_soname_gone_without_sonames(self):
+        """Packages installed before .sonames were recorded (lfs_db's chapter 8, by
+        0.5.x) get them from their lists: tcl 9 marks expect, which needs
+        libtcl8.6.so, and the old library stays until it is rebuilt."""
+        old = test_elf.make_elf(self.fs / "usr/lib/libtcl8.6.so", "libtcl8.6.so")
+        expect = test_elf.make_elf(self.fs / "usr/bin/expect", needed=["libtcl8.6.so", "libc.so.6"],
+                                   e_type=runner.elf.ET_EXEC)
+        idb.write_list("tcl", [old])
+        idb.write_modified("tcl", [])
+        idb.write_list("expect", [expect])
+        idb.write_modified("expect", [])
+        self.records(tcl=("8.6.18", {}), expect=("5.45.4", {}))
+        start = time.time_ns()
+        time.sleep(0.05)
+        new = test_elf.make_elf(self.fs / "usr/lib/libtcl9.0.so", "libtcl9.0.so")
+        self.install("tcl", "9.0.4", [new], {old, expect}, start)
+        self.assertEqual(self.marks(), {"expect": ["tcl"]})
+        self.assertEqual(idb.read_stale("tcl")["held"][old], "libtcl8.6.so is still needed by expect")
+        self.assertEqual(idb.read_sonames("expect")["needs"], ["libc.so.6", "libtcl8.6.so"])  # saved
+
     def test_not_after_an_incomplete_build(self):
         _, existing = self.python_314()
         self.records(Python=("3.14.7", {}), meson=("1.12.0", {}))
