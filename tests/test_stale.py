@@ -103,6 +103,26 @@ class Stale(Base):
         # they stay in the list until removed
         self.assertIn(gawk_old, idb.read_list(idb.list_path("foo")))
 
+    def test_lfs_files_over_the_temporary_tools(self):
+        """lfs_db: chapter 8 installs over chapters 6 and 7, so the first install
+        "modified" the package's files; they are its own unless another package
+        created them. Elsewhere a modified file stays another's."""
+        for db, stale in (("lfs_db", True), ("install_db", False)):
+            with self.subTest(db=db), settings.override(db_root=self.root / db):
+                link_old = self.touch("usr/bin/gawk-5.4.1")  # from chapter 6's gawk
+                info = self.touch("usr/share/info/other.info")  # another package's, gawk touched it
+                old = [self.touch("usr/bin/gawk"), link_old, info]
+                self.old_install("gawk", "5.4.1", old, modified=[link_old, info])
+                idb.write_list("other", [info])
+                idb.write_modified("other", [])
+                start = time.time_ns()
+                time.sleep(0.05)
+                new = [self.touch("usr/bin/gawk"), self.touch("usr/bin/gawk-5.4.2")]
+                self.install("gawk", "5.4.2", new, set(old), start)
+                report = idb.read_stale("gawk")
+                self.assertEqual(report["files"] if report else [], [link_old] if stale else [])
+                idb.remove_lists("other")
+
     def test_changed_since_the_install(self):
         a = self.touch("usr/bin/a")
         time.sleep(0.05)

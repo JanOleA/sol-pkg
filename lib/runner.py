@@ -1344,6 +1344,13 @@ def stale_report(name: str, data: dict, prev: dict, installed: dict, kept: list[
     if old_modified is None or not rec.get("date"):
         return None
     candidates = {f for f in kept if f not in old_modified and f not in up_to_date}
+    if settings.get().db_label == "lfs_db":
+        # chapter 8 installs over the temporary tools of chapters 6 and 7, so a
+        # package's files there were "modified" by its first install (Python's
+        # /usr/lib/python3.14, gawk's /usr/bin/gawk-5.4.1): its own, unless another
+        # package created them
+        over = {f for f in kept if f in old_modified and f not in up_to_date}
+        candidates |= over - installed_db.created_by_others(over, skip=name)
     why_all = other_options(prev, installed) + incomplete(data, installed)
     provides = {f: so for f, so in sonames["provides"].items() if f in candidates}
     still = {so for f, so in sonames["provides"].items() if f not in candidates}

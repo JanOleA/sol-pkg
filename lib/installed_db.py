@@ -557,6 +557,23 @@ def files_in(dirs: list[str], skip: str | None = None) -> dict[str, list[str]]:
     return found
 
 
+def created_by_others(files, skip: str | None = None) -> set[str]:
+    """Those of files that a package but skip lists as created (not in its
+    .modified; a list without one counts as created throughout)."""
+    wanted = set(files)
+    found: set[str] = set()
+    files_dir = settings.get().files_dir
+    if not wanted or not files_dir.is_dir():
+        return found
+    for p in sorted(files_dir.glob("*.list")):
+        if p.stem == skip:
+            continue
+        mine = wanted.intersection(read_list(p))
+        if mine:
+            found |= mine - (read_modified(p.stem) or set())
+    return found
+
+
 def soname_providers(skip: str | None = None) -> set[str]:
     """The sonames the packages but skip provide, by their .sonames."""
     provided: set[str] = set()

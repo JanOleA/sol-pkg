@@ -729,6 +729,11 @@ two groups: those to remove, and those left alone, with why:
   Once none of the packages that needed it does (by their `.sonames`), it moves
   to the files to remove.
 
+In lfs_db, a package's files that the temporary tools of chapters 6 and 7
+installed first are in its `.modified` (Python's `/usr/lib/python3.14`, gawk's
+`/usr/bin/gawk-5.4.1`), since they were there before its first build. There they
+count as the package's own, unless another package's list has them as created.
+
 CMake's install leaves files that haven't changed as they are, printing
 `-- Up-to-date: PATH`, so their ctime doesn't show it installed them; the
 build's logs are read for those, and they count as installed again.
