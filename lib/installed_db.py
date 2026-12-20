@@ -1219,7 +1219,8 @@ def _remove_all_stale(yes: bool) -> int:
         if now is None:
             continue
         report, remove, held = now
-        removed, removed_dirs, ok = _remove_stale(name, [f for f in remove if f in set(shown)], quiet=True)
+        removed, removed_dirs, ok = _remove_stale(name, [f for f in remove if f in set(shown)], report["from"],
+                                                  quiet=True)
         print(f"{name}: {plural(len(removed), 'file')} and {plural(len(removed_dirs), 'directory')} removed")
         status = status or (0 if ok else 1)
         _after_removal(name, report, remove, held, removed, ok)
@@ -1231,11 +1232,15 @@ def _remove_all_stale(yes: bool) -> int:
     return status
 
 
-def _remove_stale(name: str, remove: list[str], quiet: bool = False) -> tuple[list[str], list[str], bool]:
-    """Remove name's stale files, then the directories it created that are left
-    empty by it, and update its file list, directories, sonames and record. Returns
-    (the files removed, the directories removed, whether all went well). quiet:
-    without a line for each file and directory."""
+def _remove_stale(name: str, remove: list[str], old_version: str | None = None,
+                  quiet: bool = False) -> tuple[list[str], list[str], bool]:
+    """Remove name's stale files, then the directories they leave empty that it
+    created, or that are named after old_version (the version before) or are in one:
+    /usr/lib/python3.14 and what is in it, which lfs_db's Python doesn't record as
+    created (chapter 7's temporary Python made it), nor a record from before
+    directories were recorded. Then update its file list, directories, sonames and
+    record. Returns (the files removed, the directories removed, whether all went
+    well). quiet: without a line for each file and directory."""
     import elf
     dirs = read_dirs(name)
     own_dirs = set(dirs or [])
@@ -1250,8 +1255,13 @@ def _remove_stale(name: str, remove: list[str], quiet: bool = False) -> tuple[li
         removed.append(f)
         if not quiet:
             print(f"removed {f}")
+    versioned = tuple(versioned_dirs(removed, old_version)) if old_version else ()
+
+    def removable(d: str) -> bool:
+        return d in own_dirs or any(d == v or d.startswith(v + "/") for v in versioned)
+
     for d in sorted({os.path.dirname(f) for f in removed}, key=lambda d: -d.count("/")):
-        while d in own_dirs and d not in removed_dirs:
+        while removable(d) and d not in removed_dirs:
             try:
                 os.rmdir(d)  # only when empty
             except OSError:
@@ -1311,7 +1321,7 @@ def cmd_stale(args: list[str]) -> int:
             for f, why in sorted(held.items()):
                 print(f"    {f}  ({why})")
         if remove_them:
-            removed, removed_dirs, ok = _remove_stale(name, remove)
+            removed, removed_dirs, ok = _remove_stale(name, remove, report["from"])
             print(f"{name}: {plural(len(removed), 'file')} and {plural(len(removed_dirs), 'directory')} removed")
             status = status or (0 if ok else 1)
             _after_removal(name, report, remove, held, removed, ok)

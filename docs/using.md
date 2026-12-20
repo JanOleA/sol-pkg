@@ -787,7 +787,11 @@ and running it again removes those.
 
 `--remove` checks each file again first (one changed since is left alone),
 then takes the removed files out of the package's list, its directories and
-sonames, and runs `ldconfig` if a library went. Nothing is removed by an
+sonames, and runs `ldconfig` if a library went. The directories it removes once
+empty are those the package created, and those named after the version before
+and what is in them: `/usr/lib/python3.14`, which lfs_db's Python doesn't
+record as its own (chapter 7's temporary Python created it). A file no list has
+keeps its directory, e.g. one from a build that recorded no files (in the chroot). Nothing is removed by an
 install itself: look at the reports for a while before trusting them. A
 reinstall writes a new report; a component's build (`--only`) leaves it as it
 is.

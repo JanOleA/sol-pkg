@@ -238,6 +238,27 @@ class Stale(Base):
         self.assertIsNone(idb.read_stale("foo"))
         self.assertEqual(idb.read_sonames("foo")["provides"], {})
 
+    def test_remove_versioned_directories(self):
+        # Python's record has no directories (and lfs_db's Python didn't create
+        # python3.14: chapter 7's did): those named after 3.14.10, and what is in
+        # them, go once empty; /usr/lib doesn't, nor python3.14/test with a file no
+        # list has
+        stdlib = self.touch("usr/lib/python3.14/asyncio/__pycache__/base.cpython-314.pyc")
+        header = self.touch("usr/include/python3.14/Python.h")
+        test = self.touch("usr/lib/python3.14/test/regrtest.py")
+        orphan = self.touch("usr/lib/python3.14/test/test_cppext/setup.py")
+        lib = self.touch("usr/lib/libz.so.1")
+        self.old_install("Python", "3.15.3", [stdlib, header, test])
+        idb.write_dirs("Python", None)
+        idb.write_stale("Python", {"from": "3.14.10", "to": "3.15.3", "date": LATER, "since": LATER,
+                                   "held_all": None, "files": [stdlib, header, test], "held": {}})
+        with mock.patch("sys.stdout", io.StringIO()) as out:
+            self.assertEqual(idb.cmd_stale(["Python", "--remove"]), 0)
+        self.assertIn("Python: 3 files and 3 directories removed", out.getvalue())
+        self.assertFalse((self.fs / "usr/lib/python3.14/asyncio").exists())
+        self.assertFalse((self.fs / "usr/include/python3.14").exists())
+        self.assertTrue(os.path.exists(orphan) and os.path.exists(lib))
+
     def test_summary(self):
         old = self.touch("usr/bin/gawk-5.4.1")
         self.old_install("gawk", "5.4.2", [old])
