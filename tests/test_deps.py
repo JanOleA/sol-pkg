@@ -377,6 +377,43 @@ class MarkedRebuilds(unittest.TestCase):
         self.assertEqual(plan.order, ["other"])
 
 
+class MarkedOptional(unittest.TestCase):
+    """An installed, marked package that a planned one can use without pulling it
+    in comes first, since its build finds it: after Python, markdown before glib2
+    (gobject-introspection's g-ir-doc-tool is only built when markdown loads)."""
+    DB = {"glib2": pkg(optional=["markdown", "gi-docgen", "bindfs", "sysprof", "gjs"]),
+          "markdown": pkg(), "gi-docgen": pkg(), "bindfs": pkg(), "sysprof": pkg(),
+          "gjs": pkg(required=["glib2"]), "lxml": pkg(recommended=["cython"]), "cython": pkg()}
+
+    def installed(self, *names, **marks) -> dict:
+        return {n: {"version": "1.0", **({"needs_rebuild": marks[n]} if n in marks else {})}
+                for n in [*names, *marks]}
+
+    def test_rebuilt_first(self):
+        # gi-docgen: a documentation tool; bindfs: not marked; sysprof: not installed
+        plan = plan_for(self.DB, ["glib2"], self.installed("bindfs", glib2=["Python"], markdown=["Python"],
+                                                           **{"gi-docgen": ["Python"]}))
+        self.assertTrue(plan.ok)
+        self.assertEqual(plan.order, ["markdown", "glib2"])
+        self.assertEqual(plan.reason["markdown"],
+                         "optional (installed) by glib2; rebuilt, marked since Python was installed")
+
+    def test_not_one_left_out(self):
+        plan = plan_for(self.DB, ["glib2"], self.installed(glib2=["Python"], markdown=["Python"]),
+                        without=frozenset({"markdown"}))
+        self.assertEqual(plan.order, ["glib2"])
+
+    def test_not_where_it_closes_a_cycle(self):
+        # gjs needs glib2, which can use gjs: gjs comes after it, as without the mark
+        plan = plan_for(self.DB, ["glib2", "gjs"], self.installed(glib2=["Python"], gjs=["Python"]))
+        self.assertTrue(plan.ok)
+        self.assertEqual(plan.order, ["glib2", "gjs"])
+
+    def test_recommended_without_recommended(self):
+        plan = plan_for(self.DB, ["lxml"], self.installed(cython=["Python"]), recommended=False)
+        self.assertEqual(plan.order, ["cython", "lxml"])
+
+
 class OtherDatabaseMarks(unittest.TestCase):
     """Packages marked for a rebuild that another database has (lfs_db's meson after
     Python) are named in the plan: no plan here rebuilds them."""

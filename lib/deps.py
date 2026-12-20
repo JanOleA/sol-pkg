@@ -71,7 +71,12 @@ Which dependencies are pulled in:
   * An installed package the plan needs that is already marked as needing a
     rebuild (`sol-pkg list --needs-rebuild`: an earlier run only marked it, or
     its rebuild failed) is rebuilt before the first package that needs it;
-    `sol-pkg unmark PKG` drops a mark that isn't wanted.
+    `sol-pkg unmark PKG` drops a mark that isn't wanted. So is a marked one that
+    a planned package can use without pulling it in (optional, or recommended
+    with --no-recommended), since its build finds it installed: after Python,
+    markdown before glib2, whose g-ir-doc-tool is only built when markdown loads.
+    Not one left out (--without, `without`, an option off), only needed at
+    runtime, a documentation tool, or where it would close a cycle.
   * Installed packages marked for a rebuild that another database has (lfs_db's
     meson and setuptools, after Python) are named in a note, with the command
     that rebuilds them: no plan here can, and what it builds may need them. A
@@ -389,6 +394,14 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
                     out.append((d, kind, d in runtime))
                 elif kind == "optional" and d in cfg_with:
                     out.append((d, "optional (system.toml)", d in runtime))
+                elif (d in installed and d in index and marked(d) and d not in leave_out and d not in runtime
+                      and d not in DOC_TOOLS and (name, d) not in not_before):
+                    # installed, name's build finds it, but it needs a rebuild itself:
+                    # rebuilt first (glib2 after Python: gobject-introspection's
+                    # g-ir-doc-tool only if markdown, a module for the old Python
+                    # until it is rebuilt, loads). Dropped where it closes a cycle
+                    out.append((d, f"{kind} (installed)", False))
+                    plan.anyway_edges.add((name, d))
                 elif (d in anyway and d not in leave_out and d not in runtime and d not in DOC_TOOLS
                       and (name, d) not in not_before):
                     out.append((d, f"{kind} {ANYWAY}", False))

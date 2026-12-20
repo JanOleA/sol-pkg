@@ -551,7 +551,14 @@ cairo after HarfBuzz. The triggering package lists them in `meta.rebuilds`
   marked, before the first package that uses them: one an earlier run only
   marked, or whose rebuild failed (gdk-pixbuf, marked by glycin, loads no
   images until it is rebuilt). `sol-pkg deps` shows them as
-  `rebuilt, marked since ... was installed`.
+  `rebuilt, marked since ... was installed`. So is a marked one that a planned
+  package can use without pulling it in (an optional dependency, or a
+  recommended one with `--no-recommended`), since its build finds it installed:
+  after Python, markdown and Mako come before glib2, whose
+  gobject-introspection only builds `g-ir-doc-tool` when they load. One left
+  out (`--without`, system.toml's `without`, an option switched off), only
+  needed at runtime, or a documentation tool isn't, nor one that would close a
+  cycle (gjs, which needs glib2, after glib2).
 - The same entries break cycles: cairo recommends harfbuzz and harfbuzz
   recommends cairo, but since harfbuzz rebuilds cairo, the plan is cairo
   (built without harfbuzz), harfbuzz, cairo again. The package built after
