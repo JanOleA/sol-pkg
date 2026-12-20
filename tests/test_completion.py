@@ -27,6 +27,7 @@ NOT_FLAGS = {
     "dev/logcheck.py": {"--with-dev"},                         # install.sh --with-dev
     "lib/settings.py": {"--db"},                               # sol-pkg --db
     "dev/promote.py": {"--db"},                                # sol-pkg --db
+    "lib/rebuild.py": {"--db", "--with-deps", "--needs-rebuild"},  # the commands it runs, and list's
 }
 
 

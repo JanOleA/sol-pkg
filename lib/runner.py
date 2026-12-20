@@ -1373,8 +1373,10 @@ def stale_report(name: str, data: dict, prev: dict, installed: dict, kept: list[
     this build didn't change; sonames: elf.sonames of the new list. Everything is
     left alone when this build may simply not have run the steps that install them:
     other options than the previous one, steps skipped, or a step other than a test
-    that failed. None when not known: the previous record has no date, or its list
-    doesn't tell the files it created from those it modified."""
+    that failed. Made once this install's rebuild marks are, since its files are
+    left alone while those are still marked. None when not known: the previous
+    record has no date, or its list doesn't tell the files it created from those it
+    modified."""
     rec = prev.get("installed") or {}
     if old_modified is None or not rec.get("date"):
         return None
@@ -1391,7 +1393,7 @@ def stale_report(name: str, data: dict, prev: dict, installed: dict, kept: list[
     still = {so for f, so in sonames["provides"].items() if f not in candidates}
     remove, held = installed_db.sort_stale(candidates, installed_db.since_ns(rec["date"]), prev["version"],
                                            provides, still, installed_db.soname_needers(name),
-                                           "; ".join(why_all) or None)
+                                           "; ".join(why_all) or None, installed_db.rebuilds_waiting(name))
     return {"from": prev["version"], "to": data["meta"]["version"], "date": installed["date"],
             "since": rec["date"], "held_all": "; ".join(why_all) or None, "files": remove, "held": held}
 
@@ -1400,13 +1402,16 @@ def print_stale(name: str, report: dict) -> None:
     """The install's note on its stale report."""
     remove, held = report["files"], report["held"]
     if remove:
-        print(f"      {len(remove)} of them {'looks' if len(remove) == 1 else 'look'} stale: "
+        print(f"note: of the files not reinstalled, {len(remove)} {'looks' if len(remove) == 1 else 'look'} stale: "
               f"{report['from']} created {'it' if len(remove) == 1 else 'them'} and {report['to']} didn't "
               f"install {'it' if len(remove) == 1 else 'them'}; "
               f"'{how_to_run(f'sol-pkg stale {name}', f'installed_db.py stale {name}')}' lists them, "
               "with --remove it removes them")
     if held:
-        print(f"      {len(held)} {'is' if len(held) == 1 else 'are'} left alone ({installed_db.summarize_reasons(held)})")
+        print(f"{'      ' if remove else 'note: of the files not reinstalled, '}{len(held)} "
+              f"{'is' if len(held) == 1 else 'are'} left alone ({installed_db.summarize_reasons(held)})"
+              + ("" if remove else f"; '{how_to_run(f'sol-pkg stale {name}', f'installed_db.py stale {name}')}' "
+                 "lists them"))
 
 
 def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_failed: list[int],
@@ -1472,13 +1477,6 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
         installed_db.write_modified(name, modified)
         installed_db.write_dirs(name, dirs)
         installed_db.write_sonames(name, sonames)
-        if not opts.get("only"):  # a component's build leaves the others' files alone
-            stale = stale_report(name, data, prev, installed, kept, old_modified, sonames, up_to_date) \
-                if kept else None
-            report = stale if stale and (stale["files"] or stale["held"]) else None
-            installed_db.write_stale(name, report)
-            if report:
-                print_stale(name, report)
         installed["files"] = str(path.relative_to(settings.get().state_dir))  # files/<pkg>.list
         installed["file_count"] = len(files)
         if modified is not None:
@@ -1506,6 +1504,13 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
         print(f"note: {', '.join(marked)} should be rebuilt now that {name} is installed; "
               f"'{how_to_run('sol-pkg list --needs-rebuild', 'installed_db.py list --needs-rebuild')}' lists them, "
               f"'{how_to_run('sol-pkg unmark PKG', 'installed_db.py unmark PKG')}' drops a mark you don't need")
+    if installed["files"]:  # not for --only (returned above): a component's build leaves the others' files alone
+        stale = stale_report(name, data, prev, installed, kept, old_modified, sonames, up_to_date) \
+            if kept else None
+        report = stale if stale and (stale["files"] or stale["held"]) else None
+        installed_db.write_stale(name, report)
+        if report:
+            print_stale(name, report)
 
 
 def record_components(name: str, new: dict, built: list) -> None:

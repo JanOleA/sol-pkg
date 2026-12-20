@@ -104,6 +104,8 @@ sol-pkg add pip=25.2                     record a package installed by hand
 sol-pkg forget pyyaml                    drop an install record (a mistaken or duplicate add);
                                          files are left alone, --force for runner installs
 sol-pkg unmark gdk-pixbuf                drop a rebuild mark without rebuilding
+sol-pkg rebuild [--dry-run]              rebuild every package marked for a rebuild,
+                                         lfs_db's first (--dry-run: the plans)
 sol-pkg settings                         the settings in effect and where each comes from
 
 sol-pkg sync                             git pull --ff-only in a git checkout; the latest

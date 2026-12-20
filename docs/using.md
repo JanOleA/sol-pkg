@@ -489,7 +489,8 @@ cairo after HarfBuzz. The triggering package lists them in `meta.rebuilds`
     before, since turning `docs` off can leave a shared directory such as
     `/usr/share/gtk-doc`. For a record from before directories were recorded
     (`sol-pkg info` shows no "directories" line), the directories of its files
-    named after its version count instead: `python3.14` for 3.14.7;
+    named after its version count instead: `python3.14` for 3.14.7 (the whole
+    version: jinja2 3.1.6's `3.1` isn't in `python3.14`);
   - those that need a soname the version before provided and neither the new
     version nor another package does (`libfoo.so.1` after an upgrade to
     `libfoo.so.2`), as the book's Upgrade Issues ask. The old library is left
@@ -505,6 +506,16 @@ cairo after HarfBuzz. The triggering package lists them in `meta.rebuilds`
   meson, setuptools and the rest. A plan names the marked packages of another
   database in a note, with the command that rebuilds them (`sol-pkg --db lfs_db
   install --with-deps flit_core meson ...`).
+- `sol-pkg rebuild` rebuilds every marked package: each database's with one
+  `sol-pkg --db DB install --with-deps PKG...`, lfs_db's first. It reads the
+  marks again before each database, and stops when one fails. Install's
+  options go to each run (`--yes`, `--skip-tests`, `--no-download`, ...).
+  `sol-pkg rebuild --dry-run` shows the plans instead, and with `--installed
+  FILE`, those for a copy of another system's installed.json. A package is
+  rebuilt from the database its record names. A record from before records named
+  theirs is in the database that has the package; one that two of them have
+  (dbus, shadow and systemd are in lfs_db and install_db) is in the one with its
+  version, else it is left out with a note. A loop page is rebuilt whole.
 - Marks only cover what the book and the install records say to rebuild. Two
   checks find more:
   - `sol-pkg list --options-changed`: installed packages that a build today
@@ -727,7 +738,12 @@ two groups: those to remove, and those left alone, with why:
   Issues](https://www.linuxfromscratch.org/lfs/view/stable-systemd/chapter08/pkgmgt.html)
   say to keep an old library until everything linked to it has been rebuilt.
   Once none of the packages that needed it does (by their `.sonames`), it moves
-  to the files to remove.
+  to the files to remove;
+- the rest, while packages marked for a rebuild after this one are still
+  marked: after Python 3.15, meson's script still runs with
+  `/usr/bin/python3.14` and the modules in `/usr/lib/python3.14` until meson is
+  rebuilt. Once `sol-pkg list --needs-rebuild` no longer shows any (rebuilt with
+  `sol-pkg rebuild`, or `sol-pkg unmark`ed), they move to the files to remove.
 
 In lfs_db, a package's files that the temporary tools of chapters 6 and 7
 installed first are in its `.modified` (Python's `/usr/lib/python3.14`, gawk's

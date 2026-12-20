@@ -64,6 +64,10 @@ Installed packages (installed_db.py):
   forget PKG... [--force]     drop install records (files are left alone); --force for
                               packages the runner installed (removes their file list)
   unmark PKG...               drop rebuild marks without rebuilding (list --needs-rebuild)
+  rebuild [--dry-run]         rebuild every package marked for a rebuild (rebuild.py):
+          [INSTALL OPTIONS]   lfs_db's first, then install_db's, each database's with
+                              install --with-deps; --dry-run: their plans (with
+                              --installed FILE: from a copy of installed.json)
 
 Choices (system.toml; system_config.py):
   choices PKG...              what there is to choose for PKG: its dependencies with the
@@ -141,6 +145,7 @@ COMMANDS = {
     "add":      ("lib/installed_db.py", ["add"]),
     "forget":   ("lib/installed_db.py", ["forget"]),
     "unmark":   ("lib/installed_db.py", ["unmark"]),
+    "rebuild":  ("lib/rebuild.py", []),
     "status":   ("lib/status.py", []),
     "lfs":      ("lib/lfs_host.py", []),
     "deps":     ("lib/deps.py", []),

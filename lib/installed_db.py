@@ -105,6 +105,7 @@ import fcntl
 import fnmatch
 import json
 import os
+import re
 import sys
 from contextlib import contextmanager
 from datetime import datetime
@@ -449,7 +450,8 @@ def soname_needers(skip: str | None = None) -> dict[str, list[str]]:
 
 
 def sort_stale(candidates, since: int, old_version: str, provides: dict[str, str], still_provided: set[str],
-               needers: dict[str, list[str]], held_all: str | None = None) -> tuple[list[str], dict[str, str]]:
+               needers: dict[str, list[str]], held_all: str | None = None,
+               waiting: str | None = None) -> tuple[list[str], dict[str, str]]:
     """(the files to remove, {file: why it is left alone}) of candidates: files the
     package's previous install (old_version) created that a later one didn't
     install. One that is gone is left out. Left alone: all of them with held_all
@@ -457,7 +459,10 @@ def sort_stale(candidates, since: int, old_version: str, provides: dict[str, str
     after since (a ctime in ns: by another package, or by hand); a library whose
     soname (provides: {file: soname}) another package needs and the package no
     longer provides (still_provided), until those are rebuilt (the book's Upgrade
-    Issues); and a link to a file left alone (libfoo.so.1 to libfoo.so.1.0.0)."""
+    Issues); the rest while packages marked for a rebuild after it are still marked
+    (waiting: rebuilds_waiting's why: Python 3.14's interpreter, which meson's
+    script still runs with); and a link to a file left alone (libfoo.so.1 to
+    libfoo.so.1.0.0)."""
     remove, held = [], {}
     for f in sorted(candidates):
         try:
@@ -473,6 +478,8 @@ def sort_stale(candidates, since: int, old_version: str, provides: dict[str, str
             held[f] = f"changed since {old_version} was installed"
         elif so and so not in still_provided and needers.get(so):
             held[f] = f"{so} is still needed by {', '.join(needers[so])}"
+        elif waiting:
+            held[f] = waiting
         else:
             remove.append(f)
     for f in [f for f in remove if os.path.islink(f)]:
@@ -487,7 +494,8 @@ def stale_now(name: str) -> tuple[dict, list[str], dict[str, str]] | None:
     """(name's report, the files to remove, {file: why it is left alone}) as things
     are now: a file gone since, or no longer in the list, is left out, one changed
     since is left alone, and a library left alone because other packages needed it
-    can go once none of them does. None without a report."""
+    can go once none of them does, the rest once the packages marked for a rebuild
+    after name are rebuilt (or unmarked). None without a report."""
     report = read_stale(name)
     if report is None:
         return None
@@ -496,8 +504,27 @@ def stale_now(name: str) -> tuple[dict, list[str], dict[str, str]] | None:
     provides = (read_sonames(name) or {}).get("provides", {})
     still = {so for f, so in provides.items() if f not in candidates}
     remove, held = sort_stale(candidates, since_ns(report["since"]), report["from"], provides, still,
-                              soname_needers(name), report.get("held_all"))
+                              soname_needers(name), report.get("held_all"), rebuilds_waiting(name))
     return report, remove, held
+
+
+def marked_after(name: str) -> list[str]:
+    """The installed packages still marked for a rebuild after name (needs_rebuild)."""
+    if not settings.get().installed_path.exists():
+        return []
+    return sorted(p for p, e in load_db()["installed_packages"].items() if name in (e.get("needs_rebuild") or []))
+
+
+def rebuilds_waiting(name: str) -> str | None:
+    """Why name's stale files are left alone while packages marked for a rebuild
+    after it are still marked, or None: the old version's files may be what they
+    still run with (the book's Upgrade Issues: keep the old version until
+    everything that uses it has been rebuilt)."""
+    marked = marked_after(name)
+    if not marked:
+        return None
+    shown = ", ".join(marked[:3]) + (f" and {len(marked) - 3} more" if len(marked) > 3 else "")
+    return f"{shown} {'is' if len(marked) == 1 else 'are'} still marked for a rebuild after {name}"
 
 
 def abandoned_dirs(old_dirs, new_files) -> list[str]:
@@ -521,14 +548,16 @@ def versioned_dirs(files, version: str) -> set[str]:
     """For a record without .dirs: the directories of files (the package's) named
     after version or its first two parts, python3.14 for Python 3.14.7, 5.44 for
     Perl 5.44.0: where a version's modules go. Shared directories (/usr/lib)
-    aren't named so."""
+    aren't named so. Only the whole version: jinja2 3.1.6's 3.1 isn't in python3.14
+    (its modules are, and they would mark every package there for a rebuild)."""
     parts = version.split(".")
     names = {version} | ({".".join(parts[:2])} if len(parts) > 2 else set())
+    named = re.compile("|".join(rf"(?<![\d.]){re.escape(n)}(?!\.?\d)" for n in sorted(names)))
     found: set[str] = set()
     for f in files:
         d = os.path.dirname(f)
         while d not in ("/", "") and d not in found:
-            if any(n in os.path.basename(d) for n in names):
+            if named.search(os.path.basename(d)):
                 found.add(d)
             d = os.path.dirname(d)
     return found

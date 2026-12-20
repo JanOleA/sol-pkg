@@ -98,7 +98,8 @@ class Stale(Base):
             lib_link: f"a link to {lib_old}, which is left alone"})
         self.assertEqual((report["from"], report["to"]), ("1.0", "2.0"))
         self.assertIn("note: 6 files from the previous install were not reinstalled", out)  # not foo.h
-        self.assertIn("2 of them look stale: 1.0 created them and 2.0 didn't install them", out)
+        self.assertIn("note: of the files not reinstalled, 2 look stale: 1.0 created them and 2.0 didn't install them",
+                      out)
         self.assertIn("3 are left alone (1: in /etc;", out)
         # they stay in the list until removed
         self.assertIn(gawk_old, idb.read_list(idb.list_path("foo")))
@@ -279,6 +280,22 @@ class AbiRebuilds(Base):
                       "which Python 3.15.3 installs nothing into", out)
         self.assertIn("marked for a rebuild: meson;", out)
 
+    def test_stale_files_wait_for_the_rebuilds(self):
+        # Python 3.14's files are what meson's script still runs with: left alone
+        # until meson, marked for a rebuild after Python, is rebuilt (or unmarked)
+        stdlib, existing = self.python_314()
+        self.records(Python=("3.14.7", {}), meson=("1.12.0", {}), zsh=("5.9", {}))
+        start = time.time_ns()
+        time.sleep(0.05)
+        out = self.install("Python", "3.15.3", [self.touch("usr/lib/python3.15/os.py")], existing, start)
+        why = "meson is still marked for a rebuild after Python"
+        self.assertIn(f"note: of the files not reinstalled, 1 is left alone (1: {why});", out)
+        self.assertEqual(idb.read_stale("Python")["held"], {stdlib: why})
+        self.assertEqual(idb.stale_now("Python")[1:], ([], {stdlib: why}))
+        with mock.patch("sys.stdout", io.StringIO()):
+            idb.cmd_unmark(["meson"])
+        self.assertEqual(idb.stale_now("Python")[1:], ([stdlib], {}))
+
     def test_record_without_directories(self):
         # Python installed before directories were recorded: those named after
         # its version count (versioned_dirs), not /usr/lib
@@ -292,6 +309,15 @@ class AbiRebuilds(Base):
         self.assertIn(f"files in {self.fs}/usr/lib/python3.14,", out)
         self.assertEqual(idb.versioned_dirs(["/usr/lib/python3.14/os.py", "/usr/lib/libpython3.14.so"], "3.14.7"),
                          {"/usr/lib/python3.14"})
+        self.assertEqual(idb.versioned_dirs(["/usr/lib/perl5/5.44/core_perl/x.pm"], "5.44.0"), {"/usr/lib/perl5/5.44"})
+
+    def test_versioned_dirs_whole_versions(self):
+        # jinja2 3.1.6's modules in python3.14 (3.1 is a part of 3.14): only its
+        # dist-info is named after it; nor is 3.1.7's directory 3.1.6's
+        site = "/usr/lib/python3.14/site-packages"
+        self.assertEqual(idb.versioned_dirs([f"{site}/jinja2/__init__.py", f"{site}/jinja2-3.1.6.dist-info/RECORD",
+                                             "/usr/share/doc/x-3.1.7/a", "/usr/share/doc/y-13.1/a"], "3.1.6"),
+                         {f"{site}/jinja2-3.1.6.dist-info"})
 
     def test_not_with_other_options(self):
         # docs off can leave a shared directory (/usr/share/gtk-doc) without the package's files
