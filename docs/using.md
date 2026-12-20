@@ -500,9 +500,11 @@ cairo after HarfBuzz. The triggering package lists them in `meta.rebuilds`
   other than a test fail. The marks are the same as the book's rebuilds:
   `sol-pkg list --needs-rebuild` shows them, a plan that needs a marked package
   rebuilds it first, and `sol-pkg install` on the marked packages rebuilds them
-  in order. A plan only sees its own database: after Python, rebuild the marked
-  lfs_db packages (`sol-pkg --db lfs_db install flit_core meson ...`) before the
-  install_db ones, since those are built with meson, setuptools and the rest.
+  in order. A plan only rebuilds packages of its own database: after Python, rebuild the
+  marked lfs_db packages before the install_db ones, since those are built with
+  meson, setuptools and the rest. A plan names the marked packages of another
+  database in a note, with the command that rebuilds them (`sol-pkg --db lfs_db
+  install --with-deps flit_core meson ...`).
 - Marks only cover what the book and the install records say to rebuild. Two
   checks find more:
   - `sol-pkg list --options-changed`: installed packages that a build today

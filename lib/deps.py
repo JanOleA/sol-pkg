@@ -72,6 +72,11 @@ Which dependencies are pulled in:
     rebuild (`sol-pkg list --needs-rebuild`: an earlier run only marked it, or
     its rebuild failed) is rebuilt before the first package that needs it;
     `sol-pkg unmark PKG` drops a mark that isn't wanted.
+  * Installed packages marked for a rebuild that another database has (lfs_db's
+    meson and setuptools, after Python) are named in a note, with the command
+    that rebuilds them: no plan here can, and what it builds may need them. A
+    record from before records named their database counts as the database's
+    that has the package.
 
 Exit status: 0 if everything can be planned, 1 if a package is missing from
 install_db, or a cycle was found.
@@ -126,6 +131,9 @@ class Plan:
     # internal: B -> A for (A, B) in deferred: B was placed right after A, which is
     # built without it first
     after_of: dict[str, str] = field(default_factory=dict)
+    # database -> {pkg: [marked since]}: installed packages marked for a rebuild that
+    # this database doesn't have (lfs_db's meson after Python), so no plan here rebuilds them
+    other_marks: dict[str, dict[str, list[str]]] = field(default_factory=dict)
 
     @property
     def walk(self) -> set[str]:
@@ -243,7 +251,32 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
             plan.reason[n] = f"{reasons[n]}; before {why.rsplit(' by ', 1)[1]}, which can use it"
     _predict_rebuilds(plan, installed, metas, rebuild_installed)
     find_downgrades(plan, installed)
+    find_other_marks(plan, installed, index)
     return plan
+
+
+def find_other_marks(plan: Plan, installed: dict[str, dict], index: dict[str, str]) -> None:
+    """plan.other_marks: the installed packages marked for a rebuild that this
+    database doesn't have, by the database their record names. A plan here can't
+    rebuild them, and what it builds may need them: after Python, lfs_db's meson
+    and setuptools are marked, and install_db's packages are built with them."""
+    root = settings.get().db_root
+    others: dict[str, dict[str, str]] = {}  # the other databases' indexes, read when needed
+
+    def holder(name: str) -> str | None:
+        """For a record from before records named their database: the other one that has name."""
+        if not others:
+            for d in sorted(root.parent.iterdir()):
+                if d != root and d.is_dir() and not d.name.startswith("."):
+                    others[d.name] = load_index(d)
+        return next((db for db, idx in others.items() if name in idx), None)
+
+    for n, entry in sorted(installed.items()):
+        if not entry.get("needs_rebuild") or n in index:
+            continue
+        db = (entry.get("installed") or {}).get("db") or holder(n)
+        if db and db != root.name:
+            plan.other_marks.setdefault(db, {})[n] = entry["needs_rebuild"]
 
 
 def find_downgrades(plan: Plan, installed: dict[str, dict]) -> None:
@@ -629,6 +662,11 @@ def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False, kernel_
     for n, (have, db) in sorted(plan.downgrades.items()):
         print(f"DOWNGRADE: {n} {have} is installed, and {settings.get().db_label} has the older {db}: the plan builds "
               f"{db} over it (install takes it only with --downgrade)")
+    for db, marked in sorted(plan.other_marks.items()):
+        since = sorted({t for ts in marked.values() for t in ts})
+        print(f"note: marked for a rebuild in {db}, which a plan here can't rebuild: {', '.join(marked)} "
+              f"(since {', '.join(since)} {'was' if len(since) == 1 else 'were'} installed). What this plan "
+              f"builds may need them; rebuild them first: sol-pkg --db {db} install --with-deps {' '.join(marked)}")
     if plan.missing:
         print(f"\nNot in {settings.get().db_label} (write a package, or record it with 'sol-pkg add NAME=VERSION'):")
         for n, why in sorted(plan.missing.items()):

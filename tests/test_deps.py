@@ -377,6 +377,41 @@ class MarkedRebuilds(unittest.TestCase):
         self.assertEqual(plan.order, ["other"])
 
 
+class OtherDatabaseMarks(unittest.TestCase):
+    """Packages marked for a rebuild that another database has (lfs_db's meson after
+    Python) are named in the plan: no plan here rebuilds them."""
+    def test_named(self):
+        installed = {
+            "meson": {"version": "1.12.0", "needs_rebuild": ["Python"], "installed": {"db": "lfs_db"}},
+            "setuptools": {"version": "84", "needs_rebuild": ["Python"], "installed": {"db": "lfs_db"}},
+            "nano": {"version": "8", "installed": {"db": "lfs_db"}},  # not marked
+            "glib2": {"version": "1.0", "needs_rebuild": ["x"], "installed": {"db": "install_db"}},
+            # marked, from another database, but this one has it too: a plan here rebuilds it
+            "systemd": {"version": "1.0", "needs_rebuild": ["linux-pam"], "installed": {"db": "lfs_db"}},
+        }
+        db = {"a": pkg(required=["glib2"]), "glib2": pkg(), "systemd": pkg()}
+        with FakeDB(db):
+            plan = deps.resolve(["a"], installed)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                deps.print_plan(["a"], plan)
+        self.assertEqual(plan.other_marks, {"lfs_db": {"meson": ["Python"], "setuptools": ["Python"]}})
+        self.assertIn("note: marked for a rebuild in lfs_db, which a plan here can't rebuild: meson, setuptools "
+                      "(since Python was installed)", out.getvalue())
+        self.assertIn("sol-pkg --db lfs_db install --with-deps meson setuptools", out.getvalue())
+
+    def test_record_without_its_database(self):
+        # recorded before records named their database: the database that has it
+        installed = {"meson": {"version": "1.12.0", "needs_rebuild": ["Python"], "installed": {}},
+                     "gone": {"version": "1", "needs_rebuild": ["Python"], "installed": {}}}  # in none
+        with FakeDB({"a": pkg()}) as fake:
+            lfs = fake.root.parent / "lfs_db"
+            (lfs / "cat").mkdir(parents=True)
+            (lfs / "cat" / "meson.json").write_text(json.dumps(pkg()))
+            plan = deps.resolve(["a"], installed)
+        self.assertEqual(plan.other_marks, {"lfs_db": {"meson": ["Python"]}})
+
+
 class Provides(unittest.TestCase):
     """meta.provides: plasma-all's loop builds plasma-activities, which kio-extras
     requires; with plasma-all installed or planned first, it isn't built again."""
