@@ -477,7 +477,34 @@ cairo after HarfBuzz. The triggering package lists them in `meta.rebuilds`
   When this system doesn't need the rebuild (the feature it would add isn't one
   you use), `sol-pkg unmark PKG` clears the mark without rebuilding, so plans
   stop rebuilding it. Installing the triggering package again marks it again.
-- Marks only cover what the book says to rebuild. Two checks find more:
+- An upgrade also marks the installed packages it leaves without what they
+  were built against, from the install records (file lists, directories and
+  sonames):
+  - those with files in a directory the version before created and the new one
+    installs nothing into. Python 3.15 installs nothing into
+    `/usr/lib/python3.14`, so every package with modules there (meson, kmod's
+    bindings, pygobject3, ...) is marked: python3 no longer finds them. A
+    package that only modified a file there (compiled a module) isn't. This is
+    left out when the package was built with other options than the version
+    before, since turning `docs` off can leave a shared directory such as
+    `/usr/share/gtk-doc`. For a record from before directories were recorded
+    (`sol-pkg info` shows no "directories" line), the directories of its files
+    named after its version count instead: `python3.14` for 3.14.7;
+  - those that need a soname the version before provided and neither the new
+    version nor another package does (`libfoo.so.1` after an upgrade to
+    `libfoo.so.2`), as the book's Upgrade Issues ask. The old library is left
+    on disk until they are rebuilt (see [Files an upgrade leaves
+    behind](#files-an-upgrade-leaves-behind)).
+
+  Neither is done after a build that skipped steps (`--step`) or had a step
+  other than a test fail. The marks are the same as the book's rebuilds:
+  `sol-pkg list --needs-rebuild` shows them, a plan that needs a marked package
+  rebuilds it first, and `sol-pkg install` on the marked packages rebuilds them
+  in order. A plan only sees its own database: after Python, rebuild the marked
+  lfs_db packages (`sol-pkg --db lfs_db install flit_core meson ...`) before the
+  install_db ones, since those are built with meson, setuptools and the rest.
+- Marks only cover what the book and the install records say to rebuild. Two
+  checks find more:
   - `sol-pkg list --options-changed`: installed packages that a build today
     would give other options than their record has. Usually a dependency an
     option needs was installed after it (libcanberra's `gtk3`), or system.toml

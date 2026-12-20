@@ -22,7 +22,8 @@ from tests import test_elf  # noqa: E402
 LATER = (datetime.now() + timedelta(hours=1)).isoformat(timespec="seconds")  # nothing changed since
 
 
-class Stale(unittest.TestCase):
+class Base(unittest.TestCase):
+    """A temporary state directory and a tree of files (fs) to install into."""
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -57,7 +58,7 @@ class Stale(unittest.TestCase):
             "date": date, "options": options or {}, "files": f"files/{name}.list"}}})
 
     def install(self, name: str, version: str, new: list[str], existing: set[str], start: int, options=None,
-                only=None) -> str:
+                only=None, skipped=()) -> str:
         """finish_install for name-version, which wrote new (created after start)."""
         data = {"meta": {"version": version, "dependencies": {}}, "installation": ["root: make install"]}
         opts = {"values": {o: (v, "") for o, v in (options or {}).items()}, "skip_tests": False,
@@ -66,9 +67,11 @@ class Stale(unittest.TestCase):
         with mock.patch.object(runner.installed_db, "scan_changed_during",
                                lambda w, ex, dirs=None: real(w, ex, top=str(self.fs), dirs=dirs)), \
                 mock.patch("sys.stdout", io.StringIO()) as out:
-            runner.finish_install(name, data, [[start, None]], opts, [], [], 60, existing, None, None)
+            runner.finish_install(name, data, [[start, None]], opts, [], list(skipped), 60, existing, None, None)
         return out.getvalue()
 
+
+class Stale(Base):
     def test_upgrade(self):
         gawk_old, info = self.touch("usr/bin/gawk-5.4.1"), self.touch("usr/share/info/dir2")
         header = self.touch("usr/include/foo.h")  # CMake: "Up-to-date", not touched
@@ -186,6 +189,106 @@ class Stale(unittest.TestCase):
         self.assertRegex(out.getvalue(), r"gawk\s+5\.4\.1 -> 5\.4\.2\s+1\s+0")
         with mock.patch("sys.stderr", io.StringIO()):
             self.assertEqual(idb.cmd_stale(["--remove"]), 2)  # which packages?
+
+
+class AbiRebuilds(Base):
+    """The packages an upgrade leaves without what they were built against are
+    marked for a rebuild (runner.abi_rebuilds)."""
+    def records(self, **pkgs) -> None:
+        """installed.json with these packages: name=(version, options)."""
+        self.write_db({n: {"version": v, "installed": {"date": LATER, "options": o, "files": f"files/{n}.list"}}
+                       for n, (v, o) in pkgs.items()})
+
+    def marks(self) -> dict:
+        pkgs = json.loads((self.root / "installed.json").read_text())["installed_packages"]
+        return {n: e["needs_rebuild"] for n, e in pkgs.items() if e.get("needs_rebuild")}
+
+    def python_314(self) -> tuple[str, set[str]]:
+        """Python 3.14, with meson's module in its site-packages and a file of its
+        own there that zsh's build only modified (compiled)."""
+        stdlib = self.touch("usr/lib/python3.14/os.py")
+        meson = self.touch("usr/lib/python3.14/site-packages/mesonbuild/mesonmain.py")
+        self.touch("usr/bin/zsh")
+        idb.write_list("Python", [stdlib])
+        idb.write_modified("Python", [])
+        idb.write_dirs("Python", [str(self.fs / "usr/lib/python3.14"),
+                                  str(self.fs / "usr/lib/python3.14/site-packages")])
+        idb.write_sonames("Python", {"provides": {}, "needs": []})
+        idb.write_list("meson", [meson])
+        idb.write_list("zsh", [str(self.fs / "usr/bin/zsh"), stdlib])
+        idb.write_modified("zsh", [stdlib])
+        return stdlib, {stdlib, meson}
+
+    def test_python_minor_upgrade(self):
+        _, existing = self.python_314()
+        self.records(Python=("3.14.7", {}), meson=("1.12.0", {}), zsh=("5.9", {}))
+        start = time.time_ns()
+        time.sleep(0.05)
+        new = self.touch("usr/lib/python3.15/os.py")
+        out = self.install("Python", "3.15.3", [new], existing, start)
+        self.assertEqual(self.marks(), {"meson": ["Python"]})  # not zsh, which only modified a file there
+        self.assertIn(f"note: 1 installed package has files in {self.fs}/usr/lib/python3.14, "
+                      "which Python 3.15.3 installs nothing into", out)
+        self.assertIn("marked for a rebuild: meson;", out)
+
+    def test_record_without_directories(self):
+        # Python installed before directories were recorded: those named after
+        # its version count (versioned_dirs), not /usr/lib
+        _, existing = self.python_314()
+        idb.write_dirs("Python", None)
+        self.records(Python=("3.14.7", {}), meson=("1.12.0", {}), zsh=("5.9", {}))
+        start = time.time_ns()
+        time.sleep(0.05)
+        out = self.install("Python", "3.15.3", [self.touch("usr/lib/python3.15/os.py")], existing, start)
+        self.assertEqual(self.marks(), {"meson": ["Python"]})
+        self.assertIn(f"files in {self.fs}/usr/lib/python3.14,", out)
+        self.assertEqual(idb.versioned_dirs(["/usr/lib/python3.14/os.py", "/usr/lib/libpython3.14.so"], "3.14.7"),
+                         {"/usr/lib/python3.14"})
+
+    def test_not_with_other_options(self):
+        # docs off can leave a shared directory (/usr/share/gtk-doc) without the package's files
+        _, existing = self.python_314()
+        self.records(Python=("3.14.7", {"docs": True}), meson=("1.12.0", {}))
+        start = time.time_ns()
+        time.sleep(0.05)
+        self.install("Python", "3.15.3", [self.touch("usr/lib/python3.15/os.py")], existing, start,
+                     options={"docs": False})
+        self.assertEqual(self.marks(), {})
+
+    def test_soname_gone(self):
+        old = test_elf.make_elf(self.fs / "usr/lib/libfoo.so.1.0", "libfoo.so.1")
+        compat = test_elf.make_elf(self.fs / "usr/lib/libfoo-compat.so.0.0", "libfoo-compat.so.0")
+        idb.write_list("foo", [old, compat])
+        idb.write_modified("foo", [])
+        idb.write_sonames("foo", runner.elf.sonames([old, compat]))
+        idb.write_sonames("bar", {"provides": {}, "needs": ["libfoo.so.1"]})
+        idb.write_sonames("baz", {"provides": {}, "needs": ["libfoo-compat.so.0"]})
+        idb.write_sonames("compat", {"provides": {"/elsewhere/libfoo-compat.so.0": "libfoo-compat.so.0"},
+                                     "needs": []})
+        self.records(foo=("1.0", {}), bar=("1", {}), baz=("1", {}), compat=("1", {}))
+        start = time.time_ns()
+        time.sleep(0.05)
+        new = test_elf.make_elf(self.fs / "usr/lib/libfoo.so.2.0", "libfoo.so.2")
+        out = self.install("foo", "2.0", [new], {old, compat}, start)
+        # baz's libfoo-compat.so.0 is still there, from compat
+        self.assertEqual(self.marks(), {"bar": ["foo"]})
+        self.assertIn("note: 1 installed package needs libfoo.so.1, which foo 2.0 no longer provides", out)
+        # the old library stays until bar is rebuilt
+        self.assertEqual(idb.read_stale("foo")["held"][old], "libfoo.so.1 is still needed by bar")
+
+    def test_not_after_an_incomplete_build(self):
+        _, existing = self.python_314()
+        self.records(Python=("3.14.7", {}), meson=("1.12.0", {}))
+        start = time.time_ns()
+        time.sleep(0.05)
+        self.install("Python", "3.15.3", [self.touch("usr/lib/python3.15/os.py")], existing, start, skipped=[0])
+        self.assertEqual(self.marks(), {})
+
+    def test_abandoned_dirs(self):
+        old = ["/usr/lib/python3.14", "/usr/lib/python3.14/site-packages", "/usr/include/python3.14",
+               "/usr/share/doc/foo"]
+        self.assertEqual(idb.abandoned_dirs(old, ["/usr/share/doc/foo/index.html", "/usr/lib/python3.15/os.py"]),
+                         ["/usr/include/python3.14", "/usr/lib/python3.14"])
 
 
 if __name__ == "__main__":

@@ -500,6 +500,74 @@ def stale_now(name: str) -> tuple[dict, list[str], dict[str, str]] | None:
     return report, remove, held
 
 
+def abandoned_dirs(old_dirs, new_files) -> list[str]:
+    """The outermost of old_dirs (those a package's previous install created) that
+    none of new_files (what its new install wrote) is in: /usr/lib/python3.14 once
+    Python 3.15 is installed."""
+    used: set[str] = set()
+    for f in new_files:
+        d = os.path.dirname(f)
+        while d not in used and d not in ("/", ""):
+            used.add(d)
+            d = os.path.dirname(d)
+    roots: list[str] = []
+    for d in sorted(d for d in old_dirs if d not in used):
+        if not roots or not d.startswith(roots[-1] + "/"):
+            roots.append(d)
+    return roots
+
+
+def versioned_dirs(files, version: str) -> set[str]:
+    """For a record without .dirs: the directories of files (the package's) named
+    after version or its first two parts, python3.14 for Python 3.14.7, 5.44 for
+    Perl 5.44.0: where a version's modules go. Shared directories (/usr/lib)
+    aren't named so."""
+    parts = version.split(".")
+    names = {version} | ({".".join(parts[:2])} if len(parts) > 2 else set())
+    found: set[str] = set()
+    for f in files:
+        d = os.path.dirname(f)
+        while d not in ("/", "") and d not in found:
+            if any(n in os.path.basename(d) for n in names):
+                found.add(d)
+            d = os.path.dirname(d)
+    return found
+
+
+def files_in(dirs: list[str], skip: str | None = None) -> dict[str, list[str]]:
+    """{package: [the files its list has in dirs]}, of the packages but skip. Only
+    the files a package created count, when its list says which: one that only
+    wrote into another package's files there (compiled a module of it) isn't
+    affected."""
+    roots = tuple(d.rstrip("/") + "/" for d in dirs)
+    found: dict[str, list[str]] = {}
+    files_dir = settings.get().files_dir
+    if not roots or not files_dir.is_dir():
+        return found
+    for p in sorted(files_dir.glob("*.list")):
+        if p.stem == skip:
+            continue
+        text = p.read_text()
+        if not any(r in text for r in roots):
+            continue
+        modified = read_modified(p.stem) or set()
+        hits = [f for f in text.splitlines() if f.startswith(roots) and f not in modified]
+        if hits:
+            found[p.stem] = hits
+    return found
+
+
+def soname_providers(skip: str | None = None) -> set[str]:
+    """The sonames the packages but skip provide, by their .sonames."""
+    provided: set[str] = set()
+    files_dir = settings.get().files_dir
+    if files_dir.is_dir():
+        for p in files_dir.glob("*.sonames"):
+            if p.stem != skip:
+                provided.update(json.loads(p.read_text()).get("provides", {}).values())
+    return provided
+
+
 def summarize_reasons(held: dict[str, str], most: int = 3) -> str:
     """'2: in /etc; 1: changed since 1.0 was installed', the commonest reasons first."""
     counts: dict[str, int] = {}
