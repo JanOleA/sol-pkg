@@ -249,8 +249,50 @@ class Stale(Base):
         with mock.patch("sys.stdout", io.StringIO()) as out:
             self.assertEqual(idb.cmd_stale([]), 0)
         self.assertRegex(out.getvalue(), r"gawk\s+5\.4\.1 -> 5\.4\.2\s+1\s+0")
-        with mock.patch("sys.stderr", io.StringIO()):
-            self.assertEqual(idb.cmd_stale(["--remove"]), 2)  # which packages?
+        # every package's: it asks first, and without a terminal it needs --yes
+        with mock.patch("sys.stdout", io.StringIO()), mock.patch("sys.stderr", io.StringIO()) as err, \
+                mock.patch("sys.stdin", io.StringIO()):
+            self.assertEqual(idb.cmd_stale(["--remove"]), 2)
+        self.assertIn("add --yes", err.getvalue())
+        with mock.patch("sys.stdout", io.StringIO()) as out, mock.patch("sys.stdin.isatty", return_value=True), \
+                mock.patch("builtins.input", return_value="n"):
+            self.assertEqual(idb.cmd_stale(["--remove"]), 1)
+        self.assertIn("Nothing was removed.", out.getvalue())
+        self.assertTrue(os.path.lexists(old))
+
+    def test_remove_all(self):
+        # newt's module for Python 3.14 needs its libpython, which Python's report
+        # leaves alone until newt's is removed: a second run takes it
+        stdlib = self.touch("usr/lib/python3.14/os.py")
+        libpy = test_elf.make_elf(self.fs / "usr/lib/libpython3.14.so.1.0", "libpython3.14.so.1.0")
+        snack = self.touch("usr/lib/python3.14/site-packages/_snack.so")
+        newt = self.touch("usr/lib/libnewt.so.0.52")
+        idb.write_list("Python", [stdlib, libpy])
+        idb.write_sonames("Python", runner.elf.sonames([stdlib, libpy]))
+        idb.write_list("newt", [snack, newt])
+        idb.write_sonames("newt", {"provides": {}, "needs": ["libpython3.14.so.1.0"]})
+        report = {"date": LATER, "since": LATER, "held_all": None, "held": {}}
+        idb.write_stale("Python", {**report, "from": "3.14.10", "to": "3.15.3", "files": [stdlib, libpy]})
+        idb.write_stale("newt", {**report, "from": "0.52.25", "to": "0.52.25", "files": [snack]})
+        self.write_db({n: {"version": v, "installed": {"date": LATER, "files": f"files/{n}.list"}}
+                       for n, v in (("Python", "3.15.3"), ("newt", "0.52.25"))})
+        with mock.patch("sys.stdout", io.StringIO()) as out:
+            self.assertEqual(idb.cmd_stale(["--remove", "--yes"]), 0)
+        self.assertRegex(out.getvalue(), r"Python\s+3\.14\.10 -> 3\.15\.3\s+1\s+1")
+        self.assertIn("Python: 1 file and 0 directories removed\nnewt: 1 file and 0 directories removed\n",
+                      out.getvalue())
+        self.assertNotIn("removed /", out.getvalue())  # not each file
+        self.assertIn("note: 1 file of Python can go now that these are removed", out.getvalue())
+        self.assertFalse(os.path.lexists(stdlib) or os.path.lexists(snack))
+        self.assertTrue(os.path.lexists(libpy))
+        self.assertIsNone(idb.read_stale("newt"))
+        with mock.patch("sys.stdout", io.StringIO()) as out:
+            self.assertEqual(idb.cmd_stale(["--remove", "--yes"]), 0)
+        self.assertFalse(os.path.lexists(libpy))
+        self.assertIsNone(idb.read_stale("Python"))
+        with mock.patch("sys.stdout", io.StringIO()) as out:
+            self.assertEqual(idb.cmd_stale(["--remove", "--yes"]), 0)
+        self.assertIn("no stale files to remove", out.getvalue())
 
 
 class AbiRebuilds(Base):

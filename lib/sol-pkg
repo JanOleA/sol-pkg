@@ -46,6 +46,7 @@ Installed packages (installed_db.py):
   stale [PKG...]              files an upgrade left behind: the version before created
                               them, the new one didn't install them (and those left alone)
   stale PKG... --remove       remove them, and the directories they leave empty
+  stale --remove [--yes]      ... every package's, after asking (--yes: without)
   available [PATTERN...]      packages in install_db that are not installed, with
                               their missing required dependencies
   available --ready           ... only those whose required dependencies are installed

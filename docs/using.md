@@ -776,7 +776,14 @@ both, and those files count as installed again.
 sol-pkg stale                # the packages with stale files, how many to remove and left alone
 sol-pkg stale gawk           # each file, and why the others are left alone
 sol-pkg stale gawk --remove  # remove the files to remove, and the package's directories they leave empty
+sol-pkg stale --remove       # every package's, after showing how many and asking (--yes: without asking)
 ```
+
+`sol-pkg stale --remove` without packages removes only the files the list it
+shows counts, checking each package's again when it comes to it. Removing one
+package's files can make another's removable: once newt's module for Python
+3.14 is gone, nothing needs `libpython3.14.so` any more. It says so at the end,
+and running it again removes those.
 
 `--remove` checks each file again first (one changed since is left alone),
 then takes the removed files out of the package's list, its directories and

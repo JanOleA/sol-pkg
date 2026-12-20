@@ -89,12 +89,14 @@ Usage:
                                        none missing; --installed FILE: read
                                        installed packages from FILE instead
                                        of installed.json, e.g. a test copy
-    installed_db.py stale [PKG...] [--remove]
+    installed_db.py stale [PKG...] [--remove] [--yes]
                                        the files an upgrade left behind: created
                                        by the version before, not installed again;
                                        with PKG, each file, and why some are left
                                        alone; --remove: remove the others, and
-                                       the directories they leave empty
+                                       the directories they leave empty; without
+                                       PKG, every package's, after asking (--yes:
+                                       without asking)
 
 SOL_PKG_STATE=DIR (or state_dir in /etc/sol-pkg/sol-pkg.toml) uses DIR instead of
 /var/lib/sol-pkg, e.g. to look at an LFS system from the host:
@@ -1138,29 +1140,102 @@ def cmd_files(args: list[str]) -> int:
     return 0
 
 
-def _stale_summary() -> int:
-    """stale: the packages with a report, and how many files each has to remove."""
+def _stale_now_all() -> list[tuple[str, dict, list[str], dict[str, str]]]:
+    """(name, report, files to remove, files left alone) of each package with stale files."""
     files_dir = settings.get().files_dir
-    rows = []
+    out = []
     for p in sorted(files_dir.glob("*.stale")) if files_dir.is_dir() else []:
-        report, remove, held = stale_now(p.stem)
-        if remove or held:
-            rows.append((p.stem, f"{report['from']} -> {report['to']}", str(len(remove)), str(len(held))))
-    if not rows:
-        print("no stale files: no upgrade left files of the version before behind")
-        return 1
+        now = stale_now(p.stem)
+        if now and (now[1] or now[2]):
+            out.append((p.stem, *now))
+    return out
+
+
+def _stale_table(packages) -> None:
+    rows = [(name, f"{report['from']} -> {report['to']}", str(len(remove)), str(len(held)))
+            for name, report, remove, held in packages]
     head = ("NAME", "UPGRADE", "TO REMOVE", "LEFT ALONE")
     widths = [max(len(r[i]) for r in rows + [head]) for i in range(3)]
     for r in [head] + rows:
         print(f"{r[0]:<{widths[0]}}  {r[1]:<{widths[1]}}  {r[2]:<{widths[2]}}  {r[3]}")
-    print("\n'sol-pkg stale PKG' lists a package's files, with --remove it removes those to remove.")
+
+
+def _stale_summary() -> int:
+    """stale: the packages with a report, and how many files each has to remove."""
+    packages = _stale_now_all()
+    if not packages:
+        print("no stale files: no upgrade left files of the version before behind")
+        return 1
+    _stale_table(packages)
+    print("\n'sol-pkg stale PKG' lists a package's files, with --remove it removes those to remove; "
+          "'sol-pkg stale --remove' removes every package's.")
     return 0
 
 
-def _remove_stale(name: str, remove: list[str]) -> tuple[list[str], list[str], bool]:
+def _confirm(question: str, yes: bool) -> bool | None:
+    """yes, or the answer to question; None without a terminal to ask on."""
+    if yes:
+        return True
+    if not sys.stdin.isatty():
+        return None
+    try:
+        return input(f"{question} [y/N] ").strip().lower() in ("y", "yes")
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return False
+
+
+def _after_removal(name: str, report: dict, remove: list[str], held: dict[str, str], removed: list[str],
+                   ok: bool) -> None:
+    """name's report once removed of remove (its files to remove) are gone."""
+    if not held and ok and set(removed) >= set(remove):
+        write_stale(name, None)
+    elif removed:
+        write_stale(name, {**report, "files": [f for f in remove if f not in set(removed)], "held": held})
+
+
+def _remove_all_stale(yes: bool) -> int:
+    """stale --remove: every package's files to remove, after asking. Each package's
+    are checked again when it comes up (one removed before may have changed them),
+    and only those shown are removed: a removal can make others removable (the
+    old libpython once newt's module for it is gone), which a run after this one
+    takes."""
+    packages = [p for p in _stale_now_all() if p[2]]
+    if not packages:
+        print("no stale files to remove")
+        return 0
+    _stale_table(packages)
+    total = sum(len(remove) for _, _, remove, _ in packages)
+    answer = _confirm(f"\nRemove {plural(total, 'file')} of {plural(len(packages), 'package')}?", yes)
+    if answer is None:
+        print("error: this asks before it removes anything; without a terminal, add --yes", file=sys.stderr)
+        return 2
+    if not answer:
+        print("Nothing was removed.")
+        return 1
+    status = 0
+    for name, _, shown, _ in packages:
+        now = stale_now(name)
+        if now is None:
+            continue
+        report, remove, held = now
+        removed, removed_dirs, ok = _remove_stale(name, [f for f in remove if f in set(shown)], quiet=True)
+        print(f"{name}: {plural(len(removed), 'file')} and {plural(len(removed_dirs), 'directory')} removed")
+        status = status or (0 if ok else 1)
+        _after_removal(name, report, remove, held, removed, ok)
+    more = [p for p in _stale_now_all() if p[2]]
+    if more:
+        print(f"\nnote: {plural(sum(len(p[2]) for p in more), 'file')} of {', '.join(p[0] for p in more)} "
+              "can go now that these are removed; 'sol-pkg stale' shows them, 'sol-pkg stale --remove' "
+              "removes them")
+    return status
+
+
+def _remove_stale(name: str, remove: list[str], quiet: bool = False) -> tuple[list[str], list[str], bool]:
     """Remove name's stale files, then the directories it created that are left
     empty by it, and update its file list, directories, sonames and record. Returns
-    (the files removed, the directories removed, whether all went well)."""
+    (the files removed, the directories removed, whether all went well). quiet:
+    without a line for each file and directory."""
     import elf
     dirs = read_dirs(name)
     own_dirs = set(dirs or [])
@@ -1173,7 +1248,8 @@ def _remove_stale(name: str, remove: list[str]) -> tuple[list[str], list[str], b
             ok = False
             continue
         removed.append(f)
-        print(f"removed {f}")
+        if not quiet:
+            print(f"removed {f}")
     for d in sorted({os.path.dirname(f) for f in removed}, key=lambda d: -d.count("/")):
         while d in own_dirs and d not in removed_dirs:
             try:
@@ -1181,7 +1257,8 @@ def _remove_stale(name: str, remove: list[str]) -> tuple[list[str], list[str], b
             except OSError:
                 break
             removed_dirs.append(d)
-            print(f"removed {d}/")
+            if not quiet:
+                print(f"removed {d}/")
             d = os.path.dirname(d)
     if not removed:
         return removed, removed_dirs, ok
@@ -1206,14 +1283,15 @@ def _remove_stale(name: str, remove: list[str]) -> tuple[list[str], list[str], b
 
 
 def cmd_stale(args: list[str]) -> int:
-    """stale [PKG...] [--remove]"""
+    """stale [PKG...] [--remove] [--yes]"""
     remove_them = "--remove" in args
-    names = [a for a in args if a != "--remove"]
+    yes = "--yes" in args
+    names = [a for a in args if a not in ("--remove", "--yes")]
+    if yes and not remove_them:
+        print("error: --yes goes with --remove", file=sys.stderr)
+        return 2
     if not names:
-        if remove_them:
-            print("error: stale --remove needs the packages to remove stale files of", file=sys.stderr)
-            return 2
-        return _stale_summary()
+        return _remove_all_stale(yes) if remove_them else _stale_summary()
     status = 0
     for i, name in enumerate(names):
         if i:
@@ -1236,10 +1314,7 @@ def cmd_stale(args: list[str]) -> int:
             removed, removed_dirs, ok = _remove_stale(name, remove)
             print(f"{name}: {plural(len(removed), 'file')} and {plural(len(removed_dirs), 'directory')} removed")
             status = status or (0 if ok else 1)
-            if not held and ok:
-                write_stale(name, None)
-            elif removed:
-                write_stale(name, {**report, "files": [f for f in remove if f not in removed], "held": held})
+            _after_removal(name, report, remove, held, removed, ok)
         elif remove:
             print(f"  'sol-pkg stale {name} --remove' removes the {plural(len(remove), 'file')} to remove")
     return status
