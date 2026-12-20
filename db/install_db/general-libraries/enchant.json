@@ -13,6 +13,9 @@
     "sbu_tests": 0.8,
     "meta": {
         "version": "2.8.19",
+        "book_differences": {
+            "switch:relocatable": "the book's condition for running the tests: with unittest-cpp installed, configure gets --enable-relocatable and make check runs"
+        },
         "dependencies": {
             "required": [
                 "aspell",
@@ -35,9 +38,10 @@
         }
     },
     "installation": [
-        "user: ./configure --prefix=/usr --sysconfdir=/etc --disable-static --docdir=/usr/share/doc/enchant-{version}",
+        "user[if-not:unittest-cpp]: ./configure --prefix=/usr --sysconfdir=/etc --disable-static --docdir=/usr/share/doc/enchant-{version}",
+        "user[if:unittest-cpp]: ./configure --prefix=/usr --sysconfdir=/etc --disable-static --docdir=/usr/share/doc/enchant-{version} --enable-relocatable",
         "user: make -j{build_jobs}",
-        "user[test]: make check",
+        "user[test,if:unittest-cpp]: make check",
         "root: make install"
     ],
     "installed_programs": [
