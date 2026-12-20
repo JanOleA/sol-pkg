@@ -435,7 +435,12 @@ are in `/blfs_sources`, unpacks the source and runs the steps.
     add it: the first install may have created some of the directories there now.
   - writes `/var/lib/sol-pkg/files/<pkg>.sonames`: the shared libraries in the
     list with the soname each provides, and the sonames its programs and
-    libraries need from other packages, read from the ELF files.
+    libraries need from other packages, read from the ELF files. A library
+    without a soname (Tcl's `libtcl8.6.so`) provides its file name, which is what
+    the programs linking it look for. Only the files the package created provide:
+    not one it only modified that another package created (expect's build touches
+    `libtcl8.6.so`). A package whose `.sonames` is missing, or from an older
+    sol-pkg, gets it worked out from its list when it is needed.
   - records the package in `installed.json`: its `meta` plus date,
     flags, failed `may-fail` steps, build time (time spent in steps, including
     failed attempts), the database it came from (`db`) and the file list.
@@ -799,6 +804,10 @@ In lfs_db, a package's files that the temporary tools of chapters 6 and 7
 installed first are in its `.modified` (Python's `/usr/lib/python3.14`, gawk's
 `/usr/bin/gawk-5.4.1`), since they were there before its first build. There they
 count as the package's own, unless another package's list has them as created.
+One that another package's list has too is left alone ("also in make's list"):
+the scans of sol-pkg before 0.6.0 could give a package a file the package built
+just before it changed in its last second, such as make's `/usr/bin/make` in
+patch's list.
 
 Files in `/var/lib/systemd/coredump` (a program that crashed while a package
 was built) aren't recorded, and a list that got some before they were left out

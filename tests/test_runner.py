@@ -600,7 +600,7 @@ class FileLists(unittest.TestCase):
         self.assertEqual(idb.read_list(idb.list_path("foo")), sorted([prog, header, lib]))
         self.assertEqual(idb.read_dirs("foo"), [str(fs / "usr/bin"), str(fs / "usr/include"),
                                                  str(fs / "usr/include/foo")])
-        self.assertEqual(idb.read_sonames("foo"), {"provides": {lib: "libfoo.so.1"},
+        self.assertEqual(idb.read_sonames("foo"), {"v": 2, "provides": {lib: "libfoo.so.1"},
                                                    "needs": ["libc.so.6", "libz.so.1"]})
         rec = json.loads((self.root / "installed.json").read_text())["installed_packages"]["foo"]["installed"]
         self.assertEqual((rec["db"], rec["dir_count"], rec["file_count"]), (settings.get().db_label, 3, 3))

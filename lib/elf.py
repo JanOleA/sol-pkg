@@ -7,6 +7,7 @@ and every dynamically linked program or library names the libraries it needs
 tell which packages link against which, e.g. before uninstalling one.
 """
 import os
+import re
 import stat
 import struct
 
@@ -15,6 +16,13 @@ PT_LOAD, PT_DYNAMIC = 1, 2
 DT_NULL, DT_NEEDED, DT_STRTAB, DT_SONAME = 0, 1, 5, 14
 MAX_DYNAMIC = 1 << 20  # a real dynamic section is a few hundred bytes
 MAX_NAME = 4096
+# a shared library without a soname (DT_SONAME), such as Tcl's libtcl8.6.so, expect's
+# libexpect5.45.4.so or perl's libperl.so: what links it records its file name, which
+# is what the loader looks for, so that is the name it provides
+UNNAMED_LIBRARY_RE = re.compile(r"lib[^/]*\.so(\.[0-9][^/]*)?$")
+# the version of the .sonames this writes: 2 since a library without a soname provides
+# its file name, and only the files a package created provide (installed_db.package_sonames)
+SONAMES_VERSION = 2
 
 
 class _Bad(Exception):
@@ -89,10 +97,12 @@ def dynamic(path: str) -> tuple[str | None, list[str]] | None:
         return None
 
 
-def sonames(paths) -> dict:
+def sonames(paths, own=None) -> dict:
     """{"provides": {path: soname}, "needs": [soname, ...]} of the regular files
     among paths (symlinks to a library are left out: the file they point to is
-    what counts). "needs" leaves out the sonames the files provide themselves."""
+    what counts). A library without a soname provides its file name. own: the
+    files that count as providing (those the package created); None: all of them.
+    "needs" leaves out the sonames those provide."""
     provides, needs = {}, set()
     for p in paths:
         try:
@@ -104,7 +114,10 @@ def sonames(paths) -> dict:
         if info is None:
             continue
         soname, needed = info
-        if soname:
+        if soname is None and UNNAMED_LIBRARY_RE.match(os.path.basename(p)):
+            soname = os.path.basename(p)
+        if soname and (own is None or p in own):
             provides[p] = soname
         needs.update(needed)
-    return {"provides": dict(sorted(provides.items())), "needs": sorted(needs - set(provides.values()))}
+    return {"v": SONAMES_VERSION, "provides": dict(sorted(provides.items())),
+            "needs": sorted(needs - set(provides.values()))}

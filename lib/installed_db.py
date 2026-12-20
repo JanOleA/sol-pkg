@@ -442,27 +442,45 @@ def since_ns(date: str) -> int:
     return int((datetime.fromisoformat(date).timestamp() + 1) * 1_000_000_000)
 
 
+def package_sonames(name: str, files: list[str], modified: set[str] | None) -> dict:
+    """elf.sonames of a package's files, where only the files it created provide:
+    not one it only modified that another package created (expect's build touches
+    tcl's libtcl8.6.so, which expect needs). One it modified that no package
+    created counts as its own, as lfs_db's files over the temporary tools do
+    (Python's libpython over chapter 7's)."""
+    import elf
+    info = elf.sonames(files)
+    others = created_by_others({f for f in info["provides"] if f in (modified or ())}, skip=name)
+    return elf.sonames(files, own=set(files) - others) if others else info
+
+
+def sonames_of(name: str) -> dict | None:
+    """name's .sonames. When it has none, or one written before elf.SONAMES_VERSION
+    (an install by 0.5.x, or before libraries without a soname counted), they are
+    worked out from its list and saved, when files/ can be written to (else again
+    next time): otherwise expect, which needs Tcl 8.6's libtcl8.6.so, wasn't known
+    to, and tcl 9 left it unmarked and the library to remove. None without either."""
+    import elf
+    info = read_sonames(name)
+    if (info is None or info.get("v", 1) < elf.SONAMES_VERSION) and list_path(name).exists():
+        info = package_sonames(name, read_list(list_path(name)), read_modified(name))
+        try:
+            write_sonames(name, info)
+        except OSError:
+            pass
+    return info
+
+
 def all_sonames(skip: str | None = None) -> dict[str, dict]:
-    """{package: its .sonames} of every package with a file list but skip. One
-    installed before they were recorded (lfs_db's chapter 8, built by 0.5.x) gets
-    them from its list now, saved when files/ can be written to: otherwise expect,
-    which needs libtcl8.6.so, wasn't known to, and tcl 9 left it unmarked and
-    libtcl8.6.so removable."""
+    """{package: its .sonames (sonames_of)} of every package with a file list but skip."""
     found: dict[str, dict] = {}
     files_dir = settings.get().files_dir
     if not files_dir.is_dir():
         return found
     names = {p.stem for p in files_dir.glob("*.list")} | {p.stem for p in files_dir.glob("*.sonames")}
     for name in sorted(names - {skip}):
-        info = read_sonames(name)
-        if info is None:
-            import elf
-            info = elf.sonames(read_list(list_path(name)))
-            try:
-                write_sonames(name, info)
-            except OSError:  # not root: worked out again next time
-                pass
-        found[name] = info
+        if (info := sonames_of(name)) is not None:
+            found[name] = info
     return found
 
 
@@ -478,7 +496,7 @@ def soname_needers(skip: str | None = None) -> dict[str, list[str]]:
 
 def sort_stale(candidates, since: int, old_version: str, provides: dict[str, str], still_provided: set[str],
                needers: dict[str, list[str]], held_all: str | None = None,
-               waiting: str | None = None) -> tuple[list[str], dict[str, str]]:
+               waiting: str | None = None, shared: dict[str, str] | None = None) -> tuple[list[str], dict[str, str]]:
     """(the files to remove, {file: why it is left alone}) of candidates: files the
     package's previous install (old_version) created that a later one didn't
     install. One that is gone is left out. Left alone: all of them with held_all
@@ -488,8 +506,11 @@ def sort_stale(candidates, since: int, old_version: str, provides: dict[str, str
     longer provides (still_provided), until those are rebuilt (the book's Upgrade
     Issues); the rest while packages marked for a rebuild after it are still marked
     (waiting: rebuilds_waiting's why: Python 3.14's interpreter, which meson's
-    script still runs with); and a link to a file left alone (libfoo.so.1 to
-    libfoo.so.1.0.0)."""
+    script still runs with); a file the package only modified that another
+    package's list has too (shared: {file: that package}): patch's list got
+    make's /usr/bin/make when its build's scan started in make's last second, and
+    in lfs_db neither created it, both modified chapter 6's; and a link to a file
+    left alone (libfoo.so.1 to libfoo.so.1.0.0)."""
     remove, held = [], {}
     for f in sorted(candidates):
         try:
@@ -501,6 +522,8 @@ def sort_stale(candidates, since: int, old_version: str, provides: dict[str, str
             held[f] = held_all
         elif f.startswith(ETC):
             held[f] = "in /etc"
+        elif shared and f in shared:
+            held[f] = f"also in {shared[f]}'s list"
         elif ctime > since:
             held[f] = f"changed since {old_version} was installed"
         elif so and so not in still_provided and needers.get(so):
@@ -528,10 +551,11 @@ def stale_now(name: str) -> tuple[dict, list[str], dict[str, str]] | None:
         return None
     listed = set(read_list(list_path(name))) if list_path(name).exists() else set()
     candidates = (set(report["files"]) | set(report["held"])) & listed
-    provides = (read_sonames(name) or {}).get("provides", {})
+    provides = (sonames_of(name) or {}).get("provides", {})
     still = {so for f, so in provides.items() if f not in candidates}
+    shared = listed_by_others(name, candidates & (read_modified(name) or set()))
     remove, held = sort_stale(candidates, since_ns(report["since"]), report["from"], provides, still,
-                              soname_needers(name), report.get("held_all"), rebuilds_waiting(name))
+                              soname_needers(name), report.get("held_all"), rebuilds_waiting(name), shared)
     return report, remove, held
 
 
@@ -661,11 +685,13 @@ def created_by_others(files, skip: str | None = None) -> set[str]:
     return found
 
 
-def soname_providers(skip: str | None = None) -> set[str]:
-    """The sonames the packages but skip provide, by their .sonames (all_sonames)."""
+def soname_providers(skip: str | None = None, exclude=frozenset()) -> set[str]:
+    """The sonames the packages but skip provide, by their .sonames (all_sonames),
+    from files not in exclude (skip's own: another package that lists one of them
+    has the same file, not another copy)."""
     provided: set[str] = set()
     for info in all_sonames(skip).values():
-        provided.update(info.get("provides", {}).values())
+        provided.update(so for f, so in info.get("provides", {}).items() if f not in exclude)
     return provided
 
 
@@ -698,6 +724,15 @@ def taken_by_later(name: str, files, since: str) -> dict[str, str]:
         for f in mine:
             taken.setdefault(f, other)
     return taken
+
+
+def listed_by_others(name: str, files) -> dict[str, str]:
+    """{file: the first other package (by name) whose list has it} of files."""
+    found: dict[str, str] = {}
+    for other, shared in other_owners(name, sorted(files)).items():
+        for f in shared:
+            found.setdefault(f, other)
+    return found
 
 
 def other_owners(name: str, files: list[str]) -> dict[str, list[str]]:
@@ -1297,7 +1332,7 @@ def _remove_stale(name: str, remove: list[str], old_version: str | None = None,
         dirs = [d for d in dirs if d not in removed_dirs]
         write_dirs(name, dirs)
     old_libs = set((read_sonames(name) or {}).get("provides", {}))
-    write_sonames(name, elf.sonames(files))
+    write_sonames(name, package_sonames(name, files, read_modified(name)))
     with updating() as db:
         rec = (db["installed_packages"].get(name) or {}).get("installed")
         if rec:

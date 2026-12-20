@@ -196,6 +196,41 @@ class Stale(Base):
                 self.assertEqual(report["files"] if report else [], [link_old] if stale else [])
                 idb.remove_lists("other")
 
+    def test_window_starts_with_the_snapshot(self):
+        """A build's window of changes reaches back 1 s for the kernel's coarse
+        clock, but not to before the snapshot of the files already there began: on
+        a small system the scans take under a second, and make's last step was in
+        patch's window."""
+        make = self.touch("usr/bin/make")  # make's last step
+        time.sleep(0.1)
+        snapshot_start = time.time_ns()
+        time.sleep(0.05)  # the snapshot
+        window = runner.new_window(snapshot_start)
+        patch = self.touch("usr/bin/patch")
+        self.assertEqual(idb.scan_changed_during([window], top=str(self.fs)), [patch])
+        # without a snapshot (no file lists): the whole second
+        self.assertIn(make, idb.scan_changed_during([runner.new_window(None)], top=str(self.fs)))
+
+    def test_modified_files_another_package_lists(self):
+        """lfs_db: patch's list got make's /usr/bin/make (its build's scan began in
+        make's last second). Both modified chapter 6's and neither created it, so it
+        isn't known to be patch's: left alone, also where an older report has it to
+        remove."""
+        with settings.override(db_root=self.root / "lfs_db"):
+            make = self.touch("usr/bin/make")
+            doc = self.touch("usr/share/doc/patch-2.8/README")
+            self.old_install("patch", "2.8", [make, doc], modified=[make])
+            idb.write_list("make", [make])
+            idb.write_modified("make", [make])
+            start = time.time_ns()
+            time.sleep(0.05)
+            self.install("patch", "2.8.1", [self.touch("usr/bin/patch")], {make, doc}, start)
+            report = idb.read_stale("patch")
+            self.assertEqual((report["files"], report["held"]), ([doc], {make: "also in make's list"}))
+            idb.write_stale("patch", {**report, "files": [make, doc], "held": {}})  # by 0.6.0 before this
+            _, remove, held = idb.stale_now("patch")
+            self.assertEqual((remove, held), ([doc], {make: "also in make's list"}))
+
     def test_changed_since_the_install(self):
         a = self.touch("usr/bin/a")
         time.sleep(0.05)
@@ -317,12 +352,13 @@ class Stale(Base):
         # leaves alone until newt's is removed: a second run takes it
         stdlib = self.touch("usr/lib/python3.14/os.py")
         libpy = test_elf.make_elf(self.fs / "usr/lib/libpython3.14.so.1.0", "libpython3.14.so.1.0")
-        snack = self.touch("usr/lib/python3.14/site-packages/_snack.so")
+        (self.fs / "usr/lib/python3.14/site-packages").mkdir(parents=True)
+        snack = test_elf.make_elf(self.fs / "usr/lib/python3.14/site-packages/_snack.so", None,
+                                  ["libpython3.14.so.1.0"])
         newt = self.touch("usr/lib/libnewt.so.0.52")
         idb.write_list("Python", [stdlib, libpy])
         idb.write_sonames("Python", runner.elf.sonames([stdlib, libpy]))
         idb.write_list("newt", [snack, newt])
-        idb.write_sonames("newt", {"provides": {}, "needs": ["libpython3.14.so.1.0"]})
         report = {"date": LATER, "since": LATER, "held_all": None, "held": {}}
         idb.write_stale("Python", {**report, "from": "3.14.10", "to": "3.15.3", "files": [stdlib, libpy]})
         idb.write_stale("newt", {**report, "from": "0.52.25", "to": "0.52.25", "files": [snack]})
@@ -522,6 +558,40 @@ class AbiRebuilds(Base):
         self.assertEqual(self.marks(), {"expect": ["tcl"]})
         self.assertEqual(idb.read_stale("tcl")["held"][old], "libtcl8.6.so is still needed by expect")
         self.assertEqual(idb.read_sonames("expect")["needs"], ["libc.so.6", "libtcl8.6.so"])  # saved
+
+    def test_libraries_without_a_soname(self):
+        """vegalfs's tcl 9: Tcl's libraries have no soname, so what links
+        libtcl8.6.so needs that file name; expect's build touched it, which doesn't
+        make it expect's; and graphviz's .sonames, written before libraries without a
+        soname counted, is worked out again. All three are marked, and the old
+        library stays until they are rebuilt."""
+        old = test_elf.make_elf(self.fs / "usr/lib/libtcl8.6.so", None, ["libc.so.6"])
+        expect = test_elf.make_elf(self.fs / "usr/bin/expect", None, ["libtcl8.6.so"], e_type=runner.elf.ET_EXEC)
+        dot = test_elf.make_elf(self.fs / "usr/lib/libtcldot.so.0", "libtcldot.so.0", ["libtcl8.6.so"])
+        idb.write_list("tcl", [old])
+        idb.write_modified("tcl", [])
+        idb.write_list("expect", [expect, old])
+        idb.write_modified("expect", [old])
+        idb.write_list("graphviz", [dot])
+        idb.write_modified("graphviz", [])
+        idb.write_sonames("graphviz", {"provides": {dot: "libtcldot.so.0"}, "needs": []})  # by 0.5.x's elf
+        self.records(tcl=("8.6.18", {}), expect=("5.45.4", {}), graphviz=("14.1.2", {}))
+        start = time.time_ns()
+        time.sleep(0.05)
+        new = test_elf.make_elf(self.fs / "usr/lib/libtcl9.0.so", None, ["libc.so.6"])
+        out = self.install("tcl", "9.0.4", [new], {old, expect, dot}, start)
+        self.assertEqual(idb.read_sonames("tcl")["provides"], {old: "libtcl8.6.so", new: "libtcl9.0.so"})
+        self.assertEqual(self.marks(), {"expect": ["tcl"], "graphviz": ["tcl"]})
+        self.assertIn("note: 2 installed packages need libtcl8.6.so, which tcl 9.0.4 no longer provides", out)
+        self.assertEqual(idb.read_stale("tcl")["held"][old], "libtcl8.6.so is still needed by expect, graphviz")
+        self.assertEqual(idb.read_sonames("expect")["provides"], {})
+        self.assertEqual(idb.read_sonames("graphviz")["needs"], ["libtcl8.6.so"])
+        # the report of a tcl installed before this: re-sorted with what is known now
+        report = idb.read_stale("tcl")
+        idb.write_stale("tcl", {**report, "files": [old], "held": {}})
+        idb.write_sonames("tcl", {"provides": {}, "needs": ["libc.so.6"]})
+        _, remove, held = idb.stale_now("tcl")
+        self.assertEqual((remove, list(held)), ([], [old]))
 
     def test_not_after_an_incomplete_build(self):
         _, existing = self.python_314()

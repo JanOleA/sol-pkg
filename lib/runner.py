@@ -568,6 +568,24 @@ def install_config_file(body: str, files_dir: Path, role: str, user: pwd.struct_
     print(f"Installed {files_dir.name}/{src} -> {dest_path} (mode {mode:o})")
 
 
+# how far a file's ctime can lag the clock: the kernel stamps it from its coarse clock,
+# which is a tick (1 to 10 ms) behind at most
+COARSE_CLOCK_NS = 20_000_000
+
+
+def new_window(snapshot_start: int | None) -> list:
+    """[start_ns, None]: a build's window of changes, from now, 1 s back for the
+    kernel's coarse clock, but not before the snapshot of the files already there
+    began (snapshot_start, None if none was taken): what changed before it is not
+    this build's. On a small system the scans take under a second, and the second
+    before reached into the last step of the package built before (make's
+    /usr/bin/make got into patch's list, inetutils' hostname into less's)."""
+    start = time.time_ns() - 1_000_000_000
+    if snapshot_start is not None:
+        start = max(start, snapshot_start - COARSE_CLOCK_NS)
+    return [start, None]
+
+
 def chroot_root(data: dict) -> Path | None:
     """lfs_dir, for a package whose steps run in the chroot ("chroot": true); else None."""
     if not data.get("chroot"):
@@ -1409,7 +1427,7 @@ def abi_rebuilds(name: str, data: dict, prev: dict, installed: dict, old_dirs: l
         | {so for f, so in sonames["provides"].items() if f in kept_set}
     if had:
         now = {so for f, so in sonames["provides"].items() if f in new_files}
-        dropped = had - now - installed_db.soname_providers(skip=name)
+        dropped = had - now - installed_db.soname_providers(skip=name, exclude=set(old_files) | kept_set | new_files)
         needers = installed_db.soname_needers(skip=name)
         lost: dict[str, list[str]] = {}
         for so in sorted(dropped):
@@ -1453,12 +1471,14 @@ def stale_report(name: str, data: dict, prev: dict, installed: dict, kept: list[
         # package created them
         over = {f for f in kept if f in old_modified and f not in up_to_date}
         candidates |= over - installed_db.created_by_others(over, skip=name)
+    # one it only modified that another package lists too isn't known to be its own
+    shared = installed_db.listed_by_others(name, candidates & old_modified)
     why_all = other_options(prev, installed) + incomplete(data, installed)
     provides = {f: so for f, so in sonames["provides"].items() if f in candidates}
     still = {so for f, so in sonames["provides"].items() if f not in candidates}
     remove, held = installed_db.sort_stale(candidates, installed_db.since_ns(rec["date"]), prev["version"],
                                            provides, still, installed_db.soname_needers(name),
-                                           "; ".join(why_all) or None, installed_db.rebuilds_waiting(name))
+                                           "; ".join(why_all) or None, installed_db.rebuilds_waiting(name), shared)
     return {"from": prev["version"], "to": data["meta"]["version"], "date": installed["date"],
             "since": rec["date"], "held_all": "; ".join(why_all) or None, "files": remove, "held": held}
 
@@ -1541,7 +1561,7 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
             print(f"note: {len(kept)} files from the previous install were not reinstalled; they stay "
                   f"on disk and in the list, e.g. {kept[0]}")
         dirs = split_dirs(name, changed_dirs, existing_dirs)
-        sonames = elf.sonames(files)
+        sonames = installed_db.package_sonames(name, files, set(modified) if modified is not None else None)
         path = installed_db.write_list(name, files)
         installed_db.write_modified(name, modified)
         installed_db.write_dirs(name, dirs)
@@ -2292,7 +2312,9 @@ def main() -> int:
             # Files changed while the build waited (e.g. a dependency installed to fix it)
             # aren't this build's, but they were there before it touched them.
             paused = windows[-1][1] + 1
+            gap_start = None
             if existing_path.exists() and file_lists:
+                gap_start = time.time_ns()
                 print("Noting the files changed while the build was paused ...", flush=True)
                 gap_dirs = []
                 gap = installed_db.scan_changed_during([[paused, None]], scan_excludes(), dirs=gap_dirs)
@@ -2301,7 +2323,7 @@ def main() -> int:
                 if existing_dirs_path.exists():  # a build started by an older runner has none
                     with existing_dirs_path.open("a") as f:
                         f.write("".join(p + "\n" for p in gap_dirs))
-            windows.append([time.time_ns() - 1_000_000_000, None])
+            windows.append(new_window(gap_start))
         if pos < len(selected):
             print(f"Resuming {full} at step {selected[pos]}")
         else:
@@ -2337,13 +2359,14 @@ def main() -> int:
         (state_dir / "vars.sh").write_text("")
         write_baseline(state_dir, user, chroot)
         keep_old_logs(log_dir)
+        snapshot_start = None
         if file_lists:
             print("Noting the files already installed ...", flush=True)
+            snapshot_start = time.time_ns()
             dirs = []
             existing_path.write_text("".join(p + "\n" for p in installed_db.scan_existing(scan_excludes(), dirs=dirs)))
             existing_dirs_path.write_text("".join(p + "\n" for p in dirs))
-        # 1 s of slack: file ctimes come from the kernel's coarse clock
-        windows = [[time.time_ns() - 1_000_000_000, None]]
+        windows = [new_window(snapshot_start)]
         build_seconds = 0.0
 
     log_dir.mkdir(parents=True, exist_ok=True)
