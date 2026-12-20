@@ -145,6 +145,37 @@ class Stale(Base):
         self.install("Python", "3.15.3", new, set(old), start)
         self.assertEqual(idb.read_stale("Python")["files"], [old_lib])
 
+    def test_perl_packlist(self):
+        """installperl leaves a file alone when it is the same as the one it would
+        install, without saying so, and names it in the .packlist: chapter 8's perl
+        over chapter 7's records it (as modified), and a reinstall keeps it."""
+        lib = "usr/lib/perl5/5.44/core_perl"
+        same = self.touch(f"{lib}/Fcntl.pm")  # chapter 7's, the same as chapter 8's
+        perl_link = self.link("usr/bin/perl", "perl5.44.0")
+        gone = str(self.fs / lib / "Gone.pm")  # in chapter 7's .packlist, not there any more
+        old_list = self.touch(f"{lib}/.packlist")
+
+        def write_packlist():
+            Path(old_list).write_text(f"{same}\n{perl_link} type=link from={self.fs}/usr/bin/perl5.44.0\n"
+                                      f"{self.fs}/./{lib}/Env.pm\n{gone}\n{self.fs / lib}\n")
+            return [old_list, self.touch(f"{lib}/Env.pm"), self.touch("usr/bin/perl5.44.0")]
+
+        start = time.time_ns()
+        time.sleep(0.05)
+        new = write_packlist()
+        out = self.install("perl", "5.44.0", new, {same, perl_link, old_list}, start)
+        self.assertEqual(idb.read_list(idb.list_path("perl")), sorted(new + [same, perl_link]))
+        self.assertEqual(idb.read_modified("perl"), {old_list, same, perl_link})
+        self.assertIn("note: 2 files in the .packlist the install wrote were already there", out)
+        # a reinstall: only the .packlist and the binary change, nothing is stale
+        start = time.time_ns()
+        time.sleep(0.05)
+        Path(old_list).write_text(Path(old_list).read_text())
+        changed = [old_list, self.touch("usr/bin/perl5.44.0")]
+        self.install("perl", "5.44.0", changed, set(idb.read_list(idb.list_path("perl"))), start)
+        self.assertEqual(idb.read_list(idb.list_path("perl")), sorted(new + [same, perl_link]))
+        self.assertIsNone(idb.read_stale("perl"))  # none of its files was left out
+
     def test_lfs_files_over_the_temporary_tools(self):
         """lfs_db: chapter 8 installs over chapters 6 and 7, so the first install
         "modified" the package's files; they are its own unless another package

@@ -812,6 +812,13 @@ from Python's ensurepip, or a module's `pip3 install` on a reinstall), and its
 files are those its dist-info's `RECORD` lists. The build's logs are read for
 both, and those files count as installed again.
 
+Perl's install (and a Perl module's `make install`) also leaves a file alone when
+it is the same as the one it would install, and says nothing. It lists every file
+it placed in the `.packlist` it writes, so the files there are recorded too: chapter
+8's perl keeps most of chapter 7's files, the same version, and they are in its
+list as modified. A `.packlist` keeps the entries it had, so a file an earlier
+version placed and this one didn't counts as installed again, not as stale.
+
 ```
 sol-pkg stale                # the packages with stale files, how many to remove and left alone
 sol-pkg stale gawk           # each file, and why the others are left alone

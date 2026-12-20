@@ -1267,6 +1267,45 @@ def pip_record_files(name: str, site: str, version: str) -> set[str]:
     return files
 
 
+# a .packlist line: the path, then what ExtUtils::Packlist knows of it, if anything
+# ("/usr/bin/perl type=link from=/usr/bin/perl5.44.0")
+PACKLIST_DATA_RE = re.compile(r" \w+=.*$")
+
+
+def packlist_files(changed: list[str]) -> set[str]:
+    """The files named in the .packlist files among changed (this build wrote them)
+    that it didn't change itself: Perl's installperl, and ExtUtils::Install for a
+    module, leave a file alone when it is the same as the one they would install,
+    and say nothing about it, so chapter 8's perl keeps most of chapter 7's (the same
+    version), and a reinstall all of its own. The .packlist names every file the
+    install placed, those too. Both add the entries of the .packlist they find, so
+    it can name files an earlier install placed and this one didn't: those count as
+    installed again, kept rather than taken for stale."""
+    changed_set = set(changed)
+    found: set[str] = set()
+    for packlist in changed:
+        if os.path.basename(packlist) != ".packlist":
+            continue
+        try:
+            with open(packlist, errors="replace") as f:
+                lines = f.read().splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            path = PACKLIST_DATA_RE.sub("", line).replace("/./", "/")
+            if not path.startswith("/"):
+                continue
+            path = os.path.normpath(path)
+            try:
+                if stat.S_ISDIR(os.lstat(path).st_mode):
+                    continue
+            except OSError:  # not there (any more)
+                continue
+            if path not in changed_set:
+                found.add(path)
+    return found
+
+
 def up_to_date_files(log_dir: Path) -> set[str]:
     """The files the build's install left as they were because they hadn't changed,
     so their ctime doesn't show that this version installs them too: CMake's
@@ -1491,8 +1530,12 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
         old_sonames = installed_db.read_sonames(name) if has_list else None
         old_created = [f for f in installed_db.read_list(installed_db.list_path(name))
                        if f not in (old_modified or set())] if has_list else []
-        files, modified = split_modified(name, changed, existing, set(taken))
-        up_to_date = up_to_date_files(settings.get().logs_dir / f"{name}-{data['meta']['version']}")
+        packed = packlist_files(changed) - set(taken)
+        if packed:
+            print(f"note: {len(packed)} files in the .packlist the install wrote were already there as it would "
+                  f"install them, so it left them alone; recorded too, e.g. {min(packed)}")
+        files, modified = split_modified(name, changed + sorted(packed), existing, set(taken))
+        up_to_date = up_to_date_files(settings.get().logs_dir / f"{name}-{data['meta']['version']}") | packed
         kept = sorted(set(files) - set(changed) - up_to_date)
         if kept:
             print(f"note: {len(kept)} files from the previous install were not reinstalled; they stay "
