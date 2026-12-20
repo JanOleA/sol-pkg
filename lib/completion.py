@@ -42,8 +42,10 @@ NONE = None                  # nothing to offer
 _RUNNER = {"--opt": OPTIONS, "--optional": None, "--set": SETTINGS, "--skip-tests": None, "--resume": None, "--step": None,
            "--keep": None, "--show-output": None, "--with-deps": None, "--yes": None,
            "--no-recommended": None, "--with": PACKAGES, "--without": PACKAGES, "--rebuilds": None,
-           "--no-download": None, "--insecure-tls": None, "--user": USER, "--no-config": None,
+           "--upgrade": None, "--no-download": None, "--insecure-tls": None, "--user": USER, "--no-config": None,
            "--only": COMPONENTS, "--downgrade": None}
+_REBUILD = {**{f: k for f, k in _RUNNER.items() if f not in ("--with-deps", "--only", "--step", "--resume", "--upgrade")},
+            "--dry-run": None, "--installed": FILE}
 COMMANDS = {
     "install": ("build and install packages", _RUNNER, PACKAGE),
     "lfs": ("the host for LFS chapters 5 to 7: prepare it, the chroot, the backup",
@@ -61,7 +63,7 @@ COMMANDS = {
     "stale": ("files an upgrade left behind", {"--remove": None, "--yes": None}, INSTALLED),
     "available": ("packages not installed yet", {"--ready": None, "--installed": FILE}, PACKAGE),
     "deps": ("what installing a package takes",
-             {"--no-recommended": None, "--rebuilds": None, "--with": PACKAGES, "--without": PACKAGES,
+             {"--no-recommended": None, "--rebuilds": None, "--upgrade": None, "--with": PACKAGES, "--without": PACKAGES,
               "--no-config": None, "--opt": OPTIONS, "--optional": None, "--skip-tests": None,
               "--installed": FILE}, PACKAGE),
     "kernel": ("the kernel options packages need, checked",
@@ -72,9 +74,8 @@ COMMANDS = {
     "add": ("record a package installed by hand", {}, PACKAGE),
     "forget": ("drop an install record", {"--force": None}, INSTALLED),
     "unmark": ("drop a rebuild mark", {}, INSTALLED),
-    "rebuild": ("rebuild every package marked for a rebuild",
-                {**{f: k for f, k in _RUNNER.items() if f not in ("--with-deps", "--only", "--step", "--resume")},
-                 "--dry-run": None, "--installed": FILE}, NONE),
+    "rebuild": ("rebuild every package marked for a rebuild", _REBUILD, NONE),
+    "upgrade": ("install every newer version, and rebuild the marked", _REBUILD, NONE),
     "choices": ("what there is to choose for a package", {"--installed": FILE}, PACKAGE),
     "sync": ("update this tool: git pull, or the latest release",
              {"--check": None, "--yes": None, "--from": FILE}, NONE),

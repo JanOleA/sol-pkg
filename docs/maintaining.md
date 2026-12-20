@@ -25,7 +25,7 @@ lib/                        the tool: what install.sh installs, with db/
     lfs_host.py             the host for LFS chapters 5 to 7 (sol-pkg lfs prepare, chroot, backup)
     lfs_start.py            from the Arch live system to chapter 5: questions, then all of it (sol-pkg lfs start)
     installed_db.py         list, info, files, owner, stale, add, forget, unmark, available
-    rebuild.py              rebuild every package marked for a rebuild, lfs_db's first (sol-pkg rebuild)
+    rebuild.py              rebuild every marked package, or upgrade every outdated one, lfs_db's first (sol-pkg rebuild, upgrade)
     system_config.py        the system's build choices in system.toml (sol-pkg choices)
     options.py              package options: the book's choices for one package
     step_settings.py        {setting:NAME} values: --set, [settings], the package's defaults

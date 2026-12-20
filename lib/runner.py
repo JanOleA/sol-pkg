@@ -7,7 +7,7 @@ Usage:
                       [--script | --script-dir DIR] [--show-output] [--only COMPONENT,...]
                       [--user NAME] [--download-only | --no-download] [--insecure-tls]
                       [--with-deps [--yes] [--no-recommended] [--with PKG,...] [--without PKG,...]
-                                   [--rebuilds]] [--no-config] [--downgrade]
+                                   [--rebuilds] [--upgrade]] [--no-config] [--downgrade]
 
     PACKAGE...   one package, or several: those are built one after another (an
                  installed one again), in the order their dependencies on each
@@ -55,7 +55,10 @@ Usage:
                  Packages that an installed package lists in meta.rebuilds
                  are rebuilt right after it if they are part of this plan or
                  its installed dependencies; others are only marked
-                 (--rebuilds: rebuild those too).
+                 (--rebuilds: rebuild those too). A requested package that
+                 is installed isn't built again, unless it is marked for a
+                 rebuild, or --upgrade and it is installed with an older
+                 version than install_db's (`sol-pkg upgrade`).
     --dry-run    print the steps (with placeholders filled in) and exit
     --script     print the steps as a shell script to run by hand instead (see
                  stepscript.py), with the options and placeholders filled in as
@@ -1054,6 +1057,7 @@ def parse_args(argv: list[str]) -> dict:
             "download_only": False, "no_download": False, "insecure_tls": False,
             "user": settings.get().build_user, "package": None, "packages": [],
             "with_deps": False, "yes": False, "no_recommended": False, "with": set(), "rebuilds": False,
+            "upgrade": False,
             "without": set(), "no_config": False, "config": {}, "only": [],
             "downgrade": False, "reason": "requested"}
     it = iter(argv)
@@ -1109,6 +1113,8 @@ def parse_args(argv: list[str]) -> dict:
             opts["no_recommended"] = True
         elif a == "--rebuilds":
             opts["rebuilds"] = True
+        elif a == "--upgrade":
+            opts["upgrade"] = True
         elif a == "--with":
             value = next(it, None) or sys.exit("--with needs package names, e.g. --with doxygen,graphviz")
             opts["with"] |= {v.strip() for v in value.split(",") if v.strip()}
@@ -1131,8 +1137,8 @@ def parse_args(argv: list[str]) -> dict:
     opts["package"] = opts["packages"][0]
     if opts["download_only"] and opts["no_download"]:
         sys.exit("--download-only and --no-download contradict each other")
-    if not opts["with_deps"] and (opts["no_recommended"] or opts["with"] or opts["rebuilds"]):
-        sys.exit("--no-recommended, --with and --rebuilds only work with --with-deps")
+    if not opts["with_deps"] and (opts["no_recommended"] or opts["with"] or opts["rebuilds"] or opts["upgrade"]):
+        sys.exit("--no-recommended, --with, --rebuilds and --upgrade only work with --with-deps")
     if opts["only"] and (opts["with_deps"] or len(opts["packages"]) > 1):
         sys.exit("--only builds components of one package; it doesn't work with --with-deps or several packages")
     if opts["yes"] and not (opts["with_deps"] or len(opts["packages"]) > 1):
@@ -1798,7 +1804,7 @@ def install_with_deps(opts: dict) -> int:
         plan = deps.resolve(targets, installed, recommended=not opts["no_recommended"],
                             with_optional=frozenset(opts["with"]), rebuild_installed=opts["rebuilds"],
                             without=frozenset(opts["without"]), config=cfg, options=opts["opt"],
-                            all_options=opts["optional"])
+                            all_options=opts["optional"], upgrade=opts["upgrade"])
     else:
         # just these, installed or not (an update rebuilds what is installed)
         plan = deps.Plan()

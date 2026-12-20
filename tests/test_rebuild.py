@@ -22,13 +22,15 @@ def package(version: str) -> dict:
             "meta": {"version": version, "dependencies": {"required": [], "recommended": [], "optional": []}}}
 
 
-class Rebuild(unittest.TestCase):
+class Fixture(unittest.TestCase):
+    """lfs_db and install_db with a few packages, and installed.json."""
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        dbs = {"lfs_db": {"meson": "1.12.1", "dbus": "1.16.2", "shadow": "4.18"},
-               "install_db": {"newt": "0.52.25", "dbus": "1.16.4", "shadow": "4.18", "cython": "3.2.9"}}
+        self.dbs = dbs = {"lfs_db": {"meson": "1.12.1", "dbus": "1.16.2", "shadow": "4.18"},
+                          "install_db": {"newt": "0.52.25", "dbus": "1.16.4", "shadow": "4.18", "cython": "3.2.9",
+                                         "libxml2": "2.15.0", "zsh": "5.9"}}
         for db, pkgs in dbs.items():
             for name, version in pkgs.items():
                 path = self.root / "db" / db / "cat" / f"{name}.json"
@@ -48,18 +50,12 @@ class Rebuild(unittest.TestCase):
         })
 
     def write(self, pkgs: dict) -> None:
-        def entry(version, db, marks):
-            e = {"version": version, "installed": {"date": "2026-12-20T10:00:00", **({"db": db} if db else {})}}
-            return {**e, **({"needs_rebuild": marks} if marks else {})}
+        def entry(version, db, marks, by_hand=False):
+            rec = {"date": "2026-12-20T10:00:00", **({"db": db} if db else {}),
+                   **({} if by_hand else {"build_seconds": 60})}
+            return {"version": version, "installed": rec, **({"needs_rebuild": marks} if marks else {})}
         (self.root / "installed.json").write_text(json.dumps(
             {"installed_groups": [], "installed_packages": {n: entry(*v) for n, v in pkgs.items()}}))
-
-    def test_marked_by_database(self):
-        groups, unplaced = rebuild.marked(self.root / "installed.json", ["lfs_db", "install_db"])
-        self.assertEqual(groups, {"lfs_db": ["dbus", "meson"], "install_db": ["cython", "newt"]})
-        self.assertEqual(set(unplaced), {"shadow", "nano"})
-        self.assertIn("lfs_db and install_db have it", unplaced["shadow"])
-        self.assertEqual(unplaced["nano"], "lfs_db doesn't have it")
 
     def run_main(self, argv, results=None) -> tuple[int, list[list[str]], str]:
         """main(argv), each sol-pkg run returning the next of results (0); a run
@@ -71,14 +67,28 @@ class Rebuild(unittest.TestCase):
             status = results.pop(0) if results else 0
             if not status and "install" in cmd:
                 data = json.loads((self.root / "installed.json").read_text())
-                for n in cmd[cmd.index("--with-deps") + 1:]:
-                    data["installed_packages"].get(n, {}).pop("needs_rebuild", None)
+                db = cmd[cmd.index("--db") + 1]
+                names = [n for n in cmd[cmd.index("--with-deps") + 1:] if not n.startswith("-")]
+                for n in names:
+                    if n in data["installed_packages"]:
+                        data["installed_packages"][n].pop("needs_rebuild", None)
+                        data["installed_packages"][n]["version"] = self.dbs[db].get(n, "?")
+                getattr(self, "on_install", lambda data, names: None)(data, names)
                 (self.root / "installed.json").write_text(json.dumps(data))
             return mock.Mock(returncode=status)
         with mock.patch.object(rebuild.subprocess, "run", fake), redirect_stdout(io.StringIO()) as out, \
                 mock.patch("sys.stderr", io.StringIO()):
             status = rebuild.main(argv)
         return status, calls, out.getvalue()
+
+
+class Rebuild(Fixture):
+    def test_marked_by_database(self):
+        work = rebuild.collect(self.root / "installed.json", ["lfs_db", "install_db"], upgrade=False)
+        self.assertEqual(work.groups, {"lfs_db": ["dbus", "meson"], "install_db": ["cython", "newt"]})
+        self.assertEqual(set(work.unplaced), {"shadow", "nano"})
+        self.assertIn("lfs_db and install_db have it", work.unplaced["shadow"])
+        self.assertEqual(work.unplaced["nano"], "lfs_db doesn't have it")
 
     def test_lfs_db_first(self):
         status, calls, out = self.run_main(["--yes"])
@@ -113,6 +123,60 @@ class Rebuild(unittest.TestCase):
         status, calls, out = self.run_main([])
         self.assertEqual((status, calls), (0, []))
         self.assertIn("nothing needs a rebuild", out)
+
+
+class Upgrade(Fixture):
+    """upgrade: the outdated packages, with the marked ones, database by database."""
+    def setUp(self):
+        super().setUp()
+        self.write({
+            "meson": ("1.12.0", "lfs_db", None),             # lfs_db has 1.12.1
+            "dbus": ("1.16.2", None, ["glibc"]),              # marked, lfs_db's version
+            "newt": ("0.52.25", "install_db", ["Python"]),    # marked, up to date
+            "cython": ("3.3.0", "install_db", None),          # install_db has the older 3.2.9
+            "libxml2": ("2.14.0", "install_db", None, True),  # recorded by hand (add)
+            "zsh": ("5.9", "install_db", None),               # up to date
+            "pip": ("25.2", None, None, True),                # in no database
+        })
+
+    def test_upgrade(self):
+        status, calls, out = self.run_main(["upgrade", "--yes"])
+        self.assertEqual(status, 0)
+        self.assertEqual(calls, [["lfs_db", "install", "--with-deps", "dbus", "meson", "--yes", "--upgrade"],
+                                 ["install_db", "install", "--with-deps", "newt", "--yes", "--upgrade"]])
+        self.assertIn("=== lfs_db: upgrade meson 1.12.0 -> 1.12.1; rebuild dbus\n", out)
+        self.assertIn("=== install_db: rebuild newt\n", out)
+        self.assertIn("not downgraded, their database has an older version: cython 3.3.0 (3.2.9)", out)
+        self.assertIn("not upgraded, recorded by hand ('sol-pkg add'): libxml2 2.14.0 (2.15.0)", out)
+        self.assertNotIn("still to upgrade", out)
+
+    def test_marked_by_a_run(self):
+        # meson's upgrade marks dbus (lfs_db, its plan didn't have it): a second
+        # lfs_db run for it, before install_db's
+        self.write({"meson": ("1.12.0", "lfs_db", None), "dbus": ("1.16.2", "lfs_db", None),
+                    "newt": ("0.52.25", "install_db", ["Python"])})
+
+        def mark_dbus(data, names):
+            if "meson" in names:
+                data["installed_packages"]["dbus"]["needs_rebuild"] = ["meson"]
+        self.on_install = mark_dbus
+        status, calls, out = self.run_main(["upgrade", "--yes"])
+        self.assertEqual(status, 0)
+        self.assertEqual([c[:4] for c in calls], [["lfs_db", "install", "--with-deps", "meson"],
+                                                  ["lfs_db", "install", "--with-deps", "dbus"],
+                                                  ["install_db", "install", "--with-deps", "newt"]])
+        self.assertNotIn("still to upgrade", out)
+
+    def test_nothing_to_do(self):
+        self.write({"zsh": ("5.9", "install_db", None)})
+        status, calls, out = self.run_main(["upgrade"])
+        self.assertEqual((status, calls), (0, []))
+        self.assertIn("nothing to upgrade or rebuild", out)
+
+    def test_rebuild_leaves_out_the_upgrades(self):
+        status, calls, _ = self.run_main(["--yes"])
+        self.assertEqual(calls, [["lfs_db", "install", "--with-deps", "dbus", "--yes"],
+                                 ["install_db", "install", "--with-deps", "newt", "--yes"]])
 
 
 class Databases(unittest.TestCase):

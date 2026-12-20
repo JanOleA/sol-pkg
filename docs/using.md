@@ -318,6 +318,39 @@ The dependencies:
   left out instead, with a note, and stays marked. `list --outdated` shows such
   a version as `(older)`.
 
+### Upgrading the system
+
+After `sol-pkg sync` brings a new database (a new book release), `sol-pkg list
+--outdated` shows the installed packages it has newer versions of, and `sol-pkg
+upgrade` installs them, with the marked ones (see [Rebuilds](#rebuilds)):
+
+```
+sol-pkg upgrade --dry-run                            # each database's plan
+sol-pkg upgrade --dry-run --installed copy.json      # ... for another system's records
+sol-pkg upgrade --yes --skip-tests                   # install's options go to each run
+```
+
+- Database by database, lfs_db's first, since install_db's packages are built
+  with its tools: each database's outdated and marked packages go to one
+  `sol-pkg --db DB install --with-deps --upgrade PKG...`. A requested package
+  that is installed is otherwise not built again; `--upgrade` builds the ones
+  with a newer version, in dependency order. The plan goes through the installed
+  packages they require, so lfs_db's come in the book's order (each requires the
+  one before it): zlib before openssl, though gzip, between them, is up to date.
+- What an upgrade marks (the packages it leaves without what they were built
+  against) is rebuilt right after it when the plan has it: tcl 9 drops
+  `libtcl8.6.so`, and expect, which needs it, is rebuilt next. The records are
+  read again before each run: packages a run marked that its plan didn't have get
+  a run of their own before the next database's, and lfs_db's marks in install_db
+  (Python's modules) come with install_db's.
+- A failed run stops the rest; fix it, then run `sol-pkg upgrade` again (or
+  `install --with-deps --resume` for the run that stopped).
+- Left out, with a note: packages recorded by hand (`sol-pkg add`; sol-pkg
+  didn't build them), and those whose database has an older version than the
+  installed one. Packages no database has aren't looked at.
+- Afterwards, `sol-pkg stale` shows the files the versions before left behind
+  (see [Files an upgrade leaves behind](#files-an-upgrade-leaves-behind)).
+
 ## Running an install
 
 ```

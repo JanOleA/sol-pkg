@@ -106,6 +106,8 @@ sol-pkg forget pyyaml                    drop an install record (a mistaken or d
 sol-pkg unmark gdk-pixbuf                drop a rebuild mark without rebuilding
 sol-pkg rebuild [--dry-run]              rebuild every package marked for a rebuild,
                                          lfs_db's first (--dry-run: the plans)
+sol-pkg upgrade [--dry-run]              install every newer version the databases have,
+                                         and rebuild the marked packages, lfs_db's first
 sol-pkg settings                         the settings in effect and where each comes from
 
 sol-pkg sync                             git pull --ff-only in a git checkout; the latest

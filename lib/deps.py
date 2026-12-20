@@ -3,7 +3,7 @@
 
 Usage:
     deps.py PKG... [--no-recommended] [--with PKG[,PKG...]]... [--without PKG[,PKG...]]...
-            [--opt NAME[=off],...] [--optional] [--rebuilds] [--installed FILE] [--skip-tests]
+            [--opt NAME[=off],...] [--optional] [--rebuilds] [--upgrade] [--installed FILE] [--skip-tests]
             [--no-config]
 
     --no-recommended   leave out recommended dependencies (pulled in by default,
@@ -20,6 +20,10 @@ Usage:
     --rebuilds         also rebuild installed packages outside the plan that a
                        planned package lists in meta.rebuilds (otherwise they
                        are only marked; see `sol-pkg list --needs-rebuild`)
+    --upgrade          build the requested packages that are installed with an
+                       older version (otherwise an installed one isn't built
+                       again), after those of them they need, also through
+                       installed packages they require (lfs_db's book order)
     --skip-tests       leave the time for tests out of the estimates, and what
                        only the tests need out of the kernel notes
     --installed FILE   read installed packages from FILE instead of
@@ -161,12 +165,16 @@ class _Restart(Exception):
 def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = True,
             with_optional: frozenset[str] = frozenset(), rebuild_installed: bool = False,
             without: frozenset[str] = frozenset(), config=None,
-            options: dict[str, bool] | None = None, all_options: bool = False) -> Plan:
+            options: dict[str, bool] | None = None, all_options: bool = False, upgrade: bool = False) -> Plan:
     """installed: the installed_packages object of installed.json. with_optional and
     without apply to every package; config (system_config.SystemConfig) adds its
     [defaults] and per-package with/without and options. options / all_options
     (--opt, --optional) are for the targets: an option switched on pulls in what
-    it needs, one switched off leaves that out."""
+    it needs, one switched off leaves that out. upgrade (--upgrade): the targets
+    installed with an older version than the database's are built, after what they
+    need, as a marked one is (otherwise an installed target isn't built again); the
+    placing goes through the installed packages' required dependencies, so a
+    target that another needs through installed ones comes first."""
     index = load_index()
     # what installed packages provide counts as installed (meta.provides)
     pmap = provides_map(index, settings.get().db_root)
@@ -195,7 +203,7 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
     while True:
         plan = _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred, sbus,
                              without, config, odefs, options or {}, all_options, required, prefer,
-                             keep_runtime, pmap, frozenset(anyway), frozenset(not_before), dict(late))
+                             keep_runtime, pmap, frozenset(anyway), frozenset(not_before), dict(late), upgrade)
         if plan.restart:
             continue  # again, now knowing the option before the package is placed
         for n, why in plan.reason.items():
@@ -316,7 +324,7 @@ def _predict_rebuilds(plan: Plan, installed: dict[str, dict], metas: dict[str, d
 def _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred,
                   sbus=None, without=frozenset(), config=None, odefs=None, cli_options=None,
                   all_options=False, required=None, prefer=frozenset(), keep_runtime=frozenset(),
-                  pmap=None, anyway=frozenset(), not_before=frozenset(), late=None) -> Plan:
+                  pmap=None, anyway=frozenset(), not_before=frozenset(), late=None, upgrade=False) -> Plan:
     sbus = {} if sbus is None else sbus
     late = {} if late is None else late
     odefs = {} if odefs is None else odefs
@@ -471,6 +479,11 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
         installed since, whose own run didn't rebuild it, or failed to)."""
         return list(installed[name].get("needs_rebuild") or [])
 
+    def upgraded(name: str) -> bool:
+        """With upgrade: whether name is a target installed with an older version."""
+        return (upgrade and name in targets and not installed[name].get("provided_by")
+                and compare_versions(meta(name)["version"], installed[name].get("version") or "") > 0)
+
     def visit(name: str, why: str, runtime_only: bool = False) -> None:
         if name in installed and name in index and built_without(name):
             missing = built_without(name)
@@ -481,6 +494,8 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
             # when its rebuild failed: built without glycin, it loads no images)
             by = marked(name)
             why = f"{why}; rebuilt, marked since {', '.join(by)} {'was' if len(by) == 1 else 'were'} installed"
+        elif name in installed and name in index and upgraded(name):
+            why = f"{why}; upgraded from {installed[name].get('version')}"
         elif name in installed:
             plan.installed.setdefault(name, why)
             if installed[name].get("provided_by"):
@@ -492,9 +507,20 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
                 plan.outdated[name] = (installed[name].get("version", "?"), meta(name)["version"])
             # its build dependencies were there when it was built, but a runtime
             # one may be missing, e.g. when an earlier run stopped after it
-            for dep, kind, runtime_only in wanted(name):
+            deps_wanted = wanted(name)
+            for dep, kind, runtime_only in deps_wanted:
                 if runtime_only:
                     pending.append((dep, f"{kind} at runtime by {name} (installed)"))
+            if upgrade:
+                # through it to the packages to upgrade that it requires, so they come
+                # in the order the whole chain gives (lfs_db: each package requires
+                # the one before it in the book, so zlib comes before openssl, though
+                # the installed ones between them aren't built). Not into one still
+                # being placed: that would make a cycle of what isn't built
+                for dep, kind, runtime_only in deps_wanted:
+                    if kind.startswith("required") and not runtime_only and dep in installed \
+                            and state.get(dep) != "visiting":
+                        visit(dep, f"{kind} by {name}")
             return
         if name not in index:
             plan.missing.setdefault(name, []).append(why)
@@ -704,7 +730,7 @@ def parse_opt_arg(value: str) -> dict[str, bool]:
 
 
 def main(argv: list[str]) -> int:
-    targets, recommended, with_optional, rebuild_installed = [], True, set(), False
+    targets, recommended, with_optional, rebuild_installed, upgrade = [], True, set(), False, False
     without, use_config = set(), True
     cli_options, all_options = {}, False
     installed_path = None
@@ -718,6 +744,8 @@ def main(argv: list[str]) -> int:
             recommended = False
         elif a == "--rebuilds":
             rebuild_installed = True
+        elif a == "--upgrade":
+            upgrade = True
         elif a == "--with":
             value = next(it, None)
             if not value:
@@ -776,7 +804,7 @@ def main(argv: list[str]) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 1
     plan = resolve(targets, installed, recommended, frozenset(with_optional), rebuild_installed,
-                   frozenset(without), config, cli_options, all_options)
+                   frozenset(without), config, cli_options, all_options, upgrade)
     kernel_notes = []
     # with --installed the plan is another system's: the running kernel isn't its
     if plan.ok and installed_path is None:

@@ -69,6 +69,9 @@ Installed packages (installed_db.py):
           [INSTALL OPTIONS]   lfs_db's first, then install_db's, each database's with
                               install --with-deps; --dry-run: their plans (with
                               --installed FILE: from a copy of installed.json)
+  upgrade [--dry-run]         install the newer version of every installed package its
+          [INSTALL OPTIONS]   database has, and rebuild the marked ones, lfs_db's first
+                              (rebuild.py); --dry-run, --installed FILE as for rebuild
 
 Choices (system.toml; system_config.py):
   choices PKG...              what there is to choose for PKG: its dependencies with the
@@ -147,6 +150,7 @@ COMMANDS = {
     "forget":   ("lib/installed_db.py", ["forget"]),
     "unmark":   ("lib/installed_db.py", ["unmark"]),
     "rebuild":  ("lib/rebuild.py", []),
+    "upgrade":  ("lib/rebuild.py", ["upgrade"]),
     "status":   ("lib/status.py", []),
     "lfs":      ("lib/lfs_host.py", []),
     "deps":     ("lib/deps.py", []),

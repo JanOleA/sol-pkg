@@ -414,6 +414,46 @@ class MarkedOptional(unittest.TestCase):
         self.assertEqual(plan.order, ["cython", "lxml"])
 
 
+class Upgrade(unittest.TestCase):
+    """--upgrade: the requested packages installed with an older version are built,
+    after those of them they need; without it, an installed one isn't."""
+    DB = {"meson": pkg(required=["ninja"], version="1.12.1"), "ninja": pkg(version="1.13.2"),
+          "zstd": pkg(version="1.6.0"), "gawk": pkg(version="5.4.1")}
+    INSTALLED = {"meson": {"version": "1.12.0"}, "ninja": {"version": "1.13.1"}, "zstd": {"version": "1.6.0"},
+                 "gawk": {"version": "5.4.2"}}
+
+    def test_upgrade(self):
+        # zstd: up to date; gawk: install_db's is older
+        plan = plan_for(self.DB, ["meson", "ninja", "zstd", "gawk"], dict(self.INSTALLED), upgrade=True)
+        self.assertTrue(plan.ok)
+        self.assertEqual(plan.order, ["ninja", "meson"])
+        self.assertEqual(plan.reason["meson"], "requested; upgraded from 1.12.0")
+        self.assertEqual(plan.reason["ninja"], "required by meson; upgraded from 1.13.1")
+        self.assertIn("zstd", plan.installed)
+        self.assertIn("gawk", plan.installed)
+
+    def test_without_upgrade(self):
+        plan = plan_for(self.DB, ["meson"], dict(self.INSTALLED))
+        self.assertEqual(plan.order, [])
+        self.assertEqual(plan.outdated["meson"], ("1.12.0", "1.12.1"))
+
+    def test_through_installed_packages(self):
+        # lfs_db's chain: openssl requires gzip (installed, up to date), which
+        # requires zlib: zlib's upgrade comes first, though not asked for first
+        db = {"openssl": pkg(required=["gzip"], version="4.1.1"), "gzip": pkg(required=["zlib"]),
+              "zlib": pkg(version="1.4")}
+        installed = {"openssl": {"version": "4.0.3"}, "gzip": {"version": "1.0"}, "zlib": {"version": "1.3.2"}}
+        plan = plan_for(db, ["openssl", "zlib"], installed, upgrade=True)
+        self.assertEqual(plan.order, ["zlib", "openssl"])
+        plan = plan_for(db, ["openssl", "zlib"], installed)
+        self.assertEqual(plan.order, [])
+
+    def test_only_the_requested(self):
+        # ninja is outdated, but not requested: meson's upgrade uses it as it is
+        plan = plan_for(self.DB, ["meson"], dict(self.INSTALLED), upgrade=True)
+        self.assertEqual(plan.order, ["meson"])
+
+
 class OtherDatabaseMarks(unittest.TestCase):
     """Packages marked for a rebuild that another database has (lfs_db's meson after
     Python) are named in the plan: no plan here rebuilds them."""
