@@ -43,6 +43,10 @@ Installed packages (installed_db.py):
   files PKG --created         ... only those it created (--modified: those there before it)
   files PKG --dirs            the directories PKG created
   owner PATH...               which package installed PATH
+  stale [PKG...]              files an upgrade left behind: the version before created
+                              them, the new one didn't install them (and those left alone)
+  stale PKG... --remove       remove them, and the directories they leave empty
+  stale --remove [--yes]      ... every package's, after asking (--yes: without)
   available [PATTERN...]      packages in install_db that are not installed, with
                               their missing required dependencies
   available --ready           ... only those whose required dependencies are installed
@@ -61,6 +65,13 @@ Installed packages (installed_db.py):
   forget PKG... [--force]     drop install records (files are left alone); --force for
                               packages the runner installed (removes their file list)
   unmark PKG...               drop rebuild marks without rebuilding (list --needs-rebuild)
+  rebuild [--dry-run]         rebuild every package marked for a rebuild (rebuild.py):
+          [INSTALL OPTIONS]   lfs_db's first, then install_db's, each database's with
+                              install --with-deps; --dry-run: their plans (with
+                              --installed FILE: from a copy of installed.json)
+  upgrade [--dry-run]         install the newer version of every installed package its
+          [INSTALL OPTIONS]   database has, and rebuild the marked ones, lfs_db's first
+                              (rebuild.py); --dry-run, --installed FILE as for rebuild
 
 Choices (system.toml; system_config.py):
   choices PKG...              what there is to choose for PKG: its dependencies with the
@@ -134,9 +145,12 @@ COMMANDS = {
     "files":    ("lib/installed_db.py", ["files"]),
     "available": ("lib/installed_db.py", ["available"]),
     "owner":    ("lib/installed_db.py", ["owner"]),
+    "stale":    ("lib/installed_db.py", ["stale"]),
     "add":      ("lib/installed_db.py", ["add"]),
     "forget":   ("lib/installed_db.py", ["forget"]),
     "unmark":   ("lib/installed_db.py", ["unmark"]),
+    "rebuild":  ("lib/rebuild.py", []),
+    "upgrade":  ("lib/rebuild.py", ["upgrade"]),
     "status":   ("lib/status.py", []),
     "lfs":      ("lib/lfs_host.py", []),
     "deps":     ("lib/deps.py", []),

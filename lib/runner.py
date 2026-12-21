@@ -7,7 +7,7 @@ Usage:
                       [--script | --script-dir DIR] [--show-output] [--only COMPONENT,...]
                       [--user NAME] [--download-only | --no-download] [--insecure-tls]
                       [--with-deps [--yes] [--no-recommended] [--with PKG,...] [--without PKG,...]
-                                   [--rebuilds]] [--no-config] [--downgrade]
+                                   [--rebuilds] [--upgrade]] [--no-config] [--downgrade]
 
     PACKAGE...   one package, or several: those are built one after another (an
                  installed one again), in the order their dependencies on each
@@ -55,7 +55,10 @@ Usage:
                  Packages that an installed package lists in meta.rebuilds
                  are rebuilt right after it if they are part of this plan or
                  its installed dependencies; others are only marked
-                 (--rebuilds: rebuild those too).
+                 (--rebuilds: rebuild those too). A requested package that
+                 is installed isn't built again, unless it is marked for a
+                 rebuild, or --upgrade and it is installed with an older
+                 version than install_db's (`sol-pkg upgrade`).
     --dry-run    print the steps (with placeholders filled in) and exit
     --script     print the steps as a shell script to run by hand instead (see
                  stepscript.py), with the options and placeholders filled in as
@@ -128,9 +131,14 @@ How steps run:
     it created to <pkg>.dirs, the sonames its ELF files provide and need to
     <pkg>.sonames, and the package is recorded in /var/lib/sol-pkg/installed.json
     with the database it came from (see installed_db.py).
+  * After an upgrade, the files the version before created that this one didn't
+    install again are sorted into files/<pkg>.stale (stale_report), and the
+    installed packages it leaves without what they were built against are marked
+    for a rebuild (abi_rebuilds).
 """
 import ast
 import codecs
+import csv
 import fcntl
 import hashlib
 import json
@@ -558,6 +566,24 @@ def install_config_file(body: str, files_dir: Path, role: str, user: pwd.struct_
     if role == "user":
         os.chown(dest_path, user.pw_uid, user.pw_gid)
     print(f"Installed {files_dir.name}/{src} -> {dest_path} (mode {mode:o})")
+
+
+# how far a file's ctime can lag the clock: the kernel stamps it from its coarse clock,
+# which is a tick (1 to 10 ms) behind at most
+COARSE_CLOCK_NS = 20_000_000
+
+
+def new_window(snapshot_start: int | None) -> list:
+    """[start_ns, None]: a build's window of changes, from now, 1 s back for the
+    kernel's coarse clock, but not before the snapshot of the files already there
+    began (snapshot_start, None if none was taken): what changed before it is not
+    this build's. On a small system the scans take under a second, and the second
+    before reached into the last step of the package built before (make's
+    /usr/bin/make got into patch's list, inetutils' hostname into less's)."""
+    start = time.time_ns() - 1_000_000_000
+    if snapshot_start is not None:
+        start = max(start, snapshot_start - COARSE_CLOCK_NS)
+    return [start, None]
 
 
 def chroot_root(data: dict) -> Path | None:
@@ -1049,6 +1075,7 @@ def parse_args(argv: list[str]) -> dict:
             "download_only": False, "no_download": False, "insecure_tls": False,
             "user": settings.get().build_user, "package": None, "packages": [],
             "with_deps": False, "yes": False, "no_recommended": False, "with": set(), "rebuilds": False,
+            "upgrade": False,
             "without": set(), "no_config": False, "config": {}, "only": [],
             "downgrade": False, "reason": "requested"}
     it = iter(argv)
@@ -1104,6 +1131,8 @@ def parse_args(argv: list[str]) -> dict:
             opts["no_recommended"] = True
         elif a == "--rebuilds":
             opts["rebuilds"] = True
+        elif a == "--upgrade":
+            opts["upgrade"] = True
         elif a == "--with":
             value = next(it, None) or sys.exit("--with needs package names, e.g. --with doxygen,graphviz")
             opts["with"] |= {v.strip() for v in value.split(",") if v.strip()}
@@ -1126,8 +1155,8 @@ def parse_args(argv: list[str]) -> dict:
     opts["package"] = opts["packages"][0]
     if opts["download_only"] and opts["no_download"]:
         sys.exit("--download-only and --no-download contradict each other")
-    if not opts["with_deps"] and (opts["no_recommended"] or opts["with"] or opts["rebuilds"]):
-        sys.exit("--no-recommended, --with and --rebuilds only work with --with-deps")
+    if not opts["with_deps"] and (opts["no_recommended"] or opts["with"] or opts["rebuilds"] or opts["upgrade"]):
+        sys.exit("--no-recommended, --with, --rebuilds and --upgrade only work with --with-deps")
     if opts["only"] and (opts["with_deps"] or len(opts["packages"]) > 1):
         sys.exit("--only builds components of one package; it doesn't work with --with-deps or several packages")
     if opts["yes"] and not (opts["with_deps"] or len(opts["packages"]) > 1):
@@ -1195,13 +1224,15 @@ def split_modified(name: str, files: list[str], existing: set[str] | None,
 
     Files of the previous list that this build didn't touch and are still on disk
     stay in it, unless they are in taken: another package's since (see
-    installed_db.taken_by_later). A file that existed before counts as modified, unless the previous
+    installed_db.taken_by_later), or in a directory the scans leave out (a core
+    dump a list got before it was left out). A file that existed before counts as modified, unless the previous
     install created it (a reinstall rewrites its own files). The modified ones are
     None when the snapshot or the previous split isn't known."""
     old_path = installed_db.list_path(name)
     old = set(installed_db.read_list(old_path)) if old_path.exists() else set()
     old_mod = installed_db.read_modified(name) if old else set()
-    kept = {f for f in old - set(files) - set(taken) if os.path.lexists(f)}
+    kept = {f for f in old - set(files) - set(taken) if os.path.lexists(f)
+            and not f.startswith(installed_db.DROPPED_FROM_LISTS)}
     all_files = sorted(set(files) | kept)
     if existing is None:
         return all_files, None
@@ -1225,6 +1256,261 @@ def split_dirs(name: str, changed: list[str], existing: set[str] | None) -> list
         return None
     kept = {d for d in old or [] if os.path.isdir(d) and not os.path.islink(d)}
     return sorted({d for d in changed if d not in existing} | kept)
+
+
+UP_TO_DATE = "-- Up-to-date: /"
+PIP_SATISFIED = "Requirement already satisfied: "
+# pip's "Requirement already satisfied: packaging>=19 in /usr/lib/python3.15/site-packages
+# (from meson-python==0.18.0) (25.0)": the name, where it is, and its version (the last brackets)
+PIP_SATISFIED_RE = re.compile(r"Requirement already satisfied: ([A-Za-z0-9][A-Za-z0-9._-]*)\S* in (/\S+) .*\(([^()\s]+)\)$")
+
+
+def pip_name(name: str) -> str:
+    """A distribution's name as pip compares them: Charset_Normalizer -> charset-normalizer."""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def pip_record_files(name: str, site: str, version: str) -> set[str]:
+    """The files of the distribution name-version installed in site, from its
+    dist-info's RECORD (its scripts too: ../../../bin/pip3)."""
+    infos = [d for d in Path(site).glob("*.dist-info") if pip_name(d.name[:-len(".dist-info")].partition("-")[0]) == pip_name(name)]
+    infos = [d for d in infos if d.name[:-len(".dist-info")].partition("-")[2] == version] or infos
+    files: set[str] = set()
+    for info in infos:
+        try:
+            with open(info / "RECORD", newline="", errors="replace") as f:
+                files.update(os.path.normpath(os.path.join(site, row[0])) for row in csv.reader(f) if row and row[0])
+        except OSError:
+            continue
+    return files
+
+
+# a .packlist line: the path, then what ExtUtils::Packlist knows of it, if anything
+# ("/usr/bin/perl type=link from=/usr/bin/perl5.44.0")
+PACKLIST_DATA_RE = re.compile(r" \w+=.*$")
+
+
+def packlist_files(changed: list[str]) -> set[str]:
+    """The files named in the .packlist files among changed (this build wrote them)
+    that it didn't change itself: Perl's installperl, and ExtUtils::Install for a
+    module, leave a file alone when it is the same as the one they would install,
+    and say nothing about it, so chapter 8's perl keeps most of chapter 7's (the same
+    version), and a reinstall all of its own. The .packlist names every file the
+    install placed, those too. Both add the entries of the .packlist they find, so
+    it can name files an earlier install placed and this one didn't: those count as
+    installed again, kept rather than taken for stale."""
+    changed_set = set(changed)
+    found: set[str] = set()
+    for packlist in changed:
+        if os.path.basename(packlist) != ".packlist":
+            continue
+        try:
+            with open(packlist, errors="replace") as f:
+                lines = f.read().splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            path = PACKLIST_DATA_RE.sub("", line).replace("/./", "/")
+            if not path.startswith("/"):
+                continue
+            path = os.path.normpath(path)
+            try:
+                if stat.S_ISDIR(os.lstat(path).st_mode):
+                    continue
+            except OSError:  # not there (any more)
+                continue
+            if path not in changed_set:
+                found.add(path)
+    return found
+
+
+def up_to_date_files(log_dir: Path) -> set[str]:
+    """The files the build's install left as they were because they hadn't changed,
+    so their ctime doesn't show that this version installs them too: CMake's
+    install prints '-- Up-to-date: PATH' for those and doesn't touch them, and pip
+    (ensurepip in Python's make install, or a module's pip3 install) prints
+    'Requirement already satisfied: NAME in SITE (VERSION)' and writes nothing of
+    that distribution (its files are in the dist-info's RECORD)."""
+    found: set[str] = set()
+    satisfied: set[tuple[str, str, str]] = set()
+    if log_dir.is_dir():
+        for log in log_dir.glob("*.log"):
+            with open(log, errors="replace") as f:  # line by line: a build's log can be large
+                for line in f:
+                    if line.startswith(UP_TO_DATE):
+                        found.add(line[len(UP_TO_DATE) - 1:].rstrip())
+                    elif line.startswith(PIP_SATISFIED) and (m := PIP_SATISFIED_RE.match(line.rstrip())):
+                        satisfied.add(m.groups())
+    for name, site, version in satisfied:
+        found |= pip_record_files(name, site, version)
+    return found
+
+
+def other_options(prev: dict, installed: dict) -> list[str]:
+    """['built with other options than 1.0 (docs off)'] when this build's options
+    (installed, its record) differ from the previous install's (prev); else []."""
+    old_opts = ((prev.get("installed") or {}).get("options")) or {}
+    new_opts = installed["options"]
+    changed = [o for o in sorted(set(old_opts) & set(new_opts)) if old_opts[o] != new_opts[o]]
+    if not changed:
+        return []
+    return [f"built with other options than {prev['version']} ("
+            + ", ".join(f"{o} {'on' if new_opts[o] else 'off'}" for o in changed) + ")"]
+
+
+def other_database(prev: dict) -> list[str]:
+    """['the version before was lfs_db's build'] when the previous install came from
+    another database than this one: install_db's systemd over lfs_db's is another
+    build of it, which may leave what the first installed on purpose (systemd's man
+    pages from LFS's tarball, with its man option off). [] when it is this
+    database's, or its record doesn't say."""
+    old_db = (prev.get("installed") or {}).get("db")
+    if not old_db or old_db == settings.get().db_label:
+        return []
+    return [f"the version before was {old_db}'s build"]
+
+
+def incomplete(data: dict, installed: dict) -> list[str]:
+    """Why this build may not have installed everything: steps skipped with --step,
+    or a step other than a test that failed (may-fail); [] when it ran them all."""
+    why = []
+    if installed["skipped"]:
+        why.append(f"step {', '.join(map(str, installed['skipped']))} skipped (--step)")
+    steps = parse_steps(data)
+    failed = [i for i in installed["may_failed"] if i >= len(steps) or "test" not in steps[i].tags]
+    if failed:
+        why.append(f"step {', '.join(map(str, failed))} failed (may-fail)")
+    return why
+
+
+def abi_rebuilds(name: str, data: dict, prev: dict, installed: dict, old_dirs: list[str] | None,
+                 old_sonames: dict | None, old_files: list[str], kept: list[str], new_files: set[str],
+                 sonames: dict) -> list[str]:
+    """Mark the installed packages this upgrade leaves without what they were built
+    against, and say so; returns those marked:
+      * those with files in a directory the previous version created and this one
+        installs nothing into: Python 3.15 leaves /usr/lib/python3.14 and the
+        modules in it, which python3 no longer finds. Only one where the previous
+        version left files of its own that haven't changed since (stale ones):
+        not glib2's /usr/lib/gio/modules, which it creates empty, nor
+        frameworks6's /opt/kf6/share/mime/application, whose files
+        update-mime-database rewrites for other packages. Not when the options
+        changed: a shared directory such as /usr/share/gtk-doc is left by
+        turning docs off; nor when the version before was another database's
+        build (other_database).
+      * those with extension modules built for an ABI tag the previous version's
+        had and this one's don't, wherever they are: cpython-314 after Python
+        3.15, gobject-introspection's _giscanner (in glib2) outside python3.14.
+      * those that need a soname the previous version provided, and this one (or
+        another package) doesn't: libfoo.so.1 after an upgrade to libfoo.so.2.
+    old_dirs, old_sonames: the previous install's (None: not recorded); old_files:
+    the files the previous install created; kept: those of its files this build
+    didn't install again; new_files: what this build installed; sonames:
+    elf.sonames of the new list. A record without directories (from before they
+    were recorded) has the directories of its files named after its version
+    instead (versioned_dirs); one without sonames, those of the libraries kept.
+    Nothing when the build may not have installed everything (incomplete)."""
+    if incomplete(data, installed) or not (prev.get("installed") or {}).get("date"):
+        return []
+    to = f"{name} {data['meta']['version']}"
+    targets: set[str] = set()
+    notes = []
+    if old_dirs is None:
+        old_dirs = installed_db.versioned_dirs(old_files, prev["version"])
+    if not other_options(prev, installed) and not other_database(prev):
+        since = installed_db.since_ns(prev["installed"]["date"])
+        left_behind = [f for f in kept if os.path.lexists(f) and os.lstat(f).st_ctime_ns <= since]
+        left = [d for d in installed_db.abandoned_dirs(old_dirs, new_files)
+                if any(f.startswith(d + "/") for f in left_behind)]
+        users = installed_db.files_in(left, skip=name)
+        hit = sorted({d for files in users.values() for d in left for f in files if f.startswith(d + "/")})
+        targets.update(users)
+        if users:
+            notes.append(f"{plural(len(users), 'installed package')} {'has' if len(users) == 1 else 'have'} files in "
+                         f"{', '.join(hit)}, which {to} installs nothing into")
+    tags = installed_db.abi_tags(set(old_files) | set(kept)) - installed_db.abi_tags(new_files)
+    modules = installed_db.modules_tagged(tags, skip=name)
+    targets.update(modules)
+    if modules:
+        notes.append(f"{plural(len(modules), 'installed package')} {'has' if len(modules) == 1 else 'have'} "
+                     f"modules built for {', '.join(sorted(tags))}, which {to} doesn't load: "
+                     f"{', '.join(f'{p} ({min(fs)})' for p, fs in sorted(modules.items())[:3])}")
+    kept_set = set(kept)
+    had = set((old_sonames or {}).get("provides", {}).values()) \
+        | {so for f, so in sonames["provides"].items() if f in kept_set}
+    if had:
+        now = {so for f, so in sonames["provides"].items() if f in new_files}
+        dropped = had - now - installed_db.soname_providers(skip=name, exclude=set(old_files) | kept_set | new_files)
+        needers = installed_db.soname_needers(skip=name)
+        lost: dict[str, list[str]] = {}
+        for so in sorted(dropped):
+            for pkg in needers.get(so, []):
+                lost.setdefault(pkg, []).append(so)
+        targets.update(lost)
+        if lost:
+            notes.append(f"{plural(len(lost), 'installed package')} {'needs' if len(lost) == 1 else 'need'} "
+                         f"{', '.join(sorted(dropped & {so for sos in lost.values() for so in sos}))}, "
+                         f"which {to} no longer provides")
+    marked = installed_db.mark_rebuilds(name, sorted(targets))
+    if marked:
+        for note in notes:
+            print(f"note: {note}")
+        shown = ", ".join(marked[:8]) + (f" and {len(marked) - 8} more" if len(marked) > 8 else "")
+        print(f"      marked for a rebuild: {shown}; "
+              f"'{how_to_run('sol-pkg list --needs-rebuild', 'installed_db.py list --needs-rebuild')}' lists them")
+    return marked
+
+
+def stale_report(name: str, data: dict, prev: dict, installed: dict, kept: list[str], old_modified: set[str] | None,
+                 sonames: dict, up_to_date: set[str]) -> dict | None:
+    """For files/<pkg>.stale: the files the previous install (prev, its record)
+    created that this one didn't install again, sorted into those to remove and
+    those to leave alone (installed_db.sort_stale). kept: the previous list's files
+    this build didn't change; sonames: elf.sonames of the new list. Everything is
+    left alone when this build may simply not have run the steps that install them:
+    other options than the previous one, the previous one from another database
+    (lfs_db's systemd, whose man pages install_db's leaves on purpose), steps
+    skipped, or a step other than a test that failed. Made once this install's rebuild marks are, since its files are
+    left alone while those are still marked. None when not known: the previous
+    record has no date, or its list doesn't tell the files it created from those it
+    modified."""
+    rec = prev.get("installed") or {}
+    if old_modified is None or not rec.get("date"):
+        return None
+    candidates = {f for f in kept if f not in old_modified and f not in up_to_date}
+    if settings.get().db_label == "lfs_db":
+        # chapter 8 installs over the temporary tools of chapters 6 and 7, so a
+        # package's files there were "modified" by its first install (Python's
+        # /usr/lib/python3.14, gawk's /usr/bin/gawk-5.4.1): its own, unless another
+        # package created them
+        over = {f for f in kept if f in old_modified and f not in up_to_date}
+        candidates |= over - installed_db.created_by_others(over, skip=name)
+    # one it only modified that another package lists too isn't known to be its own
+    shared = installed_db.listed_by_others(name, candidates & old_modified)
+    why_all = other_options(prev, installed) + other_database(prev) + incomplete(data, installed)
+    provides = {f: so for f, so in sonames["provides"].items() if f in candidates}
+    still = {so for f, so in sonames["provides"].items() if f not in candidates}
+    remove, held = installed_db.sort_stale(candidates, installed_db.since_ns(rec["date"]), prev["version"],
+                                           provides, still, installed_db.soname_needers(name),
+                                           "; ".join(why_all) or None, installed_db.rebuilds_waiting(name), shared)
+    return {"from": prev["version"], "to": data["meta"]["version"], "date": installed["date"],
+            "since": rec["date"], "held_all": "; ".join(why_all) or None, "files": remove, "held": held}
+
+
+def print_stale(name: str, report: dict) -> None:
+    """The install's note on its stale report."""
+    remove, held = report["files"], report["held"]
+    if remove:
+        print(f"note: of the files not reinstalled, {len(remove)} {'looks' if len(remove) == 1 else 'look'} stale: "
+              f"{report['from']} created {'it' if len(remove) == 1 else 'them'} and {report['to']} didn't "
+              f"install {'it' if len(remove) == 1 else 'them'}; "
+              f"'{how_to_run(f'sol-pkg stale {name}', f'installed_db.py stale {name}')}' lists them, "
+              "with --remove it removes them")
+    if held:
+        print(f"{'      ' if remove else 'note: of the files not reinstalled, '}{len(held)} "
+              f"{'is' if len(held) == 1 else 'are'} left alone ({installed_db.summarize_reasons(held)})"
+              + ("" if remove else f"; '{how_to_run(f'sol-pkg stale {name}', f'installed_db.py stale {name}')}' "
+                 "lists them"))
 
 
 def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_failed: list[int],
@@ -1262,25 +1548,43 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
         changed_dirs = []
         changed = installed_db.scan_changed_during(windows, scan_excludes(), dirs=changed_dirs)
         taken = {}
-        old_date = ((installed_db.load_db()["installed_packages"].get(name) or {}).get("installed") or {}).get("date") \
-            if settings.get().installed_path.exists() else None
-        if old_date and installed_db.list_path(name).exists():
+        prev = (installed_db.load_db()["installed_packages"].get(name) or {}) \
+            if settings.get().installed_path.exists() else {}
+        old_date = (prev.get("installed") or {}).get("date")
+        has_list = installed_db.list_path(name).exists()
+        if old_date and has_list:
             old = set(installed_db.read_list(installed_db.list_path(name)))
             taken = installed_db.taken_by_later(name, old - set(changed), old_date)
         if taken:
             others = sorted(set(taken.values()))
             print(f"note: {len(taken)} files of the previous list belong to {', '.join(others)}, installed "
                   f"after it; dropped from the list, e.g. {min(taken)} ({taken[min(taken)]})")
-        files, modified = split_modified(name, changed, existing, set(taken))
-        kept = sorted(set(files) - set(changed))
+        old_modified = installed_db.read_modified(name) if has_list else None
+        old_dirs = installed_db.read_dirs(name) if has_list else None
+        old_sonames = installed_db.read_sonames(name) if has_list else None
+        old_created = [f for f in installed_db.read_list(installed_db.list_path(name))
+                       if f not in (old_modified or set())] if has_list else []
+        packed = packlist_files(changed) - set(taken)
+        if packed:
+            print(f"note: {len(packed)} files in the .packlist the install wrote were already there as it would "
+                  f"install them, so it left them alone; recorded too, e.g. {min(packed)}")
+        files, modified = split_modified(name, changed + sorted(packed), existing, set(taken))
+        up_to_date = up_to_date_files(settings.get().logs_dir / f"{name}-{data['meta']['version']}") | packed
+        kept = sorted(set(files) - set(changed) - up_to_date)
+        if kept and modified is not None and other_database(prev):
+            # another database's build of it left them, not this one: as modified, so
+            # its next upgrade here doesn't take them for stale (install_db's systemd
+            # keeps the man pages lfs_db's installed)
+            modified = sorted(set(modified) | set(kept))
         if kept:
             print(f"note: {len(kept)} files from the previous install were not reinstalled; they stay "
                   f"on disk and in the list, e.g. {kept[0]}")
         dirs = split_dirs(name, changed_dirs, existing_dirs)
+        sonames = installed_db.package_sonames(name, files, set(modified) if modified is not None else None)
         path = installed_db.write_list(name, files)
         installed_db.write_modified(name, modified)
         installed_db.write_dirs(name, dirs)
-        installed_db.write_sonames(name, elf.sonames(files))
+        installed_db.write_sonames(name, sonames)
         installed["files"] = str(path.relative_to(settings.get().state_dir))  # files/<pkg>.list
         installed["file_count"] = len(files)
         if modified is not None:
@@ -1300,11 +1604,21 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
         return
     installed_db.record_install(name, data["meta"], installed)
     print(f"Recorded {name}-{data['meta']['version']} in {settings.get().installed_path}")
+    if installed["files"]:  # what this upgrade took away from other packages
+        abi_rebuilds(name, data, prev, installed, old_dirs, old_sonames, old_created, kept,
+                     set(changed) | up_to_date, sonames)
     marked = installed_db.mark_rebuilds(name, data["meta"].get("rebuilds", []))
     if marked and not under_with_deps():  # --with-deps reports these itself
         print(f"note: {', '.join(marked)} should be rebuilt now that {name} is installed; "
               f"'{how_to_run('sol-pkg list --needs-rebuild', 'installed_db.py list --needs-rebuild')}' lists them, "
               f"'{how_to_run('sol-pkg unmark PKG', 'installed_db.py unmark PKG')}' drops a mark you don't need")
+    if installed["files"]:  # not for --only (returned above): a component's build leaves the others' files alone
+        stale = stale_report(name, data, prev, installed, kept, old_modified, sonames, up_to_date) \
+            if kept else None
+        report = stale if stale and (stale["files"] or stale["held"]) else None
+        installed_db.write_stale(name, report)
+        if report:
+            print_stale(name, report)
 
 
 def record_components(name: str, new: dict, built: list) -> None:
@@ -1572,7 +1886,7 @@ def install_with_deps(opts: dict) -> int:
         plan = deps.resolve(targets, installed, recommended=not opts["no_recommended"],
                             with_optional=frozenset(opts["with"]), rebuild_installed=opts["rebuilds"],
                             without=frozenset(opts["without"]), config=cfg, options=opts["opt"],
-                            all_options=opts["optional"])
+                            all_options=opts["optional"], upgrade=opts["upgrade"])
     else:
         # just these, installed or not (an update rebuilds what is installed)
         plan = deps.Plan()
@@ -2017,7 +2331,9 @@ def main() -> int:
             # Files changed while the build waited (e.g. a dependency installed to fix it)
             # aren't this build's, but they were there before it touched them.
             paused = windows[-1][1] + 1
+            gap_start = None
             if existing_path.exists() and file_lists:
+                gap_start = time.time_ns()
                 print("Noting the files changed while the build was paused ...", flush=True)
                 gap_dirs = []
                 gap = installed_db.scan_changed_during([[paused, None]], scan_excludes(), dirs=gap_dirs)
@@ -2026,7 +2342,7 @@ def main() -> int:
                 if existing_dirs_path.exists():  # a build started by an older runner has none
                     with existing_dirs_path.open("a") as f:
                         f.write("".join(p + "\n" for p in gap_dirs))
-            windows.append([time.time_ns() - 1_000_000_000, None])
+            windows.append(new_window(gap_start))
         if pos < len(selected):
             print(f"Resuming {full} at step {selected[pos]}")
         else:
@@ -2062,13 +2378,14 @@ def main() -> int:
         (state_dir / "vars.sh").write_text("")
         write_baseline(state_dir, user, chroot)
         keep_old_logs(log_dir)
+        snapshot_start = None
         if file_lists:
             print("Noting the files already installed ...", flush=True)
+            snapshot_start = time.time_ns()
             dirs = []
             existing_path.write_text("".join(p + "\n" for p in installed_db.scan_existing(scan_excludes(), dirs=dirs)))
             existing_dirs_path.write_text("".join(p + "\n" for p in dirs))
-        # 1 s of slack: file ctimes come from the kernel's coarse clock
-        windows = [[time.time_ns() - 1_000_000_000, None]]
+        windows = [new_window(snapshot_start)]
         build_seconds = 0.0
 
     log_dir.mkdir(parents=True, exist_ok=True)

@@ -14,10 +14,14 @@
         "version": "3.1.6",
         "dependencies": {
             "required": [
-                "markupsafe"
+                "markupsafe",
+                "flit_core"
             ],
             "recommended": [],
             "optional": []
+        },
+        "book_differences": {
+            "dep:flit_core": "built with flit_core (flit_core.buildapi). The chain puts it after flit_core on a first build, but a rebuild after a Python upgrade plans only the marked packages, and the chain stops at installed ones: without this, jinja2 could be rebuilt before flit_core"
         }
     },
     "installation": [

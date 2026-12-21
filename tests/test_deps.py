@@ -238,6 +238,21 @@ class InstalledAndMissing(unittest.TestCase):
         plan = plan_for(db, ["a"], installed)
         self.assertEqual(plan.outdated.get("b"), ("1.0", "2.0"))
 
+    def test_outdated_from_another_database(self):
+        """dbus in lfs_db's plan, installed from install_db (which has its version):
+        the note says where it came from."""
+        db = {"a": pkg(required=["dbus", "b"]), "dbus": pkg(version="1.16.6"), "b": pkg(version="2.0")}
+        installed = {"dbus": {"version": "1.16.2", "installed": {"db": "install_db"}},
+                     "b": {"version": "1.0", "installed": {"db": "lfs_db"}}}
+        with FakeDB(db, "lfs_db"):
+            plan = deps.resolve(["a"], installed)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                deps.print_plan(["a"], plan)
+        self.assertIn("note: dbus 1.16.2 is installed from install_db; lfs_db has 1.16.6 (not rebuilt)",
+                      out.getvalue())
+        self.assertIn("note: b 1.0 is installed; lfs_db has 2.0 (not rebuilt)", out.getvalue())
+
 
 class Cycles(unittest.TestCase):
     def test_cycle_broken_through_rebuilds(self):
@@ -375,6 +390,118 @@ class MarkedRebuilds(unittest.TestCase):
         db = {**self.DB, "other": pkg(required=["glib2"])}
         plan = plan_for(db, ["other"], self.installed(**{"gdk-pixbuf": ["glycin"]}))
         self.assertEqual(plan.order, ["other"])
+
+
+class MarkedOptional(unittest.TestCase):
+    """An installed, marked package that a planned one can use without pulling it
+    in comes first, since its build finds it: after Python, markdown before glib2
+    (gobject-introspection's g-ir-doc-tool is only built when markdown loads)."""
+    DB = {"glib2": pkg(optional=["markdown", "gi-docgen", "bindfs", "sysprof", "gjs"]),
+          "markdown": pkg(), "gi-docgen": pkg(), "bindfs": pkg(), "sysprof": pkg(),
+          "gjs": pkg(required=["glib2"]), "lxml": pkg(recommended=["cython"]), "cython": pkg()}
+
+    def installed(self, *names, **marks) -> dict:
+        return {n: {"version": "1.0", **({"needs_rebuild": marks[n]} if n in marks else {})}
+                for n in [*names, *marks]}
+
+    def test_rebuilt_first(self):
+        # gi-docgen: a documentation tool; bindfs: not marked; sysprof: not installed
+        plan = plan_for(self.DB, ["glib2"], self.installed("bindfs", glib2=["Python"], markdown=["Python"],
+                                                           **{"gi-docgen": ["Python"]}))
+        self.assertTrue(plan.ok)
+        self.assertEqual(plan.order, ["markdown", "glib2"])
+        self.assertEqual(plan.reason["markdown"],
+                         "optional (installed) by glib2; rebuilt, marked since Python was installed")
+
+    def test_not_one_left_out(self):
+        plan = plan_for(self.DB, ["glib2"], self.installed(glib2=["Python"], markdown=["Python"]),
+                        without=frozenset({"markdown"}))
+        self.assertEqual(plan.order, ["glib2"])
+
+    def test_not_where_it_closes_a_cycle(self):
+        # gjs needs glib2, which can use gjs: gjs comes after it, as without the mark
+        plan = plan_for(self.DB, ["glib2", "gjs"], self.installed(glib2=["Python"], gjs=["Python"]))
+        self.assertTrue(plan.ok)
+        self.assertEqual(plan.order, ["glib2", "gjs"])
+
+    def test_recommended_without_recommended(self):
+        plan = plan_for(self.DB, ["lxml"], self.installed(cython=["Python"]), recommended=False)
+        self.assertEqual(plan.order, ["cython", "lxml"])
+
+
+class Upgrade(unittest.TestCase):
+    """--upgrade: the requested packages installed with an older version are built,
+    after those of them they need; without it, an installed one isn't."""
+    DB = {"meson": pkg(required=["ninja"], version="1.12.1"), "ninja": pkg(version="1.13.2"),
+          "zstd": pkg(version="1.6.0"), "gawk": pkg(version="5.4.1")}
+    INSTALLED = {"meson": {"version": "1.12.0"}, "ninja": {"version": "1.13.1"}, "zstd": {"version": "1.6.0"},
+                 "gawk": {"version": "5.4.2"}}
+
+    def test_upgrade(self):
+        # zstd: up to date; gawk: install_db's is older
+        plan = plan_for(self.DB, ["meson", "ninja", "zstd", "gawk"], dict(self.INSTALLED), upgrade=True)
+        self.assertTrue(plan.ok)
+        self.assertEqual(plan.order, ["ninja", "meson"])
+        self.assertEqual(plan.reason["meson"], "requested; upgraded from 1.12.0")
+        self.assertEqual(plan.reason["ninja"], "required by meson; upgraded from 1.13.1")
+        self.assertIn("zstd", plan.installed)
+        self.assertIn("gawk", plan.installed)
+
+    def test_without_upgrade(self):
+        plan = plan_for(self.DB, ["meson"], dict(self.INSTALLED))
+        self.assertEqual(plan.order, [])
+        self.assertEqual(plan.outdated["meson"], ("1.12.0", "1.12.1"))
+
+    def test_through_installed_packages(self):
+        # lfs_db's chain: openssl requires gzip (installed, up to date), which
+        # requires zlib: zlib's upgrade comes first, though not asked for first
+        db = {"openssl": pkg(required=["gzip"], version="4.1.1"), "gzip": pkg(required=["zlib"]),
+              "zlib": pkg(version="1.4")}
+        installed = {"openssl": {"version": "4.0.3"}, "gzip": {"version": "1.0"}, "zlib": {"version": "1.3.2"}}
+        plan = plan_for(db, ["openssl", "zlib"], installed, upgrade=True)
+        self.assertEqual(plan.order, ["zlib", "openssl"])
+        plan = plan_for(db, ["openssl", "zlib"], installed)
+        self.assertEqual(plan.order, [])
+
+    def test_only_the_requested(self):
+        # ninja is outdated, but not requested: meson's upgrade uses it as it is
+        plan = plan_for(self.DB, ["meson"], dict(self.INSTALLED), upgrade=True)
+        self.assertEqual(plan.order, ["meson"])
+
+
+class OtherDatabaseMarks(unittest.TestCase):
+    """Packages marked for a rebuild that another database has (lfs_db's meson after
+    Python) are named in the plan: no plan here rebuilds them."""
+    def test_named(self):
+        installed = {
+            "meson": {"version": "1.12.0", "needs_rebuild": ["Python"], "installed": {"db": "lfs_db"}},
+            "setuptools": {"version": "84", "needs_rebuild": ["Python"], "installed": {"db": "lfs_db"}},
+            "nano": {"version": "8", "installed": {"db": "lfs_db"}},  # not marked
+            "glib2": {"version": "1.0", "needs_rebuild": ["x"], "installed": {"db": "install_db"}},
+            # marked, from another database, but this one has it too: a plan here rebuilds it
+            "systemd": {"version": "1.0", "needs_rebuild": ["linux-pam"], "installed": {"db": "lfs_db"}},
+        }
+        db = {"a": pkg(required=["glib2"]), "glib2": pkg(), "systemd": pkg()}
+        with FakeDB(db):
+            plan = deps.resolve(["a"], installed)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                deps.print_plan(["a"], plan)
+        self.assertEqual(plan.other_marks, {"lfs_db": {"meson": ["Python"], "setuptools": ["Python"]}})
+        self.assertIn("note: marked for a rebuild in lfs_db, which a plan here can't rebuild: meson, setuptools "
+                      "(since Python was installed)", out.getvalue())
+        self.assertIn("sol-pkg --db lfs_db install --with-deps meson setuptools", out.getvalue())
+
+    def test_record_without_its_database(self):
+        # recorded before records named their database: the database that has it
+        installed = {"meson": {"version": "1.12.0", "needs_rebuild": ["Python"], "installed": {}},
+                     "gone": {"version": "1", "needs_rebuild": ["Python"], "installed": {}}}  # in none
+        with FakeDB({"a": pkg()}) as fake:
+            lfs = fake.root.parent / "lfs_db"
+            (lfs / "cat").mkdir(parents=True)
+            (lfs / "cat" / "meson.json").write_text(json.dumps(pkg()))
+            plan = deps.resolve(["a"], installed)
+        self.assertEqual(plan.other_marks, {"lfs_db": {"meson": ["Python"]}})
 
 
 class Provides(unittest.TestCase):

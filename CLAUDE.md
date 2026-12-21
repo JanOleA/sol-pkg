@@ -19,7 +19,7 @@ package or the tools.
   - `completion.py` (with `completion/`): shell completion; a test checks it
     knows every flag the scripts' usage texts name
   - `runner.py` (with `stepscript.py`, for `steps --script`), `deps.py`, `options.py`, `components.py`, `installed_db.py` (with `elf.py`: the sonames in a package's files),
-    `system_config.py`, `step_settings.py` (`{setting:NAME}`: defaults, `--set`), `sbu.py` (`sbu_minutes = "auto"`), `kernel.py` (`sol-pkg kernel`: the kernel options packages need, checked), `validate_db.py`, `status.py`, `lfs_host.py` (`sol-pkg lfs prepare|chroot|backup`), `lfs_start.py` (`sol-pkg lfs start`: from the live system to chapter 5, asking for the partitions and settings), `version.py` (with `VERSION`), `update.py` (`sync` in an
+    `system_config.py`, `step_settings.py` (`{setting:NAME}`: defaults, `--set`), `sbu.py` (`sbu_minutes = "auto"`), `kernel.py` (`sol-pkg kernel`: the kernel options packages need, checked), `validate_db.py`, `status.py`, `rebuild.py` (`sol-pkg rebuild`/`upgrade`: every marked or outdated package, lfs_db's first), `lfs_host.py` (`sol-pkg lfs prepare|chroot|backup`), `lfs_start.py` (`sol-pkg lfs start`: from the live system to chapter 5, asking for the partitions and settings), `version.py` (with `VERSION`), `update.py` (`sync` in an
     installed copy: the latest release)
 - `db/install_db/<category>/<pkg>.json`: one package. `db/install_db/<category>/<pkg>/`
   holds its config files, if it has any. `db/lfs_db/` is LFS chapter 8, built
