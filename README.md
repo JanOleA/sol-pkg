@@ -65,66 +65,31 @@ sol-pkg install git --with-deps  # install that plan
 ## Commands
 
 `sol-pkg` hands each command to the script that does the work, so it can be run
-from any directory. `sol-pkg help COMMAND` shows the full help of that script.
+from any directory. The ones used most:
 
 ```
-sol-pkg install zsh [--skip-tests ...]   build and install
-sol-pkg install curl nss brotli          several: just these (installed ones again, e.g. updates), in
-                                         the order they need each other, with one plan and summary
-sol-pkg install git --with-deps          git's missing dependencies first, then git
-sol-pkg install plasma-all --only discover  one component of a loop page again
-sol-pkg steps zsh                        what would run, with placeholders filled in
-sol-pkg download zsh                     only fetch the sources (no root needed)
-sol-pkg status                           the install running now, e.g. from another terminal
-sol-pkg --version                        the version, with the git commit
-
-sol-pkg list                             installed packages
-sol-pkg list py 'lib*'                   ... matching part of the name or a glob, any case
-sol-pkg list --outdated                  ... whose version differs from install_db
-sol-pkg list --needs-rebuild             ... to rebuild since a package listing them in
-                                         meta.rebuilds was installed
-sol-pkg list --options-changed           ... that a build today would give other options
-sol-pkg info zsh wget                    version, dependencies, install date, options, build time
-sol-pkg files zsh                        the files zsh installed
-sol-pkg files zsh --modified             ... only those that were there before it (--created:
-                                         the others)
-sol-pkg owner /usr/bin/zsh               which package installed a file
-sol-pkg available                        packages in install_db not installed yet, with
-                                         their missing required dependencies
-sol-pkg available --ready                ... only those that can be built now
 sol-pkg deps git                         what installing git takes, in build order
-sol-pkg deps git --no-recommended --with doxygen
-sol-pkg deps @packages.txt               package names from a file (# comments left out)
-sol-pkg kernel @packages.txt --with-deps the kernel options their plan needs, where menuconfig
-                                         has them, checked against the running kernel
-sol-pkg choices ffmpeg                   what there is to choose for ffmpeg, with the book's
-                                         remarks, and what system.toml decides
-sol-pkg choices                          what system.toml sets, checked against install_db
-sol-pkg add pip=25.2                     record a package installed by hand
-sol-pkg forget pyyaml                    drop an install record (a mistaken or duplicate add);
-                                         files are left alone, --force for runner installs
-sol-pkg unmark gdk-pixbuf                drop a rebuild mark without rebuilding
-sol-pkg rebuild [--dry-run]              rebuild every package marked for a rebuild,
-                                         lfs_db's first (--dry-run: the plans)
-sol-pkg upgrade [--dry-run]              install every newer version the databases have,
-                                         and rebuild the marked packages, lfs_db's first
+sol-pkg install git --with-deps          git's missing dependencies first, then git (as root)
+sol-pkg install zsh --resume             continue a failed install after fixing it
+sol-pkg steps zsh                        what would run, with placeholders filled in
+sol-pkg choices ffmpeg                   what there is to choose for ffmpeg, and what
+                                         system.toml decides
+sol-pkg status                           the install running now, e.g. from another terminal
+sol-pkg list --outdated                  installed packages whose version differs from install_db
+sol-pkg info zsh                         version, dependencies, options, build time, files
+sol-pkg owner /usr/bin/zsh               which package installed a file
+sol-pkg kernel @packages.txt --with-deps the kernel options their plan needs, checked against
+                                         the running kernel
+sol-pkg lfs start                        on the Arch live system: set up a new LFS build
 sol-pkg settings                         the settings in effect and where each comes from
-
-sol-pkg sync                             git pull --ff-only in a git checkout; the latest
-                                         release in an installed copy
-sol-pkg validate [--summary]             check the database (warnings grouped with --summary)
-sol-pkg index                            list every package file
-sol-pkg import wget                      draft a package from the book (dev/)
-sol-pkg promote wget                     move a finished draft into install_db (dev/)
-sol-pkg bookdiff [PKG...]                how install_db differs from the books (dev/)
-sol-pkg book libdrm -s explanations      a package's book page: in the browser, or as text (dev/)
-sol-pkg logcheck LOGS --files DIR --installed FILE
-                                         what a machine's builds didn't find (dev/)
-sol-pkg logcheck --rebuilds              on a build machine: what to rebuild for dependencies
-                                         installed after it (--with-dev)
-sol-pkg test                             the tools' own tests (tests/)
-sol-pkg --db lfs_db deps e2fsprogs       any command on another package database (LFS chapter 8)
+sol-pkg sync                             update sol-pkg and its database
 ```
+
+`sol-pkg help` lists every command, and `sol-pkg help COMMAND` shows the full
+help of the script behind it. `@FILE` in place of package names reads them from
+a file. `--db lfs_db` runs any command on another package database (LFS chapter
+8). The maintainer commands (import, promote, bookdiff, book, logcheck, test)
+are in [docs/maintaining.md](docs/maintaining.md).
 
 ## Not done yet
 

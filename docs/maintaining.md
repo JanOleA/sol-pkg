@@ -7,6 +7,8 @@ compared with them, and the tools' own tests. The package format itself is in
 - [Layout](#layout)
 - [Drafting packages from the book](#drafting-packages-from-the-book)
 - [Comparing with the books](#comparing-with-the-books)
+- [Checking a machine's build logs](#checking-a-machines-build-logs)
+- [Versions](#versions)
 - [Tests](#tests)
 
 ## Layout
@@ -26,6 +28,7 @@ lib/                        the tool: what install.sh installs, with db/
     lfs_start.py            from the Arch live system to chapter 5: questions, then all of it (sol-pkg lfs start)
     installed_db.py         list, info, files, owner, stale, add, forget, unmark, available
     rebuild.py              rebuild every marked package, or upgrade every outdated one, lfs_db's first (sol-pkg rebuild, upgrade)
+    elf.py                  the sonames an ELF file provides and needs, for the install records
     system_config.py        the system's build choices in system.toml (sol-pkg choices)
     options.py              package options: the book's choices for one package
     step_settings.py        {setting:NAME} values: --set, [settings], the package's defaults
@@ -55,6 +58,7 @@ dev/                        for maintaining the databases; not installed (instal
     logcheck.py             check a machine's build logs against the database (sol-pkg logcheck)
     kernel_menus.py         write the databases' kernel.json from a kernel tree's Kconfig
     release.sh              tag a version and make its tarball in dist/ (see Versions)
+    release_notes/          one VERSION.md per release, the text of its GitHub release
     books/                  the books (not in git)
     .book-cache/            unpacked and rendered books (not in git)
     drafts/                 the drafts blfs_import.py writes (not in git)
@@ -65,8 +69,9 @@ tests/                      the tools' own tests (sol-pkg test)
 install.sh                  install lib/, db/, docs/ and examples/
 LICENSE                     sol-pkg's license (MIT)
 NOTICE.md                   the books' copyright and licenses, and what in db/ comes from them
-system.toml.example         the system's choices (optional deps wanted, recommended ones left out,
-lfs.toml.example            options, ...); the real ones go in /etc/sol-pkg/
+system.toml.example         the system's choices for BLFS (optional deps wanted, recommended ones
+                            left out, options, ...); the real one goes in /etc/sol-pkg/
+lfs.toml.example            the same for LFS chapter 8 (lfs_db): timezone, locales, GRUB, ...
 lfs-host.toml.example       the host for LFS chapters 5 to 7 (sol-pkg lfs prepare, backup)
 ```
 
@@ -430,16 +435,19 @@ before it in `<pkg>-<ver>.prev-1` to `.prev-3`, which logcheck skips.
 
 ## Versions
 
-`lib/VERSION` holds the version (`0.1.0`); `lib/version.py` adds the git commit,
-and install records and `run.json` keep it. Make a release when one is worth
-marking, e.g. after a whole system built from scratch with it:
+`lib/VERSION` holds the version (`0.5.4`, say); `lib/version.py` adds the git
+commit, and install records and `run.json` keep it. Make a release when one is
+worth marking, e.g. after a whole system built from scratch with it:
 
-1. Set `lib/VERSION` to the new version and commit it.
-2. `dev/release.sh 0.2.0`: checks that nothing is uncommitted and that the tests
-   and validate pass, tags HEAD `v0.2.0`, and writes `dist/sol-pkg-0.2.0.tar.xz`
-   (unpacks into `sol-pkg-0.2.0/`) with its `.sha256` and `.md5`.
-3. Push the tag and publish the tarball; the script prints the commands
-   (`git push origin v0.2.0`, `gh release create ...`).
+1. Write its release notes in `dev/release_notes/VERSION.md` (the earlier
+   ones show the form: what's new, fixes, the package database, upgrading).
+2. Set `lib/VERSION` to the new version and commit both.
+3. `dev/release.sh 0.6.0`: checks that nothing is uncommitted and that the tests
+   and validate pass, tags HEAD `v0.6.0`, and writes `dist/sol-pkg-0.6.0.tar.xz`
+   (unpacks into `sol-pkg-0.6.0/`) with its `.sha256` and `.md5`.
+4. Push the tag and publish the tarball; the script prints the commands
+   (`git push origin v0.6.0`, `gh release create ...`). Give `gh release create`
+   the notes with `--notes-file dev/release_notes/0.6.0.md`.
 
 Installed copies update to the newest release with `sol-pkg sync`
 (`lib/update.py`), which finds it through GitHub's "latest release" and needs
@@ -449,7 +457,7 @@ The tarball is `git archive` of the tag, so it holds what git holds there.
 `.gitattributes` leaves out the repo-only files (`CLAUDE.md`, `.gitignore`,
 `.gitattributes`) and has git archive write the commit into `lib/VERSION.git`
 (`$Format:%h$` in the repo), so the unpacked copy, which has no `.git`, still
-reports `0.2.0 (git COMMIT)`; the script checks that it does. `dist/` is not in
+reports `0.6.0 (git COMMIT)`; the script checks that it does. `dist/` is not in
 git.
 
 ## Tests
@@ -457,8 +465,8 @@ git.
 `sol-pkg test` (or `python3 -m unittest discover -s tests -t .` here) runs the
 tools' own tests. They use only the standard library, need no root and touch
 nothing outside a temporary directory, so they run on the LFS system and on
-the host alike. They ignore this machine's sol-pkg.toml. `sol-pkg test -v` names each test; `sol-pkg test 'test_deps*.py'`
-runs one file. There is one test file per tool (`test_runner.py`,
+the host alike. They ignore this machine's sol-pkg.toml. `sol-pkg test -v` names
+each test; `sol-pkg test 'test_deps*.py'` runs one file. There is one test file per tool (`test_runner.py`,
 `test_deps.py`, ...); those that need a book (the importer, bookdiff) skip
 their tests on book pages when the book isn't in `dev/books/`.
 

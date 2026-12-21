@@ -188,9 +188,13 @@ Then:
 
 ```
 # networkctl
-# ls -l /etc/resolv.conf     # a link to /run/systemd/resolve/stub-resolv.conf; if not: rm it and reboot
+# ls -l /etc/resolv.conf     # a link to /run/systemd/resolve/stub-resolv.conf? if not:
+# ln -sfv /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
 # sol-pkg install @/etc/sol-pkg/packages.txt --with-deps
 ```
+
+To have NetworkManager manage the network instead, as desktops do, see
+[13.1](install-lfs.md#131-switching-to-networkmanager).
 
 ## If something goes wrong
 

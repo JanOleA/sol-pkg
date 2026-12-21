@@ -57,15 +57,16 @@ SOL_PKG_CONFIG=examples/gnome/system.toml sol-pkg deps @examples/gnome/packages.
 
 ## Sizes
 
-Built from a base LFS system, at 3 minutes per SBU (the default `sbu_minutes`),
-with the choices in each system.toml. The tests are a third to a half of the
-time; `skip_tests = true` in system.toml leaves them out.
+Built on a base LFS system (lfs_db, with common/firstboot.txt's packages), at 3
+minutes per SBU (the default `sbu_minutes`), with the choices in each
+system.toml. The tests are between a quarter and a half of the time;
+`skip_tests = true` in system.toml leaves them out.
 
 | Desktop | Packages | SBU | Of which tests | Time |
 |---|---|---|---|---|
-| GNOME | 304 | 239 | 117 | about 12 h |
-| KDE Plasma | 315 | 251 | 84 | about 12.5 h |
-| Xfce | 155 | 136 | 62 | about 7 h |
-| LXQt | 292 | 226 | 99 | about 11.5 h |
+| GNOME | 300 | 219 | 98 | about 11 h |
+| KDE Plasma | 310 | 231 | 65 | about 11.5 h |
+| Xfce | 151 | 116 | 43 | about 6 h |
+| LXQt | 287 | 206 | 80 | about 10.5 h |
 
 The numbers change as the database does; `sol-pkg deps` gives the current ones.

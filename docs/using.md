@@ -10,9 +10,12 @@ to write a package file is in [packages.md](packages.md).
 - [Plans: dependencies](#plans-dependencies)
 - [Installing a plan](#installing-a-plan)
 - [Running an install](#running-an-install)
+  - [Steps as a script](#steps-as-a-script)
 - [Rebuilds](#rebuilds)
+  - [Rebuilding some components of a loop page](#rebuilding-some-components-of-a-loop-page)
 - [Kernel options](#kernel-options)
 - [Install records](#install-records)
+- [Shell completion](#shell-completion)
 - [Upgrading from lfs-installer](#upgrading-from-lfs-installer)
 
 ## Settings
@@ -112,6 +115,9 @@ What is installed is recorded on the system itself (`state_dir`), not in the rep
 ```
 /var/lib/sol-pkg/installed.json       what is installed (written by the runner)
 /var/lib/sol-pkg/files/<pkg>.list     files each package installed or changed
+/var/lib/sol-pkg/files/<pkg>.modified ... those of them that were there before it
+/var/lib/sol-pkg/files/<pkg>.dirs     the directories it created
+/var/lib/sol-pkg/files/<pkg>.sonames  the sonames its libraries provide and its files need
 /var/lib/sol-pkg/runner.lock          only one install runs at a time, whichever database it is from
 /var/lib/sol-pkg/installed.json.lock  held while installed.json is changed (add, forget, unmark, an install's record)
 /var/lib/sol-pkg/run.json             the plan of the install running now (or the last one), for sol-pkg status
