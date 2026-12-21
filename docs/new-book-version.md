@@ -140,7 +140,7 @@ command grep -rn -E '(^|[^0-9.])13\.1([^0-9]|$)' db   # GNU grep: ugrep reads th
 When the new books move to a new minor version of Python or Perl, paths that
 contain it change:
 
-- `python3.14` is in 65 files in install_db (`installed_directories`,
+- `python3.14` is in dozens of install_db's files (`installed_directories`,
   site-packages paths in commands, `kf6-intro`'s profile script);
 - `perl5/5.44` is in lfs_db's and lfs_tools_db's perl, and in git.
 
@@ -173,9 +173,9 @@ command grep -rln -E 'python3\.[0-9]+|perl5/(site_perl/|vendor_perl/)?5\.[0-9]+'
 
 ## The documentation
 
-- `docs/install-lfs.md` links the book's sections by number (49 links to
-  `/lfs/view/13.1-systemd/`). Check the numbers as well as the version:
-  sections get renumbered.
+- `docs/install-lfs.md` links the book's sections by number
+  (`grep -n /lfs/view/13.1-systemd/ docs/install-lfs.md` lists them). Check the
+  numbers as well as the version: sections get renumbered.
 - `docs/install-lfs-quick.md`, `docs/lfs.md` (backup file names), `README.md`.
 - The release notes: the move to the new books, and the packages whose
   commands changed.

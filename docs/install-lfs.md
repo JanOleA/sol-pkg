@@ -683,12 +683,14 @@ know the interface's name yet.
 connect:
 
 ```
-(lfs chroot) # wpa_passphrase '<SSID>' '<passphrase>' > /etc/wpa_supplicant/wpa_supplicant-<iface>.conf
+(lfs chroot) # install -v -dm755 /etc/wpa_supplicant
+(lfs chroot) # wpa_passphrase '<SSID>' | sed '/^\t#/d' > /etc/wpa_supplicant/wpa_supplicant-<iface>.conf
 (lfs chroot) # chmod 600 /etc/wpa_supplicant/wpa_supplicant-<iface>.conf
 ```
 
-`wpa_passphrase` leaves the passphrase in the file as a comment (`#psk=`);
-delete that line. See BLFS's
+`wpa_passphrase` reads the passphrase from the terminal (type it and press
+Enter), so it stays out of the shell's history. The `sed`, as in the book,
+drops the comment line that would hold it in plain text. See BLFS's
 [wpa_supplicant](https://www.linuxfromscratch.org/blfs/view/13.1-systemd/basicnet/wpa_supplicant.html)
 for more.
 
@@ -899,12 +901,14 @@ NetworkManager has its own (`NetworkManager-wait-online`, which its
 `no-wait-online` option disables).
 
 Then have system-setup remove its `.network` files, so that installing it again
-doesn't bring them back. In `/etc/sol-pkg/system.toml`:
+doesn't bring them back. In `/etc/sol-pkg/system.toml`, switch both options off
+in the line from [10](#10-system-configuration-chapter-9) (a second
+`[packages.system-setup.options]` table would define them twice, which TOML
+refuses):
 
 ```toml
-[packages.system-setup.options]
-dhcp-ether = false
-dhcp-wlan = false
+[packages.system-setup]
+options = { dhcp-ether = false, dhcp-wlan = false }
 ```
 
 ```

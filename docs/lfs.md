@@ -1,4 +1,4 @@
-# LFS chapter 8 (lfs_db)
+# LFS: lfs_db and lfs_tools_db
 
 For a whole install from a live system, start with the guides:
 [step by step](install-lfs.md) or [quickly](install-lfs-quick.md). This page is
@@ -63,17 +63,21 @@ sol-pkg --db lfs_db bookdiff             # compare with the book
 ## Building chapter 8
 
 In the chroot after chapter 7. Its Python runs the tools; the runner manages
-without the ssl, zlib, bz2 and lzma modules.
+without the ssl, zlib, bz2 and lzma modules. [install-lfs.md
+8](install-lfs.md#8-the-base-system-chapter-8) has the commands; in short:
 
-1. Put the sources from chapter 3 in `/sources`.
-2. Copy the sol-pkg directory into the chroot.
-3. Copy `lfs.toml.example` to `/etc/sol-pkg/lfs.toml` and fill in `[settings]`.
-4. Create the empty `installed.json`, as in
+1. The sources from chapter 3 are in `/sources` (`sol-pkg lfs prepare` puts
+   them there).
+2. From the host, install sol-pkg into the new system
+   (`DESTDIR=$LFS $LFS/sources/sol-pkg/install.sh`), and create its empty
+   `installed.json` in `$LFS/var/lib/sol-pkg/`, as in
    [First install](../README.md#first-install).
-5. Build the chapter:
+3. `/etc/sol-pkg/lfs.toml`, from `lfs.toml.example`, with its `[settings]`
+   filled in.
+4. In the chroot (`sol-pkg lfs chroot`), build the chapter:
 
    ```
-   ./lib/sol-pkg --db lfs_db install sol-release --with-deps --yes --no-download
+   sol-pkg --db lfs_db install sol-release --with-deps --yes --no-download
    ```
 
    (or `lfs-release`, with `release_codename` in `[settings]`)
@@ -124,8 +128,8 @@ Its settings (`sol-pkg --db lfs_tools_db settings` shows them):
 - `sources_dir`: `$LFS/sources`, as in the book.
 - `state_dir`: its own install records in `$LFS/sources/.sol-pkg-tools/`, on the
   LFS partition, so they outlast a live ISO's reboot. They are kept apart from
-  chapter 8's records: its glibc, bash and perl are not chapter 8's. Create the
-  empty `installed.json` there before the first build.
+  chapter 8's records: its glibc, bash and perl are not chapter 8's.
+  `sol-pkg lfs prepare` creates the empty `installed.json` there.
 - `profile`: [profile.sh](../db/lfs_tools_db/profile.sh), the lfs user's
   `.bashrc` from chapter 4 (`LFS_TGT`, `PATH` with `$LFS/tools/bin` first,
   `CONFIG_SITE`, `LC_ALL=POSIX`), sourced by every step instead of the host's
@@ -265,8 +269,9 @@ name resolution: copy the live system's in first (`cp -L /etc/resolv.conf
 $LFS/etc/`), or install make-ca on the first boot once there is network; its
 sources are there already. Remove the copy again before the first boot: with
 systemd-resolved (LFS's default), `/etc/resolv.conf` should be the link
-resolved makes when there is none, and a leftover copy takes its place. Chapter 8's Python has `ssl` (OpenSSL comes before it); with
-make-ca's certificates, sol-pkg downloads everything else itself.
+resolved makes when there is none, and a leftover copy takes its place.
+Chapter 8's Python has `ssl` (OpenSSL comes before it); with make-ca's
+certificates, sol-pkg downloads everything else itself.
 
 ### The chroot and the backup
 
