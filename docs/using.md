@@ -529,7 +529,8 @@ cairo after HarfBuzz. The triggering package lists them in `meta.rebuilds`
     files other packages rewrote (the MIME database in `/opt/kf6/share/mime`). This is
     left out when the package was built with other options than the version
     before, since turning `docs` off can leave a shared directory such as
-    `/usr/share/gtk-doc`. For a record from before directories were recorded
+    `/usr/share/gtk-doc`, and when the version before was another database's
+    build. For a record from before directories were recorded
     (`sol-pkg info` shows no "directories" line), the directories of its files
     named after its version count instead: `python3.14` for 3.14.7 (the whole
     version: jinja2 3.1.6's `3.1` isn't in `python3.14`);
@@ -784,6 +785,10 @@ two groups: those to remove, and those left alone, with why:
   them: other options than the version before had (glibc's `running-system`
   leaves out the timezone data), steps skipped with `--step`, or a step that
   failed that isn't a test;
+- the whole lot, when the version before was another database's build of the
+  package: install_db's systemd over lfs_db's builds with its `man` option off,
+  and leaves the man pages LFS installed from its tarball on purpose. They stay
+  in its list as modified, not created, so its later upgrades leave them too;
 - files in `/etc`;
 - files changed after the old version was installed: by another package, or by
   hand;

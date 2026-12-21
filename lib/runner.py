@@ -1358,6 +1358,18 @@ def other_options(prev: dict, installed: dict) -> list[str]:
             + ", ".join(f"{o} {'on' if new_opts[o] else 'off'}" for o in changed) + ")"]
 
 
+def other_database(prev: dict) -> list[str]:
+    """['the version before was lfs_db's build'] when the previous install came from
+    another database than this one: install_db's systemd over lfs_db's is another
+    build of it, which may leave what the first installed on purpose (systemd's man
+    pages from LFS's tarball, with its man option off). [] when it is this
+    database's, or its record doesn't say."""
+    old_db = (prev.get("installed") or {}).get("db")
+    if not old_db or old_db == settings.get().db_label:
+        return []
+    return [f"the version before was {old_db}'s build"]
+
+
 def incomplete(data: dict, installed: dict) -> list[str]:
     """Why this build may not have installed everything: steps skipped with --step,
     or a step other than a test that failed (may-fail); [] when it ran them all."""
@@ -1384,7 +1396,8 @@ def abi_rebuilds(name: str, data: dict, prev: dict, installed: dict, old_dirs: l
         frameworks6's /opt/kf6/share/mime/application, whose files
         update-mime-database rewrites for other packages. Not when the options
         changed: a shared directory such as /usr/share/gtk-doc is left by
-        turning docs off.
+        turning docs off; nor when the version before was another database's
+        build (other_database).
       * those with extension modules built for an ABI tag the previous version's
         had and this one's don't, wherever they are: cpython-314 after Python
         3.15, gobject-introspection's _giscanner (in glib2) outside python3.14.
@@ -1404,7 +1417,7 @@ def abi_rebuilds(name: str, data: dict, prev: dict, installed: dict, old_dirs: l
     notes = []
     if old_dirs is None:
         old_dirs = installed_db.versioned_dirs(old_files, prev["version"])
-    if not other_options(prev, installed):
+    if not other_options(prev, installed) and not other_database(prev):
         since = installed_db.since_ns(prev["installed"]["date"])
         left_behind = [f for f in kept if os.path.lexists(f) and os.lstat(f).st_ctime_ns <= since]
         left = [d for d in installed_db.abandoned_dirs(old_dirs, new_files)
@@ -1455,8 +1468,9 @@ def stale_report(name: str, data: dict, prev: dict, installed: dict, kept: list[
     those to leave alone (installed_db.sort_stale). kept: the previous list's files
     this build didn't change; sonames: elf.sonames of the new list. Everything is
     left alone when this build may simply not have run the steps that install them:
-    other options than the previous one, steps skipped, or a step other than a test
-    that failed. Made once this install's rebuild marks are, since its files are
+    other options than the previous one, the previous one from another database
+    (lfs_db's systemd, whose man pages install_db's leaves on purpose), steps
+    skipped, or a step other than a test that failed. Made once this install's rebuild marks are, since its files are
     left alone while those are still marked. None when not known: the previous
     record has no date, or its list doesn't tell the files it created from those it
     modified."""
@@ -1473,7 +1487,7 @@ def stale_report(name: str, data: dict, prev: dict, installed: dict, kept: list[
         candidates |= over - installed_db.created_by_others(over, skip=name)
     # one it only modified that another package lists too isn't known to be its own
     shared = installed_db.listed_by_others(name, candidates & old_modified)
-    why_all = other_options(prev, installed) + incomplete(data, installed)
+    why_all = other_options(prev, installed) + other_database(prev) + incomplete(data, installed)
     provides = {f: so for f, so in sonames["provides"].items() if f in candidates}
     still = {so for f, so in sonames["provides"].items() if f not in candidates}
     remove, held = installed_db.sort_stale(candidates, installed_db.since_ns(rec["date"]), prev["version"],
@@ -1557,6 +1571,11 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
         files, modified = split_modified(name, changed + sorted(packed), existing, set(taken))
         up_to_date = up_to_date_files(settings.get().logs_dir / f"{name}-{data['meta']['version']}") | packed
         kept = sorted(set(files) - set(changed) - up_to_date)
+        if kept and modified is not None and other_database(prev):
+            # another database's build of it left them, not this one: as modified, so
+            # its next upgrade here doesn't take them for stale (install_db's systemd
+            # keeps the man pages lfs_db's installed)
+            modified = sorted(set(modified) | set(kept))
         if kept:
             print(f"note: {len(kept)} files from the previous install were not reinstalled; they stay "
                   f"on disk and in the list, e.g. {kept[0]}")

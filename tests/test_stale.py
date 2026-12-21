@@ -231,6 +231,38 @@ class Stale(Base):
             _, remove, held = idb.stale_now("patch")
             self.assertEqual((remove, held), ([doc], {make: "also in make's list"}))
 
+    def test_another_databases_build_before(self):
+        """install_db's systemd over lfs_db's: another build of it, whose man option
+        off leaves the man pages LFS installed from its tarball on purpose, so
+        nothing of lfs_db's is stale. The same upgrade within one database is."""
+        for old_db, stale in (("lfs_db", False), ("install_db", True)):
+            with self.subTest(old_db=old_db), settings.override(db_root=self.root / "install_db"):
+                page = self.touch("usr/share/man/man8/systemd-udevd.8")
+                self.old_install("systemd", "261.2", [page, self.touch("usr/bin/udevadm")])
+                rec = json.loads((self.root / "installed.json").read_text())
+                rec["installed_packages"]["systemd"]["installed"]["db"] = old_db
+                (self.root / "installed.json").write_text(json.dumps(rec))
+                start = time.time_ns()
+                time.sleep(0.05)
+                self.install("systemd", "261.2", [self.touch("usr/bin/udevadm")], {page}, start,
+                             options={"man": False})
+                report = idb.read_stale("systemd")
+                if stale:
+                    self.assertEqual((report["files"], report["held_all"]), ([page], None))
+                else:
+                    self.assertEqual(report["files"], [])
+                    self.assertEqual(report["held"], {page: "the version before was lfs_db's build"})
+                    _, remove, held = idb.stale_now("systemd")  # re-sorted later: still left alone
+                    self.assertEqual((remove, list(held)), ([], [page]))
+                    # install_db's own next upgrade: the page is lfs_db's, which it only kept
+                    self.assertIn(page, idb.read_modified("systemd"))
+                    start = time.time_ns()
+                    time.sleep(0.05)
+                    self.install("systemd", "262.2", [self.touch("usr/bin/udevadm")], {page}, start,
+                                 options={"man": False})
+                    report = idb.read_stale("systemd")
+                    self.assertNotIn(page, (report or {}).get("files", []))
+
     def test_changed_since_the_install(self):
         a = self.touch("usr/bin/a")
         time.sleep(0.05)
