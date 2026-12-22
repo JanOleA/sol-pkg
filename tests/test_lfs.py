@@ -112,11 +112,11 @@ class Settings(unittest.TestCase):
     def test_root_build_user_keeps_ownership(self):
         # chapter 8 runs `chown -R tester .` before su tester -c "make check"
         import pwd
-        with mock.patch.object(runner.subprocess, "run") as run:
-            runner.chown_tree(Path("/tmp"), pwd.getpwuid(0))
-            run.assert_not_called()
-            runner.chown_tree(Path("/tmp"), pwd.struct_passwd(("builder", "x", 1000, 1000, "", "/home/b", "/bin/bash")))
-            run.assert_called_once()
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(runner.os, "lchown") as lchown:
+            runner.chown_tree(Path(d), pwd.getpwuid(0))
+            lchown.assert_not_called()
+            runner.chown_tree(Path(d), pwd.struct_passwd(("builder", "x", 1000, 1000, "", "/home/b", "/bin/bash")))
+            lchown.assert_called_once_with(Path(d), 1000, 1000)
 
 
 # chroot DIR COMMAND...: records what it was given, as the chroot saw it, and moves
@@ -301,14 +301,14 @@ class LfsBook(unittest.TestCase):
 
     def test_critical_test_suites_always_run(self):
         """The test suites LFS calls critical ("considered critical", GCC's "considered
-        important") have no [test], so --skip-tests keeps them, and are may-fail
-        (docs/lfs.md); the steps checking their results after them are ordinary
-        [test] steps."""
+        important") are [critical], not [test], so --skip-tests keeps them, and are
+        may-fail (docs/lfs.md); the steps checking their results after them are
+        ordinary [test] steps."""
         for page, cmd in (("glibc", "make check"), ("binutils", "make -k check"), ("gmp", "make check"),
                           ("mpfr", "make check"), ("gcc", 'su tester -c "PATH=$PATH make -k check"')):
             with self.subTest(page=page):
                 _, d = self.convert(page)
-                self.assertIn(f"root[may-fail]: {cmd}", d["installation"])
+                self.assertIn(f"root[critical,may-fail]: {cmd}", d["installation"])
         _, d = self.convert("glibc")
         self.assertIn('root[test,may-fail]: grep "Timed out" $(find -name \\*.out)', d["installation"])
         _, d = self.convert("gcc")

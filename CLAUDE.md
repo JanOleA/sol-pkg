@@ -69,7 +69,7 @@ tools, add a test that fails without the fix.
   (`options` plus `opt:NAME`/`opt-not:NAME` tags), and is never written straight
   into a command; a test checks this. The shared option names are `docs`,
   `tests` and `service`.
-- Step tags: `test`, `may-fail`, `matches-fail`, `graphical`, `session-bus`,
+- Step tags: `test`, `critical`, `may-fail`, `matches-fail`, `graphical`, `session-bus`,
   `if:PKG`/`if-not:PKG` and `opt:`/`opt-not:`. docs/packages.md "Tags" covers them.
 - Kernel options a package needs (the book's Kernel Configuration section, and
   CONFIG_ names in its text) go in its `kernel` list, with what for, never in a

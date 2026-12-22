@@ -44,8 +44,10 @@ STEP_EOF = "SOL_PKG_STEP"
 FILE_EOF = "SOL_PKG_EOF"
 
 # root steps of a build user's script; dbus-run-session ([session-bus]) goes before bash
+# (with the runner's ROOT_VARS: env, since sudo drops the caller's environment)
 AS_ROOT = '''as_root() {
-    if [ "$EUID" -eq 0 ]; then "$@" bash -eo pipefail; else sudo "$@" bash -eo pipefail; fi
+    if [ "$EUID" -eq 0 ]; then "$@" env TAR_OPTIONS=--no-same-owner bash -eo pipefail
+    else sudo "$@" env TAR_OPTIONS=--no-same-owner bash -eo pipefail; fi
 }'''
 
 
@@ -147,6 +149,7 @@ def render(pkg: ScriptPackage) -> str:
         inner.append(f'[ "$JOBS" -le {pkg.max_jobs} ] || JOBS={pkg.max_jobs}  # the package\'s max_build_jobs')
     if pkg.user == "root":
         inner.append('[ "$EUID" -eq 0 ] || { echo "run this as root"; exit 1; }')
+        inner.append("export TAR_OPTIONS=--no-same-owner  # tarballs unpacked as root are root's")
     else:
         inner.append(f'[ "$(id -un)" = {pkg.user} ] || {{ echo "run this as {pkg.user}"; exit 1; }}')
     if pkg.chroot:

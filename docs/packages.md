@@ -80,6 +80,11 @@ Each step is one string, `role[tags]: command`:
   profile again, for the step's own user. A carried `PATH` keeps the
   directories the profile adds for that user (`/usr/sbin` for root). The umask
   is always 022, whatever `umask.sh` says.
+- Root steps get `TAR_OPTIONS=--no-same-owner`, so a tarball a step unpacks into
+  the system, such as alsa-lib's alsa-ucm-conf into `/usr/share/alsa`, is owned by
+  root and not by whoever made the tarball. After each root step the source tree
+  goes back to the build user, except files hard-linked into it from elsewhere
+  (rust's install links `/usr/bin/llc` and other LLVM tools into its tree).
 - The source tarball is unpacked in `/blfs_sources`, and the first step starts in
   the unpacked directory, so the book's `../foo.patch` paths work as written.
   It may also be a `.zip` (the DocBook packages), which needs no extra step.
@@ -99,6 +104,7 @@ Each step is one string, `role[tags]: command`:
 | `opt:NAME` | runs only when option NAME is on (`opt:docs`, `opt:tests`, or one of the package's `options`) |
 | `opt-not:NAME` | runs only when option NAME is off |
 | `test` | skipped with `--skip-tests` |
+| `critical` | a test suite the book says not to skip (LFS's glibc, binutils, gcc, gmp and mpfr): it runs even with `--skip-tests`, and with `may-fail` a failure counts as a test's, so the build still counts as complete for its stale report and rebuild marks |
 | `may-fail` | if it fails, the install continues and the failure is recorded |
 | `if:PKG` | runs only if PKG is in `installed.json`. PKG may be another database's: install_db's appstream and efibootmgr use `if:sol-release` (lfs_db's), and the validator only warns about a PKG that no database has and isn't installed |
 | `if-not:PKG` | runs only if PKG is not in `installed.json` |

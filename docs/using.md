@@ -493,7 +493,8 @@ unset PACKAGE
   shell. `cd` and variables carry from step to step, as in the runner.
 - It runs as the build user, or as root when every step is a root step. In a build
   user's script the root steps run through `as_root` (sudo), which reads them from a
-  heredoc; root steps in a row share one.
+  heredoc; root steps in a row share one. Root steps get `TAR_OPTIONS=--no-same-owner`,
+  as in the runner.
 - `make -j$JOBS`: `JOBS` is this machine's `build_jobs` unless set when the script
   runs (`JOBS=4 bash glibc.sh` on a smaller machine). With `parallel_make`,
   `MAKEFLAGS` and `TESTSUITEFLAGS` too.

@@ -50,8 +50,10 @@ sol-pkg --db lfs_db bookdiff             # compare with the book
   man pages; documentation tarballs only with `docs`).
 - Every step is `root:`. Test steps are `may-fail`: the run goes on and the
   summary lists what failed. The test suites the book calls critical (glibc,
-  binutils, gcc, gmp, mpfr) always run (no `[test]`, so `--skip-tests` keeps
-  them) and are `may-fail` too, with a note to look at their results.
+  binutils, gcc, gmp, mpfr) always run (`[critical]`, not `[test]`, so
+  `--skip-tests` keeps them) and are `may-fail` too, with a note to look at their
+  results. Their failures count as a test's, so an upgrade's stale report and
+  rebuild marks work as after a clean build.
 - `passwd root` and `tzselect` ask questions, so they become notes; `exec
   /usr/bin/bash --login` is left out (each step is a new shell anyway).
 - The book's choices are options (GRUB's `bios`/`efi64`/`efi32`, glibc's

@@ -24,7 +24,7 @@
         "root: ./configure --prefix=/usr --disable-static --enable-thread-safe --docdir=/usr/share/doc/mpfr-{version}",
         "root: make -j{build_jobs}",
         "root[opt:docs]: make html",
-        "root[may-fail]: make check",
+        "root[critical,may-fail]: make check",
         "root: make install",
         "root[opt:docs]: make install-html"
     ],

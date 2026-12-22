@@ -92,8 +92,8 @@ by hand.
   installing Y" sentences. The importer adds a `_review` note for each, but
   bookdiff doesn't compare them.
 - Test steps: check what the book now says to run, and what it expects to
-  fail. LFS's critical test suites (glibc, gcc, gmp, mpfr) run even with
-  `--skip-tests`: check whether the book's list changed.
+  fail. LFS's critical test suites (glibc, binutils, gcc, gmp, mpfr) are
+  `[critical]` and run even with `--skip-tests`: check whether the book's list changed.
 - A step that one package's tests need from another (LLVM's FileCheck for
   Rust) has to run even with `--skip-tests`.
 

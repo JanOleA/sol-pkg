@@ -103,6 +103,8 @@ How steps run:
   * Steps may carry tags: role[tag,...]: command
       opt:NAME   run only when option NAME is on (opt-not:NAME: when it's off)
       test       skipped with --skip-tests
+      critical   a test suite the book says not to skip: runs even with
+                 --skip-tests, and its failure counts as a test's
       may-fail   a failure is reported, but the install continues
       if:PKG     run only if PKG is in /var/lib/sol-pkg/installed.json
       if-not:PKG run only if PKG is not in it
@@ -118,7 +120,10 @@ How steps run:
   * {config-file:SRC[,DEST[,MODE]]} steps are done by the runner itself: it
     copies SRC from the package's files directory (security/linux-pam/ for
     security/linux-pam.json) to DEST (default /SRC) with MODE (default 644).
-  * After each root step the source tree is chowned back to the build user.
+  * Root steps get TAR_OPTIONS (ROOT_VARS), so tar run as root doesn't keep a
+    tarball's owners: a tarball unpacked into the system is root's.
+  * After each root step the source tree is chowned back to the build user,
+    except files hard-linked from outside it (rust's install links /usr/bin/llc).
   * A [test] or [may-fail] step that writes its output to a file (`&> vim-test.log`,
     `| tee check.log`) gets that file copied next to its log as NN-NAME, since
     the source tree is removed after the install.
@@ -188,6 +193,10 @@ BASE_PATH = "/usr/bin:/usr/sbin"  # until /etc/profile sets its own
 # -j{build_jobs}, as LFS's chroot command does: its make check and autotest
 # suites then run in parallel too. A -j1 on a command line still wins.
 JOB_VARS = ("MAKEFLAGS", "TESTSUITEFLAGS")
+# Root steps get these. GNU tar run as root keeps a tarball's owners, so a step
+# unpacking into the system (alsa-lib's UCM files, Linux-PAM's docs into /) would
+# leave files owned by whoever made the tarball (alsa-ucm-conf's uid 50501).
+ROOT_VARS = {"TAR_OPTIONS": "--no-same-owner"}
 # A package with "chroot": true (LFS chapter 7 after changingowner) runs its steps
 # in lfs_dir with this, as root, in the book's chroot environment (7.4): no host
 # profile, LFS or locale. The runner stays on the host: its sources, records and
@@ -647,6 +656,8 @@ def make_env(role: str, user: pwd.struct_passwd, state_dir: Path, jobs: int | No
             env[k] = os.environ[k]
     if jobs is not None:
         env.update({k: f"-j{jobs}" for k in JOB_VARS})
+    if root:
+        env.update(ROOT_VARS)
     return env
 
 
@@ -1051,7 +1062,23 @@ def chown_tree(path: Path, user: pwd.struct_passwd) -> None:
     `chown -R tester .` before a test suite must stay as it is."""
     if user.pw_uid == 0:
         return
-    subprocess.run(["chown", "-R", f"{user.pw_uid}:{user.pw_gid}", str(path)], check=True)
+    uid, gid = user.pw_uid, user.pw_gid
+    # a file with links outside the tree is another file, not the build's: rust's
+    # install hard-links /usr/bin/llc and the other LLVM tools into its tree, and
+    # chown -R gave them to the build user. Hard links all in the tree are chowned.
+    linked: dict[tuple[int, int], list] = {}  # (dev, ino) -> [path, links in the tree, st_nlink]
+    os.lchown(path, uid, gid)
+    for root, dirs, files in os.walk(path):
+        for n in dirs + files:
+            p = os.path.join(root, n)
+            st = os.lstat(p)
+            if st.st_nlink > 1 and not stat.S_ISDIR(st.st_mode):
+                linked.setdefault((st.st_dev, st.st_ino), [p, 0, st.st_nlink])[1] += 1
+            else:
+                os.lchown(p, uid, gid)
+    for p, found, nlink in linked.values():
+        if found >= nlink:
+            os.lchown(p, uid, gid)
 
 
 def write_baseline(state_dir: Path, user: pwd.struct_passwd, chroot: Path | None = None) -> None:
@@ -1062,8 +1089,9 @@ def write_baseline(state_dir: Path, user: pwd.struct_passwd, chroot: Path | None
         [CHROOT, str(chroot)] + argv if chroot else argv, env=make_env("root", user, state_dir, chroot=chroot),
         capture_output=True, text=True, check=True,
     ).stdout.split()
-    # PATH is carried, so steps may extend it; JOB_VARS come with every step
-    names = sorted((set(out) | set(JOB_VARS)) - {"PATH"})
+    # PATH is carried, so steps may extend it; JOB_VARS come with every step, ROOT_VARS
+    # with every root step (not carried to a user step after it)
+    names = sorted((set(out) | set(JOB_VARS) | set(ROOT_VARS)) - {"PATH"})
     (state_dir / "baseline").write_text("\n".join(names) + "\n")
 
 
@@ -1372,12 +1400,13 @@ def other_database(prev: dict) -> list[str]:
 
 def incomplete(data: dict, installed: dict) -> list[str]:
     """Why this build may not have installed everything: steps skipped with --step,
-    or a step other than a test that failed (may-fail); [] when it ran them all."""
+    or a step other than a test that failed (may-fail); a [critical] test suite counts as
+    a test (glibc's make check, which always has failures). [] when it ran them all."""
     why = []
     if installed["skipped"]:
         why.append(f"step {', '.join(map(str, installed['skipped']))} skipped (--step)")
     steps = parse_steps(data)
-    failed = [i for i in installed["may_failed"] if i >= len(steps) or "test" not in steps[i].tags]
+    failed = [i for i in installed["may_failed"] if i >= len(steps) or not {"test", "critical"} & set(steps[i].tags)]
     if failed:
         why.append(f"step {', '.join(map(str, failed))} failed (may-fail)")
     return why

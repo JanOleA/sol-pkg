@@ -693,5 +693,69 @@ class DownloadOnly(unittest.TestCase):
         self.assertIn("planned as if nothing is installed", out.getvalue())
 
 
+class Incomplete(unittest.TestCase):
+    def test_failed_tests_and_critical_suites_count_as_tests(self):
+        """glibc's make check always has failures: it is [critical] (runs with
+        --skip-tests), not [test], and its failure isn't an incomplete build, which
+        would hold all of an upgrade's stale files and skip its rebuild marks."""
+        data = {"installation": ["root: make", "root[critical,may-fail]: make check",
+                                 "root[test,may-fail]: grep FAIL *.log", "root[may-fail]: make install-extra",
+                                 "root: make install"]}
+        done = {"skipped": [], "may_failed": [1, 2]}
+        self.assertEqual(runner.incomplete(data, done), [])
+        self.assertEqual(runner.incomplete(data, {**done, "may_failed": [1, 3]}), ["step 3 failed (may-fail)"])
+
+
+class RootSteps(unittest.TestCase):
+    def test_tar_leaves_owners_to_root(self):
+        """alsa-lib's step unpacks alsa-ucm-conf into /usr/share/alsa as root, which
+        kept the tarball's owner (uid 50501): root steps get TAR_OPTIONS, in the
+        runner and in steps --script, and a user step doesn't."""
+        import pwd
+        import stepscript as ss
+        builder = pwd.struct_passwd(("builder", "x", 1000, 1000, "", "/home/b", "/bin/bash"))
+        self.assertEqual(runner.make_env("root", builder, Path("/tmp"))["TAR_OPTIONS"], "--no-same-owner")
+        self.assertNotIn("TAR_OPTIONS", runner.make_env("user", builder, Path("/tmp")))
+        with tempfile.TemporaryDirectory() as d:  # nor carried from a root step to a user step
+            with mock.patch.object(runner.subprocess, "run") as run:
+                run.return_value.stdout = "HOME PATH"
+                runner.write_baseline(Path(d), builder)
+            self.assertIn("TAR_OPTIONS", Path(d, "baseline").read_text().split())
+
+        def script(user, role):
+            return ss.render(ss.ScriptPackage(full="alsa-lib-1.2", db="install_db", user=user, sources="/s",
+                                              src_dir="alsa-lib", unpack=[],
+                                              steps=[ss.ScriptStep(0, role, [], "tar -xf x.tar")]))
+        self.assertIn('sudo "$@" env TAR_OPTIONS=--no-same-owner bash', script("builder", "root"))
+        self.assertIn("export TAR_OPTIONS=--no-same-owner", script("root", "root"))
+        self.assertNotIn("TAR_OPTIONS", script("builder", "user"))
+
+
+class ChownTree(unittest.TestCase):
+    def test_files_linked_from_outside_stay(self):
+        """rust's install hard-links /usr/bin/llc into its tree: chown -R after the step
+        gave llc to the build user. Only files all of whose links are in the tree are
+        chowned."""
+        import pwd
+        builder = pwd.struct_passwd(("builder", "x", 1000, 1000, "", "/home/b", "/bin/bash"))
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "usr").mkdir()
+            (d / "usr/llc").write_text("system")
+            tree = d / "src"
+            (tree / "build/bin").mkdir(parents=True)
+            os.link(d / "usr/llc", tree / "build/bin/llc")  # also outside the tree
+            (tree / "a.o").write_text("x")
+            os.link(tree / "a.o", tree / "build/a.o")         # both links in the tree
+            os.symlink("/usr/bin", tree / "bin")
+            with mock.patch.object(runner.os, "lchown") as lchown:
+                runner.chown_tree(tree, builder)
+            chowned = {str(Path(c.args[0]).relative_to(tree)) for c in lchown.call_args_list}
+            self.assertTrue(all(c.args[1:] == (1000, 1000) for c in lchown.call_args_list))
+            self.assertNotIn("build/bin/llc", chowned)
+            self.assertTrue({".", "build", "build/bin", "bin"} <= chowned, chowned)
+            self.assertEqual(len({"a.o", "build/a.o"} & chowned), 1)  # one inode, chowned once
+
+
 if __name__ == "__main__":
     unittest.main()

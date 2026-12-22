@@ -98,7 +98,7 @@ TEST_HINT_RE = re.compile(r"\b(to test|test suite|run the tests?|tests?,? (issue
 # "perl Makefile.PL && make && make test" has it in the build's block
 # LFS's box before a test suite that must not be skipped ("the test suite for Glibc is
 # considered critical"; GCC's "considered important"): its tests run even with
-# --skip-tests (no [test]), and are may-fail (docs/lfs.md)
+# --skip-tests ([critical], not [test]), and are may-fail (docs/lfs.md)
 CRITICAL_TESTS_RE = re.compile(r"\btest suite\b.*\bconsidered (critical|important)\b", re.I | re.S)
 TEST_CMD_IN_RE = re.compile(r"\b(make|ninja)\b.*\b(check|test)\b")
 TEST_CMD_RE = re.compile(r"^(?:\w+=\S+\s+)*(?:make(?:\s+-[jksi]\S*)*\s+(?:test|check)|ninja(?:\s+-j\S*)*\s+test"
@@ -1258,9 +1258,9 @@ class Converter:
                         c = in_venv(c, self.venv)
                     step_tags = untagged if n_cmd < not_docs else tags
                     if critical and TEST_CMD_IN_RE.search(c):
-                        step_tags = step_tags + ["may-fail"]
+                        step_tags = step_tags + ["critical", "may-fail"]
                         ran_critical = True
-                        self.note(f"step {len(steps)} runs a test suite the book calls critical: no [test], so "
+                        self.note(f"step {len(steps)} runs a test suite the book calls critical: [critical], so "
                                   "--skip-tests keeps it; may-fail, so look at its results")
                     elif "test" not in step_tags and TEST_CMD_RE.match(c.strip()):
                         step_tags = step_tags + ["test"]
