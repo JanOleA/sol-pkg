@@ -173,6 +173,12 @@ class ValidateItem(unittest.TestCase):
         deps.update(required=["gtk3", "gtk4", "x"], optional=[], one_of=[["gtk3", "gtk4"], ["x", "gtk4"]])
         self.assertEqual(self.check(data, known={"gtk3", "gtk4", "x"}), ([], []))
 
+    def test_a_dependency_list_of_the_wrong_type(self):
+        # with dependency_notes there, it was read before its type was checked
+        errors, _ = self.check(package(meta={"version": "1", "dependency_notes": {"x": "why"}, "dependencies": {
+            "required": 5, "recommended": [], "optional": []}}))
+        self.assertTrue(any("meta.dependencies.required has wrong type" in e for e in errors), errors)
+
     def test_rebuilds_always_must_be_in_rebuilds(self):
         data = package()
         data["meta"]["rebuilds"] = ["shadow"]

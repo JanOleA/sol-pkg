@@ -23,6 +23,8 @@ is used. One odd build can't set the value.
 import json
 from pathlib import Path
 
+from text import plural
+
 MIN_TOTAL_SBU = 10.0
 
 
@@ -73,25 +75,17 @@ def learn(installed: dict, package, min_sbu: float) -> tuple[float, float, int]:
 def _package_finder(s):
     """name -> package data, looked up in this database, then in the others in
     db_dir (chapter 8's records are lfs_db's, in the same installed.json)."""
-    from packages import build_index  # here: packages imports settings
-    roots = [s.db_root] + sorted(p for p in s.db_dir.iterdir() if p.is_dir() and p != s.db_root) \
-        if s.db_dir.is_dir() else [s.db_root]
-    index: dict[str, Path] = {}
-    for root in roots:
-        try:
-            found, _ = build_index(root)
-        except OSError:
-            continue
-        for name, rel in found.items():
-            index.setdefault(name, root / rel)
+    from packages import build_index, database_dirs  # here: packages imports settings
+    index: dict[str, Path] = {}  # read when a record needs it: only those from before 0.5.1 do
 
     def find(name: str) -> dict | None:
-        path = index.get(name)
-        if path is None:
-            return None
+        if not index:
+            for root in [s.db_root] + [d for d in database_dirs(s.db_dir) if d != s.db_root]:
+                for found, rel in build_index(root)[0].items():
+                    index.setdefault(found, root / rel)
         try:
-            return json.loads(path.read_text())
-        except (OSError, json.JSONDecodeError):
+            return json.loads(index[name].read_text())
+        except (KeyError, OSError, json.JSONDecodeError):
             return None
     return find
 
@@ -103,7 +97,7 @@ def minutes_per_sbu(s) -> tuple[float, str]:
     except (OSError, json.JSONDecodeError, AttributeError):
         installed = {}
     minutes, total, count = learn(installed, _package_finder(s), s.sbu_auto_min_sbu)
-    builds = f"{count} build{'' if count == 1 else 's'} of {s.sbu_auto_min_sbu:g} SBU or more"
+    builds = f"{plural(count, 'build')} of {s.sbu_auto_min_sbu:g} SBU or more"
     if total < MIN_TOTAL_SBU:
         return s.sbu_auto_default, (f"auto: sbu_auto_default until the builds add up to {MIN_TOTAL_SBU:g} SBU "
                                     f"({builds}, {total:.1f} SBU so far)")

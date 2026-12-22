@@ -297,6 +297,18 @@ class Stale(Base):
         self.install("foo", "2.0", [], {old}, start)
         self.assertIsNone(idb.read_stale("foo"))
 
+    def test_removed_files_leave_the_modified_list_too(self):
+        """lfs_db's stale files can be ones its first install modified."""
+        gone, kept = self.touch("usr/bin/gawk-5.4.1"), self.touch("usr/bin/gawk")
+        self.old_install("gawk", "5.4.2", [gone, kept], modified=[gone, kept])
+        idb.write_stale("gawk", {"from": "5.4.1", "to": "5.4.2", "date": LATER, "since": LATER, "held_all": None,
+                                 "files": [gone], "held": {}})
+        with mock.patch("sys.stdout", io.StringIO()):
+            self.assertEqual(idb.cmd_stale(["gawk", "--remove"]), 0)
+        self.assertEqual(idb.read_modified("gawk"), {kept})
+        rec = idb.load_db()["installed_packages"]["gawk"]["installed"]
+        self.assertEqual((rec["file_count"], rec["modified_count"]), (1, 1))
+
     def test_remove(self):
         doc_dir = self.fs / "usr/share/doc/foo-1.0/html"
         doc_dir.mkdir(parents=True)

@@ -95,11 +95,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import options as package_options
-from packages import DOC_TOOLS, compare_versions, load_index, load_json, one_of_groups, provided, provides_map
+from packages import (DOC_TOOLS, KINDS, compare_versions, database_dirs, load_index, load_json, one_of_groups,
+                      provided, provides_map)
 import settings
 from steps import parse_step
 
-KINDS = ("required", "recommended", "optional")
 ANYWAY = "(in the plan anyway)"
 
 
@@ -163,6 +163,44 @@ class _Restart(Exception):
     pass
 
 
+@dataclass
+class _Request:
+    """What resolve() was asked for, what it has read, and what it has learned from the
+    orders tried so far, for the next _resolve_once()."""
+    targets: list[str]
+    installed: dict[str, dict]
+    recommended: bool
+    with_optional: frozenset[str]
+    without: frozenset[str]
+    config: object
+    cli_options: dict[str, bool]
+    all_options: bool
+    upgrade: bool
+    index: dict[str, str]
+    provides: dict[str, list[str]]  # package -> those that build it too (meta.provides)
+    # read once: package -> its meta, its option definitions, (build, tests, test_gates)
+    metas: dict[str, dict] = field(default_factory=dict)
+    odefs: dict[str, dict] = field(default_factory=dict)
+    sbus: dict[str, tuple] = field(default_factory=dict)
+    # learned (all of these only grow, so the tries end)
+    deferred: set[tuple[str, str]] = field(default_factory=set)  # (A, B): A is built without B first, B after it
+    # (A, B) of deferred where B goes later: right after A, B would need a package that is
+    # still being placed, the one that pulled A in or one further up (librsvg -> gdk-pixbuf,
+    # built without glycin; glycin recommends librsvg), so B waits until those are placed,
+    # and comes right after the last of them: until then, what is built against A gets it
+    # without B (a gdk-pixbuf that loads no images). None: B waits until the requested
+    # package's build dependencies are placed, as runtime dependencies do
+    late: dict[tuple[str, str], frozenset[str] | None] = field(default_factory=dict)
+    keep_runtime: set[tuple[str, str]] = field(default_factory=set)  # (A, B): B stays after A, though A lists rebuilds
+    required: dict[str, dict[str, str]] = field(default_factory=dict)  # options other packages' options need
+    prefer: set[str] = field(default_factory=set)  # alternatives the plan needs anyway
+    # what the plan builds anyway: an optional dependency among these is placed before
+    # the package that can use it (xorg-server, for xdotool's tests), unless that is a
+    # cycle (those edges: not_before)
+    anyway: set[str] = field(default_factory=set)
+    not_before: set[tuple[str, str]] = field(default_factory=set)
+
+
 def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = True,
             with_optional: frozenset[str] = frozenset(), rebuild_installed: bool = False,
             without: frozenset[str] = frozenset(), config=None,
@@ -181,30 +219,11 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
     pmap = provides_map(index, settings.get().db_root)
     installed = {**installed, **{p: {"version": installed[n].get("version"), "provided_by": n}
                                  for p, n in provided(installed, pmap).items()}}
-    metas: dict[str, dict] = {}
-    odefs: dict[str, dict] = {}
-    sbus: dict[str, tuple] = {}
-    deferred: set[tuple[str, str]] = set()  # (A, B): A is built without B first, B after it
-    # (A, B) of deferred where B goes later: right after A, B would need a package that is
-    # still being placed, the one that pulled A in or one further up (librsvg -> gdk-pixbuf,
-    # built without glycin; glycin recommends librsvg), so B waits until those are placed,
-    # and comes right after the last of them: until then, what is built against A gets it
-    # without B (a gdk-pixbuf that loads no images). None: B waits until the requested
-    # package's build dependencies are placed, as runtime dependencies do
-    late: dict[tuple[str, str], frozenset[str] | None] = {}
-    keep_runtime: set[tuple[str, str]] = set()  # (A, B): B stays after A, though A lists rebuilds
-    required: dict[str, dict[str, str]] = {}  # options other packages' options need (grows)
-    prefer: set[str] = set()  # alternatives the plan needs anyway (grows)
-    # what the plan builds anyway: an optional dependency among these is placed before
-    # the package that can use it (xorg-server, for xdotool's tests), unless that is a
-    # cycle (those edges: not_before)
-    anyway: set[str] = set()
-    not_before: set[tuple[str, str]] = set()
+    r = _Request(targets, installed, recommended, with_optional, without, config, options or {}, all_options,
+                 upgrade, index, pmap)
     reasons: dict[str, str] = {}  # why each package is in the plan, not counting that
     while True:
-        plan = _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred, sbus,
-                             without, config, odefs, options or {}, all_options, required, prefer,
-                             keep_runtime, pmap, frozenset(anyway), frozenset(not_before), dict(late), upgrade)
+        plan = _resolve_once(r)
         if plan.restart:
             continue  # again, now knowing the option before the package is placed
         for n, why in plan.reason.items():
@@ -215,12 +234,12 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
             # (libjpeg: nasm or yasm, and dav1d needs nasm): plan again, preferring that one
             outright = {n for n in plan.order if "(one of " not in plan.reason.get(n, "")}
             better = {d for groups in plan.alternatives.values() for group, chosen, _ in groups
-                      if not set(chosen) & outright for d in group if d in outright} - prefer
+                      if not set(chosen) & outright for d in group if d in outright} - r.prefer
             if better:
-                prefer |= better
+                r.prefer |= better
                 continue
-            if set(plan.order) - anyway:
-                anyway |= set(plan.order)
+            if set(plan.order) - r.anyway:
+                r.anyway |= set(plan.order)
                 continue
             break
         cyc = plan.cycle
@@ -229,13 +248,13 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
         # the edges near the top, e.g. gtk3 -> cups, and gives up ones deep in the chain)
         soft = [(a, b) for a, b in zip(cyc, cyc[1:]) if (a, b) in plan.anyway_edges]
         if soft:
-            not_before.add(soft[-1])
+            r.not_before.add(soft[-1])
             continue
         # a runtime dependency moved before its package (for a rebuild) that closes a
         # cycle goes back to after it
-        back = {(a, b) for a, b in zip(cyc, cyc[1:]) if (a, b) in plan.promoted} - keep_runtime
+        back = {(a, b) for a, b in zip(cyc, cyc[1:]) if (a, b) in plan.promoted} - r.keep_runtime
         if back:
-            keep_runtime |= back
+            r.keep_runtime |= back
             continue
         # a package placed right after the one built without it that closes a cycle:
         # placed later instead, once the cycle's outermost package still being placed
@@ -246,25 +265,25 @@ def resolve(targets: list[str], installed: dict[str, dict], recommended: bool = 
             if n not in plan.after_of:
                 continue
             pair = (plan.after_of[n], n)
-            if pair in late and late[pair] is None:
+            if pair in r.late and r.late[pair] is None:
                 continue
-            wait = None if cyc.index(n) == 0 else late.get(pair, frozenset()) | {cyc[0]}
-            if pair not in late or wait != late[pair]:
-                late[pair] = wait
+            wait = None if cyc.index(n) == 0 else r.late.get(pair, frozenset()) | {cyc[0]}
+            if pair not in r.late or wait != r.late[pair]:
+                r.late[pair] = wait
                 grown = True
         if grown:
             continue
         # break the cycle at an edge A -> B where B's meta.rebuilds lists A
         edge = next(((a, b) for a, b in zip(cyc, cyc[1:])
-                     if a in metas.get(b, {}).get("rebuilds", []) and (a, b) not in deferred), None)
+                     if a in r.metas.get(b, {}).get("rebuilds", []) and (a, b) not in r.deferred), None)
         if edge is None:
             return plan
-        deferred.add(edge)
+        r.deferred.add(edge)
     for n, why in plan.reason.items():
         if ANYWAY in why and n in reasons:  # "required by evdev; before xdotool, which can use it"
             plan.reason[n] = f"{reasons[n]}; before {why.rsplit(' by ', 1)[1]}, which can use it"
-    _predict_rebuilds(plan, installed, metas, rebuild_installed)
-    find_downgrades(plan, installed)
+    _predict_rebuilds(plan, installed, r.metas, rebuild_installed)
+    find_downgrades(plan, installed, index)
     find_other_marks(plan, installed, index)
     return plan
 
@@ -280,9 +299,7 @@ def find_other_marks(plan: Plan, installed: dict[str, dict], index: dict[str, st
     def holder(name: str) -> str | None:
         """For a record from before records named their database: the other one that has name."""
         if not others:
-            for d in sorted(root.parent.iterdir()):
-                if d != root and d.is_dir() and not d.name.startswith("."):
-                    others[d.name] = load_index(d)
+            others.update({d.name: load_index(d) for d in database_dirs(root.parent) if d != root})
         return next((db for db, idx in others.items() if name in idx), None)
 
     for n, entry in sorted(installed.items()):
@@ -293,7 +310,7 @@ def find_other_marks(plan: Plan, installed: dict[str, dict], index: dict[str, st
             plan.other_marks.setdefault(db, {})[n] = entry["needs_rebuild"]
 
 
-def find_downgrades(plan: Plan, installed: dict[str, dict]) -> None:
+def find_downgrades(plan: Plan, installed: dict[str, dict], index: dict[str, str]) -> None:
     """plan.downgrades: what the plan would build at an older version than the one
     installed (a database older than the package, e.g. sol-pkg installed from a
     newer release tarball than its database knows)."""
@@ -301,8 +318,8 @@ def find_downgrades(plan: Plan, installed: dict[str, dict]) -> None:
     for n in [*plan.order, *rebuilt]:
         have = installed.get(n, {}).get("version")
         db = plan.versions.get(n)
-        if db is None and n in load_index():
-            db = plan.versions[n] = load_json(settings.get().db_root / load_index()[n])["meta"]["version"]
+        if db is None and n in index:
+            db = plan.versions[n] = load_json(settings.get().db_root / index[n])["meta"]["version"]
         if have and db and compare_versions(db, have) < 0:
             plan.downgrades[n] = (have, db)
 
@@ -310,11 +327,12 @@ def find_downgrades(plan: Plan, installed: dict[str, dict]) -> None:
 def _predict_rebuilds(plan: Plan, installed: dict[str, dict], metas: dict[str, dict],
                       rebuild_installed: bool) -> None:
     """Which rebuilds the install will do (the runner applies the same rule as it goes)."""
-    present = set(installed)
+    present, to_come = set(installed), set(plan.order)
     for n in plan.order:
         present.add(n)
+        to_come.discard(n)
         for r in metas[n].get("rebuilds", []):
-            if r not in present or r == n:
+            if r not in present or r == n or r in to_come:  # to_come: built after n anyway
                 continue
             if r in plan.walk or rebuild_installed or r in metas[n].get("rebuilds_always", []):
                 plan.rebuilds.setdefault(n, []).append(r)
@@ -322,27 +340,23 @@ def _predict_rebuilds(plan: Plan, installed: dict[str, dict], metas: dict[str, d
                 plan.marks.setdefault(n, []).append(r)
 
 
-def _resolve_once(targets, installed, recommended, with_optional, index, metas, deferred,
-                  sbus=None, without=frozenset(), config=None, odefs=None, cli_options=None,
-                  all_options=False, required=None, prefer=frozenset(), keep_runtime=frozenset(),
-                  pmap=None, anyway=frozenset(), not_before=frozenset(), late=None, upgrade=False) -> Plan:
-    sbus = {} if sbus is None else sbus
-    late = {} if late is None else late
-    odefs = {} if odefs is None else odefs
-    required = {} if required is None else required
+def _resolve_once(r: _Request) -> Plan:
+    """One try at an order: a plan, one with a cycle to break, or one to restart."""
+    targets, installed, index, config = r.targets, r.installed, r.index, r.config
+    recommended, required = r.recommended, r.required
     plan = Plan(required_options=required)
     state: dict[str, str] = {}   # "visiting" while its build deps are being placed, then "done"
     stack: list[str] = []
 
     def meta(name: str) -> dict:
-        if name not in metas:
+        if name not in r.metas:
             data = load_json(settings.get().db_root / index[name])
-            metas[name] = data["meta"]
-            odefs[name] = package_options.definitions(data)
-            sbus[name] = (data.get("sbu"), data.get("sbu_tests"), test_gates(data))
-        plan.versions[name] = metas[name]["version"]
-        plan.sbu[name] = sbus[name][:2]
-        return metas[name]
+            r.metas[name] = data["meta"]
+            r.odefs[name] = package_options.definitions(data)
+            r.sbus[name] = (data.get("sbu"), data.get("sbu_tests"), test_gates(data))
+        plan.versions[name] = r.metas[name]["version"]
+        plan.sbu[name] = r.sbus[name][:2]
+        return r.metas[name]
 
     def wanted(name: str) -> list[tuple[str, str, bool]]:
         """(dependency, kind, runtime only) for the dependencies that are pulled in."""
@@ -353,17 +367,17 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
         # which the gdk-pixbuf rebuild's image loading runs). Not the rebuilt packages
         # themselves (vulkan-loader: mesa), and not where that would be a build cycle
         rebuilt = meta(name).get("rebuilds", [])
-        promote = {d for d in runtime if d not in rebuilt and (name, d) not in keep_runtime} if rebuilt else set()
+        promote = {d for d in runtime if d not in rebuilt and (name, d) not in r.keep_runtime} if rebuilt else set()
         runtime -= promote
         cfg_with = config.with_for(name) if config else set()
-        leave_out = set(without) | (config.without_for(name) if config else set())
+        leave_out = set(r.without) | (config.without_for(name) if config else set())
         # options switched on or off (command line for the targets, system.toml)
-        defs = odefs.get(name, {})
-        decided = package_options.explicit(defs, name, config, cli_options if name in targets else None,
-                                           all_options and name in targets, required.get(name))
+        defs = r.odefs.get(name, {})
+        decided = package_options.explicit(defs, name, config, r.cli_options if name in targets else None,
+                                           r.all_options and name in targets, required.get(name))
         # the book's test time only where a test step runs (svt-av1's are [opt:tests], off)
         on = lambda o: decided[o][0] if o in decided else defs.get(o, {}).get("default", bool(defs.get(o, {}).get("needs")))
-        if not tests_run(sbus[name][2], on):
+        if not tests_run(r.sbus[name][2], on):
             plan.no_tests.add(name)
         # PKG:OPTION needs of the options switched on: that option on for PKG too
         for o, (on, _) in decided.items():
@@ -378,7 +392,7 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
         opt_off = {need(n): o for o, (on, _) in decided.items() if not on
                    for n in defs[o].get("needs", []) if need(n) not in opt_on}
         picked, passed_over = pick_alternatives(name, deps, recommended, opt_on, opt_off,
-                                                with_optional | cfg_with, leave_out)
+                                                r.with_optional | cfg_with, leave_out)
         out = []
         for kind in KINDS:
             for d in deps.get(kind, []):
@@ -399,20 +413,20 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
                             plan.left_out[name].append(d)
                     else:
                         out.append((d, kind, d in runtime))
-                elif kind == "optional" and d in with_optional:
+                elif kind == "optional" and d in r.with_optional:
                     out.append((d, kind, d in runtime))
                 elif kind == "optional" and d in cfg_with:
                     out.append((d, "optional (system.toml)", d in runtime))
                 elif (d in installed and d in index and marked(d) and d not in leave_out and d not in runtime
-                      and d not in DOC_TOOLS and (name, d) not in not_before):
+                      and d not in DOC_TOOLS and (name, d) not in r.not_before):
                     # installed, name's build finds it, but it needs a rebuild itself:
                     # rebuilt first (glib2 after Python: gobject-introspection's
                     # g-ir-doc-tool only if markdown, a module for the old Python
                     # until it is rebuilt, loads). Dropped where it closes a cycle
                     out.append((d, f"{kind} (installed)", False))
                     plan.anyway_edges.add((name, d))
-                elif (d in anyway and d not in leave_out and d not in runtime and d not in DOC_TOOLS
-                      and (name, d) not in not_before):
+                elif (d in r.anyway and d not in leave_out and d not in runtime and d not in DOC_TOOLS
+                      and (name, d) not in r.not_before):
                     out.append((d, f"{kind} {ANYWAY}", False))
                     plan.anyway_edges.add((name, d))
         if promote:
@@ -438,7 +452,7 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
             if not chosen:
                 chosen, why = [d for d in usable if d in installed][:1], "installed"
             if not chosen:
-                chosen, why = [d for d in usable if d in prefer][:1], "needed by another package in this plan"
+                chosen, why = [d for d in usable if d in r.prefer][:1], "needed by another package in this plan"
             if not chosen:
                 chosen, why = [d for d in usable if state.get(d) or d in targets][:1], "in this plan"
             if not chosen:
@@ -482,7 +496,7 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
 
     def upgraded(name: str) -> bool:
         """With upgrade: whether name is a target installed with an older version."""
-        return (upgrade and name in targets and not installed[name].get("provided_by")
+        return (r.upgrade and name in targets and not installed[name].get("provided_by")
                 and compare_versions(meta(name)["version"], installed[name].get("version") or "") > 0)
 
     def visit(name: str, why: str, runtime_only: bool = False) -> None:
@@ -514,7 +528,7 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
             for dep, kind, runtime_only in deps_wanted:
                 if runtime_only:
                     pending.append((dep, f"{kind} at runtime by {name} (installed)"))
-            if upgrade:
+            if r.upgrade:
                 # through it to the packages to upgrade that it requires, so they come
                 # in the order the whole chain gives (lfs_db: each package requires
                 # the one before it in the book, so zlib comes before openssl, though
@@ -530,7 +544,7 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
             return
         if state.get(name) == "done":
             return
-        by = next((p for p in (pmap or {}).get(name, []) if p in plan.order), None)
+        by = next((p for p in r.provides.get(name, []) if p in plan.order), None)
         if by:  # placed earlier in this plan, and it builds name too
             plan.installed.setdefault(name, why)
             plan.provided[name] = f"{by} (earlier in this plan)"
@@ -554,7 +568,7 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
                 # of name's dependents (xdg-desktop-portal -> its -wlr backend, which
                 # recommends the -gtk one being built) doesn't look like a build cycle
                 pending.append((dep, f"{kind} at runtime by {name}"))
-            elif (name, dep) in deferred:
+            elif (name, dep) in r.deferred:
                 plan.built_without.setdefault(name, []).append(dep)
                 after.append((dep, f"{kind} by {name}"))
             else:
@@ -564,7 +578,7 @@ def _resolve_once(targets, installed, recommended, with_optional, index, metas, 
         plan.order.append(name)
         plan.reason[name] = why
         for dep, dep_why in after:
-            wait = late.get((name, dep), frozenset())
+            wait = r.late.get((name, dep), frozenset())
             if wait is None:
                 pending.append((dep, dep_why))
             elif any(state.get(w) != "done" for w in wait):
@@ -735,64 +749,75 @@ def parse_opt_arg(value: str) -> dict[str, bool]:
     return out
 
 
-def main(argv: list[str]) -> int:
-    targets, recommended, with_optional, rebuild_installed, upgrade = [], True, set(), False, False
-    without, use_config = set(), True
-    cli_options, all_options = {}, False
-    installed_path = None
-    skip_tests = False
-    it = iter(argv)
-    for a in it:
-        if a in ("-h", "--help"):
-            print(__doc__)
-            return 0
-        if a == "--no-recommended":
-            recommended = False
-        elif a == "--rebuilds":
-            rebuild_installed = True
-        elif a == "--upgrade":
-            upgrade = True
-        elif a == "--with":
-            value = next(it, None)
-            if not value:
-                print("error: --with needs package names", file=sys.stderr)
-                return 2
-            with_optional |= {v.strip() for v in value.split(",") if v.strip()}
-        elif a == "--without":
-            value = next(it, None)
-            if not value:
-                print("error: --without needs package names", file=sys.stderr)
-                return 2
-            without |= {v.strip() for v in value.split(",") if v.strip()}
-        elif a == "--no-config":
-            use_config = False
-        elif a == "--opt":
-            value = next(it, None)
-            try:
-                cli_options.update(parse_opt_arg(value or ""))
-            except ValueError as e:
-                print(f"error: {e}", file=sys.stderr)
-                return 2
-        elif a == "--optional":
-            all_options = True
-        elif a == "--skip-tests":
-            skip_tests = True
-        elif a == "--installed":
-            value = next(it, None)
-            if not value:
-                print("error: --installed needs a file", file=sys.stderr)
-                return 2
-            installed_path = Path(value)
-        elif a.startswith("-"):
-            print(f"error: unknown option {a}", file=sys.stderr)
-            return 2
+@dataclass
+class PlanOptions:
+    """The options that change a plan, as sol-pkg deps and sol-pkg kernel take them."""
+    recommended: bool = True
+    with_optional: set[str] = field(default_factory=set)
+    without: set[str] = field(default_factory=set)
+    options: dict[str, bool] = field(default_factory=dict)
+    all_options: bool = False
+    use_config: bool = True
+    skip_tests: bool = False
+    installed_path: Path | None = None
+
+    def take(self, arg: str, rest) -> bool:
+        """Whether arg is one of these; its value is taken from rest (an iterator).
+        A ValueError says what is wrong with it."""
+        if arg == "--no-recommended":
+            self.recommended = False
+        elif arg in ("--with", "--without"):
+            names = {v.strip() for v in option_value(arg, rest, "package names").split(",") if v.strip()}
+            (self.with_optional if arg == "--with" else self.without).update(names)
+        elif arg == "--no-config":
+            self.use_config = False
+        elif arg == "--opt":
+            self.options.update(parse_opt_arg(next(rest, "")))
+        elif arg == "--optional":
+            self.all_options = True
+        elif arg == "--skip-tests":
+            self.skip_tests = True
+        elif arg == "--installed":
+            self.installed_path = Path(option_value(arg, rest, "a file"))
         else:
-            targets.append(a)
+            return False
+        return True
+
+
+def option_value(arg: str, rest, what: str) -> str:
+    """The value of option arg, the next of rest; a ValueError without one."""
+    value = next(rest, "")
+    if not value:
+        raise ValueError(f"{arg} needs {what}")
+    return value
+
+
+def main(argv: list[str]) -> int:
+    opts, targets, rebuild_installed, upgrade = PlanOptions(), [], False, False
+    it = iter(argv)
+    try:
+        for a in it:
+            if a in ("-h", "--help"):
+                print(__doc__)
+                return 0
+            if a == "--rebuilds":
+                rebuild_installed = True
+            elif a == "--upgrade":
+                upgrade = True
+            elif opts.take(a, it):
+                pass
+            elif a.startswith("-"):
+                raise ValueError(f"unknown option {a}")
+            else:
+                targets.append(a)
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     if not targets:
         print(__doc__)
         return 2
 
-    path = installed_path or settings.get().installed_path
+    path = opts.installed_path or settings.get().installed_path
     if not path.is_file():
         print(f"error: {path} does not exist", file=sys.stderr)
         return 1
@@ -805,21 +830,22 @@ def main(argv: list[str]) -> int:
 
     import system_config
     try:
-        config = system_config.load(enabled=use_config)
+        config = system_config.load(enabled=opts.use_config)
     except system_config.ConfigError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    plan = resolve(targets, installed, recommended, frozenset(with_optional), rebuild_installed,
-                   frozenset(without), config, cli_options, all_options, upgrade)
+    without = frozenset(opts.without)
+    plan = resolve(targets, installed, opts.recommended, frozenset(opts.with_optional), rebuild_installed,
+                   without, config, opts.options, opts.all_options, upgrade)
     kernel_notes = []
     # with --installed the plan is another system's: the running kernel isn't its
-    if plan.ok and installed_path is None:
+    if plan.ok and opts.installed_path is None:
         import kernel
         kernel_notes = kernel.notes(
-            kernel.plan_sources(plan, targets, installed, config, cli_options, all_options, skip_tests,
-                                frozenset(without)),
-            kernel.hint_args(skip_tests, use_config, without, cli_options, all_options), targets)
-    print_plan(targets, plan, skip_tests, kernel_notes)
+            kernel.plan_sources(plan, targets, installed, config, opts.options, opts.all_options, opts.skip_tests,
+                                without),
+            kernel.hint_args(opts.skip_tests, opts.use_config, without, opts.options, opts.all_options), targets)
+    print_plan(targets, plan, opts.skip_tests, kernel_notes)
     return 0 if plan.ok else 1
 
 

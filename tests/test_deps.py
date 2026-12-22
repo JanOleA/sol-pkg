@@ -561,10 +561,19 @@ class Downgrades(unittest.TestCase):
     def test_compare_versions(self):
         from packages import compare_versions
         for older, newer in (("6.9.2", "6.10.1"), ("1.7.2", "1.7.10"), ("10.2", "10.2p1"), ("1.0rc1", "1.0"),
-                             ("1.0rc1", "1.0.1"), ("1.0b1", "1.0b2"), ("0.2.0", "0.3.0"), ("3.0.0-beta1", "3.0.0")):
+                             ("1.0rc1", "1.0.1"), ("1.0b1", "1.0b2"), ("0.2.0", "0.3.0"), ("3.0.0-beta1", "3.0.0"),
+                             ("1.0rc1", "1.0p1"), ("1.0.1", "1.0p1")):
             self.assertEqual((compare_versions(older, newer), compare_versions(newer, older)), (-1, 1),
                              f"{older} < {newer}")
         self.assertEqual(compare_versions("2.44", "2.44"), 0)
+
+    def test_no_rebuild_of_a_package_still_to_come(self):
+        # lib is built after tool anyway: it isn't rebuilt first as well
+        db = {"app": pkg(["lib"]), "lib": pkg(["tool"]), "tool": pkg(rebuilds=["lib"])}
+        old = {"lib": {"version": "0.9"}}
+        plan = plan_for(db, ["app", "lib"], old, upgrade=True)
+        self.assertEqual(plan.order, ["tool", "lib", "app"])
+        self.assertEqual((plan.rebuilds, plan.marks), ({}, {}))
 
     def test_a_rebuild_that_would_downgrade(self):
         # lib 2.0 is installed (from a newer release than the database knows), install_db has 1.0

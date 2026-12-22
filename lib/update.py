@@ -24,7 +24,6 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -33,6 +32,7 @@ from pathlib import Path
 
 import version as sol_version
 from packages import compare_versions
+from text import ask
 
 REPO = "JanOleA/sol-pkg"
 LATEST_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
@@ -107,11 +107,7 @@ def confirm(question: str, yes: bool) -> bool:
         return True
     if not sys.stdin.isatty():
         raise UpdateError("this asks before it installs; without a terminal, add --yes")
-    try:
-        return input(f"{question} [y/N] ").strip().lower() in ("y", "yes")
-    except (EOFError, KeyboardInterrupt):
-        print()
-        return False
+    return ask(question)
 
 
 def take_lock():

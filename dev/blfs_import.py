@@ -56,14 +56,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))  # the runtime modules
 import settings  # noqa: E402
-from validate_db import (  # noqa: E402
-    PACKAGE_NAME_RE,
-    ROOT,
-    download_filename,
-    parse_step,
-    load_index,
-    load_json,
-)
+from packages import PACKAGE_NAME_RE, download_filename, load_index, load_json  # noqa: E402
+from settings import ROOT  # noqa: E402
+from steps import parse_step  # noqa: E402
 
 DEV_DIR = Path(__file__).resolve().parent
 BOOKS_DIR = DEV_DIR / "books"

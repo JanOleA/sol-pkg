@@ -5,14 +5,9 @@ Usage:
     generate_index.py           list every package and its file; exit 2 if two
                                 packages have the same name
 """
-import json
 import sys
 
-from packages import build_index  # noqa: F401  (load_index etc. are in packages.py)
-
-
-def render(index: dict[str, str]) -> str:
-    return json.dumps(index, indent=4) + "\n"
+from packages import build_index
 
 
 def main() -> int:

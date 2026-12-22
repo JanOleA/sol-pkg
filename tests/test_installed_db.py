@@ -110,6 +110,27 @@ class InstalledDB(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("a", self.read())
 
+    def test_forget_one_named_twice(self):
+        self.run_db("add", "a=1")
+        r = self.run_db("forget", "a", "a")
+        self.assertEqual((r.returncode, r.stdout), (0, "Forgot a\n"), r.stderr)
+
+    def test_file_names_of_any_bytes(self):
+        """A name that isn't UTF-8, or has a form feed in it, comes back as it was
+        (a build stopped at the first such file on the system)."""
+        root = self.state / "fs"
+        root.mkdir()
+        for name in (b"caf\xe9", b"a\x0cb", b"plain"):
+            (root / os.fsdecode(name)).touch()
+        with settings.override(state_dir=self.state):
+            found = installed_db.scan_existing(top=str(root))
+            installed_db.write_list("odd", found)
+            self.assertEqual(installed_db.read_list(installed_db.list_path("odd")), found)
+        env = {**os.environ, "SOL_PKG_STATE": str(self.state)}
+        out = subprocess.run([sys.executable, str(ROOT / "lib/installed_db.py"), "files", "odd"],
+                             capture_output=True, env=env)
+        self.assertIn(b"/caf\xe9\n", out.stdout)
+
     def test_forget_mentions_dependents(self):
         self.write({"lib": {"version": "1", "dependencies": {"required": []}},
                     "app": {"version": "1", "dependencies": {"required": ["lib"]}}})

@@ -115,6 +115,7 @@ from pathlib import Path
 
 from packages import compare_versions, load_index, load_json, one_of_groups, provided, provides_map
 import settings
+from text import ask, format_duration, plural
 
 # Not scanned for installed files: pseudo filesystems, scratch and log areas,
 # home directories, the build area and this tool's own directory.
@@ -159,11 +160,12 @@ def rebuild_summary(db: dict) -> None:
 
 def _write_keeping_owner(path: Path, text: str) -> None:
     """Atomically replace path, keeping its owner and mode (the runner runs as root).
+    A file name in text that isn't UTF-8 is written as it is on disk (surrogateescape).
     The new file is on disk before it replaces the old one, and the rename is too,
     so a crash or power cut leaves one or the other, whole."""
     tmp = path.with_name(f".{path.name}.tmp{os.getpid()}")
     try:
-        with open(tmp, "w") as f:
+        with open(tmp, "w", errors="surrogateescape") as f:
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
@@ -313,11 +315,6 @@ def scan_changed_during(windows: list, extra_exclude: set[str] = frozenset(), to
     return sorted(found)
 
 
-def scan_changed_since(since_ns: int, extra_exclude: set[str] = frozenset(), top: str = "/") -> list[str]:
-    """Every non-directory path under / whose ctime is >= since_ns."""
-    return scan_changed_during([(since_ns, None)], extra_exclude, top)
-
-
 def scan_existing(extra_exclude: set[str] = frozenset(), top: str = "/", dirs: list | None = None) -> list[str]:
     """Every non-directory path the scans look at, as it is now: taken before a
     build, so its file list can tell the files it created from those it modified.
@@ -331,24 +328,67 @@ def scan_existing(extra_exclude: set[str] = frozenset(), top: str = "/", dirs: l
 
 
 def list_path(name: str) -> Path:
+    """files/<pkg>.list: every file the package installed or modified."""
     return settings.get().files_dir / f"{name}.list"
-
-
-def read_list(path: Path) -> list[str]:
-    return [l for l in path.read_text().splitlines() if l]
-
-
-def write_list(name: str, files: list[str]) -> Path:
-    settings.get().files_dir.mkdir(parents=True, exist_ok=True)
-    path = list_path(name)
-    _write_keeping_owner(path, "".join(f + "\n" for f in files))
-    return path
 
 
 def modified_path(name: str) -> Path:
     """files/<pkg>.modified: the files of <pkg>.list that were there before the
     package first wrote them, so it modified them rather than created them."""
     return settings.get().files_dir / f"{name}.modified"
+
+
+def dirs_path(name: str) -> Path:
+    """files/<pkg>.dirs: the directories the package created (that weren't there
+    before its first install), e.g. /usr/include/zsh. The file list has no
+    directories."""
+    return settings.get().files_dir / f"{name}.dirs"
+
+
+def sonames_path(name: str) -> Path:
+    """files/<pkg>.sonames: the shared libraries in its file list, by the soname
+    they provide, and the sonames its programs and libraries need (elf.sonames)."""
+    return settings.get().files_dir / f"{name}.sonames"
+
+
+def stale_path(name: str) -> Path:
+    """files/<pkg>.stale (JSON): the files the package's previous version created
+    that its last install didn't install again, those to remove and those left
+    alone, with why (see stale_report in runner.py)."""
+    return settings.get().files_dir / f"{name}.stale"
+
+
+def list_text(paths) -> str:
+    return "".join(p + "\n" for p in paths)
+
+
+def _list_lines(text: str) -> list[str]:
+    # not splitlines(), which also breaks a name at a form feed or a \x85
+    return [l for l in text.split("\n") if l]
+
+
+def _read_text(path: Path) -> str:
+    return path.read_text(errors="surrogateescape")
+
+
+def read_list(path: Path) -> list[str]:
+    return _list_lines(_read_text(path))
+
+
+def _write_record(path: Path, text: str | None) -> None:
+    """Write one of files/'s records. None (not known) removes it, so an old one
+    isn't trusted."""
+    if text is None:
+        path.unlink(missing_ok=True)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _write_keeping_owner(path, text)
+
+
+def write_list(name: str, files: list[str]) -> Path:
+    path = list_path(name)
+    _write_record(path, list_text(files))
+    return path
 
 
 def read_modified(name: str) -> set[str] | None:
@@ -359,19 +399,7 @@ def read_modified(name: str) -> set[str] | None:
 
 
 def write_modified(name: str, files: list[str] | None) -> None:
-    """None (not known) removes the file, so an old one isn't trusted."""
-    if files is None:
-        modified_path(name).unlink(missing_ok=True)
-        return
-    settings.get().files_dir.mkdir(parents=True, exist_ok=True)
-    _write_keeping_owner(modified_path(name), "".join(f + "\n" for f in files))
-
-
-def dirs_path(name: str) -> Path:
-    """files/<pkg>.dirs: the directories the package created (that weren't there
-    before its first install), e.g. /usr/include/zsh. The file list has no
-    directories."""
-    return settings.get().files_dir / f"{name}.dirs"
+    _write_record(modified_path(name), None if files is None else list_text(files))
 
 
 def read_dirs(name: str) -> list[str] | None:
@@ -382,18 +410,7 @@ def read_dirs(name: str) -> list[str] | None:
 
 
 def write_dirs(name: str, dirs: list[str] | None) -> None:
-    """None (not known) removes the file, so an old one isn't trusted."""
-    if dirs is None:
-        dirs_path(name).unlink(missing_ok=True)
-        return
-    settings.get().files_dir.mkdir(parents=True, exist_ok=True)
-    _write_keeping_owner(dirs_path(name), "".join(d + "\n" for d in dirs))
-
-
-def sonames_path(name: str) -> Path:
-    """files/<pkg>.sonames: the shared libraries in its file list, by the soname
-    they provide, and the sonames its programs and libraries need (elf.sonames)."""
-    return settings.get().files_dir / f"{name}.sonames"
+    _write_record(dirs_path(name), None if dirs is None else list_text(dirs))
 
 
 def read_sonames(name: str) -> dict | None:
@@ -402,23 +419,7 @@ def read_sonames(name: str) -> dict | None:
 
 
 def write_sonames(name: str, info: dict) -> None:
-    settings.get().files_dir.mkdir(parents=True, exist_ok=True)
-    _write_keeping_owner(sonames_path(name), json.dumps(info, indent=1) + "\n")
-
-
-def remove_lists(name: str) -> None:
-    """The package's file list and what goes with it."""
-    for path in (list_path(name), modified_path(name), dirs_path(name), sonames_path(name), stale_path(name)):
-        path.unlink(missing_ok=True)
-
-
-# ---------------------------------------------------------------- stale files
-
-def stale_path(name: str) -> Path:
-    """files/<pkg>.stale (JSON): the files the package's previous version created
-    that its last install didn't install again, those to remove and those left
-    alone, with why (see stale_report in runner.py)."""
-    return settings.get().files_dir / f"{name}.stale"
+    _write_record(sonames_path(name), json.dumps(info, indent=1) + "\n")
 
 
 def read_stale(name: str) -> dict | None:
@@ -427,13 +428,21 @@ def read_stale(name: str) -> dict | None:
 
 
 def write_stale(name: str, report: dict | None) -> None:
-    """None removes the report."""
-    if report is None:
-        stale_path(name).unlink(missing_ok=True)
-        return
-    settings.get().files_dir.mkdir(parents=True, exist_ok=True)
-    _write_keeping_owner(stale_path(name), json.dumps(report, indent=1) + "\n")
+    _write_record(stale_path(name), None if report is None else json.dumps(report, indent=1) + "\n")
 
+
+def remove_lists(name: str) -> None:
+    """The package's file list and what goes with it."""
+    for path in (list_path(name), modified_path(name), dirs_path(name), sonames_path(name), stale_path(name)):
+        path.unlink(missing_ok=True)
+
+
+def package_lists(skip: str | None = None) -> list[tuple[str, Path]]:
+    """(package, its file list's path) of every package with one but skip, by name."""
+    return [(p.stem, p) for p in sorted(settings.get().files_dir.glob("*.list")) if p.stem != skip]
+
+
+# ---------------------------------------------------------------- stale files
 
 def since_ns(date: str) -> int:
     """An install record's date (local time, to the second) as the ctime after
@@ -473,23 +482,16 @@ def sonames_of(name: str) -> dict | None:
 
 def all_sonames(skip: str | None = None) -> dict[str, dict]:
     """{package: its .sonames (sonames_of)} of every package with a file list but skip."""
-    found: dict[str, dict] = {}
-    files_dir = settings.get().files_dir
-    if not files_dir.is_dir():
-        return found
-    names = {p.stem for p in files_dir.glob("*.list")} | {p.stem for p in files_dir.glob("*.sonames")}
-    for name in sorted(names - {skip}):
-        if (info := sonames_of(name)) is not None:
-            found[name] = info
-    return found
+    names = {p.stem for kind in ("list", "sonames") for p in settings.get().files_dir.glob(f"*.{kind}")}
+    return {name: info for name in sorted(names - {skip}) if (info := sonames_of(name)) is not None}
 
 
-def soname_needers(skip: str | None = None) -> dict[str, list[str]]:
-    """{soname: [the packages whose programs and libraries need it]}, from their
-    .sonames (all_sonames)."""
+def soname_needers(skip: str | None = None, infos: dict[str, dict] | None = None) -> dict[str, list[str]]:
+    """{soname: [the packages but skip whose programs and libraries need it]}, from
+    their .sonames (infos: all_sonames(), when the caller has it)."""
     needers: dict[str, list[str]] = {}
-    for name, info in all_sonames(skip).items():
-        for so in info.get("needs", []):
+    for name, info in (all_sonames(skip) if infos is None else infos).items():
+        for so in info.get("needs", []) if name != skip else ():
             needers.setdefault(so, []).append(name)
     return needers
 
@@ -532,20 +534,19 @@ def sort_stale(candidates, since: int, old_version: str, provides: dict[str, str
             held[f] = waiting
         else:
             remove.append(f)
-    for f in [f for f in remove if os.path.islink(f)]:
-        target = os.path.realpath(f)
-        if target in held:
-            remove.remove(f)
+    for f in remove:
+        if os.path.islink(f) and (target := os.path.realpath(f)) in held:
             held[f] = f"a link to {target}, which is left alone"
-    return remove, held
+    return [f for f in remove if f not in held], held
 
 
-def stale_now(name: str) -> tuple[dict, list[str], dict[str, str]] | None:
+def stale_now(name: str, infos: dict[str, dict] | None = None) -> tuple[dict, list[str], dict[str, str]] | None:
     """(name's report, the files to remove, {file: why it is left alone}) as things
     are now: a file gone since, or no longer in the list, is left out, one changed
     since is left alone, and a library left alone because other packages needed it
     can go once none of them does, the rest once the packages marked for a rebuild
-    after name are rebuilt (or unmarked). None without a report."""
+    after name are rebuilt (or unmarked). None without a report. infos:
+    all_sonames(), when the caller has it."""
     report = read_stale(name)
     if report is None:
         return None
@@ -555,7 +556,7 @@ def stale_now(name: str) -> tuple[dict, list[str], dict[str, str]] | None:
     still = {so for f, so in provides.items() if f not in candidates}
     shared = listed_by_others(name, candidates & (read_modified(name) or set()))
     remove, held = sort_stale(candidates, since_ns(report["since"]), report["from"], provides, still,
-                              soname_needers(name), report.get("held_all"), rebuilds_waiting(name), shared)
+                              soname_needers(name, infos), report.get("held_all"), rebuilds_waiting(name), shared)
     return report, remove, held
 
 
@@ -624,25 +625,27 @@ def abi_tags(files) -> set[str]:
     return {m.group(1) for f in files if (m := ABI_TAG_RE.search(f))}
 
 
+def _created_files(texts, wanted, skip: str | None) -> dict[str, list[str]]:
+    """{package: [the files it created that wanted(file) is true for]}, of the
+    packages but skip. texts: a list with none of these in it has no such file, which
+    spares looking at each of its lines. A list that doesn't say which files the
+    package created counts as created throughout."""
+    found: dict[str, list[str]] = {}
+    for name, path in package_lists(skip):
+        text = _read_text(path)
+        if not any(t in text for t in texts):
+            continue
+        modified = read_modified(name) or set()
+        if hits := [f for f in _list_lines(text) if wanted(f) and f not in modified]:
+            found[name] = hits
+    return found
+
+
 def modules_tagged(tags: set[str], skip: str | None = None) -> dict[str, list[str]]:
     """{package: [its extension modules built for one of tags]}, of the packages
     but skip, wherever they are: gobject-introspection's _giscanner in
     /usr/lib/gobject-introspection. Only those a package created count."""
-    found: dict[str, list[str]] = {}
-    files_dir = settings.get().files_dir
-    if not tags or not files_dir.is_dir():
-        return found
-    for p in sorted(files_dir.glob("*.list")):
-        if p.stem == skip:
-            continue
-        text = p.read_text()
-        if not any(f".{t}" in text for t in tags):
-            continue
-        modified = read_modified(p.stem) or set()
-        hits = [f for f in text.splitlines() if (m := ABI_TAG_RE.search(f)) and m.group(1) in tags and f not in modified]
-        if hits:
-            found[p.stem] = hits
-    return found
+    return _created_files([f".{t}" for t in tags], lambda f: abi_tags([f]) & tags, skip)
 
 
 def files_in(dirs: list[str], skip: str | None = None) -> dict[str, list[str]]:
@@ -651,37 +654,15 @@ def files_in(dirs: list[str], skip: str | None = None) -> dict[str, list[str]]:
     wrote into another package's files there (compiled a module of it) isn't
     affected."""
     roots = tuple(d.rstrip("/") + "/" for d in dirs)
-    found: dict[str, list[str]] = {}
-    files_dir = settings.get().files_dir
-    if not roots or not files_dir.is_dir():
-        return found
-    for p in sorted(files_dir.glob("*.list")):
-        if p.stem == skip:
-            continue
-        text = p.read_text()
-        if not any(r in text for r in roots):
-            continue
-        modified = read_modified(p.stem) or set()
-        hits = [f for f in text.splitlines() if f.startswith(roots) and f not in modified]
-        if hits:
-            found[p.stem] = hits
-    return found
+    return _created_files(roots, lambda f: f.startswith(roots), skip)
 
 
 def created_by_others(files, skip: str | None = None) -> set[str]:
     """Those of files that a package but skip lists as created (not in its
     .modified; a list without one counts as created throughout)."""
-    wanted = set(files)
     found: set[str] = set()
-    files_dir = settings.get().files_dir
-    if not wanted or not files_dir.is_dir():
-        return found
-    for p in sorted(files_dir.glob("*.list")):
-        if p.stem == skip:
-            continue
-        mine = wanted.intersection(read_list(p))
-        if mine:
-            found |= mine - (read_modified(p.stem) or set())
+    for name, mine in other_owners(skip, files).items():
+        found |= set(mine) - (read_modified(name) or set())
     return found
 
 
@@ -711,42 +692,33 @@ def taken_by_later(name: str, files, since: str) -> dict[str, str]:
     A list from before resumed builds were handled holds every file changed
     while its build waited, so another package's files can be in it; on a
     reinstall those are dropped."""
-    s = settings.get()
-    if not s.files_dir.is_dir() or not s.installed_path.exists():
+    if not settings.get().installed_path.exists():
         return {}
     dates = {n: (e.get("installed") or {}).get("date", "") for n, e in load_db()["installed_packages"].items()}
-    ours, taken = set(files), {}
-    for lst in sorted(s.files_dir.glob("*.list")):
-        other = lst.stem
-        if other == name or dates.get(other, "") <= since:
-            continue
-        mine = ours.intersection(read_list(lst)) - (read_modified(other) or set())
-        for f in mine:
-            taken.setdefault(f, other)
+    taken: dict[str, str] = {}
+    for other, shared in other_owners(name, files).items():
+        if dates.get(other, "") > since:
+            for f in set(shared) - (read_modified(other) or set()):
+                taken.setdefault(f, other)
     return taken
 
 
 def listed_by_others(name: str, files) -> dict[str, str]:
     """{file: the first other package (by name) whose list has it} of files."""
     found: dict[str, str] = {}
-    for other, shared in other_owners(name, sorted(files)).items():
+    for other, shared in other_owners(name, files).items():
         for f in shared:
             found.setdefault(f, other)
     return found
 
 
-def other_owners(name: str, files: list[str]) -> dict[str, list[str]]:
+def other_owners(name: str | None, files) -> dict[str, list[str]]:
     """{other package: [files of ours it also lists]}."""
     ours = set(files)
-    result = {}
-    files_dir = settings.get().files_dir
-    if files_dir.is_dir():
-        for p in sorted(files_dir.glob("*.list")):
-            if p.stem != name:
-                shared = sorted(ours.intersection(read_list(p)))
-                if shared:
-                    result[p.stem] = shared
-    return result
+    if not ours:
+        return {}
+    return {other: sorted(shared) for other, path in package_lists(name)
+            if (shared := ours.intersection(read_list(path)))}
 
 
 # ---------------------------------------------------------------- CLI
@@ -800,7 +772,7 @@ def cmd_forget(args: list[str]) -> int:
     `add`). Files on disk are never touched. A package installed by the runner
     has a file list; forgetting it needs --force, and its list is removed too."""
     force = "--force" in args
-    names = [a for a in args if a != "--force"]
+    names = list(dict.fromkeys(a for a in args if a != "--force"))  # once each
     if not names:
         print("error: forget needs a package name", file=sys.stderr)
         return 2
@@ -850,8 +822,7 @@ def cmd_unmark(names: list[str]) -> int:
 
 
 def cmd_owner(paths: list[str]) -> int:
-    files_dir = settings.get().files_dir
-    lists = {p.stem: set(read_list(p)) for p in sorted(files_dir.glob("*.list"))} if files_dir.is_dir() else {}
+    lists = {name: set(read_list(path)) for name, path in package_lists()}
     status = 0
     for raw in paths:
         path = os.path.abspath(raw)
@@ -863,6 +834,12 @@ def cmd_owner(paths: list[str]) -> int:
             print(f"{path}: not in any file list")
             status = 1
     return status
+
+
+def print_table(head: tuple, rows: list[tuple]) -> None:
+    widths = [max(len(r[i]) for r in rows + [head]) for i in range(len(head))]
+    for r in [head] + rows:
+        print("  ".join(f"{cell:<{w}}" for cell, w in zip(r, widths)).rstrip())
 
 
 def _db_exists() -> bool:
@@ -963,7 +940,7 @@ def _options_changed_list(patterns: list[str]) -> int:
     except system_config.ConfigError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    pkgs = {n: e for n, e in db["installed_packages"].items()}
+    pkgs = db["installed_packages"]
     changed = options_changed(pkgs, load_index(), cfg)
     rows = [(n, pkgs[n]["version"], c) for n, c in sorted(changed.items()) if _matches(n, patterns)]
     if not rows:
@@ -976,7 +953,7 @@ def _options_changed_list(patterns: list[str]) -> int:
             what = (f"{o}: {state} today, not in the build's record (an option added since)" if was is None
                     else f"{o}: {'on' if was else 'off'} in the build, {state} today")
             print(f"  {what} ({why})")
-    print(f"\n{len(rows)} package{'' if len(rows) == 1 else 's'}; a rebuild (sol-pkg install PKG) "
+    print(f"\n{plural(len(rows), 'package')}; a rebuild (sol-pkg install PKG) "
           "builds them with today's options.")
     return 0
 
@@ -1016,18 +993,10 @@ def cmd_list(args: list[str]) -> int:
               "no matching packages" if (patterns or outdated) else "nothing installed")
         return 1
     head = ("NAME", "VERSION", "IN INSTALL_DB" if outdated else "REBUILD AFTER" if rebuild else "INSTALLED", "FILES")
-    widths = [max(len(r[i]) for r in rows + [head]) for i in range(3)]
-    for r in [head] + rows:
-        print(f"{r[0]:<{widths[0]}}  {r[1]:<{widths[1]}}  {r[2]:<{widths[2]}}  {r[3]}".rstrip())
+    print_table(head, rows)
     if not outdated and not rebuild:
-        print(f"\n{len(rows)} package{'' if len(rows) == 1 else 's'}.")
+        print(f"\n{plural(len(rows), 'package')}.")
     return 0
-
-
-def _duration(seconds: int) -> str:
-    h, rest = divmod(int(seconds), 3600)
-    m, s = divmod(rest, 60)
-    return f"{h}h {m:02d}m {s:02d}s" if h else f"{m}m {s:02d}s"
 
 
 def cmd_info(names: list[str]) -> int:
@@ -1090,7 +1059,7 @@ def cmd_info(names: list[str]) -> int:
         if rec.get("may_failed"):
             print(f"  failed steps: {', '.join(map(str, rec['may_failed']))} (may-fail)")
         if rec.get("build_seconds") is not None:
-            print(f"  build time:   {_duration(rec['build_seconds'])}")
+            print(f"  build time:   {format_duration(rec['build_seconds'])}")
         if rec.get("sol_pkg"):
             print(f"  built by:     sol-pkg {rec['sol_pkg']}" + (f", from {rec['db']}" if rec.get("db") else ""))
         elif rec.get("db"):
@@ -1151,9 +1120,7 @@ def cmd_available(args: list[str]) -> int:
         print("no matching packages" if (patterns or ready_only) else f"everything in {settings.get().db_label} is installed")
         return 1
     head = ("NAME", "VERSION", "CATEGORY", "MISSING REQUIRED DEPENDENCIES")
-    widths = [max(len(r[i]) for r in rows + [head]) for i in range(3)]
-    for r in [head] + rows:
-        print(f"{r[0]:<{widths[0]}}  {r[1]:<{widths[1]}}  {r[2]:<{widths[2]}}  {r[3]}")
+    print_table(head, rows)
     ready = sum(r[3] == "-" for r in rows)
     print(f"\n{len(rows)} not installed" + ("" if ready_only else f", {ready} with all required dependencies installed"))
     return 0
@@ -1177,10 +1144,10 @@ def cmd_files(args: list[str]) -> int:
             print(f"error: {name}'s install didn't record the directories it created "
                   "(installed before this was recorded)", file=sys.stderr)
             return 1
-        sys.stdout.write("".join(d + "\n" for d in dirs))
+        sys.stdout.write(list_text(dirs))
         return 0
     if not kinds:
-        sys.stdout.write(path.read_text())
+        sys.stdout.write(_read_text(path))
         return 0
     modified = read_modified(name)
     if modified is None:
@@ -1189,16 +1156,17 @@ def cmd_files(args: list[str]) -> int:
         return 1
     files = read_list(path)
     keep = (lambda f: f in modified) if kinds[0] == "--modified" else (lambda f: f not in modified)
-    sys.stdout.write("".join(f + "\n" for f in files if keep(f)))
+    sys.stdout.write(list_text(f for f in files if keep(f)))
     return 0
 
 
 def _stale_now_all() -> list[tuple[str, dict, list[str], dict[str, str]]]:
     """(name, report, files to remove, files left alone) of each package with stale files."""
-    files_dir = settings.get().files_dir
     out = []
-    for p in sorted(files_dir.glob("*.stale")) if files_dir.is_dir() else []:
-        now = stale_now(p.stem)
+    reports = sorted(settings.get().files_dir.glob("*.stale"))
+    infos = all_sonames() if reports else {}
+    for p in reports:
+        now = stale_now(p.stem, infos)
         if now and (now[1] or now[2]):
             out.append((p.stem, *now))
     return out
@@ -1208,9 +1176,7 @@ def _stale_table(packages) -> None:
     rows = [(name, f"{report['from']} -> {report['to']}", str(len(remove)), str(len(held)))
             for name, report, remove, held in packages]
     head = ("NAME", "UPGRADE", "TO REMOVE", "LEFT ALONE")
-    widths = [max(len(r[i]) for r in rows + [head]) for i in range(3)]
-    for r in [head] + rows:
-        print(f"{r[0]:<{widths[0]}}  {r[1]:<{widths[1]}}  {r[2]:<{widths[2]}}  {r[3]}")
+    print_table(head, rows)
 
 
 def _stale_summary() -> int:
@@ -1229,13 +1195,7 @@ def _confirm(question: str, yes: bool) -> bool | None:
     """yes, or the answer to question; None without a terminal to ask on."""
     if yes:
         return True
-    if not sys.stdin.isatty():
-        return None
-    try:
-        return input(f"{question} [y/N] ").strip().lower() in ("y", "yes")
-    except (EOFError, KeyboardInterrupt):
-        print()
-        return False
+    return ask(question) if sys.stdin.isatty() else None
 
 
 def _after_removal(name: str, report: dict, remove: list[str], held: dict[str, str], removed: list[str],
@@ -1295,7 +1255,7 @@ def _remove_stale(name: str, remove: list[str], old_version: str | None = None,
     record. Returns (the files removed, the directories removed, whether all went
     well). quiet: without a line for each file and directory."""
     import elf
-    dirs = read_dirs(name)
+    dirs, modified = read_dirs(name), read_modified(name)
     own_dirs = set(dirs or [])
     removed, removed_dirs, ok = [], [], True
     for f in remove:
@@ -1331,12 +1291,17 @@ def _remove_stale(name: str, remove: list[str], old_version: str | None = None,
     if dirs is not None:
         dirs = [d for d in dirs if d not in removed_dirs]
         write_dirs(name, dirs)
+    if modified is not None:
+        modified -= gone
+        write_modified(name, sorted(modified))
     old_libs = set((read_sonames(name) or {}).get("provides", {}))
-    write_sonames(name, package_sonames(name, files, read_modified(name)))
+    write_sonames(name, package_sonames(name, files, modified))
     with updating() as db:
         rec = (db["installed_packages"].get(name) or {}).get("installed")
         if rec:
             rec["file_count"] = len(files)
+            if modified is not None:
+                rec["modified_count"] = len(modified)
             if dirs is not None:
                 rec["dir_count"] = len(dirs)
     if gone & old_libs and os.geteuid() == 0 and os.path.exists("/usr/sbin/ldconfig"):
@@ -1383,32 +1348,20 @@ def cmd_stale(args: list[str]) -> int:
     return status
 
 
-def plural(n: int, word: str) -> str:
-    return f"{n} {word}" if n == 1 else f"{n} {word[:-1] + 'ies' if word.endswith('y') else word + 's'}"
+# the commands, and whether each needs an argument
+COMMANDS = {"add": (cmd_add, True), "forget": (cmd_forget, True), "unmark": (cmd_unmark, True),
+            "owner": (cmd_owner, True), "list": (cmd_list, False), "info": (cmd_info, True),
+            "available": (cmd_available, False), "files": (cmd_files, True), "stale": (cmd_stale, False)}
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) >= 2 and argv[0] == "add":
-        return cmd_add(argv[1:])
-    if len(argv) >= 2 and argv[0] == "forget":
-        return cmd_forget(argv[1:])
-    if len(argv) >= 2 and argv[0] == "unmark":
-        return cmd_unmark(argv[1:])
-    if len(argv) >= 2 and argv[0] == "owner":
-        return cmd_owner(argv[1:])
-    if argv and argv[0] == "list":
-        return cmd_list(argv[1:])
-    if len(argv) >= 2 and argv[0] == "info":
-        return cmd_info(argv[1:])
-    if argv and argv[0] == "available":
-        return cmd_available(argv[1:])
-    if len(argv) >= 2 and argv[0] == "files":
-        return cmd_files(argv[1:])
-    if argv and argv[0] == "stale":
-        return cmd_stale(argv[1:])
-    print(__doc__)
-    return 2
+    command, needs_argument = COMMANDS.get(argv[0] if argv else "", (None, False))
+    if command is None or (needs_argument and len(argv) < 2):
+        print(__doc__)
+        return 2
+    return command(argv[1:])
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="surrogateescape")  # a file name that isn't UTF-8
     sys.exit(main(sys.argv[1:]))

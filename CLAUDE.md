@@ -16,6 +16,7 @@ package or the tools.
   - `settings.py`: paths and machine settings (`/etc/sol-pkg/sol-pkg.toml`)
   - `steps.py`: the step syntax
   - `packages.py`: reading package files and the index
+  - `text.py`: what the tools share for printing (plurals, durations) and asking
   - `completion.py` (with `completion/`): shell completion; a test checks it
     knows every flag the scripts' usage texts name
   - `runner.py` (with `stepscript.py`, for `steps --script`), `deps.py`, `options.py`, `components.py`, `installed_db.py` (with `elf.py`: the sonames in a package's files),

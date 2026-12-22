@@ -112,11 +112,12 @@ class RunnerSteps(unittest.TestCase):
             steps = runner.parse_steps(data)
             with settings.override(sources_dir=sources), mock.patch.object(runner, "chown_tree"), \
                     mock.patch("sys.stdout", io.StringIO()):
-                tree = runner.component_step(steps[0], data, sources / "pkg", state, None, keep=False)
+                tree = runner.component_step(steps[0], data, sources / "pkg", state, None, keep=False, tree=None)
                 self.assertEqual(tree, sources / "libA-1.0")
                 self.assertTrue((tree / "configure").exists())
                 self.assertEqual((state / "cwd").read_text(), f"{tree}\n")
-                self.assertIsNone(runner.component_step(steps[4], data, sources / "pkg", state, None, keep=False))
+                self.assertIsNone(runner.component_step(steps[4], data, sources / "pkg", state, None, keep=False,
+                                                        tree=tree))
                 self.assertFalse(tree.exists())
                 self.assertEqual((state / "cwd").read_text(), f"{sources / 'pkg'}\n")
 

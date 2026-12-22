@@ -41,7 +41,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import settings
-from packages import compare_versions, load_index, load_json
+from packages import compare_versions, database_dirs, load_index, load_json
 from settings import how_to_run
 
 LIB = Path(__file__).resolve().parent
@@ -56,9 +56,7 @@ def databases() -> list[str]:
     state directory: not lfs_tools_db, kept with the LFS sources), lfs_db first."""
     here = settings.get()
     names = []
-    for d in sorted(here.db_dir.iterdir()) if here.db_dir.is_dir() else []:
-        if not d.is_dir() or d.name.startswith("."):
-            continue
+    for d in database_dirs(here.db_dir):
         try:
             there = settings.load(env={**os.environ, "SOL_PKG_DB": d.name})
         except settings.SettingsError:

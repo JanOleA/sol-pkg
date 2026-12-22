@@ -75,8 +75,6 @@ SETTINGS_KEYS = {"description": str, "book": str, "sources_dir": str, "logs_dir"
 PER_DB_KEYS = {k: t for k, t in SETTINGS_KEYS.items() if k not in ("description", "book", "chapters")}
 MACHINE_KEYS = {"default_db": str, "db_dir": str, "sbu_minutes": (int, float, str),
                 "sbu_auto_default": (int, float), "sbu_auto_min_sbu": (int, float)}
-# paths that may use {lfs_dir}
-LFS_DIR_PATHS = ("sources_dir", "logs_dir", "state_dir", "profile")
 
 DEFAULTS = {
     "default_db": "install_db",

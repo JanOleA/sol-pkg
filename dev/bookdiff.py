@@ -71,10 +71,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))  # the r
 import blfs_import as b
 import book
 import components
-from packages import compare_versions, download_filename, expand_version, load_index, one_of_groups
+from packages import KINDS, compare_versions, download_filename, expand_version, load_index, one_of_groups
 import settings
 
-KINDS = ("required", "recommended", "optional")
 OPT_PLACEHOLDER_RE = re.compile(r"\{opt:[^}]*\}")
 # -D NAME=VALUE (meson, cmake; also -DNAME=VALUE) and autoconf's --enable/--disable/--with/--without
 SWITCH_RE = re.compile(r"(?<![\w-])(?:-D\s*([A-Za-z_][\w.:-]*)=(\S*)"

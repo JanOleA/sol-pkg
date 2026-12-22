@@ -20,6 +20,7 @@ lib/                        the tool: what install.sh installs, with db/
     sbu.py                  sbu_minutes = "auto": minutes per SBU learned from the install records
     steps.py                the step syntax: role[tags]: command
     packages.py             reading package files and the index (built on demand)
+    text.py                 what the tools share for printing (plurals, durations) and asking
     generate_index.py       list every package and its file (sol-pkg index)
     validate_db.py          check every package (sol-pkg validate)
     runner.py               build and install one package (sol-pkg install, steps, download)

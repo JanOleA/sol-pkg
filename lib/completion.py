@@ -229,8 +229,8 @@ def _drafts(db: str | None) -> list[str]:
 
 def _databases() -> list[str]:
     import settings
-    where = Path(settings.get().db_dir)
-    return sorted(p.name for p in where.iterdir() if p.is_dir()) if where.is_dir() else []
+    from packages import database_dirs
+    return [d.name for d in database_dirs(settings.get().db_dir)]
 
 
 def main(argv: list[str]) -> int:
