@@ -2071,6 +2071,8 @@ def install_with_deps(opts: dict) -> int:
                 print(f"   ({n} stays marked as needing a rebuild until it is reinstalled)", file=sys.stderr)
             return status
         done.append(f"{n} (rebuilt)" if is_rebuild else n)
+        if not is_rebuild and plan.built_without.get(n):
+            installed_db.note_built_without(n, plan.built_without[n])
         # what installing n marked for a rebuild: do those now, before anything
         # that might need the rebuilt version
         now = installed_db.load_db()["installed_packages"]

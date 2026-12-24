@@ -494,6 +494,28 @@ def _resolve_once(r: _Request) -> Plan:
         installed since, whose own run didn't rebuild it, or failed to)."""
         return list(installed[name].get("needs_rebuild") or [])
 
+    def still_without(name: str, deps_wanted) -> list[tuple[str, str]]:
+        """(dependency, why) that installed name was built without to break a cycle, in a
+        run that stopped before it came (gdk-pixbuf without glycin): it is still to be
+        installed, and name rebuilt after it. Not one this plan leaves out."""
+        owed = installed[name].get("built_without") or []
+        return [(d, f"{kind} by {name} (installed, built without it)") for d, kind, runtime_only in deps_wanted
+                if d in owed and d not in installed and d in index and not runtime_only]
+
+    def place_after(name: str, after: list[tuple[str, str]]) -> None:
+        """Place what name is built without first, now that name is there: right after it,
+        or after the packages it has to wait for (late)."""
+        for dep, dep_why in after:
+            wait = r.late.get((name, dep), frozenset())
+            if wait is None:
+                pending.append((dep, dep_why))
+            elif any(state.get(w) != "done" for w in wait):
+                waiting.append((name, dep, dep_why, wait))
+                pending.append((dep, dep_why))  # in case one of them isn't placed after all
+            else:
+                plan.after_of.setdefault(dep, name)
+                visit(dep, dep_why, runtime_only=True)
+
     def upgraded(name: str) -> bool:
         """With upgrade: whether name is a target installed with an older version."""
         return (r.upgrade and name in targets and not installed[name].get("provided_by")
@@ -538,6 +560,7 @@ def _resolve_once(r: _Request) -> Plan:
                     if kind.startswith("required") and not runtime_only and dep in installed \
                             and state.get(dep) != "visiting":
                         visit(dep, f"{kind} by {name}")
+            place_after(name, still_without(name, deps_wanted))
             return
         if name not in index:
             plan.missing.setdefault(name, []).append(why)
@@ -577,16 +600,7 @@ def _resolve_once(r: _Request) -> Plan:
         state[name] = "done"
         plan.order.append(name)
         plan.reason[name] = why
-        for dep, dep_why in after:
-            wait = r.late.get((name, dep), frozenset())
-            if wait is None:
-                pending.append((dep, dep_why))
-            elif any(state.get(w) != "done" for w in wait):
-                waiting.append((name, dep, dep_why, wait))
-                pending.append((dep, dep_why))  # in case one of them isn't placed after all
-            else:
-                plan.after_of.setdefault(dep, name)
-                visit(dep, dep_why, runtime_only=True)
+        place_after(name, after)
         # what waited for name (and the others it waits for, placed already) comes now
         for entry in [e for e in waiting if name in e[3] and all(state.get(w) == "done" for w in e[3])]:
             waiting.remove(entry)

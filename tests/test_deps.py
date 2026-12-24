@@ -306,6 +306,34 @@ class Cycles(unittest.TestCase):
                                       "plasma"])
         self.assertEqual(plan.rebuilds, {"glycin": ["gdk-pixbuf"]})
 
+    def test_a_stopped_run_still_owes_the_rebuild(self):
+        # Regression: a run built gdk-pixbuf without glycin and stopped (at libvpx)
+        # before glycin came. The next plan saw gdk-pixbuf installed and left glycin
+        # out, so appstream-glib's tests failed with a gdk-pixbuf that loads no images
+        db = {"plasma": pkg(required=["gtk3", "appstream-glib"]),
+              "gtk3": pkg(required=["gdk-pixbuf"]),
+              "appstream-glib": pkg(required=["gdk-pixbuf"]),
+              "gdk-pixbuf": pkg(recommended=["glycin"]),
+              "glycin": pkg(required=["libheif"], recommended=["librsvg"], rebuilds=["gdk-pixbuf"]),
+              "libheif": pkg(recommended=["gtk3"]),
+              "librsvg": pkg(recommended=["gdk-pixbuf"]), "other": pkg()}
+        owing = {"gdk-pixbuf": {"version": "1.0", "built_without": ["glycin"]}}
+        plan = plan_for(db, ["plasma"], owing)
+        self.assertTrue(plan.ok, plan.cycle)
+        self.assertEqual(plan.order, ["gtk3", "libheif", "librsvg", "glycin", "appstream-glib", "plasma"])
+        self.assertEqual(plan.rebuilds, {"glycin": ["gdk-pixbuf"]})
+        self.assertIn("gdk-pixbuf (installed, built without it)", plan.reason["glycin"])
+        # stopped after gtk3
+        plan = plan_for(db, ["plasma"], {**owing, "gtk3": {"version": "1.0"}})
+        self.assertLess(plan.order.index("glycin"), plan.order.index("appstream-glib"))
+        # not when glycin is left out or installed, the plan doesn't use gdk-pixbuf, or it
+        # was built without glycin on purpose (nothing recorded)
+        self.assertNotIn("glycin", plan_for(db, ["plasma"], owing, without=frozenset(["glycin"])).order)
+        self.assertNotIn("glycin", plan_for(db, ["plasma"], owing, recommended=False).order)
+        self.assertNotIn("glycin", plan_for(db, ["plasma"], {**owing, "glycin": {"version": "1.0"}}).order)
+        self.assertEqual(plan_for(db, ["other"], owing).order, ["other"])
+        self.assertNotIn("glycin", plan_for(db, ["plasma"], {"gdk-pixbuf": {"version": "1.0"}}).order)
+
     def test_runtime_dependency_before_a_rebuild(self):
         # glycin needs bubblewrap only to run, but gdk-pixbuf, rebuilt right after
         # glycin, loads images through it: bubblewrap must be there before glycin

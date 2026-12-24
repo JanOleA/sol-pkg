@@ -246,6 +246,14 @@ def mark_rebuilds(name: str, targets: list[str]) -> list[str]:
     return marked
 
 
+def note_built_without(name: str, deps: list[str]) -> None:
+    """After a plan built name without deps to break a cycle (gdk-pixbuf without
+    glycin): record that, so a later plan still installs them, and rebuilds name, if
+    this run stops before they come. Goes away as the rebuild mark does."""
+    with updating() as db:
+        db["installed_packages"][name]["built_without"] = list(deps)
+
+
 # ---------------------------------------------------------------- file lists
 
 def _device(path: str) -> int:
@@ -1030,6 +1038,10 @@ def cmd_info(names: list[str]) -> int:
         if entry.get("needs_rebuild"):
             print(f"  rebuild:      needed, {' and '.join(entry['needs_rebuild'])} "
                   f"{'was' if len(entry['needs_rebuild']) == 1 else 'were'} installed after it")
+        owed = [d for d in entry.get("built_without", []) if d not in db["installed_packages"]]
+        if owed:
+            print(f"  without:      {', '.join(owed)}, to break a cycle; a plan that uses {name} installs "
+                  f"{'it' if len(owed) == 1 else 'them'} and rebuilds {name}")
         rec = entry.get("installed")
         if not rec:
             print("  installed:    yes, no record (the base LFS system)")

@@ -614,6 +614,10 @@ cairo after HarfBuzz. The triggering package lists them in `meta.rebuilds`
   It waits only for that package (or one further up that it also needs), not
   for the rest of the plan: what is built in between gets gdk-pixbuf without
   glycin, which loads no images (appstream-glib's tests fail with it).
+  If the run stops before glycin comes, gdk-pixbuf's install record says what it
+  was built without (`sol-pkg info gdk-pixbuf`), and the next plan that uses it
+  installs glycin and rebuilds it, as the first would have. Not with glycin left
+  out (`--without`, `--no-recommended`), or after a build whose plan left it out.
 
 ### Rebuilding some components of a loop page
 

@@ -452,6 +452,40 @@ class SeveralPackages(unittest.TestCase):
         self.assertNotIn("marked as needing a rebuild", out.getvalue())
 
 
+class StoppedInACycle(unittest.TestCase):
+    def test_the_next_run_finishes_it(self):
+        """A run that stops between gdk-pixbuf (built without glycin) and glycin: the
+        next one installs glycin and rebuilds gdk-pixbuf before what uses it."""
+        from tests.test_deps import FakeDB, pkg
+        db = {"app": pkg(["gdk-pixbuf", "vpx", "user"]), "gdk-pixbuf": pkg(recommended=["glycin"]),
+              "glycin": pkg(["vpx", "gdk-pixbuf"], rebuilds=["gdk-pixbuf"]), "vpx": pkg(), "user": pkg(["gdk-pixbuf"])}
+        built, fails = [], {"vpx"}
+
+        def run(args, env):
+            name = args[2]
+            if name in fails:
+                return mock.Mock(returncode=1)
+            built.append(name)
+            runner.installed_db.record_install(name, {"version": "1.0"}, {"date": "2026-12-01T10:00:00"})
+            runner.installed_db.mark_rebuilds(name, db[name]["meta"].get("rebuilds", []))
+            return mock.Mock(returncode=0)
+        with tempfile.TemporaryDirectory() as d, FakeDB(db), \
+                settings.override(state_dir=Path(d), sources_dir=Path(d), logs_dir=Path(d) / "logs"), \
+                mock.patch.object(runner.os, "geteuid", return_value=0), \
+                mock.patch.object(runner.subprocess, "run", run), mock.patch.object(runner, "take_lock"), \
+                mock.patch("sys.stdout", io.StringIO()), mock.patch("sys.stderr", io.StringIO()):
+            (Path(d) / "installed.json").write_text('{"installed_groups": [], "installed_packages": {}}')
+            args = ["app", "--with-deps", "--yes", "--no-download", "--no-config"]
+            self.assertEqual(runner.install_with_deps(runner.parse_args(args)), 1)
+            self.assertEqual(built, ["gdk-pixbuf"])
+            self.assertEqual(runner.installed_db.load_db()["installed_packages"]["gdk-pixbuf"]["built_without"], ["glycin"])
+            fails.clear()
+            self.assertEqual(runner.install_with_deps(runner.parse_args([*args, "--resume"])), 0)
+            left = runner.installed_db.load_db()["installed_packages"]["gdk-pixbuf"]
+        self.assertEqual(built, ["gdk-pixbuf", "vpx", "glycin", "gdk-pixbuf", "user", "app"])
+        self.assertEqual({"built_without", "needs_rebuild"} & set(left), set())  # the rebuild settled it
+
+
 class Downgrade(unittest.TestCase):
     def installed(self, version: str) -> Path:
         d = tempfile.TemporaryDirectory()
