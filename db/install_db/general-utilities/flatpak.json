@@ -85,7 +85,7 @@
         "user[opt:tests,test]: ninja test",
         "root: ninja install",
         "root: getent group  flatpak > /dev/null || groupadd -g 67 flatpak\ngetent passwd flatpak > /dev/null || useradd -c 'Flatpak system helper' -d / -u 67 -g flatpak -s /bin/false flatpak",
-        "root: flatpak remote-add flathub https://dl.flathub.org/repo/flathub.flatpakrepo"
+        "root: flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo"
     ],
     "options": {
         "tests": {
@@ -111,6 +111,7 @@
     ],
     "notes": [
         "The flatpak user and group are made with groupadd/useradd: upstream ships a sysusers.d file for them, but LFS builds systemd without systemd-sysusers. The system helper (the root D-Bus service used for system-wide installs by normal users, e.g. from Discover) looks the user up and fails with 'User flatpak does not exist in password file entry' without it. 67 is unused in BLFS's list of reserved IDs (66 is plasmalogin here). The getent checks let the step be rerun.",
+        "--if-not-exists is not in the book: without it remote-add fails when the remote is there already, so a reinstall or an upgrade stopped at its last step.",
         "The build time (sbu) is an estimate; the book gives none."
     ]
 }

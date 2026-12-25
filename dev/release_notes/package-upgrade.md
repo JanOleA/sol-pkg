@@ -9,6 +9,8 @@
   `chown -R root:root /opt/go-1.27.4 /usr/share/doc/go-1.27.4`.
 - **`dotfiles-prep` requires `xdg-desktop-portal-wlr`**, for screen sharing
   under Sway, as the dotfiles' README lists it.
+- **flatpak can be reinstalled and upgraded.** Its last step added the Flathub
+  remote, which fails when it is there already.
 
 ## Maintainer tools
 
