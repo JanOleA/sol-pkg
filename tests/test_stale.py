@@ -19,7 +19,10 @@ import runner  # noqa: E402
 import settings  # noqa: E402
 from tests import test_elf  # noqa: E402
 
-LATER = (datetime.now() + timedelta(hours=1)).isoformat(timespec="seconds")  # nothing changed since
+# nothing changed since. Not by quarters of an hour, which is how a date in another
+# time zone looks (installed_db.installed_ns); EARLIER: everything changed since
+LATER = (datetime.now() + timedelta(minutes=7)).isoformat(timespec="seconds")
+EARLIER = (datetime.now() - timedelta(minutes=55)).isoformat(timespec="seconds")
 
 
 class Base(unittest.TestCase):
@@ -282,6 +285,103 @@ class Stale(Base):
         self.assertEqual(idb.read_stale("foo")["held"], {doc: "built with other options than 1.0 (docs off)"})
         self.assertEqual(idb.read_stale("foo")["files"], [])
 
+    def again(self, version: str, options=None, skipped=()) -> tuple[list[str], dict[str, str]]:
+        """Another install of foo, which writes only usr/bin/foo: its report's files and held."""
+        existing = set(idb.read_list(idb.list_path("foo")))
+        start = time.time_ns()
+        time.sleep(0.05)
+        self.install("foo", version, [self.touch("usr/bin/foo")], existing, start, options=options, skipped=skipped)
+        report = idb.read_stale("foo") or {"files": [], "held": {}}
+        _, remove, held = idb.stale_now("foo") or (None, [], {})
+        self.assertEqual((remove, held), (report["files"], report["held"]))  # the same when looked at later
+        return report["files"], report["held"]
+
+    def test_other_options_still_hold_at_the_next_upgrade(self):
+        """glibc built with running-system on leaves out the timezone data: the next
+        upgrade, with the same options as this one, doesn't install it either."""
+        tz = self.touch("usr/share/zoneinfo/Europe/Oslo")
+        self.old_install("foo", "1.0", [tz], options={"running-system": False})
+        held = {tz: "built with other options than 1.0 (running-system on)"}
+        for v in ("2.0", "3.0", "4.0"):
+            self.assertEqual(self.again(v, {"running-system": True}), ([], held), v)
+        # the options of the install it is from, and still not installed: stale
+        self.assertEqual(self.again("5.0", {"running-system": False}), ([tz], {}))
+
+    def test_old_report_still_holds(self):
+        # one written before reports had the options of the version before
+        tz = self.touch("usr/share/zoneinfo/Europe/Oslo")
+        self.old_install("foo", "2.0", [tz], options={"running-system": True})
+        why = "built with other options than 1.0 (running-system on)"
+        idb.write_stale("foo", {"from": "1.0", "to": "2.0", "date": LATER, "since": LATER, "held_all": why,
+                                "files": [], "held": {tz: why}})
+        self.assertEqual(self.again("3.0", {"running-system": True}), ([], {tz: why}))
+
+    def test_changed_file_still_held_at_the_next_upgrade(self):
+        date = EARLIER
+        edited = self.touch("usr/share/foo/edited")  # some time after the install
+        self.old_install("foo", "1.0", [edited], date=date)
+        for v in ("2.0", "3.0"):
+            self.assertEqual(self.again(v), ([], {edited: "changed since 1.0 was installed"}), v)
+
+    def test_skipped_steps_hold_until_a_full_build(self):
+        data = self.touch("usr/share/foo/data")
+        self.old_install("foo", "1.0", [data])
+        for v in ("2.0", "3.0"):
+            self.assertEqual(self.again(v, skipped=[0]), ([], {data: "step 0 skipped (--step)"}), v)
+        self.assertEqual(self.again("4.0"), ([data], {}))  # every step ran, without it
+
+    def test_var_is_left_alone(self):
+        config = self.touch("var/lib/flatpak/repo/config")  # remote-add makes it once
+        self.old_install("foo", "1.0", [config])
+        with mock.patch.object(idb, "VAR", str(self.fs / "var") + "/"):
+            for v in ("2.0", "3.0"):
+                self.assertEqual(self.again(v), ([], {config: "in /var"}))
+
+    def test_stripped_programs(self):
+        """LFS 8.83 strips every program after chapter 8's installs: that change
+        doesn't hold gawk-5.4.1, nor once the other packages are upgraded. One
+        another package lists, a script, or a program changed on its own is held."""
+        date = EARLIER
+        exe = {n: test_elf.make_elf(self.fs / f"usr/bin/{n}", None, ["libc.so.6"], e_type=runner.elf.ET_EXEC)
+               for n in ("foo-1.0", "shared", *(f"p{i}" for i in range(10)))}
+        script = self.touch("usr/bin/foo.sh")
+        old = [exe["foo-1.0"], exe["shared"], script]
+        self.old_install("foo", "1.0", old, date=date)
+        for i in range(10):
+            idb.write_list(f"p{i}", [exe[f"p{i}"]] + ([exe["shared"]] if i == 0 else []))
+            idb.write_modified(f"p{i}", [exe["shared"]] if i == 0 else [])
+        rec = {"version": "1.0", "installed": {"date": date, "options": {}, "files": "x"}}
+        held = {f: "changed since 1.0 was installed" for f in (exe["shared"], script)}
+        with self.subTest("too few packages for a strip"):
+            self.write_db({n: rec for n in ("foo", *(f"p{i}" for i in range(8)))})
+            self.assertEqual(idb.stripped_since("foo", old, lambda f: idb.since_ns(date)), set())
+        self.write_db({n: rec for n in ("foo", *(f"p{i}" for i in range(10)))})
+        self.assertEqual(self.again("2.0"), ([exe["foo-1.0"]], held))
+        self.write_db({n: {**rec, "installed": {**rec["installed"], "date": LATER}}
+                       for n in ("foo", *(f"p{i}" for i in range(10)))})
+        self.assertEqual(idb.stale_now("foo")[1:], ([exe["foo-1.0"]], held))
+
+    def test_date_in_another_time_zone(self):
+        """glibc's record is from before /etc/localtime: its date is UTC's, an hour
+        (or, west of it, some hours the other way) off from the files' ctimes. Its
+        list, written right after, tells. A record has the time itself now."""
+        f = self.touch("usr/bin/a")
+        now = int(time.time())
+        for hours in (-1, 5):
+            with self.subTest(hours=hours):
+                date = (datetime.fromtimestamp(now) + timedelta(hours=hours)).isoformat(timespec="seconds")
+                self.old_install("foo", "1.0", [f], date=date)
+                self.assertEqual(idb.installed_ns("foo", {"date": date}), (now + 1) * 10**9)
+                self.assertEqual(self.again("2.0"), ([f], {}))
+        with self.subTest("the list written again later"):  # the files didn't change since the date
+            date = (datetime.fromtimestamp(now) - timedelta(hours=1)).isoformat(timespec="seconds")
+            old = self.touch("usr/bin/old")
+            with mock.patch.object(idb, "_ctime_ns", lambda p: (now - 3700) * 10**9):
+                self.old_install("foo", "1.0", [old], date=date)
+                self.assertEqual(idb.installed_ns("foo", {"date": date}), idb.since_ns(date))
+        with self.subTest("the time"):
+            self.assertEqual(idb.installed_ns("foo", {"date": "2020-01-01T00:00:00", "time": now}), (now + 1) * 10**9)
+
     def test_no_report(self):
         old = self.touch("usr/bin/old")
         # a component's build: the others' files aren't stale, the report stays as it is
@@ -466,6 +566,24 @@ class AbiRebuilds(Base):
         self.assertIn(f"note: 1 installed package has files in {self.fs}/usr/lib/python3.14, "
                       "which Python 3.15.3 installs nothing into", out)
         self.assertIn("marked for a rebuild: meson;", out)
+
+    def test_directory_of_the_temporary_tools(self):
+        """lfs_db: chapter 7's Python made /usr/lib/python3.14 and site-packages, so
+        chapter 8's .dirs only has what it added there, such as pip's."""
+        stdlib, existing = self.python_314()
+        pip = self.touch("usr/lib/python3.14/site-packages/pip/__init__.py")
+        idb.write_list("Python", [stdlib, pip])
+        idb.write_modified("Python", [stdlib])
+        idb.write_dirs("Python", [os.path.dirname(pip)])
+        self.records(Python=("3.14.10", {}), meson=("1.12.0", {}), zsh=("5.9", {}))
+        with self.subTest("another package's directory"):
+            idb.write_dirs("other", [str(self.fs / "usr/lib/python3.14")])
+            self.assertEqual(idb.dirs_of_others("Python"), {str(self.fs / "usr/lib/python3.14")})
+            idb.write_dirs("other", None)
+        start = time.time_ns()
+        time.sleep(0.05)
+        self.install("Python", "3.15.3", [self.touch("usr/lib/python3.15/os.py")], existing | {pip}, start)
+        self.assertEqual(self.marks(), {"meson": ["Python"]})
 
     def test_extension_modules_elsewhere(self):
         # gobject-introspection's _giscanner (glib2) is built for cpython-314 outside

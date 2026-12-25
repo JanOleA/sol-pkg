@@ -1380,7 +1380,7 @@ def incomplete(data: dict, installed: dict) -> list[str]:
 
 def abi_rebuilds(name: str, data: dict, prev: dict, installed: dict, old_dirs: list[str] | None,
                  old_sonames: dict | None, old_files: list[str], kept: list[str], new_files: set[str],
-                 sonames: dict) -> list[str]:
+                 sonames: dict, since: int) -> list[str]:
     """Mark the installed packages this upgrade leaves without what they were built
     against, and say so; returns those marked:
       * those with files in a directory the previous version created and this one
@@ -1401,19 +1401,20 @@ def abi_rebuilds(name: str, data: dict, prev: dict, installed: dict, old_dirs: l
     old_dirs, old_sonames: the previous install's (None: not recorded); old_files:
     the files the previous install created; kept: those of its files this build
     didn't install again; new_files: what this build installed; sonames:
-    elf.sonames of the new list. A record without directories (from before they
-    were recorded) has the directories of its files named after its version
-    instead (versioned_dirs); one without sonames, those of the libraries kept.
+    elf.sonames of the new list; since: installed_db.installed_ns of the previous
+    install. The directories of its files named after its version count too
+    (versioned_dirs), unless another package created them: chapter 7's Python made
+    /usr/lib/python3.14, so chapter 8's has only pip's in its .dirs, and a record
+    from before directories were recorded has none. One without sonames, those of the libraries kept.
     Nothing when the build may not have installed everything (incomplete)."""
     if incomplete(data, installed) or not (prev.get("installed") or {}).get("date"):
         return []
     to = f"{name} {data['meta']['version']}"
     targets: set[str] = set()
     notes = []
-    if old_dirs is None:
-        old_dirs = installed_db.versioned_dirs(old_files, prev["version"])
+    named = installed_db.versioned_dirs(set(old_files) | set(kept), prev["version"])
+    old_dirs = set(old_dirs or ()) | (named - installed_db.dirs_of_others(name) if named else set())
     if not other_options(prev, installed) and not other_database(prev):
-        since = installed_db.since_ns(prev["installed"]["date"])
         left_behind = [f for f in kept if os.path.lexists(f) and os.lstat(f).st_ctime_ns <= since]
         left = [d for d in installed_db.abandoned_dirs(old_dirs, new_files)
                 if any(f.startswith(d + "/") for f in left_behind)]
@@ -1456,8 +1457,35 @@ def abi_rebuilds(name: str, data: dict, prev: dict, installed: dict, old_dirs: l
     return marked
 
 
+def hold_all(prev: dict, data: dict, installed: dict) -> str | None:
+    """Why all of prev's files this build didn't install are left alone, or None."""
+    return "; ".join(other_options(prev, installed) + other_database(prev) + incomplete(data, installed)) or None
+
+
+def earlier_installs(report: dict | None, candidates: set[str], data: dict, installed: dict) -> list[dict]:
+    """The installs before the previous one that left some of candidates, from the
+    report the previous one wrote: [{"from", "since", "since_ns", "options", "db",
+    "held_all", "files"}], where held_all compares that install with this one."""
+    if not report:
+        return []
+    old = report.get("earlier", [])
+    before = {f for g in old for f in g["files"]}
+    found = []
+    for g in [*old, {**report, "files": (set(report["files"]) | set(report["held"])) - before}]:
+        files = sorted(set(g["files"]) & candidates)
+        if not files:
+            continue
+        if "options" in g:
+            why = hold_all({"version": g["from"], "installed": {"options": g["options"], "db": g["db"]}}, data, installed)
+        else:  # written before reports had these: what held them then still does
+            why = g.get("held_all")
+        found.append({"from": g["from"], "since": g["since"], "since_ns": installed_db.report_since(g),
+                      **{k: g[k] for k in ("options", "db") if k in g}, "held_all": why, "files": files})
+    return found
+
+
 def stale_report(name: str, data: dict, prev: dict, installed: dict, kept: list[str], old_modified: set[str] | None,
-                 sonames: dict, up_to_date: set[str]) -> dict | None:
+                 sonames: dict, up_to_date: set[str], since: int) -> dict | None:
     """For files/<pkg>.stale: the files the previous install (prev, its record)
     created that this one didn't install again, sorted into those to remove and
     those to leave alone (installed_db.sort_stale). kept: the previous list's files
@@ -1465,7 +1493,11 @@ def stale_report(name: str, data: dict, prev: dict, installed: dict, kept: list[
     left alone when this build may simply not have run the steps that install them:
     other options than the previous one, the previous one from another database
     (lfs_db's systemd, whose man pages install_db's leaves on purpose), steps
-    skipped, or a step other than a test that failed. Made once this install's rebuild marks are, since its files are
+    skipped, or a step other than a test that failed. A file an install before the
+    previous one left, which that one didn't install again either (it is in the
+    report it wrote), is compared with the install it is from: after glibc's first
+    upgrade with running-system on, the timezone data is left alone by the second
+    too. since: installed_db.installed_ns of the previous install. Made once this install's rebuild marks are, since its files are
     left alone while those are still marked. None when not known: the previous
     record has no date, or its list doesn't tell the files it created from those it
     modified."""
@@ -1482,14 +1514,18 @@ def stale_report(name: str, data: dict, prev: dict, installed: dict, kept: list[
         candidates |= over - installed_db.created_by_others(over, skip=name)
     # one it only modified that another package lists too isn't known to be its own
     shared = installed_db.listed_by_others(name, candidates & old_modified)
-    why_all = other_options(prev, installed) + other_database(prev) + incomplete(data, installed)
+    why_all = hold_all(prev, data, installed)
+    earlier = earlier_installs(installed_db.read_stale(name), candidates, data, installed)
+    origin = installed_db.earlier_files(earlier)
+    stripped = installed_db.stripped_since(name, candidates, lambda f: origin[f][0] if f in origin else since)
     provides = {f: so for f, so in sonames["provides"].items() if f in candidates}
     still = {so for f, so in sonames["provides"].items() if f not in candidates}
-    remove, held = installed_db.sort_stale(candidates, installed_db.since_ns(rec["date"]), prev["version"],
-                                           provides, still, installed_db.soname_needers(name),
-                                           "; ".join(why_all) or None, installed_db.rebuilds_waiting(name), shared)
+    remove, held = installed_db.sort_stale(candidates, since, prev["version"], provides, still,
+                                           installed_db.soname_needers(name), why_all,
+                                           installed_db.rebuilds_waiting(name), shared, origin, stripped)
     return {"from": prev["version"], "to": data["meta"]["version"], "date": installed["date"],
-            "since": rec["date"], "held_all": "; ".join(why_all) or None, "files": remove, "held": held}
+            "since": rec["date"], "since_ns": since, "options": rec.get("options") or {}, "db": rec.get("db"),
+            "held_all": why_all, **({"earlier": earlier} if earlier else {}), "files": remove, "held": held}
 
 
 def print_stale(name: str, report: dict) -> None:
@@ -1519,6 +1555,7 @@ class Lists(NamedTuple):
     up_to_date: set[str]            # those it left as they were, as it would install them
     new_files: set[str]             # what it installed: changed or up to date
     sonames: dict                   # of the new list
+    since: int                      # installed_db.installed_ns of the previous install (0: none)
 
 
 def write_lists(name: str, data: dict, windows: list, existing: set[str] | None, existing_dirs: set[str] | None,
@@ -1538,6 +1575,8 @@ def write_lists(name: str, data: dict, windows: list, existing: set[str] | None,
     old_sonames = installed_db.read_sonames(name) if has_list else None
     old_created = [f for f in old if f not in (old_modified or ())]
     old_date = (prev.get("installed") or {}).get("date")
+    # before the list, which it may look at, is written again
+    since = installed_db.installed_ns(name, prev["installed"], old) if old_date else 0
     taken = installed_db.taken_by_later(name, set(old) - set(changed), old_date) if old_date else {}
     if taken:
         others = sorted(set(taken.values()))
@@ -1579,7 +1618,7 @@ def write_lists(name: str, data: dict, windows: list, existing: set[str] | None,
     for other, shared in installed_db.other_owners(name, files).items():
         print(f"note: {len(shared)} of these files are also listed by {other} "
               f"(overwritten or modified), e.g. {shared[0]}")
-    return Lists(prev, old_modified, old_dirs, old_sonames, old_created, kept, up_to_date, new_files, sonames)
+    return Lists(prev, old_modified, old_dirs, old_sonames, old_created, kept, up_to_date, new_files, sonames, since)
 
 
 def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_failed: list[int],
@@ -1593,6 +1632,7 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
     lists = None
     installed = {
         "date": datetime.now().isoformat(timespec="seconds"),
+        "time": int(time.time()),  # the date without its time zone, which chapter 8's glibc changes
         "options": {o: v[0] for o, v in sorted(opts.get("values", {}).items())},
         "skip_tests": opts["skip_tests"], "may_failed": may_failed,
         "skipped": skipped,
@@ -1622,14 +1662,14 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
     print(f"Recorded {name}-{data['meta']['version']} in {settings.get().installed_path}")
     if lists:  # what this upgrade took away from other packages
         abi_rebuilds(name, data, lists.prev, installed, lists.old_dirs, lists.old_sonames, lists.old_created,
-                     lists.kept, lists.new_files, lists.sonames)
+                     lists.kept, lists.new_files, lists.sonames, lists.since)
     marked = installed_db.mark_rebuilds(name, data["meta"].get("rebuilds", []))
     if marked and not under_with_deps():  # --with-deps reports these itself
         print(f"note: {', '.join(marked)} should be rebuilt now that {name} is installed; "
               f"{MARKS_HINT[0]} lists them, {MARKS_HINT[1]} drops a mark you don't need")
     if lists:  # not for --only (returned above): a component's build leaves the others' files alone
         stale = stale_report(name, data, lists.prev, installed, lists.kept, lists.old_modified, lists.sonames,
-                             lists.up_to_date) if lists.kept else None
+                             lists.up_to_date, lists.since) if lists.kept else None
         report = stale if stale and (stale["files"] or stale["held"]) else None
         installed_db.write_stale(name, report)
         if report:

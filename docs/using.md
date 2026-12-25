@@ -800,9 +800,13 @@ two groups: those to remove, and those left alone, with why:
   package: install_db's systemd over lfs_db's builds with its `man` option off,
   and leaves the man pages LFS installed from its tarball on purpose. They stay
   in its list as modified, not created, so its later upgrades leave them too;
-- files in `/etc`;
+- files in `/etc`, and in `/var`: state made once, which a new version doesn't write
+  again (flatpak's remotes, colord's databases, the mailboxes `useradd` makes);
 - files changed after the old version was installed: by another package, or by
-  hand;
+  hand. Being stripped (LFS 8.83) doesn't count: programs and libraries of ten or
+  more packages, changed after those were installed and within a minute of each
+  other, that no other package lists. The times found are kept in `stripped.json`
+  in the state directory;
 - a library whose soname another installed package needs and the new version
   doesn't provide (`libfoo.so.1` after an upgrade to `libfoo.so.2`), and links
   to it. The book's [Upgrade
@@ -815,6 +819,12 @@ two groups: those to remove, and those left alone, with why:
   `/usr/bin/python3.14` and the modules in `/usr/lib/python3.14` until meson is
   rebuilt. Once `sol-pkg list --needs-rebuild` no longer shows any (rebuilt with
   `sol-pkg rebuild`, or `sol-pkg unmark`ed), they move to the files to remove.
+
+A file stays in the report until a build installs it again or it is removed, and
+is compared with the install it is from, not only with the one before: after
+glibc is upgraded with `running-system` on, the timezone data is left alone by
+the upgrades after that too. A build that ran every step ends what skipped or
+failed steps held.
 
 In lfs_db, a package's files that the temporary tools of chapters 6 and 7
 installed first are in its `.modified` (Python's `/usr/lib/python3.14`, gawk's

@@ -5,7 +5,7 @@ Each entry in "installed_packages" is the package's "meta" block from install_db
 plus, for packages installed through this tool, an "installed" record:
 
     "installed": {
-        "date": "2026-11-13T14:02:11",
+        "date": "2026-11-13T14:02:11", "time": 1794575531,
         "options": {"docs": false}, "skip_tests": false, "may_failed": [],
         "db": "install_db", "files": "files/zsh.list", "file_count": 1234
     }
@@ -108,7 +108,9 @@ import fnmatch
 import json
 import os
 import re
+import stat
 import sys
+import time
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -137,6 +139,9 @@ SHARED_FILES = {"/etc/ld.so.cache", "/usr/share/info/dir", "/var/lib/systemd/tim
 
 SUMMARY_NAME_WIDTH = 30
 ETC = "/etc/"  # stale files there are left alone: configuration, maybe edited
+VAR = "/var/"  # and there: state (flatpak's remotes, colord's databases, mailboxes), made once
+STRIP_GAP_NS = 60_000_000_000  # programs changed this close together were stripped in one go,
+STRIP_PACKAGES = 10            # when they are those of at least so many packages
 
 
 # ---------------------------------------------------------------- database
@@ -459,6 +464,103 @@ def since_ns(date: str) -> int:
     return int((datetime.fromisoformat(date).timestamp() + 1) * 1_000_000_000)
 
 
+def installed_ns(name: str, rec: dict, files: list[str] | None = None) -> int:
+    """The ctime after which a file of name was changed by something else, from its
+    install record: "time" (seconds since 1970), or its date for a record from
+    before that. The date is in the time zone of the system then: UTC for what LFS's
+    chapter 8 built before glibc's /etc/localtime (glibc itself, man-pages,
+    iana-etc), so read in today's zone it is hours off. The file list was written
+    right after it, so a list written whole quarters of an hour (what zones differ
+    by) from the date gives the difference: a list older than the date, which can't
+    be, or a later one when most of the package's files (files: its list) seem to
+    have changed since the date too (else the list was only rewritten later)."""
+    if "time" in rec:
+        return (rec["time"] + 1) * 1_000_000_000
+    since = since_ns(rec["date"])
+    try:
+        written = list_path(name).stat().st_mtime
+    except OSError:
+        return since
+    quarter = 900
+    diff = written - (since / 1_000_000_000 - 1)
+    offset = int(diff // quarter) * quarter
+    if offset == 0 or abs(offset) > 14 * 3600 or diff - offset > 300:
+        return since
+    if offset > 0:
+        ctimes = [ct for f in (read_list(list_path(name)) if files is None else files)
+                  if (ct := _ctime_ns(f)) is not None]
+        if 2 * sum(ct > since for ct in ctimes) <= len(ctimes):
+            return since
+    return since + offset * 1_000_000_000
+
+
+def _ctime_ns(path: str) -> int | None:
+    try:
+        return os.lstat(path).st_ctime_ns
+    except OSError:
+        return None
+
+
+def _strippable(path: str) -> bool:
+    """Whether path is something strip works on: a regular ELF file or a static library."""
+    try:
+        if not stat.S_ISREG(os.lstat(path).st_mode):
+            return False
+        with open(path, "rb") as f:
+            return f.read(8).startswith((b"\x7fELF", b"!<arch>\n"))
+    except OSError:
+        return False
+
+
+def strip_windows() -> list[list[int]]:
+    """When the system's programs and libraries were stripped (LFS 8.83, by hand), as
+    [first, last] ctimes: programs and libraries of at least STRIP_PACKAGES packages
+    changed after their packages were installed, within STRIP_GAP_NS of each other.
+    Those found are kept in stripped.json: once most of the packages are upgraded
+    there is less to tell it by."""
+    path = settings.get().state_dir / "stripped.json"
+    try:
+        known = json.loads(path.read_text())
+    except (OSError, ValueError):
+        known = []
+    changed = []
+    pkgs = load_db()["installed_packages"] if settings.get().installed_path.exists() else {}
+    for name, lst in package_lists():
+        rec = (pkgs.get(name) or {}).get("installed") or {}
+        if not rec.get("date"):
+            continue
+        files = read_list(lst)
+        since = installed_ns(name, rec, files)
+        changed += [(ct, name) for f in files if (ct := _ctime_ns(f)) is not None and ct > since and _strippable(f)]
+    found, group = [], []
+    for ct, name in sorted(changed) + [(None, None)]:
+        if group and (ct is None or ct - group[-1][0] > STRIP_GAP_NS):
+            if len({n for _, n in group}) >= STRIP_PACKAGES:
+                found.append([group[0][0], group[-1][0]])
+            group = []
+        group.append((ct, name))
+    windows = known + [w for w in found if not any(a <= w[0] and w[1] <= b for a, b in known)]
+    if windows != known:
+        try:
+            _write_record(path, json.dumps(windows) + "\n")
+        except OSError:  # not root: worked out again next time
+            pass
+    return windows
+
+
+def stripped_since(name: str, candidates, since_of) -> set[str]:
+    """Those of candidates (name's files) whose only change since since_of(file) is
+    that they were stripped, as far as that shows: programs and libraries changed
+    during a strip (strip_windows) that no other package's list has."""
+    changed = {f: ct for f in candidates if (ct := _ctime_ns(f)) is not None and ct > since_of(f) and _strippable(f)}
+    if not changed:
+        return set()
+    windows = strip_windows()
+    # name's own may have been the first or the last ones stripped, outside what the others' show
+    hits = {f for f, ct in changed.items() if any(a - STRIP_GAP_NS <= ct <= b + STRIP_GAP_NS for a, b in windows)}
+    return hits - set(listed_by_others(name, hits))
+
+
 def package_sonames(name: str, files: list[str], modified: set[str] | None) -> dict:
     """elf.sonames of a package's files, where only the files it created provide:
     not one it only modified that another package created (expect's build touches
@@ -506,11 +608,13 @@ def soname_needers(skip: str | None = None, infos: dict[str, dict] | None = None
 
 def sort_stale(candidates, since: int, old_version: str, provides: dict[str, str], still_provided: set[str],
                needers: dict[str, list[str]], held_all: str | None = None,
-               waiting: str | None = None, shared: dict[str, str] | None = None) -> tuple[list[str], dict[str, str]]:
+               waiting: str | None = None, shared: dict[str, str] | None = None,
+               earlier: dict[str, tuple[int, str, str | None]] | None = None,
+               stripped: set[str] = frozenset()) -> tuple[list[str], dict[str, str]]:
     """(the files to remove, {file: why it is left alone}) of candidates: files the
     package's previous install (old_version) created that a later one didn't
     install. One that is gone is left out. Left alone: all of them with held_all
-    (why none can be trusted, e.g. other options); files in /etc; files changed
+    (why none can be trusted, e.g. other options); files in /etc and /var; files changed
     after since (a ctime in ns: by another package, or by hand); a library whose
     soname (provides: {file: soname}) another package needs and the package no
     longer provides (still_provided), until those are rebuilt (the book's Upgrade
@@ -520,7 +624,10 @@ def sort_stale(candidates, since: int, old_version: str, provides: dict[str, str
     package's list has too (shared: {file: that package}): patch's list got
     make's /usr/bin/make when its build's scan started in make's last second, and
     in lfs_db neither created it, both modified chapter 6's; and a link to a file
-    left alone (libfoo.so.1 to libfoo.so.1.0.0)."""
+    left alone (libfoo.so.1 to libfoo.so.1.0.0).
+    earlier: {file: (since, old_version, held_all)} for those an install before the
+    previous one left, which that one didn't install either: what counts for them is
+    what changed since that install. stripped: files whose change was only that."""
     remove, held = [], {}
     for f in sorted(candidates):
         try:
@@ -528,14 +635,15 @@ def sort_stale(candidates, since: int, old_version: str, provides: dict[str, str
         except OSError:  # gone
             continue
         so = provides.get(f)
-        if held_all:
-            held[f] = held_all
-        elif f.startswith(ETC):
-            held[f] = "in /etc"
+        f_since, f_version, f_held_all = (earlier or {}).get(f, (since, old_version, held_all))
+        if f_held_all:
+            held[f] = f_held_all
+        elif f.startswith((ETC, VAR)):
+            held[f] = "in /etc" if f.startswith(ETC) else "in /var"
         elif shared and f in shared:
             held[f] = f"also in {shared[f]}'s list"
-        elif ctime > since:
-            held[f] = f"changed since {old_version} was installed"
+        elif ctime > f_since and f not in stripped:
+            held[f] = f"changed since {f_version} was installed"
         elif so and so not in still_provided and needers.get(so):
             held[f] = f"{so} is still needed by {', '.join(needers[so])}"
         elif waiting:
@@ -546,6 +654,16 @@ def sort_stale(candidates, since: int, old_version: str, provides: dict[str, str
         if os.path.islink(f) and (target := os.path.realpath(f)) in held:
             held[f] = f"a link to {target}, which is left alone"
     return [f for f in remove if f not in held], held
+
+
+def report_since(report: dict) -> int:
+    """A stale report's since (or that of one of its "earlier" installs) as a ctime."""
+    return report["since_ns"] if "since_ns" in report else since_ns(report["since"])
+
+
+def earlier_files(groups: list[dict]) -> dict[str, tuple[int, str, str | None]]:
+    """sort_stale's earlier, from a report's "earlier" installs."""
+    return {f: (report_since(g), g["from"], g.get("held_all")) for g in groups for f in g["files"]}
 
 
 def stale_now(name: str, infos: dict[str, dict] | None = None) -> tuple[dict, list[str], dict[str, str]] | None:
@@ -563,8 +681,10 @@ def stale_now(name: str, infos: dict[str, dict] | None = None) -> tuple[dict, li
     provides = (sonames_of(name) or {}).get("provides", {})
     still = {so for f, so in provides.items() if f not in candidates}
     shared = listed_by_others(name, candidates & (read_modified(name) or set()))
-    remove, held = sort_stale(candidates, since_ns(report["since"]), report["from"], provides, still,
-                              soname_needers(name, infos), report.get("held_all"), rebuilds_waiting(name), shared)
+    since, earlier = report_since(report), earlier_files(report.get("earlier", []))
+    stripped = stripped_since(name, candidates, lambda f: earlier[f][0] if f in earlier else since)
+    remove, held = sort_stale(candidates, since, report["from"], provides, still, soname_needers(name, infos),
+                              report.get("held_all"), rebuilds_waiting(name), shared, earlier, stripped)
     return report, remove, held
 
 
@@ -604,8 +724,14 @@ def abandoned_dirs(old_dirs, new_files) -> list[str]:
     return roots
 
 
+def dirs_of_others(name: str) -> set[str]:
+    """The directories the packages but name created (their .dirs)."""
+    return {d for p in settings.get().files_dir.glob("*.dirs") if p.stem != name for d in read_list(p)}
+
+
 def versioned_dirs(files, version: str) -> set[str]:
-    """For a record without .dirs: the directories of files (the package's) named
+    """The directories a package may not have recorded as its own (chapter 7's Python
+    created /usr/lib/python3.14, not chapter 8's; an older record has none): the directories of files (the package's) named
     after version or its first two parts, python3.14 for Python 3.14.7, 5.44 for
     Perl 5.44.0: where a version's modules go. Shared directories (/usr/lib)
     aren't named so. Only the whole version: jinja2 3.1.6's 3.1 isn't in python3.14
@@ -757,11 +883,11 @@ def cmd_add(args: list[str]) -> int:
             return 1
         metas[name] = meta
 
-    date = datetime.now().isoformat(timespec="seconds")
+    date, now = datetime.now().isoformat(timespec="seconds"), int(time.time())
     with updating() as db:
         for name, meta in metas.items():
             old = db["installed_packages"].get(name)
-            installed = {"date": date, **({"db": dbs[name]} if name in dbs else {}), "files": None}
+            installed = {"date": date, "time": now, **({"db": dbs[name]} if name in dbs else {}), "files": None}
             # A file list from an earlier install by the runner still describes files on disk.
             old_files = (old or {}).get("installed", {}).get("files")
             if old_files:
@@ -1244,7 +1370,7 @@ def _remove_all_stale(yes: bool) -> int:
         if now is None:
             continue
         report, remove, held = now
-        removed, removed_dirs, ok = _remove_stale(name, [f for f in remove if f in set(shown)], report["from"],
+        removed, removed_dirs, ok = _remove_stale(name, [f for f in remove if f in set(shown)], old_versions(report),
                                                   quiet=True)
         print(f"{name}: {plural(len(removed), 'file')} and {plural(len(removed_dirs), 'directory')} removed")
         status = status or (0 if ok else 1)
@@ -1257,10 +1383,15 @@ def _remove_all_stale(yes: bool) -> int:
     return status
 
 
-def _remove_stale(name: str, remove: list[str], old_version: str | None = None,
+def old_versions(report: dict) -> list[str]:
+    """The versions whose files a stale report has."""
+    return list(dict.fromkeys([report["from"], *(g["from"] for g in report.get("earlier", []))]))
+
+
+def _remove_stale(name: str, remove: list[str], versions: list[str] = (),
                   quiet: bool = False) -> tuple[list[str], list[str], bool]:
     """Remove name's stale files, then the directories they leave empty that it
-    created, or that are named after old_version (the version before) or are in one:
+    created, or that are named after one of versions (those before) or are in one:
     /usr/lib/python3.14 and what is in it, which lfs_db's Python doesn't record as
     created (chapter 7's temporary Python made it), nor a record from before
     directories were recorded. Then update its file list, directories, sonames and
@@ -1280,7 +1411,7 @@ def _remove_stale(name: str, remove: list[str], old_version: str | None = None,
         removed.append(f)
         if not quiet:
             print(f"removed {f}")
-    versioned = tuple(versioned_dirs(removed, old_version)) if old_version else ()
+    versioned = tuple(d for v in versions for d in versioned_dirs(removed, v))
 
     def removable(d: str) -> bool:
         return d in own_dirs or any(d == v or d.startswith(v + "/") for v in versioned)
@@ -1351,7 +1482,7 @@ def cmd_stale(args: list[str]) -> int:
             for f, why in sorted(held.items()):
                 print(f"    {f}  ({why})")
         if remove_them:
-            removed, removed_dirs, ok = _remove_stale(name, remove, report["from"])
+            removed, removed_dirs, ok = _remove_stale(name, remove, old_versions(report))
             print(f"{name}: {plural(len(removed), 'file')} and {plural(len(removed_dirs), 'directory')} removed")
             status = status or (0 if ok else 1)
             _after_removal(name, report, remove, held, removed, ok)
