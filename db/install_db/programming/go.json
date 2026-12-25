@@ -67,6 +67,7 @@
         "root: rm -rf /opt/go-{version}/pkg/bootstrap /opt/go-{version}/pkg/obj/go-build",
         "root: rm -rf /usr/share/doc/go-{version}",
         "root: cp -a ../doc /usr/share/doc/go-{version}",
+        "root: chown -R root:root /opt/go-{version} /usr/share/doc/go-{version}",
         "user: rm -rf ../bootstrap",
         "user: unset GOROOT_BOOTSTRAP"
     ],
@@ -84,6 +85,7 @@
         "The five bootstrap sources are downloads of the package (instead of the book's wget list), so they are checksummed and kept in the sources directory. SLFS gives no checksums: the md5sums were computed from downloads, and the sizes and SBU are estimates.",
         "The bootstrap (go1.4 in C, then 1.17, 1.20, 1.22, 1.24) runs only when Go isn't installed yet, in bootstrap/ inside the source tree (the build user can't write to the sources directory itself; the book's warning about bootstrapping in the main directory is about older bootstrap tarballs that unpacked to go/, these unpack to go-<commit>/); the loop is one step, so `set -e` stops it at the first failure, as the book's `bash -e` subshell did. An upgrade builds with the installed /opt/go instead (it must be Go >= 1.24.6).",
         "GOROOT_FINAL is left out: Go ignores it since 1.23 (the toolchain finds its GOROOT from where the binary is). cp -a instead of the book's cp -va keeps the log from listing every file of src/.",
+        "The chown is not in the book: cp -a keeps the owner of the source tree, which is the build user here, and that user could then change the installed toolchain. It comes after the copies so that a reinstall also corrects files an earlier install left with the build user.",
         "An older /opt/go-<version> is left in place on an upgrade; /opt/go is switched to the new one. Remove the old directory by hand.",
         "go.env sets GOTOOLCHAIN=auto, so `go` downloads a newer toolchain when a go.mod asks for one. Packages built with Go should set GOTOOLCHAIN=local to fail instead."
     ]
