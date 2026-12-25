@@ -11,6 +11,9 @@
   under Sway, as the dotfiles' README lists it.
 - **flatpak can be reinstalled and upgraded.** Its last step added the Flathub
   remote, which fails when it is there already.
+- **openssl's HTML documentation goes in `/usr/share/doc/openssl-VERSION`** with
+  the `docs` option off too, as the book now installs it there directly. It was
+  only renamed with `docs` on, and stayed in `/usr/share/doc/openssl` otherwise.
 
 ## Maintainer tools
 

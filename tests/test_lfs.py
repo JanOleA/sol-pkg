@@ -347,15 +347,15 @@ class LfsBook(unittest.TestCase):
             self.assertEqual(b.rerunnable(same), same)
 
     def test_rerunnable_twice(self):
-        # LFS pages go through it twice (convert, then lfs_steps): openssl's doc mv got
-        # two rm -rf lines
+        # LFS pages go through it twice (convert, then lfs_steps): pkgconf's doc mv
+        # (and openssl's, before the book gave it DOCDIR) got two rm -rf lines
         for step in ("root[opt:docs]: mv -v /usr/share/doc/openssl /usr/share/doc/openssl-{version}",
                      "root: mv /usr/share/doc/pkgconf{,-{version}}", "root: ln -sv gawk.1 /usr/share/man/man1/awk.1",
                      "root: groupadd -g 19 lpadmin"):
             once = b.rerunnable(step)
             self.assertEqual(b.rerunnable(once), once)
-        _, d = self.convert("openssl")
-        docs = next(s for s in d["installation"] if "mv -v /usr/share/doc/openssl" in s)
+        _, d = self.convert("pkgconf")
+        docs = next(s for s in d["installation"] if "mv /usr/share/doc/pkgconf" in s)
         self.assertEqual(docs.count("rm -rf"), 1, docs)
 
     def test_doc_download_follows_its_steps(self):
