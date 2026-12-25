@@ -4,14 +4,14 @@
             "urls": [
                 "https://github.com/libpwquality/libpwquality/releases/download/libpwquality-{version}/libpwquality-{version}.tar.bz2"
             ],
-            "sums": {"md5sum": "6b70e355269aef0b9ddb2b9d17936f21"}
+            "sums": {"md5sum": "ec2f6bb97f533c2b49cf8910b64553cf"}
         }
     ],
     "dl_size": 0.4,
-    "inst_size": 5.4,
+    "inst_size": 6.0,
     "sbu": 0.1,
     "meta": {
-        "version": "1.4.5",
+        "version": "1.5.0",
         "dependencies": {
             "required": [
                 "cracklib"

@@ -27,6 +27,7 @@
         }
     },
     "installation": [
+        "root[if:systemd]: rm -fv /usr/lib/systemd/system/systemd-udevd-control.socket",
         "root: sed -e 's/GROUP=\"render\"/GROUP=\"video\"/' -e 's/GROUP=\"sgx\", //' -i rules.d/50-udev-default.rules.in",
         "root: mkdir -p build",
         "root: cd       build",
@@ -136,5 +137,8 @@
         "/usr/share/systemd",
         "/var/lib/systemd",
         "/var/log/journal"
+    ],
+    "notes": [
+        "Not in the LFS page, which only covers a first build: since 262, systemd-udevd-control.socket is a link, and ninja install stops if an older version's file is there. It is removed first, as BLFS's systemd page says."
     ]
 }

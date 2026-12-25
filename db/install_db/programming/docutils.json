@@ -4,14 +4,14 @@
             "urls": [
                 "https://files.pythonhosted.org/packages/source/d/docutils/docutils-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "39d10acfd1fc81b87f5de84418b88be9"}
+            "sums": {"md5sum": "4343e74a0777cd535e1dd9ad87476310"}
         }
     ],
     "dl_size": 2.2,
-    "inst_size": 15.0,
+    "inst_size": 21.0,
     "sbu": 0.1,
     "meta": {
-        "version": "0.23",
+        "version": "0.23.2",
         "dependencies": {
             "required": [],
             "recommended": [],
@@ -38,6 +38,6 @@
         "rst2xml"
     ],
     "installed_directories": [
-        "/usr/lib/python3.14/site-packages/docutils{,-{version}.dist-info}"
+        "/usr/lib/python3.15/site-packages/docutils{,-{version}.dist-info}"
     ]
 }

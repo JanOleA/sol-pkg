@@ -2,16 +2,16 @@
     "download": [
         {
             "urls": [
-                "https://github.com/cython/cython/releases/download/{version}/cython-{version}.tar.gz"
+                "https://files.pythonhosted.org/packages/source/c/cython/cython-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "775ad752cdb021193f3ef323228388d5"}
+            "sums": {"md5sum": "fdfc1460ab46317b6119d2f992086277"}
         }
     ],
-    "dl_size": 3.2,
-    "inst_size": 186.0,
+    "dl_size": 3.6,
+    "inst_size": 196.0,
     "sbu": 1.1,
     "meta": {
-        "version": "3.2.9",
+        "version": "3.3.2",
         "dependencies": {
             "required": [],
             "recommended": [],
@@ -32,8 +32,8 @@
         "cythonize"
     ],
     "installed_directories": [
-        "/usr/lib/python3.14/site-packages/Cython",
-        "/usr/lib/python3.14/site-packages/Cython-{version}.dist-info",
-        "/usr/lib/python3.14/site-packages/pyximport"
+        "/usr/lib/python3.15/site-packages/Cython",
+        "/usr/lib/python3.15/site-packages/Cython-{version}.dist-info",
+        "/usr/lib/python3.15/site-packages/pyximport"
     ]
 }

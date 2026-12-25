@@ -4,14 +4,14 @@
             "urls": [
                 "https://files.pythonhosted.org/packages/source/M/Mako/mako-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "9c09a897c23a34df7ba614ec2d7229e1"}
+            "sums": {"md5sum": "4b7555300a75b951bf99aa067cbb3633"}
         }
     ],
     "dl_size": 0.4,
     "inst_size": 5.1,
     "sbu": 0.1,
     "meta": {
-        "version": "1.4.1",
+        "version": "1.4.3",
         "dependencies": {
             "required": [],
             "recommended": [],
@@ -29,7 +29,7 @@
         "mako-render"
     ],
     "installed_directories": [
-        "/usr/lib/python3.14/site-packages/mako",
-        "/usr/lib/python3.14/site-packages/Mako-{version}.dist-info"
+        "/usr/lib/python3.15/site-packages/mako",
+        "/usr/lib/python3.15/site-packages/Mako-{version}.dist-info"
     ]
 }

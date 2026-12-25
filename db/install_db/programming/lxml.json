@@ -4,14 +4,14 @@
             "urls": [
                 "https://files.pythonhosted.org/packages/source/l/lxml/lxml-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "6bbd3674ecba1340b08c9180afef1829"}
+            "sums": {"md5sum": "94ddb67c1941d11545c93d8e2cc30aba"}
         }
     ],
-    "dl_size": 4.1,
-    "inst_size": 134.0,
+    "dl_size": 4.3,
+    "inst_size": 142.0,
     "sbu": 0.8,
     "meta": {
-        "version": "6.1.1",
+        "version": "6.2.1",
         "dependencies": {
             "required": [
                 "libxslt"
@@ -25,7 +25,7 @@
         "root: pip3 install --no-index --find-links dist --no-user lxml"
     ],
     "installed_directories": [
-        "/usr/lib/python3.14/site-packages/lxml",
-        "/usr/lib/python3.14/site-packages/lxml-{version}.dist-info"
+        "/usr/lib/python3.15/site-packages/lxml",
+        "/usr/lib/python3.15/site-packages/lxml-{version}.dist-info"
     ]
 }

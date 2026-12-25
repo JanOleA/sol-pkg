@@ -4,15 +4,15 @@
             "urls": [
                 "https://github.com/seccomp/libseccomp/releases/download/v{version}/libseccomp-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "33a3a5d4c526a739515ff4dc53cdc192"}
+            "sums": {"md5sum": "ec216c39239d6ae8680e7ae991411f9b"}
         }
     ],
     "dl_size": 0.6,
-    "inst_size": 13.0,
+    "inst_size": 14.0,
     "sbu": 0.1,
     "sbu_tests": 1.7,
     "meta": {
-        "version": "2.6.1",
+        "version": "2.6.2",
         "dependencies": {
             "required": [],
             "recommended": [],

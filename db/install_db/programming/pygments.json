@@ -4,14 +4,14 @@
             "urls": [
                 "https://files.pythonhosted.org/packages/source/P/Pygments/pygments-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "358297d0a1db8e4beff8eebc0620960e"}
+            "sums": {"md5sum": "bdf3224b156bd96dfdf2765c4426e5b6"}
         }
     ],
     "dl_size": 4.8,
-    "inst_size": 84.0,
+    "inst_size": 87.0,
     "sbu": 0.1,
     "meta": {
-        "version": "2.20.0",
+        "version": "2.21.1",
         "dependencies": {
             "required": [
                 "hatchling"
@@ -34,7 +34,7 @@
         "pygmentize"
     ],
     "installed_directories": [
-        "/usr/lib/python3.14/site-packages/pygments",
-        "/usr/lib/python3.14/site-packages/Pygments-{version}.dist-info"
+        "/usr/lib/python3.15/site-packages/pygments",
+        "/usr/lib/python3.15/site-packages/Pygments-{version}.dist-info"
     ]
 }
