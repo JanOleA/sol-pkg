@@ -499,7 +499,7 @@ class TheChroot(unittest.TestCase):
 
     def test_the_books_version(self):
         with settings.override(db_root=ROOT / "db" / "lfs_tools_db"):
-            # 13.1, or r13.1-51 from a checkout
+            # 13.1, or r13.1-53 from a checkout
             self.assertRegex(lh.tools_version(settings.get()), r"^r?\d+\.\d+(-[\w.]+)*$")
 
 
