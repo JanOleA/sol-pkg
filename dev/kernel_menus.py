@@ -25,7 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 import kernel  # noqa: E402
-from packages import load_index, load_json  # noqa: E402
+from packages import database_dirs, load_index, load_json  # noqa: E402
 import settings  # noqa: E402
 
 CHOICE_BIT = 1 << 30
@@ -216,7 +216,7 @@ def main(argv: list[str]) -> int:
     version = kernel_version(tree)
     db_dir = settings.get().db_dir
     changed = False
-    for db_root in sorted(p for p in db_dir.iterdir() if p.is_dir()):
+    for db_root in database_dirs(db_dir):
         path = db_root / kernel.TABLE
         table = json.loads(path.read_text()) if path.is_file() else {}
         symbols = used_symbols(db_root, table)

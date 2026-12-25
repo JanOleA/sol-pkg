@@ -3,13 +3,14 @@ file), and the names in installed.json. Nothing here checks a package; that's
 validate_db.py.
 
 There is no index file: the index is built from the files on disk each time
-it's needed (a few milliseconds), so it can't go stale after an edit or a
+it's needed (a few milliseconds; a plan passes its own along), so it can't go stale after an edit or a
 `git pull`. Every *.json file in a subdirectory of the database is a package,
 named after the file (security/linux-pam.json -> "linux-pam"). Top-level files
 (groups.json, item_example.json, settings.json) are not packages, and neither
 is anything in a package's files directory (security/linux-pam/).
 """
 import json
+import os
 import posixpath
 import re
 import sys
@@ -21,6 +22,8 @@ from steps import PLACEHOLDER_NAME_RE
 
 # Package names are file names in install_db/, so no spaces or slashes
 PACKAGE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
+
+KINDS = ("required", "recommended", "optional")  # of dependencies, the ones a build looks for
 
 VERSION_FIELDS = ("installed_programs", "installed_libraries", "installed_directories")
 
@@ -45,25 +48,12 @@ def compare_versions(a: str, b: str) -> int:
     """-1, 0 or 1 as version a is older than, the same as, or newer than b: their
     numbers compared as numbers, part by part (6.10.1 > 6.9.2). Good enough to tell
     a downgrade, not a full version scheme."""
-    def parts(v: str) -> list:
-        return [int(x) if x.isdigit() else x.lower() for x in re.findall(r"\d+|[A-Za-z]+", v)]
-    pa, pb = parts(a), parts(b)
-    for x, y in zip(pa, pb):
-        if x == y:
-            continue
-        if isinstance(x, int) and isinstance(y, int):
-            return -1 if x < y else 1
-        if isinstance(x, int) != isinstance(y, int):  # a number beats a word: 1.0.1 > 1.0rc1
-            if isinstance(x, int):
-                return -1 if y not in PRE_RELEASE else 1
-            return 1 if x not in PRE_RELEASE else -1
-        return -1 if x < y else 1
-    if len(pa) == len(pb):
-        return 0
-    longer, sign = (pa, 1) if len(pa) > len(pb) else (pb, -1)
-    extra = longer[min(len(pa), len(pb))]
-    newer = not (isinstance(extra, str) and extra in PRE_RELEASE)  # 1.0rc1 < 1.0 < 1.0.1, 1.0p1
-    return sign if newer else -sign
+    def key(v: str) -> list[tuple]:
+        # by rank, then value: 1.0rc1 < 1.0 < 1.0.1 < 1.0p1
+        parts = re.findall(r"\d+|[a-z]+", v.lower())
+        return [(2, int(x)) if x.isdigit() else (0 if x in PRE_RELEASE else 3, x) for x in parts] + [(1,)]
+    ka, kb = key(a), key(b)
+    return (ka > kb) - (ka < kb)
 
 
 def load_json(path: Path):
@@ -150,16 +140,6 @@ def package_files_dir(package_json: Path) -> Path:
     return package_json.with_suffix("")
 
 
-def in_package_files_dir(path: Path, db_root: Path) -> bool:
-    """True if path is inside some package's files directory (a dir with a sibling <dir>.json)."""
-    for parent in path.parents:
-        if parent == db_root:
-            return False
-        if parent.with_suffix(".json").is_file():
-            return True
-    return False
-
-
 def read_list(path: Path) -> list[str]:
     """The names in a package list (@FILE): whitespace-separated, # starts a comment.
     (lib/sol-pkg reads @FILE arguments the same way, on its own.)"""
@@ -170,20 +150,27 @@ def build_index(db_root: Path | None = None) -> tuple[dict[str, str], list[str]]
     """Return (index, errors). Index maps package name -> path relative to db_root
     (default: the database in use)."""
     db_root = db_root or settings.get().db_root
+    found: list[str] = []
+    for top, dirs, files in os.walk(db_root):
+        rel = os.path.relpath(top, db_root)
+        # security/linux-pam/ next to security/linux-pam.json: its files, not packages
+        dirs[:] = [d for d in dirs if f"{d}.json" not in files]
+        if rel != ".":  # a top-level file is metadata, not a package
+            found += [f"{rel}/{f}" for f in files if f.endswith(".json")]
     index: dict[str, str] = {}
     errors: list[str] = []
-    for path in sorted(db_root.rglob("*.json")):
-        rel = path.relative_to(db_root)
-        if len(rel.parts) < 2:  # top-level metadata file, not a package
-            continue
-        if in_package_files_dir(path, db_root):  # a config file that happens to be JSON
-            continue
-        name = path.stem
+    for path in sorted(found):
+        name = posixpath.basename(path).removesuffix(".json")
         if name in index:
-            errors.append(f"duplicate package name '{name}': {index[name]} and {rel.as_posix()}")
-            continue
-        index[name] = rel.as_posix()
+            errors.append(f"duplicate package name '{name}': {index[name]} and {path}")
+        else:
+            index[name] = path
     return dict(sorted(index.items(), key=lambda kv: kv[0].lower())), errors
+
+
+def database_dirs(db_dir: Path) -> list[Path]:
+    """The databases in db_dir (install_db, lfs_db, ...), by name."""
+    return sorted(d for d in db_dir.iterdir() if d.is_dir() and not d.name.startswith(".")) if db_dir.is_dir() else []
 
 
 def load_index(db_root: Path | None = None) -> dict[str, str]:

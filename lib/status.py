@@ -20,8 +20,8 @@ import time
 from datetime import datetime
 
 import deps
-import runner
 import settings
+from text import format_duration, plural
 
 DONE_SHOWN = 5  # the last packages done, without --all
 
@@ -62,12 +62,12 @@ def step_lines(entry: dict) -> list[str]:
     idx = selected[pos]
     if not step or step.get("step") != idx or (step.get("started") or 0) < entry.get("started", 0):
         return [f"step {idx}/{total} ({pos + 1} of {len(selected)} to run)"]
-    took = runner.format_duration((step.get("ended") or time.time()) - step["started"])
+    took = format_duration((step.get("ended") or time.time()) - step["started"])
     lines = [f"step {idx}/{total} ({pos + 1} of {len(selected)} to run), {took}: {step.get('label', '')}"]
     if step.get("ended"):
         lines.append("between steps")
     else:
-        parts = [runner.plural(step.get("lines", 0), "line")]
+        parts = [plural(step.get("lines", 0), "line")]
         if step.get("estimate"):
             parts.insert(0, step["estimate"])
         if step.get("last"):
@@ -105,7 +105,7 @@ def main(argv: list[str]) -> int:
     print(run.get("command", "?") + (f"  (--db {run['db']})" if run.get("db") != "install_db" else "")
           + (f"  [sol-pkg {run['sol_pkg']}]" if run.get("sol_pkg") else ""))
     print(f"{state}; started {when(run['started'])}"
-          + (f", {runner.format_duration(took)}" if took is not None else "")
+          + (f", {format_duration(took)}" if took is not None else "")
           + f"; {len(done)} of {len(pkgs)} done")
 
     width = max((len(p["full"]) + (10 if p["rebuild"] else 0) for p in pkgs), default=0)
@@ -123,9 +123,9 @@ def main(argv: list[str]) -> int:
         if st == "running" and not running:
             st = "stopped"
         if st == "done" or st == "failed":
-            what = runner.format_duration(p["seconds"] or 0) + (f" (book: {book})" if p.get("minutes") else "")
+            what = format_duration(p["seconds"] or 0) + (f" (book: {book})" if p.get("minutes") else "")
         elif st in ("running", "stopped"):
-            what = (f"{runner.format_duration(now - p['started'])} so far" if st == "running" else "")
+            what = (f"{format_duration(now - p['started'])} so far" if st == "running" else "")
             what += f" (book: {book})" if p.get("minutes") else ""
         else:
             what = f"~{book}"
@@ -138,7 +138,7 @@ def main(argv: list[str]) -> int:
     if waiting and (running or not run.get("finished")):
         minutes = sum(p["minutes"] or 0 for p in waiting)
         unknown = sum(1 for p in waiting if p.get("minutes") is None)
-        print(f"\nStill to come: {len(waiting)} package{'' if len(waiting) == 1 else 's'}, about "
+        print(f"\nStill to come: {plural(len(waiting), 'package')}, about "
               f"{deps.format_minutes(minutes)} by the book's SBUs ({settings.get().sbu_minutes:g} min per SBU"
               f"{', tests left out' if run.get('skip_tests') else ''})"
               + (f"; no estimate for {unknown}" if unknown else ""))

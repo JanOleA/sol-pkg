@@ -3,7 +3,7 @@ validator and the other tools all read.
 
     role[tag,tag]: command      role is user or root; tags are optional
 
-Tags: test, may-fail, graphical, session-bus, matches-fail (KNOWN_TAGS), if:PKG / if-not:PKG
+Tags: test, critical, may-fail, graphical, session-bus, matches-fail (KNOWN_TAGS), if:PKG / if-not:PKG
 (conditional_tag), opt:NAME / opt-not:NAME (options.py). A command may hold
 placeholders ({nproc}, {version}, ...) and be a whole {config-file:...}.
 """
@@ -12,12 +12,14 @@ import re
 # role[tag,tag]: command   (tags optional; DOTALL: a command may span several lines, e.g. a heredoc)
 STEP_RE = re.compile(r"^(user|root)(?:\[([^\]]*)\])?:\s*(.*)$", re.IGNORECASE | re.DOTALL)
 
-# optional: only with --optional; test: skipped with --skip-tests; may-fail: failure is
+# optional: only with --optional; test: skipped with --skip-tests; critical: a test suite
+# the book says not to skip: it runs even with --skip-tests, and a failure counts as a
+# test's, not as an incomplete build (runner.incomplete); may-fail: failure is
 # logged but the install continues; if:PKG / if-not:PKG (not listed here): only when
 # PKG is / is not installed; graphical: only in a graphical session; session-bus: run
 # under dbus-run-session; matches-fail: a check such as grep, where finding something (exit
 # 0) is the failure and finding nothing (exit 1) is a pass
-KNOWN_TAGS = {"test", "may-fail", "graphical", "session-bus", "matches-fail"}
+KNOWN_TAGS = {"test", "critical", "may-fail", "graphical", "session-bus", "matches-fail"}
 
 # (?<!\$) so shell variables like ${foo} are not mistaken for placeholders
 PLACEHOLDER_NAME_RE = re.compile(r"(?<!\$)\{([a-z_][a-z0-9_]*)\}")

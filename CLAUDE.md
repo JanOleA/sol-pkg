@@ -16,10 +16,11 @@ package or the tools.
   - `settings.py`: paths and machine settings (`/etc/sol-pkg/sol-pkg.toml`)
   - `steps.py`: the step syntax
   - `packages.py`: reading package files and the index
+  - `text.py`: what the tools share for printing (plurals, durations) and asking
   - `completion.py` (with `completion/`): shell completion; a test checks it
     knows every flag the scripts' usage texts name
   - `runner.py` (with `stepscript.py`, for `steps --script`), `deps.py`, `options.py`, `components.py`, `installed_db.py` (with `elf.py`: the sonames in a package's files),
-    `system_config.py`, `step_settings.py` (`{setting:NAME}`: defaults, `--set`), `sbu.py` (`sbu_minutes = "auto"`), `kernel.py` (`sol-pkg kernel`: the kernel options packages need, checked), `validate_db.py`, `status.py`, `lfs_host.py` (`sol-pkg lfs prepare|chroot|backup`), `lfs_start.py` (`sol-pkg lfs start`: from the live system to chapter 5, asking for the partitions and settings), `version.py` (with `VERSION`), `update.py` (`sync` in an
+    `system_config.py`, `step_settings.py` (`{setting:NAME}`: defaults, `--set`), `sbu.py` (`sbu_minutes = "auto"`), `kernel.py` (`sol-pkg kernel`: the kernel options packages need, checked), `validate_db.py`, `status.py`, `rebuild.py` (`sol-pkg rebuild`/`upgrade`: every marked or outdated package, lfs_db's first), `lfs_host.py` (`sol-pkg lfs prepare|chroot|backup`), `lfs_start.py` (`sol-pkg lfs start`: from the live system to chapter 5, asking for the partitions and settings), `version.py` (with `VERSION`), `update.py` (`sync` in an
     installed copy: the latest release)
 - `db/install_db/<category>/<pkg>.json`: one package. `db/install_db/<category>/<pkg>/`
   holds its config files, if it has any. `db/lfs_db/` is LFS chapter 8, built
@@ -69,8 +70,8 @@ tools, add a test that fails without the fix.
   (`options` plus `opt:NAME`/`opt-not:NAME` tags), and is never written straight
   into a command; a test checks this. The shared option names are `docs`,
   `tests` and `service`.
-- Step tags: `test`, `may-fail`, `graphical`, `session-bus`, `if:PKG`/`if-not:PKG`
-  and `opt:`/`opt-not:`. docs/packages.md "Tags" covers them.
+- Step tags: `test`, `critical`, `may-fail`, `matches-fail`, `graphical`, `session-bus`,
+  `if:PKG`/`if-not:PKG` and `opt:`/`opt-not:`. docs/packages.md "Tags" covers them.
 - Kernel options a package needs (the book's Kernel Configuration section, and
   CONFIG_ names in its text) go in its `kernel` list, with what for, never in a
   note; docs/packages.md "Kernel options".

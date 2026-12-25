@@ -28,13 +28,12 @@ from urllib.parse import urlsplit
 
 import options as package_options
 from options import NAME_RE as OPTION_NAME_RE, option_tag
-from packages import (PACKAGE_NAME_RE, VERSION_FIELDS, JSONLoadError, build_index, download_filename,  # noqa: F401
-                      expand_version, group_of, load_index, load_installed_names, load_json, one_of_groups,
-                      package_files_dir)
+from packages import (PACKAGE_NAME_RE, VERSION_FIELDS, JSONLoadError, build_index, database_dirs, download_filename,
+                      group_of, load_installed_names, load_json, one_of_groups, package_files_dir)
 import settings
-from settings import ROOT, how_to_run  # noqa: F401
-from steps import (CONFIG_FILE_RE, KNOWN_TAGS, PLACEHOLDER_NAME_RE, conditional_tag,  # noqa: F401
-                   parse_config_file_args, parse_step)
+from settings import how_to_run
+from steps import (CONFIG_FILE_RE, KNOWN_TAGS, PLACEHOLDER_NAME_RE, conditional_tag, parse_config_file_args,
+                   parse_step)
 
 REQUIRED_TOP_KEYS = {
     "download": list,
@@ -302,6 +301,163 @@ def _check_commands(name: str, field: str, cmds: list, files_dir: Path, used_fil
                 errors.append(f"{where}: unknown placeholder '{{{pm.group(1)}}}'")
 
 
+def _check_package_names(name: str, meta: dict, key: str, itself: str, known_packages: set[str],
+                         errors: list[str], warnings: list[str]) -> None:
+    """meta's list of other packages key (rebuilds, provides). itself: what to say of its own name there."""
+    names = meta.get(key)
+    if not isinstance(names, list):
+        return
+    where = f"[{name}] meta.{key}"
+    for i, p in enumerate(names):
+        if not isinstance(p, str) or not PACKAGE_NAME_RE.match(p):
+            errors.append(f"{where}: '{p}' is not a valid package name")
+        elif p == name:
+            errors.append(f"{where}: {itself}")
+        elif p in names[:i]:
+            errors.append(f"{where}: '{p}' is listed twice")
+        elif p not in known_packages:
+            warnings.append(f"{where}: '{p}' is not in the database or installed packages")
+
+
+def _check_dependencies(name: str, deps: dict, known_packages: set[str], errors: list[str],
+                        warnings: list[str]) -> None:
+    for k in sorted(set(deps) - set(REQUIRED_DEPS_KEYS) - {"runtime", "one_of"}):
+        errors.append(f"[{name}] meta.dependencies: unknown key '{k}'")
+    seen: dict[str, str] = {}
+    for k, t in REQUIRED_DEPS_KEYS.items():
+        if k not in deps:
+            errors.append(f"[{name}] meta.dependencies: missing key '{k}'")
+            continue
+        if not is_type(deps[k], t):
+            errors.append(f"[{name}] meta.dependencies.{k} has wrong type: {type(deps[k]).__name__}, expected {type_name(t)}")
+            continue
+        for dep in deps[k]:
+            where = f"[{name}] meta.dependencies.{k}"
+            if not isinstance(dep, str) or not PACKAGE_NAME_RE.match(dep):
+                errors.append(f"{where}: '{dep}' is not a valid package name (no spaces; must match a package file name)")
+                continue
+            if dep == name:
+                errors.append(f"{where}: package depends on itself")
+            if dep in seen:
+                errors.append(f"{where}: '{dep}' is already listed under '{seen[dep]}'")
+            seen.setdefault(dep, k)
+            if dep not in known_packages:
+                # an alternative of a one_of group another member of which is
+                # there (libgbm: Mesa will do): said so, for --summary
+                others = sorted({o for g in one_of_groups(deps) if dep in g for o in g
+                                 if o != dep and o in known_packages})
+                also = f" (an alternative: {', '.join(others)} will do)" if others else ""
+                warnings.append(f"{where}: '{dep}' is not in the database or installed packages{also}")
+    # runtime: which of the dependencies above are only needed to run the package,
+    # not to build it (so they may be installed after it)
+    rt = deps.get("runtime")
+    if rt is not None:
+        if not isinstance(rt, list):
+            errors.append(f"[{name}] meta.dependencies.runtime must be a list")
+        else:
+            for dep in rt:
+                if dep not in seen:
+                    errors.append(f"[{name}] meta.dependencies.runtime: '{dep}' is not listed as "
+                                  "required, recommended or optional")
+    # one_of: alternatives, any one of which will do ("GTK-3 or GTK-4")
+    groups = deps.get("one_of")
+    if groups is not None:
+        where = f"[{name}] meta.dependencies.one_of"
+        if not isinstance(groups, list) or not all(isinstance(g, list) for g in groups):
+            errors.append(f"{where} must be a list of lists of package names")
+        else:
+            # a package may be in two groups: Mesa gives scenefx both GBM and OpenGL
+            for i, g in enumerate(groups):
+                if len(g) < 2 or not all(isinstance(d, str) for d in g):
+                    errors.append(f"{where}[{i}]: a group is two or more package names")
+                    continue
+                kinds = {seen.get(d) for d in g}
+                for d in g:
+                    if d not in seen:
+                        errors.append(f"{where}[{i}]: '{d}' is not listed as required, recommended "
+                                      "or optional")
+                if len(kinds - {None}) > 1:
+                    errors.append(f"{where}[{i}]: the alternatives must all be the same kind "
+                                  f"(here {', '.join(sorted(k for k in kinds if k))})")
+
+
+def _check_meta(name: str, meta: dict, known_packages: set[str], errors: list[str], warnings: list[str]) -> None:
+    for k, t in REQUIRED_META_KEYS.items():
+        if k not in meta:
+            errors.append(f"[{name}] meta: missing key '{k}'")
+        elif not is_type(meta[k], t):
+            errors.append(f"[{name}] meta.{k} has wrong type: {type(meta[k]).__name__}, expected {type_name(t)}")
+    for k, t in OPTIONAL_META_KEYS.items():
+        if k in meta and not (is_type(meta[k], t) and meta[k]):
+            errors.append(f"[{name}] meta.{k} must be a non-empty {type_name(t)} (or left out)")
+    for k in sorted(set(meta) - set(REQUIRED_META_KEYS) - set(OPTIONAL_META_KEYS)):
+        hint = " (no longer used; remove it)" if k == "author" else ""
+        errors.append(f"[{name}] meta: unknown key '{k}'{hint}")
+    if isinstance(meta.get("version"), str) and not meta["version"]:
+        errors.append(f"[{name}] meta.version must not be empty")
+    _check_package_names(name, meta, "rebuilds", "a package cannot rebuild itself", known_packages, errors, warnings)
+    _check_package_names(name, meta, "provides", "a package cannot provide itself", known_packages, errors, warnings)
+
+    deps = meta.get("dependencies")
+    listed = {d for k in REQUIRED_DEPS_KEYS if isinstance(deps, dict) and isinstance(deps.get(k), list) for d in deps[k]
+              if isinstance(d, str)}
+    if isinstance(meta.get("dependency_notes"), dict) and isinstance(deps, dict):
+        for d, remark in meta["dependency_notes"].items():
+            if not isinstance(remark, str) or not remark.strip():
+                errors.append(f"[{name}] meta.dependency_notes: '{d}' must be a non-empty string")
+            elif d not in listed:
+                warnings.append(f"[{name}] meta.dependency_notes: '{d}' is not one of its dependencies")
+    if isinstance(meta.get("dependency_options"), dict) and isinstance(deps, dict):
+        for d, opts in meta["dependency_options"].items():
+            where = f"[{name}] meta.dependency_options.{d}"
+            if d not in listed:
+                errors.append(f"[{name}] meta.dependency_options: '{d}' is not one of its dependencies")
+            if not isinstance(opts, list) or not opts:
+                errors.append(f"{where} must be a non-empty list of option names")
+                continue
+            for o in opts:
+                if not isinstance(o, str) or not OPTION_NAME_RE.match(o):
+                    errors.append(f"{where}: '{o}' is not an option name")
+            if len(set(map(str, opts))) != len(opts):
+                errors.append(f"{where}: an option is listed twice")
+    always = meta.get("rebuilds_always")
+    if isinstance(always, list):
+        for r in always:
+            if r not in (meta.get("rebuilds") or []):
+                errors.append(f"[{name}] meta.rebuilds_always: '{r}' is not in meta.rebuilds")
+    if isinstance(meta.get("book_page"), str) and meta["book_page"] and not BOOK_PAGE_RE.match(meta["book_page"]):
+        errors.append(f"[{name}] meta.book_page: '{meta['book_page']}' is not a book page "
+                      "(BLFS, SLFS or LFS, a space, and the page: \"BLFS postlfs/profile.html\")")
+    if isinstance(meta.get("upstream"), str) and meta["upstream"] and not re.match(r"^https?://\S+$", meta["upstream"]):
+        errors.append(f"[{name}] meta.upstream: '{meta['upstream']}' is not a URL")
+    if isinstance(meta.get("book_differences"), dict):
+        for key, why in meta["book_differences"].items():
+            if not BOOK_DIFFERENCE_KEY_RE.match(key):
+                errors.append(f"[{name}] meta.book_differences: '{key}' is not a bookdiff key "
+                              "(version, dep:NAME, switch:NAME, choice:NAME, tied:NAME, one_of:A/B, component:NAME or "
+                              "kernel:SYMBOL)")
+            elif not isinstance(why, str) or not why.strip():
+                errors.append(f"[{name}] meta.book_differences: '{key}' needs the reason as a string")
+    if isinstance(deps, dict):
+        _check_dependencies(name, deps, known_packages, errors, warnings)
+
+
+def _print_details(name: str, data: dict, mirrors: int) -> None:
+    """validate -v: a line about the package."""
+    meta = data.get("meta")
+    version = meta.get("version") if isinstance(meta, dict) else None
+    steps = len(data["installation"]) if isinstance(data.get("installation"), list) else 0
+    tagged = {}
+    for cmd in data.get("installation", []) if isinstance(data.get("installation"), list) else []:
+        step = parse_step(cmd) if isinstance(cmd, str) else None
+        for tag in step[1] if step else []:
+            tag = tag.split(":")[0]  # if:PKG -> if, if-not:PKG -> if-not
+            tagged[tag] = tagged.get(tag, 0) + 1
+    tag_info = "".join(f", {t}={n}" for t, n in sorted(tagged.items()))
+    sources = len(data["download"]) if isinstance(data.get("download"), list) else 0
+    print(f"- {name}: version={version}, sources={sources}, mirrors={mirrors}, steps={steps}{tag_info}")
+
+
 def validate_item(name: str, path: Path, known_packages: set[str],
                   errors: list[str], warnings: list[str], verbose: bool = False,
                   other_packages: set[str] = frozenset()) -> dict | None:
@@ -393,8 +549,7 @@ def validate_item(name: str, path: Path, known_packages: set[str],
         for i, item in enumerate(data["download"]):
             total_urls += _check_download_item(name, i, item, errors)
     _check_optional_downloads(name, data, warnings)
-    import options  # the same module as option_tag above; check() reads steps with parse_step
-    options.check(name, data, errors, warnings)
+    package_options.check(name, data, errors, warnings)
     import step_settings
     step_settings.check(name, data, errors, warnings)
 
@@ -419,159 +574,10 @@ def validate_item(name: str, path: Path, known_packages: set[str],
                     if pm.group(1) not in ALLOWED_PLACEHOLDERS:
                         errors.append(f"[{name}] notes[{i}]: unknown placeholder '{{{pm.group(1)}}}'")
 
-    # meta block
-    meta = data.get("meta")
-    if isinstance(meta, dict):
-        for k, t in REQUIRED_META_KEYS.items():
-            if k not in meta:
-                errors.append(f"[{name}] meta: missing key '{k}'")
-            elif not is_type(meta[k], t):
-                errors.append(f"[{name}] meta.{k} has wrong type: {type(meta[k]).__name__}, expected {type_name(t)}")
-        for k, t in OPTIONAL_META_KEYS.items():
-            if k in meta and not (is_type(meta[k], t) and meta[k]):
-                errors.append(f"[{name}] meta.{k} must be a non-empty {type_name(t)} (or left out)")
-        for k in sorted(set(meta) - set(REQUIRED_META_KEYS) - set(OPTIONAL_META_KEYS)):
-            hint = " (no longer used; remove it)" if k == "author" else ""
-            errors.append(f"[{name}] meta: unknown key '{k}'{hint}")
-        if isinstance(meta.get("version"), str) and not meta["version"]:
-            errors.append(f"[{name}] meta.version must not be empty")
-        if isinstance(meta.get("rebuilds"), list):
-            seen_rebuilds = set()
-            for r in meta["rebuilds"]:
-                if not isinstance(r, str) or not PACKAGE_NAME_RE.match(r):
-                    errors.append(f"[{name}] meta.rebuilds: '{r}' is not a valid package name")
-                elif r == name:
-                    errors.append(f"[{name}] meta.rebuilds: a package cannot rebuild itself")
-                elif r in seen_rebuilds:
-                    errors.append(f"[{name}] meta.rebuilds: '{r}' is listed twice")
-                elif r not in known_packages:
-                    warnings.append(f"[{name}] meta.rebuilds: '{r}' is not in the database or installed packages")
-                seen_rebuilds.add(r)
-
-        if isinstance(meta.get("provides"), list):
-            for i, p in enumerate(meta["provides"]):
-                if not isinstance(p, str) or not PACKAGE_NAME_RE.match(p):
-                    errors.append(f"[{name}] meta.provides: '{p}' is not a valid package name")
-                elif p == name:
-                    errors.append(f"[{name}] meta.provides: a package cannot provide itself")
-                elif p in meta["provides"][:i]:
-                    errors.append(f"[{name}] meta.provides: '{p}' is listed twice")
-                elif p not in known_packages:
-                    warnings.append(f"[{name}] meta.provides: '{p}' is not in the database or installed packages")
-
-        deps = meta.get("dependencies")
-        if isinstance(meta.get("dependency_notes"), dict) and isinstance(deps, dict):
-            listed = {d for k in REQUIRED_DEPS_KEYS for d in deps.get(k, []) if isinstance(deps.get(k), list)}
-            for d, remark in meta["dependency_notes"].items():
-                if not isinstance(remark, str) or not remark.strip():
-                    errors.append(f"[{name}] meta.dependency_notes: '{d}' must be a non-empty string")
-                elif d not in listed:
-                    warnings.append(f"[{name}] meta.dependency_notes: '{d}' is not one of its dependencies")
-        if isinstance(meta.get("dependency_options"), dict) and isinstance(deps, dict):
-            listed = {d for k in REQUIRED_DEPS_KEYS for d in deps.get(k, []) if isinstance(deps.get(k), list)}
-            for d, opts in meta["dependency_options"].items():
-                where = f"[{name}] meta.dependency_options.{d}"
-                if d not in listed:
-                    errors.append(f"[{name}] meta.dependency_options: '{d}' is not one of its dependencies")
-                if not isinstance(opts, list) or not opts:
-                    errors.append(f"{where} must be a non-empty list of option names")
-                    continue
-                for o in opts:
-                    if not isinstance(o, str) or not OPTION_NAME_RE.match(o):
-                        errors.append(f"{where}: '{o}' is not an option name")
-                if len(set(map(str, opts))) != len(opts):
-                    errors.append(f"{where}: an option is listed twice")
-        always = meta.get("rebuilds_always")
-        if isinstance(always, list):
-            for r in always:
-                if r not in (meta.get("rebuilds") or []):
-                    errors.append(f"[{name}] meta.rebuilds_always: '{r}' is not in meta.rebuilds")
-        if isinstance(meta.get("book_page"), str) and meta["book_page"] and not BOOK_PAGE_RE.match(meta["book_page"]):
-            errors.append(f"[{name}] meta.book_page: '{meta['book_page']}' is not a book page "
-                          "(BLFS, SLFS or LFS, a space, and the page: \"BLFS postlfs/profile.html\")")
-        if isinstance(meta.get("upstream"), str) and meta["upstream"] and not re.match(r"^https?://\S+$", meta["upstream"]):
-            errors.append(f"[{name}] meta.upstream: '{meta['upstream']}' is not a URL")
-        if isinstance(meta.get("book_differences"), dict):
-            for key, why in meta["book_differences"].items():
-                if not BOOK_DIFFERENCE_KEY_RE.match(key):
-                    errors.append(f"[{name}] meta.book_differences: '{key}' is not a bookdiff key "
-                                  "(version, dep:NAME, switch:NAME, choice:NAME, tied:NAME, one_of:A/B, component:NAME or "
-                                  "kernel:SYMBOL)")
-                elif not isinstance(why, str) or not why.strip():
-                    errors.append(f"[{name}] meta.book_differences: '{key}' needs the reason as a string")
-        if isinstance(deps, dict):
-            for k in sorted(set(deps) - set(REQUIRED_DEPS_KEYS) - {"runtime", "one_of"}):
-                errors.append(f"[{name}] meta.dependencies: unknown key '{k}'")
-            seen: dict[str, str] = {}
-            for k, t in REQUIRED_DEPS_KEYS.items():
-                if k not in deps:
-                    errors.append(f"[{name}] meta.dependencies: missing key '{k}'")
-                    continue
-                if not is_type(deps[k], t):
-                    errors.append(f"[{name}] meta.dependencies.{k} has wrong type: {type(deps[k]).__name__}, expected {type_name(t)}")
-                    continue
-                for dep in deps[k]:
-                    where = f"[{name}] meta.dependencies.{k}"
-                    if not isinstance(dep, str) or not PACKAGE_NAME_RE.match(dep):
-                        errors.append(f"{where}: '{dep}' is not a valid package name (no spaces; must match a package file name)")
-                        continue
-                    if dep == name:
-                        errors.append(f"{where}: package depends on itself")
-                    if dep in seen:
-                        errors.append(f"{where}: '{dep}' is already listed under '{seen[dep]}'")
-                    seen.setdefault(dep, k)
-                    if dep not in known_packages:
-                        # an alternative of a one_of group another member of which is
-                        # there (libgbm: Mesa will do): said so, for --summary
-                        others = sorted({o for g in one_of_groups(deps) if dep in g for o in g
-                                         if o != dep and o in known_packages})
-                        also = f" (an alternative: {', '.join(others)} will do)" if others else ""
-                        warnings.append(f"{where}: '{dep}' is not in the database or installed packages{also}")
-            # runtime: which of the dependencies above are only needed to run the package,
-            # not to build it (so they may be installed after it)
-            rt = deps.get("runtime")
-            if rt is not None:
-                if not isinstance(rt, list):
-                    errors.append(f"[{name}] meta.dependencies.runtime must be a list")
-                else:
-                    for dep in rt:
-                        if dep not in seen:
-                            errors.append(f"[{name}] meta.dependencies.runtime: '{dep}' is not listed as "
-                                          "required, recommended or optional")
-            # one_of: alternatives, any one of which will do ("GTK-3 or GTK-4")
-            groups = deps.get("one_of")
-            if groups is not None:
-                where = f"[{name}] meta.dependencies.one_of"
-                if not isinstance(groups, list) or not all(isinstance(g, list) for g in groups):
-                    errors.append(f"{where} must be a list of lists of package names")
-                else:
-                    # a package may be in two groups: Mesa gives scenefx both GBM and OpenGL
-                    for i, g in enumerate(groups):
-                        if len(g) < 2 or not all(isinstance(d, str) for d in g):
-                            errors.append(f"{where}[{i}]: a group is two or more package names")
-                            continue
-                        kinds = {seen.get(d) for d in g}
-                        for d in g:
-                            if d not in seen:
-                                errors.append(f"{where}[{i}]: '{d}' is not listed as required, recommended "
-                                              "or optional")
-                        if len(kinds - {None}) > 1:
-                            errors.append(f"{where}[{i}]: the alternatives must all be the same kind "
-                                          f"(here {', '.join(sorted(k for k in kinds if k))})")
-
+    if isinstance(data.get("meta"), dict):
+        _check_meta(name, data["meta"], known_packages, errors, warnings)
     if verbose:
-        version = meta.get("version") if isinstance(meta, dict) else None
-        steps = len(data["installation"]) if isinstance(data.get("installation"), list) else 0
-        tagged = {}
-        for cmd in data.get("installation", []) if isinstance(data.get("installation"), list) else []:
-            step = parse_step(cmd) if isinstance(cmd, str) else None
-            for tag in step[1] if step else []:
-                tag = tag.split(":")[0]  # if:PKG -> if, if-not:PKG -> if-not
-                tagged[tag] = tagged.get(tag, 0) + 1
-        tag_info = "".join(f", {t}={n}" for t, n in sorted(tagged.items()))
-        sources = len(data["download"]) if isinstance(data.get("download"), list) else 0
-        print(f"- {name}: version={version}, sources={sources}, mirrors={total_urls}, steps={steps}{tag_info}")
-
+        _print_details(name, data, total_urls)
     return data
 
 
@@ -618,11 +624,9 @@ def find_required_cycles(packages: dict[str, dict]) -> list[list[str]]:
 def validate_named_options(packages: dict[str, dict], errors: list[str]) -> None:
     """Options named on another package exist there: an option's needs
     ("appstream:qt") and meta.dependency_options ({"libcanberra": ["gtk3"]})."""
-    import options
-
     def check(where: str, pkg: str, opt: str) -> None:
-        if pkg in packages and opt not in options.definitions(packages[pkg]):
-            known = ", ".join(sorted(options.definitions(packages[pkg]))) or "none"
+        if pkg in packages and opt not in package_options.definitions(packages[pkg]):
+            known = ", ".join(sorted(package_options.definitions(packages[pkg]))) or "none"
             errors.append(f"{where}: {pkg} has no option '{opt}' (its options: {known})")
 
     for name, data in sorted(packages.items()):
@@ -642,13 +646,7 @@ def validate_named_options(packages: dict[str, dict], errors: list[str]) -> None
 def other_database_packages(db_dir: Path, db_root: Path) -> set[str]:
     """The packages in the other databases in db_dir (lfs_db's, when checking
     install_db): base-lfs lists them as its members."""
-    if not db_dir.is_dir():
-        return set()
-    out: set[str] = set()
-    for d in sorted(db_dir.iterdir()):
-        if d.is_dir() and d.resolve() != db_root.resolve():
-            out |= set(build_index(d)[0])
-    return out
+    return {name for d in database_dirs(db_dir) if d.resolve() != db_root.resolve() for name in build_index(d)[0]}
 
 
 def validate_groups(known_packages: set[str], errors: list[str], warnings: list[str],

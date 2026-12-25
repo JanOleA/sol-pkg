@@ -87,7 +87,20 @@ class Dynamic(unittest.TestCase):
         text.write_text("Name: foo\n")
         got = elf.sonames([lib, prog, str(link), str(text), str(self.dir / "gone")])
         # the symlink to the library isn't counted twice; libfoo.so.1 is its own
-        self.assertEqual(got, {"provides": {lib: "libfoo.so.1"}, "needs": ["libbar.so.2", "libc.so.6"]})
+        self.assertEqual(got, {"v": elf.SONAMES_VERSION, "provides": {lib: "libfoo.so.1"},
+                               "needs": ["libbar.so.2", "libc.so.6"]})
+
+    def test_library_without_a_soname(self):
+        """Tcl's libtcl8.6.so has no soname: what links it needs its file name,
+        which is what it provides. A program without one provides nothing."""
+        tcl = make_elf(self.dir / "libtcl8.6.so", None, ["libc.so.6"])
+        expect = make_elf(self.dir / "expect", None, ["libtcl8.6.so"])
+        plugin = make_elf(self.dir / "kio_foo.so", None, ["libc.so.6"])
+        got = elf.sonames([tcl, expect, plugin])
+        self.assertEqual((got["provides"], got["needs"]), ({tcl: "libtcl8.6.so"}, ["libc.so.6"]))
+        # own: only these provide (expect's list has tcl's library, which its build touched)
+        got = elf.sonames([tcl, expect], own={expect})
+        self.assertEqual((got["provides"], got["needs"]), ({}, ["libc.so.6", "libtcl8.6.so"]))
 
 
 if __name__ == "__main__":

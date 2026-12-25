@@ -40,7 +40,7 @@ leaves its recommended and optional needs out of the plan.
 """
 import re
 
-from packages import group_of
+from packages import KINDS, group_of
 from steps import parse_step
 
 STANDARD = {
@@ -168,7 +168,7 @@ def check(pkg: str, data: dict, errors: list[str], warnings: list[str]) -> None:
         return
     raw = raw or {}
     deps = data.get("meta", {}).get("dependencies", {}) if isinstance(data.get("meta"), dict) else {}
-    listed = {d for k in ("required", "recommended", "optional") for d in (deps.get(k) or [])}
+    listed = {d for k in KINDS if isinstance(deps.get(k), list) for d in deps[k]}
     for name, d in raw.items():
         where = f"[{pkg}] options.{name}"
         if not NAME_RE.match(name):

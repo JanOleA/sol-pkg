@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import os
+import pwd
 import shutil
 import sys
 import tarfile
@@ -228,6 +229,32 @@ class StepOutput(unittest.TestCase):
                                                show_output=show_output, tags=tags)
             return status, out.buffer.getvalue().decode(), log.read_text()
 
+    def test_variables_and_directory_carried(self):
+        """What a step leaves for the next one: the directory, and the variables it
+        changed. A multi-line one the profile sets counts as changed though one of its
+        lines is still in the profile's variables (its `declare -p` was matched line by
+        line), and a step may leave IFS changed."""
+        with tempfile.TemporaryDirectory() as d:
+            state = Path(d)
+            (state / "profile").write_text("export KEPT=k ML=$'one\\ntwo' SAME=$'a\\nb'\n")
+            (state / "cwd").write_text(f"{d}\n")
+            (state / "vars.sh").write_text("")
+            me = pwd.getpwuid(os.getuid())
+            runner.write_baseline(state, me)
+
+            def run(body):
+                with mock.patch.object(sys, "stdout", io.TextIOWrapper(io.BytesIO(), write_through=True)):
+                    self.assertEqual(runner.run_shell_step(0, "root", body, me, state, state / "00-root.log"), 0)
+                return (state / "00-root.log").read_text()
+            with settings.override(profile=state / "profile"):
+                run("mkdir b; cd b; ML=$'new\ntwo'; ARR=(x 'y z'); IFS=:")
+                carried = (state / "vars.sh").read_text()
+                log = run('echo "<$ML|${ARR[1]}|$KEPT|$PWD>"')
+            self.assertNotIn("KEPT", carried)
+            self.assertNotIn("SAME", carried)
+            self.assertNotIn("__runner", carried)
+            self.assertIn(f"<new\ntwo|y z|k|{d}/b>", log)
+
     def test_only_in_the_log(self):
         status, shown, log = self.run_step("echo compiling foo.c; echo compiling bar.c")
         self.assertEqual(status, 0)
@@ -376,6 +403,89 @@ class SeveralPackages(unittest.TestCase):
             self.assertEqual(runner.order_targets(["app", "curl"]), ["app", "curl"])
 
 
+    def test_unknown_package(self):
+        # `sol-pkg steps NAME --script` ended in a KeyError
+        from tests.test_deps import FakeDB, pkg
+        with FakeDB({"lib": pkg()}), self.assertRaisesRegex(runner.RunnerError, "not in .*: nosuch"):
+            runner.order_targets(["lib", "nosuch"])
+
+    def test_steps_of_several(self):
+        """`sol-pkg steps a b`: an option's value that is also one of the packages stays
+        its value, and a package that can't be shown doesn't stop the others."""
+        shown = []
+
+        def run_package(opts):
+            shown.append((opts["package"], opts["without"]))
+            if opts["package"] == "a":
+                raise runner.RunnerError("no such option")
+        with mock.patch.object(sys, "argv", ["runner.py", "--dry-run", "a", "vim", "--without", "vim"]), \
+                mock.patch.object(runner, "run_package", run_package), \
+                mock.patch("sys.stdout", io.StringIO()), mock.patch("sys.stderr", io.StringIO()) as err:
+            self.assertEqual(runner.main(), 1)
+        self.assertEqual(shown, [("a", {"vim"}), ("vim", {"vim"})])
+        self.assertIn("error: no such option", err.getvalue())
+
+    def test_rebuild_still_to_come_is_not_done_twice(self):
+        """aa's meta.rebuilds marks bb, which the same command builds after it: that
+        build is the rebuild (bb was built twice, and after a failure --resume found
+        nothing to resume the second time)."""
+        from tests.test_deps import FakeDB, pkg
+        db = {"aa": pkg(rebuilds=["bb"]), "bb": pkg(["aa"])}
+        built = []
+
+        def run(args, env):
+            name = args[2]
+            built.append(name)
+            runner.installed_db.record_install(name, {"version": "1.0"}, {"date": "2026-12-01T10:00:00"})
+            runner.installed_db.mark_rebuilds(name, db[name]["meta"].get("rebuilds", []))
+            return mock.Mock(returncode=0)
+        with tempfile.TemporaryDirectory() as d, FakeDB(db), \
+                settings.override(state_dir=Path(d), sources_dir=Path(d), logs_dir=Path(d) / "logs"), \
+                mock.patch.object(runner.os, "geteuid", return_value=0), \
+                mock.patch.object(runner.subprocess, "run", run), mock.patch.object(runner, "take_lock"), \
+                mock.patch("sys.stdout", io.StringIO()) as out:
+            (Path(d) / "installed.json").write_text(json.dumps(
+                {"installed_groups": [], "installed_packages": {"bb": {"version": "0.9"}}}))
+            self.assertEqual(runner.install_with_deps(runner.parse_args(["bb", "aa", "--yes", "--no-download"])), 0)
+            self.assertNotIn("needs_rebuild", runner.installed_db.load_db()["installed_packages"]["bb"])
+        self.assertEqual(built, ["aa", "bb"])
+        self.assertNotIn("marked as needing a rebuild", out.getvalue())
+
+
+class StoppedInACycle(unittest.TestCase):
+    def test_the_next_run_finishes_it(self):
+        """A run that stops between gdk-pixbuf (built without glycin) and glycin: the
+        next one installs glycin and rebuilds gdk-pixbuf before what uses it."""
+        from tests.test_deps import FakeDB, pkg
+        db = {"app": pkg(["gdk-pixbuf", "vpx", "user"]), "gdk-pixbuf": pkg(recommended=["glycin"]),
+              "glycin": pkg(["vpx", "gdk-pixbuf"], rebuilds=["gdk-pixbuf"]), "vpx": pkg(), "user": pkg(["gdk-pixbuf"])}
+        built, fails = [], {"vpx"}
+
+        def run(args, env):
+            name = args[2]
+            if name in fails:
+                return mock.Mock(returncode=1)
+            built.append(name)
+            runner.installed_db.record_install(name, {"version": "1.0"}, {"date": "2026-12-01T10:00:00"})
+            runner.installed_db.mark_rebuilds(name, db[name]["meta"].get("rebuilds", []))
+            return mock.Mock(returncode=0)
+        with tempfile.TemporaryDirectory() as d, FakeDB(db), \
+                settings.override(state_dir=Path(d), sources_dir=Path(d), logs_dir=Path(d) / "logs"), \
+                mock.patch.object(runner.os, "geteuid", return_value=0), \
+                mock.patch.object(runner.subprocess, "run", run), mock.patch.object(runner, "take_lock"), \
+                mock.patch("sys.stdout", io.StringIO()), mock.patch("sys.stderr", io.StringIO()):
+            (Path(d) / "installed.json").write_text('{"installed_groups": [], "installed_packages": {}}')
+            args = ["app", "--with-deps", "--yes", "--no-download", "--no-config"]
+            self.assertEqual(runner.install_with_deps(runner.parse_args(args)), 1)
+            self.assertEqual(built, ["gdk-pixbuf"])
+            self.assertEqual(runner.installed_db.load_db()["installed_packages"]["gdk-pixbuf"]["built_without"], ["glycin"])
+            fails.clear()
+            self.assertEqual(runner.install_with_deps(runner.parse_args([*args, "--resume"])), 0)
+            left = runner.installed_db.load_db()["installed_packages"]["gdk-pixbuf"]
+        self.assertEqual(built, ["gdk-pixbuf", "vpx", "glycin", "gdk-pixbuf", "user", "app"])
+        self.assertEqual({"built_without", "needs_rebuild"} & set(left), set())  # the rebuild settled it
+
+
 class Downgrade(unittest.TestCase):
     def installed(self, version: str) -> Path:
         d = tempfile.TemporaryDirectory()
@@ -479,7 +589,7 @@ class FileLists(unittest.TestCase):
         ct = {p: os.lstat(p).st_ctime_ns for p in (a, b, c)}
         windows = [[ct[a], ct[a]], [ct[c], None]]
         self.assertEqual(runner.installed_db.scan_changed_during(windows, top=str(self.root)), [a, c])
-        self.assertEqual(runner.installed_db.scan_changed_since(ct[a], top=str(self.root)), [a, b, c])
+        self.assertEqual(runner.installed_db.scan_changed_during([[ct[a], None]], top=str(self.root)), [a, b, c])
 
     def test_snapshot(self):
         a = self.touch("a")
@@ -495,7 +605,8 @@ class FileLists(unittest.TestCase):
         real = runner.installed_db._device
         with mock.patch.object(runner.installed_db, "_device", lambda p: mounts.get(p) or real(p)):
             found = runner.installed_db.scan_existing({str(self.root / "files")}, top=str(self.root))
-            changed = runner.installed_db.scan_changed_since(0, {str(self.root / "files")}, top=str(self.root))
+            changed = runner.installed_db.scan_changed_during([[0, None]], {str(self.root / "files")},
+                                                                top=str(self.root))
         self.assertEqual(found, sorted([kernel, lib]))
         self.assertEqual(changed, found)
 
@@ -600,7 +711,7 @@ class FileLists(unittest.TestCase):
         self.assertEqual(idb.read_list(idb.list_path("foo")), sorted([prog, header, lib]))
         self.assertEqual(idb.read_dirs("foo"), [str(fs / "usr/bin"), str(fs / "usr/include"),
                                                  str(fs / "usr/include/foo")])
-        self.assertEqual(idb.read_sonames("foo"), {"provides": {lib: "libfoo.so.1"},
+        self.assertEqual(idb.read_sonames("foo"), {"v": 2, "provides": {lib: "libfoo.so.1"},
                                                    "needs": ["libc.so.6", "libz.so.1"]})
         rec = json.loads((self.root / "installed.json").read_text())["installed_packages"]["foo"]["installed"]
         self.assertEqual((rec["db"], rec["dir_count"], rec["file_count"]), (settings.get().db_label, 3, 3))
@@ -691,6 +802,70 @@ class DownloadOnly(unittest.TestCase):
                 mock.patch.object(runner.os, "geteuid", return_value=1000), mock.patch("sys.stdout", out):
             self.assertEqual(runner.install_with_deps(opts), 0)
         self.assertIn("planned as if nothing is installed", out.getvalue())
+
+
+class Incomplete(unittest.TestCase):
+    def test_failed_tests_and_critical_suites_count_as_tests(self):
+        """glibc's make check always has failures: it is [critical] (runs with
+        --skip-tests), not [test], and its failure isn't an incomplete build, which
+        would hold all of an upgrade's stale files and skip its rebuild marks."""
+        data = {"installation": ["root: make", "root[critical,may-fail]: make check",
+                                 "root[test,may-fail]: grep FAIL *.log", "root[may-fail]: make install-extra",
+                                 "root: make install"]}
+        done = {"skipped": [], "may_failed": [1, 2]}
+        self.assertEqual(runner.incomplete(data, done), [])
+        self.assertEqual(runner.incomplete(data, {**done, "may_failed": [1, 3]}), ["step 3 failed (may-fail)"])
+
+
+class RootSteps(unittest.TestCase):
+    def test_tar_leaves_owners_to_root(self):
+        """alsa-lib's step unpacks alsa-ucm-conf into /usr/share/alsa as root, which
+        kept the tarball's owner (uid 50501): root steps get TAR_OPTIONS, in the
+        runner and in steps --script, and a user step doesn't."""
+        import pwd
+        import stepscript as ss
+        builder = pwd.struct_passwd(("builder", "x", 1000, 1000, "", "/home/b", "/bin/bash"))
+        self.assertEqual(runner.make_env("root", builder, Path("/tmp"))["TAR_OPTIONS"], "--no-same-owner")
+        self.assertNotIn("TAR_OPTIONS", runner.make_env("user", builder, Path("/tmp")))
+        with tempfile.TemporaryDirectory() as d:  # nor carried from a root step to a user step
+            with mock.patch.object(runner.subprocess, "run") as run:
+                run.return_value.stdout = "HOME PATH"
+                runner.write_baseline(Path(d), builder)
+            self.assertIn("TAR_OPTIONS", Path(d, "baseline").read_text().split())
+
+        def script(user, role):
+            return ss.render(ss.ScriptPackage(full="alsa-lib-1.2", db="install_db", user=user, sources="/s",
+                                              src_dir="alsa-lib", unpack=[],
+                                              steps=[ss.ScriptStep(0, role, [], "tar -xf x.tar")]))
+        self.assertIn('sudo "$@" env TAR_OPTIONS=--no-same-owner bash', script("builder", "root"))
+        self.assertIn("export TAR_OPTIONS=--no-same-owner", script("root", "root"))
+        self.assertNotIn("TAR_OPTIONS", script("builder", "user"))
+
+
+class ChownTree(unittest.TestCase):
+    def test_files_linked_from_outside_stay(self):
+        """rust's install hard-links /usr/bin/llc into its tree: chown -R after the step
+        gave llc to the build user. Only files all of whose links are in the tree are
+        chowned."""
+        import pwd
+        builder = pwd.struct_passwd(("builder", "x", 54321, 54321, "", "/home/b", "/bin/bash"))  # not us
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "usr").mkdir()
+            (d / "usr/llc").write_text("system")
+            tree = d / "src"
+            (tree / "build/bin").mkdir(parents=True)
+            os.link(d / "usr/llc", tree / "build/bin/llc")  # also outside the tree
+            (tree / "a.o").write_text("x")
+            os.link(tree / "a.o", tree / "build/a.o")         # both links in the tree
+            os.symlink("/usr/bin", tree / "bin")
+            with mock.patch.object(runner.os, "lchown") as lchown:
+                runner.chown_tree(tree, builder)
+            chowned = {str(Path(c.args[0]).relative_to(tree)) for c in lchown.call_args_list}
+            self.assertTrue(all(c.args[1:] == (54321, 54321) for c in lchown.call_args_list))
+            self.assertNotIn("build/bin/llc", chowned)
+            self.assertTrue({".", "build", "build/bin", "bin"} <= chowned, chowned)
+            self.assertEqual(len({"a.o", "build/a.o"} & chowned), 1)  # one inode, chowned once
 
 
 if __name__ == "__main__":

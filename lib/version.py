@@ -21,7 +21,6 @@ from pathlib import Path
 
 LIB_DIR = Path(__file__).resolve().parent
 ROOT = LIB_DIR.parent
-VERSION_PATH = LIB_DIR / "VERSION"
 PLACEHOLDER = "$Format:"  # VERSION.git before git archive fills it in
 
 

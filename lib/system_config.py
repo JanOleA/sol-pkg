@@ -42,7 +42,7 @@ from pathlib import Path
 
 import options as package_options
 from options import NAME_RE as OPTION_NAME_RE
-from packages import PACKAGE_NAME_RE, JSONLoadError, group_of, load_index, load_json, one_of_groups
+from packages import KINDS, PACKAGE_NAME_RE, JSONLoadError, group_of, load_index, load_json, one_of_groups
 import settings
 import step_settings
 from steps import conditional_tag, parse_step
@@ -282,8 +282,8 @@ def show_choices(name: str, data: dict, cfg: SystemConfig, installed: dict) -> N
                 was_chosen, alts, was_why = picks.get(d, (False, "", ""))
                 picks[d] = (was_chosen or d in chosen, f"{alts}, {'/'.join(group)}" if alts else "/".join(group),
                             was_why or (why if d in chosen else ""))
-    width = max((len(d) for k in ("required", "recommended", "optional") for d in deps.get(k, [])), default=0)
-    for kind in ("required", "recommended", "optional"):
+    width = max((len(d) for k in KINDS for d in deps.get(k, [])), default=0)
+    for kind in KINDS:
         for i, d in enumerate(deps.get(kind, [])):
             remark = notes.get(d, "")
             if d in picks:

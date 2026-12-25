@@ -28,7 +28,7 @@
         "root: make -j{build_jobs}",
         "root: ulimit -s -H unlimited",
         "root: chown -R tester .",
-        "root[may-fail]: su tester -c \"PATH=$PATH make -k check\"",
+        "root[critical,may-fail]: su tester -c \"PATH=$PATH make -k check\"",
         "root[test,may-fail]: ../contrib/test_summary -t",
         "root: make install",
         "root: chown -v -R root:root $(gcc -print-file-name=include){,-fixed}",

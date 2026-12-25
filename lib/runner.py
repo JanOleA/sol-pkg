@@ -7,7 +7,7 @@ Usage:
                       [--script | --script-dir DIR] [--show-output] [--only COMPONENT,...]
                       [--user NAME] [--download-only | --no-download] [--insecure-tls]
                       [--with-deps [--yes] [--no-recommended] [--with PKG,...] [--without PKG,...]
-                                   [--rebuilds]] [--no-config] [--downgrade]
+                                   [--rebuilds] [--upgrade]] [--no-config] [--downgrade]
 
     PACKAGE...   one package, or several: those are built one after another (an
                  installed one again), in the order their dependencies on each
@@ -54,8 +54,12 @@ Usage:
                  fails, fix it and rerun with --with-deps --resume.
                  Packages that an installed package lists in meta.rebuilds
                  are rebuilt right after it if they are part of this plan or
-                 its installed dependencies; others are only marked
-                 (--rebuilds: rebuild those too).
+                 its installed dependencies (one this plan still builds
+                 later isn't built twice); others are only marked
+                 (--rebuilds: rebuild those too). A requested package that
+                 is installed isn't built again, unless it is marked for a
+                 rebuild, or --upgrade and it is installed with an older
+                 version than install_db's (`sol-pkg upgrade`).
     --dry-run    print the steps (with placeholders filled in) and exit
     --script     print the steps as a shell script to run by hand instead (see
                  stepscript.py), with the options and placeholders filled in as
@@ -100,6 +104,8 @@ How steps run:
   * Steps may carry tags: role[tag,...]: command
       opt:NAME   run only when option NAME is on (opt-not:NAME: when it's off)
       test       skipped with --skip-tests
+      critical   a test suite the book says not to skip: runs even with
+                 --skip-tests, and its failure counts as a test's
       may-fail   a failure is reported, but the install continues
       if:PKG     run only if PKG is in /var/lib/sol-pkg/installed.json
       if-not:PKG run only if PKG is not in it
@@ -115,7 +121,10 @@ How steps run:
   * {config-file:SRC[,DEST[,MODE]]} steps are done by the runner itself: it
     copies SRC from the package's files directory (security/linux-pam/ for
     security/linux-pam.json) to DEST (default /SRC) with MODE (default 644).
-  * After each root step the source tree is chowned back to the build user.
+  * Root steps get TAR_OPTIONS (ROOT_VARS), so tar run as root doesn't keep a
+    tarball's owners: a tarball unpacked into the system is root's.
+  * After each root step the source tree is chowned back to the build user,
+    except files hard-linked from outside it (rust's install links /usr/bin/llc).
   * A [test] or [may-fail] step that writes its output to a file (`&> vim-test.log`,
     `| tee check.log`) gets that file copied next to its log as NN-NAME, since
     the source tree is removed after the install.
@@ -128,9 +137,14 @@ How steps run:
     it created to <pkg>.dirs, the sonames its ELF files provide and need to
     <pkg>.sonames, and the package is recorded in /var/lib/sol-pkg/installed.json
     with the database it came from (see installed_db.py).
+  * After an upgrade, the files the version before created that this one didn't
+    install again are sorted into files/<pkg>.stale (stale_report), and the
+    installed packages it leaves without what they were built against are marked
+    for a rebuild (abi_rebuilds).
 """
 import ast
 import codecs
+import csv
 import fcntl
 import hashlib
 import json
@@ -148,6 +162,7 @@ import zipfile
 import time
 import urllib.error
 import urllib.request
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
@@ -163,11 +178,12 @@ import version
 import options as package_options
 import stepscript
 from deps import parse_opt_arg
-from packages import compare_versions, download_filename, expand_version, load_index, load_installed_names, load_json, package_files_dir
+from packages import KINDS, compare_versions, download_filename, expand_version, load_index, load_installed_names, load_json, package_files_dir
 import settings
 import step_settings
 from settings import ROOT, how_to_run
 from steps import CONFIG_FILE_RE, PLACEHOLDER_NAME_RE, conditional_tag, parse_config_file_args, parse_step
+from text import ask, format_duration, plural
 from validate_db import validate_item  # each package is checked before it's built
 
 DOWNLOAD_TIMEOUT = 60  # seconds without data before a mirror is given up on
@@ -180,6 +196,10 @@ BASE_PATH = "/usr/bin:/usr/sbin"  # until /etc/profile sets its own
 # -j{build_jobs}, as LFS's chroot command does: its make check and autotest
 # suites then run in parallel too. A -j1 on a command line still wins.
 JOB_VARS = ("MAKEFLAGS", "TESTSUITEFLAGS")
+# Root steps get these. GNU tar run as root keeps a tarball's owners, so a step
+# unpacking into the system (alsa-lib's UCM files, Linux-PAM's docs into /) would
+# leave files owned by whoever made the tarball (alsa-ucm-conf's uid 50501).
+ROOT_VARS = {"TAR_OPTIONS": "--no-same-owner"}
 # A package with "chroot": true (LFS chapter 7 after changingowner) runs its steps
 # in lfs_dir with this, as root, in the book's chroot environment (7.4): no host
 # profile, LFS or locale. The runner stays on the host: its sources, records and
@@ -214,19 +234,22 @@ fi
 
 # Appended to every step. Saves cwd and every shell variable that a fresh bash
 # doesn't already have (listed in $__RUNNER_STATE/baseline), unless it still has
-# the value /etc/profile gave it.
+# the value /etc/profile gave it. The lists are matched in bash, not with a grep
+# for each variable, which took most of a short step's time.
 STEP_EPILOGUE = r'''
 __runner_status=$?
 if [ "$__runner_status" -ne 0 ]; then exit "$__runner_status"; fi
 pwd > "$__RUNNER_STATE/cwd"
-{
-    for __runner_v in $(compgen -v); do
-        case "$__runner_v" in __runner_*|__RUNNER_*|_|BASH_*|FUNCNAME|PIPESTATUS) continue ;; esac
-        grep -qxF -- "$__runner_v" "$__RUNNER_STATE/baseline" && continue
-        grep -qxF -- "$(declare -p -- "$__runner_v" 2>/dev/null)" "$__RUNNER_STATE/profile-vars" && continue
-        declare -p -- "$__runner_v" 2>/dev/null || true
-    done
-} > "$__RUNNER_STATE/vars.sh.tmp"
+IFS=$' \t\n'
+__runner_baseline=$'\n'$(<"$__RUNNER_STATE/baseline")$'\n'
+__runner_profile=$'\n'$(<"$__RUNNER_STATE/profile-vars")$'\n'
+for __runner_v in $(compgen -v); do
+    case "$__runner_v" in __runner_*|__RUNNER_*|_|BASH_*|FUNCNAME|PIPESTATUS) continue ;; esac
+    case "$__runner_baseline" in *$'\n'"$__runner_v"$'\n'*) continue ;; esac
+    __runner_d=$(declare -p -- "$__runner_v" 2>/dev/null) || continue
+    case "$__runner_profile" in *$'\n'"$__runner_d"$'\n'*) continue ;; esac
+    printf '%s\n' "$__runner_d"
+done > "$__RUNNER_STATE/vars.sh.tmp"
 mv -f -- "$__RUNNER_STATE/vars.sh.tmp" "$__RUNNER_STATE/vars.sh"
 '''
 
@@ -448,11 +471,10 @@ def source_layout(archive: Path, full: str) -> tuple[Path, Path]:
 
 def unpack(archive: Path, dest: Path) -> None:
     print(f"Unpacking {archive.name}")
+    dest.mkdir(exist_ok=True)
     if not zipfile.is_zipfile(archive):
-        dest.mkdir(exist_ok=True)
         subprocess.run(["tar", "--no-same-owner", "-xf", str(archive), "-C", str(dest)], check=True)
         return
-    dest.mkdir(exist_ok=True)
     with zipfile.ZipFile(archive) as zf:  # extract() drops absolute paths and ".." itself
         for info in zf.infolist():
             mode = info.external_attr >> 16  # Unix mode, if the zip was made on Unix
@@ -491,16 +513,16 @@ def step_label(step: Step) -> str:
 
 
 def component_step(step: Step, data: dict, src_dir: Path, state_dir: Path, user: pwd.struct_passwd,
-                   keep: bool) -> Path | None:
+                   keep: bool, tree: Path | None) -> Path | None:
     """Do the runner's own step around a component: unpack its tarball and make its
     tree the working directory ({component-start}), or remove the tree and go back
-    to the package's directory ({component-end}). Returns the component's tree
+    to the package's directory ({component-end}). tree: the component's, when it ends. Returns the component's tree
     after a start, None after an end; raises RunnerError if it isn't one."""
     kind, name = components.INTERNAL_RE.fullmatch(step.body.strip()).groups()
     comp = next(c for c in components.built(data) if c.name == name)
-    archive = source_path({"urls": [comp.url]})
-    tree, into = source_layout(archive, comp.full)
     if kind == "start":
+        archive = source_path({"urls": [comp.url]})
+        tree, into = source_layout(archive, comp.full)
         if tree.exists():
             print(f"Removing old {tree}")
             shutil.rmtree(tree)
@@ -511,7 +533,7 @@ def component_step(step: Step, data: dict, src_dir: Path, state_dir: Path, user:
         (state_dir / "cwd").write_text(f"{tree}\n")
         return tree
     (state_dir / "cwd").write_text(f"{src_dir}\n")
-    if not keep and tree.exists():
+    if not keep and tree and tree.exists():
         shutil.rmtree(tree)
     print(f"{comp.full} done")
     return None
@@ -558,6 +580,24 @@ def install_config_file(body: str, files_dir: Path, role: str, user: pwd.struct_
     if role == "user":
         os.chown(dest_path, user.pw_uid, user.pw_gid)
     print(f"Installed {files_dir.name}/{src} -> {dest_path} (mode {mode:o})")
+
+
+# how far a file's ctime can lag the clock: the kernel stamps it from its coarse clock,
+# which is a tick (1 to 10 ms) behind at most
+COARSE_CLOCK_NS = 20_000_000
+
+
+def new_window(snapshot_start: int | None) -> list:
+    """[start_ns, None]: a build's window of changes, from now, 1 s back for the
+    kernel's coarse clock, but not before the snapshot of the files already there
+    began (snapshot_start, None if none was taken): what changed before it is not
+    this build's. On a small system the scans take under a second, and the second
+    before reached into the last step of the package built before (make's
+    /usr/bin/make got into patch's list, inetutils' hostname into less's)."""
+    start = time.time_ns() - 1_000_000_000
+    if snapshot_start is not None:
+        start = max(start, snapshot_start - COARSE_CLOCK_NS)
+    return [start, None]
 
 
 def chroot_root(data: dict) -> Path | None:
@@ -621,6 +661,8 @@ def make_env(role: str, user: pwd.struct_passwd, state_dir: Path, jobs: int | No
             env[k] = os.environ[k]
     if jobs is not None:
         env.update({k: f"-j{jobs}" for k in JOB_VARS})
+    if root:
+        env.update(ROOT_VARS)
     return env
 
 
@@ -750,10 +792,6 @@ class StepProgress:
         if self.tty:
             sys.stdout.write("\r\x1b[K")
             sys.stdout.flush()
-
-
-def plural(n: int, word: str) -> str:
-    return f"{n} {word}{'' if n == 1 else 's'}"
 
 
 def log_tail(log_path: Path, n: int) -> list[str]:
@@ -1012,20 +1050,31 @@ def built_sbu(data: dict, steps: list, selected: list[int], skipped: list[int], 
     return sbu.run_sbu(data, tests_ran)
 
 
-def format_duration(seconds: float) -> str:
-    seconds = int(round(seconds))
-    h, rest = divmod(seconds, 3600)
-    m, s = divmod(rest, 60)
-    return f"{h}h {m:02d}m {s:02d}s" if h else f"{m}m {s:02d}s" if m else f"{s}s"
-
-
 def chown_tree(path: Path, user: pwd.struct_passwd) -> None:
     """Give the tree to the build user (after a root step, so user steps can write
     in it). Not when that is root (lfs_db): root owns it anyway, and LFS's own
     `chown -R tester .` before a test suite must stay as it is."""
     if user.pw_uid == 0:
         return
-    subprocess.run(["chown", "-R", f"{user.pw_uid}:{user.pw_gid}", str(path)], check=True)
+    uid, gid = user.pw_uid, user.pw_gid
+    # a file with links outside the tree is another file, not the build's: rust's
+    # install hard-links /usr/bin/llc and the other LLVM tools into its tree, and
+    # chown -R gave them to the build user. Hard links all in the tree are chowned.
+    linked: dict[tuple[int, int], list] = {}  # (dev, ino) -> [path, links in the tree, st_nlink]
+    os.lchown(path, uid, gid)
+    for root, dirs, files in os.walk(path):
+        for n in dirs + files:
+            p = os.path.join(root, n)
+            st = os.lstat(p)
+            if st.st_uid == uid and st.st_gid == gid:  # most of them, after a root step
+                continue
+            if st.st_nlink > 1 and not stat.S_ISDIR(st.st_mode):
+                linked.setdefault((st.st_dev, st.st_ino), [p, 0, st.st_nlink])[1] += 1
+            else:
+                os.lchown(p, uid, gid)
+    for p, found, nlink in linked.values():
+        if found >= nlink:
+            os.lchown(p, uid, gid)
 
 
 def write_baseline(state_dir: Path, user: pwd.struct_passwd, chroot: Path | None = None) -> None:
@@ -1036,98 +1085,71 @@ def write_baseline(state_dir: Path, user: pwd.struct_passwd, chroot: Path | None
         [CHROOT, str(chroot)] + argv if chroot else argv, env=make_env("root", user, state_dir, chroot=chroot),
         capture_output=True, text=True, check=True,
     ).stdout.split()
-    # PATH is carried, so steps may extend it; JOB_VARS come with every step
-    names = sorted((set(out) | set(JOB_VARS)) - {"PATH"})
+    # PATH is carried, so steps may extend it; JOB_VARS come with every step, ROOT_VARS
+    # with every root step (not carried to a user step after it)
+    names = sorted((set(out) | set(JOB_VARS) | set(ROOT_VARS)) - {"PATH"})
     (state_dir / "baseline").write_text("\n".join(names) + "\n")
 
 
 # ---------------------------------------------------------------- main
 
+# option -> its name in opts, for the ones that are on or off
+SWITCHES = {f"--{o.replace('_', '-')}": o for o in (
+    "optional", "skip_tests", "resume", "step", "downgrade", "keep", "show_output", "dry_run", "script",
+    "download_only", "no_download", "insecure_tls", "with_deps", "yes", "no_recommended", "rebuilds", "upgrade",
+    "no_config")}
+# those an install of several packages passes on to each one's run
+PASSED_ON = ("skip_tests", "step", "keep", "show_output", "no_download", "insecure_tls", "no_config", "downgrade")
+# what the options with a value need, for the message without one
+NEEDS = {"--script-dir": "a directory", "--user": "a name", "--reason": "a text",
+         "--with": "package names, e.g. --with doxygen,graphviz", "--without": "package names, e.g. --without sphinx",
+         "--only": "component names, e.g. --only discover"}
+
+
 def parse_args(argv: list[str]) -> dict:
-    opts = {"optional": False, "opt": {}, "set": {}, "skip_tests": False, "resume": False, "step": False, "keep": False,
-            "dry_run": False, "show_output": False, "script": False, "script_dir": None,
-            "download_only": False, "no_download": False, "insecure_tls": False,
-            "user": settings.get().build_user, "package": None, "packages": [],
-            "with_deps": False, "yes": False, "no_recommended": False, "with": set(), "rebuilds": False,
-            "without": set(), "no_config": False, "config": {}, "only": [],
-            "downgrade": False, "reason": "requested"}
+    opts = {**dict.fromkeys(SWITCHES.values(), False), "opt": {}, "set": {}, "script_dir": None,
+            "user": settings.get().build_user, "package": None, "packages": [], "with": set(), "without": set(),
+            "config": {}, "only": [], "reason": "requested"}
     it = iter(argv)
     for a in it:
         if a in ("-h", "--help"):
             print(__doc__)
             sys.exit(0)
-        elif a == "--optional":
-            opts["optional"] = True
-        elif a == "--opt":
+        elif a in SWITCHES:
+            opts[SWITCHES[a]] = True
+        elif a in ("--opt", "--set"):
             try:
-                opts["opt"].update(parse_opt_arg(next(it, None) or ""))
+                if a == "--opt":
+                    opts["opt"].update(parse_opt_arg(next(it, None) or ""))
+                else:
+                    name, value = step_settings.parse_set_arg(next(it, None) or "")
+                    opts["set"][name] = value
             except ValueError as e:
                 sys.exit(str(e))
-        elif a == "--set":
-            try:
-                name, value = step_settings.parse_set_arg(next(it, None) or "")
-            except ValueError as e:
-                sys.exit(str(e))
-            opts["set"][name] = value
-        elif a == "--skip-tests":
-            opts["skip_tests"] = True
-        elif a == "--resume":
-            opts["resume"] = True
-        elif a == "--step":
-            opts["step"] = True
-        elif a == "--downgrade":
-            opts["downgrade"] = True
-        elif a == "--keep":
-            opts["keep"] = True
-        elif a == "--show-output":
-            opts["show_output"] = True
-        elif a == "--dry-run":
-            opts["dry_run"] = True
-        elif a == "--script":
-            opts["script"] = opts["dry_run"] = True
-        elif a == "--script-dir":
-            opts["script_dir"] = Path(next(it, None) or sys.exit("--script-dir needs a directory"))
-            opts["script"] = opts["dry_run"] = True
-        elif a == "--download-only":
-            opts["download_only"] = True
-        elif a == "--no-download":
-            opts["no_download"] = True
-        elif a == "--insecure-tls":
-            opts["insecure_tls"] = True
-        elif a == "--user":
-            opts["user"] = next(it, None) or sys.exit("--user needs a name")
-        elif a == "--with-deps":
-            opts["with_deps"] = True
-        elif a == "--yes":
-            opts["yes"] = True
-        elif a == "--no-recommended":
-            opts["no_recommended"] = True
-        elif a == "--rebuilds":
-            opts["rebuilds"] = True
-        elif a == "--with":
-            value = next(it, None) or sys.exit("--with needs package names, e.g. --with doxygen,graphviz")
-            opts["with"] |= {v.strip() for v in value.split(",") if v.strip()}
-        elif a == "--without":
-            value = next(it, None) or sys.exit("--without needs package names, e.g. --without sphinx")
-            opts["without"] |= {v.strip() for v in value.split(",") if v.strip()}
-        elif a == "--no-config":
-            opts["no_config"] = True
-        elif a == "--only":
-            value = next(it, None) or sys.exit("--only needs component names, e.g. --only discover")
-            opts["only"] += [v.strip() for v in value.split(",") if v.strip() and v.strip() not in opts["only"]]
-        elif a == "--reason":  # set by --with-deps for each dependency it installs
-            opts["reason"] = next(it, None) or sys.exit("--reason needs a text")
+        elif a in NEEDS:
+            value = next(it, None) or sys.exit(f"{a} needs {NEEDS[a]}")
+            names = [v.strip() for v in value.split(",") if v.strip()]
+            if a in ("--with", "--without"):
+                opts[a[2:]].update(names)
+            elif a == "--only":
+                opts["only"] = list(dict.fromkeys(opts["only"] + names))
+            elif a == "--script-dir":
+                opts["script_dir"], opts["script"] = Path(value), True
+            else:  # --user; --reason, set by --with-deps for each dependency it installs
+                opts[a[2:]] = value
         elif a.startswith("-"):
             sys.exit(f"unknown option {a}")
         elif a not in opts["packages"]:
             opts["packages"].append(a)
+    if opts["script"]:
+        opts["dry_run"] = True
     if not opts["packages"]:
         sys.exit(__doc__)
     opts["package"] = opts["packages"][0]
     if opts["download_only"] and opts["no_download"]:
         sys.exit("--download-only and --no-download contradict each other")
-    if not opts["with_deps"] and (opts["no_recommended"] or opts["with"] or opts["rebuilds"]):
-        sys.exit("--no-recommended, --with and --rebuilds only work with --with-deps")
+    if not opts["with_deps"] and (opts["no_recommended"] or opts["with"] or opts["rebuilds"] or opts["upgrade"]):
+        sys.exit("--no-recommended, --with, --rebuilds and --upgrade only work with --with-deps")
     if opts["only"] and (opts["with_deps"] or len(opts["packages"]) > 1):
         sys.exit("--only builds components of one package; it doesn't work with --with-deps or several packages")
     if opts["yes"] and not (opts["with_deps"] or len(opts["packages"]) > 1):
@@ -1169,9 +1191,10 @@ def apply_config(opts: dict, cfg: system_config.SystemConfig, name: str, data: d
     return values, shown
 
 
-def load_package(name: str) -> tuple[dict, Path]:
-    """Returns (package data, package files directory)."""
-    index = load_index()
+def load_package(name: str, index: dict[str, str] | None = None) -> tuple[dict, Path]:
+    """Returns (package data, package files directory). index: the database's, for a
+    caller that loads many packages (reading it is most of the work)."""
+    index = load_index() if index is None else index
     if name not in index:
         raise RunnerError(f"package '{name}' is not in {settings.get().db_label}")
     errors: list[str] = []
@@ -1195,13 +1218,15 @@ def split_modified(name: str, files: list[str], existing: set[str] | None,
 
     Files of the previous list that this build didn't touch and are still on disk
     stay in it, unless they are in taken: another package's since (see
-    installed_db.taken_by_later). A file that existed before counts as modified, unless the previous
+    installed_db.taken_by_later), or in a directory the scans leave out (a core
+    dump a list got before it was left out). A file that existed before counts as modified, unless the previous
     install created it (a reinstall rewrites its own files). The modified ones are
     None when the snapshot or the previous split isn't known."""
     old_path = installed_db.list_path(name)
     old = set(installed_db.read_list(old_path)) if old_path.exists() else set()
     old_mod = installed_db.read_modified(name) if old else set()
-    kept = {f for f in old - set(files) - set(taken) if os.path.lexists(f)}
+    kept = {f for f in old - set(files) - set(taken) if os.path.lexists(f)
+            and not f.startswith(installed_db.DROPPED_FROM_LISTS)}
     all_files = sorted(set(files) | kept)
     if existing is None:
         return all_files, None
@@ -1227,6 +1252,375 @@ def split_dirs(name: str, changed: list[str], existing: set[str] | None) -> list
     return sorted({d for d in changed if d not in existing} | kept)
 
 
+UP_TO_DATE = "-- Up-to-date: /"
+PIP_SATISFIED = "Requirement already satisfied: "
+# pip's "Requirement already satisfied: packaging>=19 in /usr/lib/python3.15/site-packages
+# (from meson-python==0.18.0) (25.0)": the name, where it is, and its version (the last brackets)
+PIP_SATISFIED_RE = re.compile(r"Requirement already satisfied: ([A-Za-z0-9][A-Za-z0-9._-]*)\S* in (/\S+) .*\(([^()\s]+)\)$")
+
+
+def pip_name(name: str) -> str:
+    """A distribution's name as pip compares them: Charset_Normalizer -> charset-normalizer."""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def pip_record_files(name: str, site: str, version: str) -> set[str]:
+    """The files of the distribution name-version installed in site, from its
+    dist-info's RECORD (its scripts too: ../../../bin/pip3)."""
+    infos = [d for d in Path(site).glob("*.dist-info") if pip_name(d.name[:-len(".dist-info")].partition("-")[0]) == pip_name(name)]
+    infos = [d for d in infos if d.name[:-len(".dist-info")].partition("-")[2] == version] or infos
+    files: set[str] = set()
+    for info in infos:
+        try:
+            with open(info / "RECORD", newline="", errors="replace") as f:
+                files.update(os.path.normpath(os.path.join(site, row[0])) for row in csv.reader(f) if row and row[0])
+        except OSError:
+            continue
+    return files
+
+
+# a .packlist line: the path, then what ExtUtils::Packlist knows of it, if anything
+# ("/usr/bin/perl type=link from=/usr/bin/perl5.44.0")
+PACKLIST_DATA_RE = re.compile(r" \w+=.*$")
+
+
+def packlist_files(changed: list[str]) -> set[str]:
+    """The files named in the .packlist files among changed (this build wrote them)
+    that it didn't change itself: Perl's installperl, and ExtUtils::Install for a
+    module, leave a file alone when it is the same as the one they would install,
+    and say nothing about it, so chapter 8's perl keeps most of chapter 7's (the same
+    version), and a reinstall all of its own. The .packlist names every file the
+    install placed, those too. Both add the entries of the .packlist they find, so
+    it can name files an earlier install placed and this one didn't: those count as
+    installed again, kept rather than taken for stale."""
+    changed_set = set(changed)
+    found: set[str] = set()
+    for packlist in changed:
+        if os.path.basename(packlist) != ".packlist":
+            continue
+        try:
+            with open(packlist, errors="replace") as f:
+                lines = f.read().splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            path = PACKLIST_DATA_RE.sub("", line).replace("/./", "/")
+            if not path.startswith("/"):
+                continue
+            path = os.path.normpath(path)
+            try:
+                if stat.S_ISDIR(os.lstat(path).st_mode):
+                    continue
+            except OSError:  # not there (any more)
+                continue
+            if path not in changed_set:
+                found.add(path)
+    return found
+
+
+def up_to_date_files(log_dir: Path) -> set[str]:
+    """The files the build's install left as they were because they hadn't changed,
+    so their ctime doesn't show that this version installs them too: CMake's
+    install prints '-- Up-to-date: PATH' for those and doesn't touch them, and pip
+    (ensurepip in Python's make install, or a module's pip3 install) prints
+    'Requirement already satisfied: NAME in SITE (VERSION)' and writes nothing of
+    that distribution (its files are in the dist-info's RECORD)."""
+    found: set[str] = set()
+    satisfied: set[tuple[str, str, str]] = set()
+    if log_dir.is_dir():
+        for log in log_dir.glob("*.log"):
+            with open(log, errors="replace") as f:  # line by line: a build's log can be large
+                for line in f:
+                    if line.startswith(UP_TO_DATE):
+                        found.add(line[len(UP_TO_DATE) - 1:].rstrip())
+                    elif line.startswith(PIP_SATISFIED) and (m := PIP_SATISFIED_RE.match(line.rstrip())):
+                        satisfied.add(m.groups())
+    for name, site, version in satisfied:
+        found |= pip_record_files(name, site, version)
+    return found
+
+
+def other_options(prev: dict, installed: dict) -> list[str]:
+    """['built with other options than 1.0 (docs off)'] when this build's options
+    (installed, its record) differ from the previous install's (prev); else []."""
+    old_opts = ((prev.get("installed") or {}).get("options")) or {}
+    new_opts = installed["options"]
+    changed = [o for o in sorted(set(old_opts) & set(new_opts)) if old_opts[o] != new_opts[o]]
+    if not changed:
+        return []
+    return [f"built with other options than {prev['version']} ("
+            + ", ".join(f"{o} {'on' if new_opts[o] else 'off'}" for o in changed) + ")"]
+
+
+def other_database(prev: dict) -> list[str]:
+    """['the version before was lfs_db's build'] when the previous install came from
+    another database than this one: install_db's systemd over lfs_db's is another
+    build of it, which may leave what the first installed on purpose (systemd's man
+    pages from LFS's tarball, with its man option off). [] when it is this
+    database's, or its record doesn't say."""
+    old_db = (prev.get("installed") or {}).get("db")
+    if not old_db or old_db == settings.get().db_label:
+        return []
+    return [f"the version before was {old_db}'s build"]
+
+
+def incomplete(data: dict, installed: dict) -> list[str]:
+    """Why this build may not have installed everything: steps skipped with --step,
+    or a step other than a test that failed (may-fail); a [critical] test suite counts as
+    a test (glibc's make check, which always has failures). [] when it ran them all."""
+    why = []
+    if installed["skipped"]:
+        why.append(f"step {', '.join(map(str, installed['skipped']))} skipped (--step)")
+    steps = parse_steps(data)
+    failed = [i for i in installed["may_failed"] if i >= len(steps) or not {"test", "critical"} & set(steps[i].tags)]
+    if failed:
+        why.append(f"step {', '.join(map(str, failed))} failed (may-fail)")
+    return why
+
+
+def abi_rebuilds(name: str, data: dict, prev: dict, installed: dict, old_dirs: list[str] | None,
+                 old_sonames: dict | None, old_files: list[str], kept: list[str], new_files: set[str],
+                 sonames: dict, since: int) -> list[str]:
+    """Mark the installed packages this upgrade leaves without what they were built
+    against, and say so; returns those marked:
+      * those with files in a directory the previous version created and this one
+        installs nothing into: Python 3.15 leaves /usr/lib/python3.14 and the
+        modules in it, which python3 no longer finds. Only one where the previous
+        version left files of its own that haven't changed since (stale ones):
+        not glib2's /usr/lib/gio/modules, which it creates empty, nor
+        frameworks6's /opt/kf6/share/mime/application, whose files
+        update-mime-database rewrites for other packages. Not when the options
+        changed: a shared directory such as /usr/share/gtk-doc is left by
+        turning docs off; nor when the version before was another database's
+        build (other_database).
+      * those with extension modules built for an ABI tag the previous version's
+        had and this one's don't, wherever they are: cpython-314 after Python
+        3.15, gobject-introspection's _giscanner (in glib2) outside python3.14.
+      * those that need a soname the previous version provided, and this one (or
+        another package) doesn't: libfoo.so.1 after an upgrade to libfoo.so.2.
+    old_dirs, old_sonames: the previous install's (None: not recorded); old_files:
+    the files the previous install created; kept: those of its files this build
+    didn't install again; new_files: what this build installed; sonames:
+    elf.sonames of the new list; since: installed_db.installed_ns of the previous
+    install. The directories of its files named after its version count too
+    (versioned_dirs), unless another package created them: chapter 7's Python made
+    /usr/lib/python3.14, so chapter 8's has only pip's in its .dirs, and a record
+    from before directories were recorded has none. One without sonames, those of the libraries kept.
+    Nothing when the build may not have installed everything (incomplete)."""
+    if incomplete(data, installed) or not (prev.get("installed") or {}).get("date"):
+        return []
+    to = f"{name} {data['meta']['version']}"
+    targets: set[str] = set()
+    notes = []
+    named = installed_db.versioned_dirs(set(old_files) | set(kept), prev["version"])
+    old_dirs = set(old_dirs or ()) | (named - installed_db.dirs_of_others(name) if named else set())
+    if not other_options(prev, installed) and not other_database(prev):
+        left_behind = [f for f in kept if os.path.lexists(f) and os.lstat(f).st_ctime_ns <= since]
+        left = [d for d in installed_db.abandoned_dirs(old_dirs, new_files)
+                if any(f.startswith(d + "/") for f in left_behind)]
+        users = installed_db.files_in(left, skip=name)
+        hit = sorted({d for files in users.values() for d in left for f in files if f.startswith(d + "/")})
+        targets.update(users)
+        if users:
+            notes.append(f"{plural(len(users), 'installed package')} {'has' if len(users) == 1 else 'have'} files in "
+                         f"{', '.join(hit)}, which {to} installs nothing into")
+    tags = installed_db.abi_tags(set(old_files) | set(kept)) - installed_db.abi_tags(new_files)
+    modules = installed_db.modules_tagged(tags, skip=name)
+    targets.update(modules)
+    if modules:
+        notes.append(f"{plural(len(modules), 'installed package')} {'has' if len(modules) == 1 else 'have'} "
+                     f"modules built for {', '.join(sorted(tags))}, which {to} doesn't load: "
+                     f"{', '.join(f'{p} ({min(fs)})' for p, fs in sorted(modules.items())[:3])}")
+    kept_set = set(kept)
+    had = set((old_sonames or {}).get("provides", {}).values()) \
+        | {so for f, so in sonames["provides"].items() if f in kept_set}
+    if had:
+        now = {so for f, so in sonames["provides"].items() if f in new_files}
+        dropped = had - now - installed_db.soname_providers(skip=name, exclude=set(old_files) | kept_set | new_files)
+        needers = installed_db.soname_needers(skip=name)
+        lost: dict[str, list[str]] = {}
+        for so in sorted(dropped):
+            for pkg in needers.get(so, []):
+                lost.setdefault(pkg, []).append(so)
+        targets.update(lost)
+        if lost:
+            notes.append(f"{plural(len(lost), 'installed package')} {'needs' if len(lost) == 1 else 'need'} "
+                         f"{', '.join(sorted(dropped & {so for sos in lost.values() for so in sos}))}, "
+                         f"which {to} no longer provides")
+    marked = installed_db.mark_rebuilds(name, sorted(targets))
+    if marked:
+        for note in notes:
+            print(f"note: {note}")
+        shown = ", ".join(marked[:8]) + (f" and {len(marked) - 8} more" if len(marked) > 8 else "")
+        print(f"      marked for a rebuild: {shown}; "
+              f"{MARKS_HINT[0]} lists them")
+    return marked
+
+
+def hold_all(prev: dict, data: dict, installed: dict) -> str | None:
+    """Why all of prev's files this build didn't install are left alone, or None."""
+    return "; ".join(other_options(prev, installed) + other_database(prev) + incomplete(data, installed)) or None
+
+
+def earlier_installs(report: dict | None, candidates: set[str], data: dict, installed: dict) -> list[dict]:
+    """The installs before the previous one that left some of candidates, from the
+    report the previous one wrote: [{"from", "since", "since_ns", "options", "db",
+    "held_all", "files"}], where held_all compares that install with this one."""
+    if not report:
+        return []
+    old = report.get("earlier", [])
+    before = {f for g in old for f in g["files"]}
+    found = []
+    for g in [*old, {**report, "files": (set(report["files"]) | set(report["held"])) - before}]:
+        files = sorted(set(g["files"]) & candidates)
+        if not files:
+            continue
+        if "options" in g:
+            why = hold_all({"version": g["from"], "installed": {"options": g["options"], "db": g["db"]}}, data, installed)
+        else:  # written before reports had these: what held them then still does
+            why = g.get("held_all")
+        found.append({"from": g["from"], "since": g["since"], "since_ns": installed_db.report_since(g),
+                      **{k: g[k] for k in ("options", "db") if k in g}, "held_all": why, "files": files})
+    return found
+
+
+def stale_report(name: str, data: dict, prev: dict, installed: dict, kept: list[str], old_modified: set[str] | None,
+                 sonames: dict, up_to_date: set[str], since: int) -> dict | None:
+    """For files/<pkg>.stale: the files the previous install (prev, its record)
+    created that this one didn't install again, sorted into those to remove and
+    those to leave alone (installed_db.sort_stale). kept: the previous list's files
+    this build didn't change; sonames: elf.sonames of the new list. Everything is
+    left alone when this build may simply not have run the steps that install them:
+    other options than the previous one, the previous one from another database
+    (lfs_db's systemd, whose man pages install_db's leaves on purpose), steps
+    skipped, or a step other than a test that failed. A file an install before the
+    previous one left, which that one didn't install again either (it is in the
+    report it wrote), is compared with the install it is from: after glibc's first
+    upgrade with running-system on, the timezone data is left alone by the second
+    too. since: installed_db.installed_ns of the previous install. Made once this install's rebuild marks are, since its files are
+    left alone while those are still marked. None when not known: the previous
+    record has no date, or its list doesn't tell the files it created from those it
+    modified."""
+    rec = prev.get("installed") or {}
+    if old_modified is None or not rec.get("date"):
+        return None
+    candidates = {f for f in kept if f not in old_modified and f not in up_to_date}
+    if settings.get().db_label == "lfs_db":
+        # chapter 8 installs over the temporary tools of chapters 6 and 7, so a
+        # package's files there were "modified" by its first install (Python's
+        # /usr/lib/python3.14, gawk's /usr/bin/gawk-5.4.1): its own, unless another
+        # package created them
+        over = {f for f in kept if f in old_modified and f not in up_to_date}
+        candidates |= over - installed_db.created_by_others(over, skip=name)
+    # one it only modified that another package lists too isn't known to be its own
+    shared = installed_db.listed_by_others(name, candidates & old_modified)
+    why_all = hold_all(prev, data, installed)
+    earlier = earlier_installs(installed_db.read_stale(name), candidates, data, installed)
+    origin = installed_db.earlier_files(earlier)
+    stripped = installed_db.stripped_since(name, candidates, lambda f: origin[f][0] if f in origin else since)
+    provides = {f: so for f, so in sonames["provides"].items() if f in candidates}
+    still = {so for f, so in sonames["provides"].items() if f not in candidates}
+    remove, held = installed_db.sort_stale(candidates, since, prev["version"], provides, still,
+                                           installed_db.soname_needers(name), why_all,
+                                           installed_db.rebuilds_waiting(name), shared, origin, stripped)
+    return {"from": prev["version"], "to": data["meta"]["version"], "date": installed["date"],
+            "since": rec["date"], "since_ns": since, "options": rec.get("options") or {}, "db": rec.get("db"),
+            "held_all": why_all, **({"earlier": earlier} if earlier else {}), "files": remove, "held": held}
+
+
+def print_stale(name: str, report: dict) -> None:
+    """The install's note on its stale report."""
+    remove, held = report["files"], report["held"]
+    if remove:
+        print(f"note: of the files not reinstalled, {len(remove)} {'looks' if len(remove) == 1 else 'look'} stale: "
+              f"{report['from']} created {'it' if len(remove) == 1 else 'them'} and {report['to']} didn't "
+              f"install {'it' if len(remove) == 1 else 'them'}; "
+              f"'{how_to_run(f'sol-pkg stale {name}', f'installed_db.py stale {name}')}' lists them, "
+              "with --remove it removes them")
+    if held:
+        print(f"{'      ' if remove else 'note: of the files not reinstalled, '}{len(held)} "
+              f"{'is' if len(held) == 1 else 'are'} left alone ({installed_db.summarize_reasons(held)})"
+              + ("" if remove else f"; '{how_to_run(f'sol-pkg stale {name}', f'installed_db.py stale {name}')}' "
+                 "lists them"))
+
+
+class Lists(NamedTuple):
+    """What write_lists found, for what an upgrade leaves behind (abi_rebuilds, stale_report)."""
+    prev: dict                      # the previous install's entry, {} for a first install
+    old_modified: set[str] | None   # the previous lists (None: not recorded)
+    old_dirs: list[str] | None
+    old_sonames: dict | None
+    old_created: list[str]
+    kept: list[str]                 # the previous list's files this build didn't install again
+    up_to_date: set[str]            # those it left as they were, as it would install them
+    new_files: set[str]             # what it installed: changed or up to date
+    sonames: dict                   # of the new list
+    since: int                      # installed_db.installed_ns of the previous install (0: none)
+
+
+def write_lists(name: str, data: dict, windows: list, existing: set[str] | None, existing_dirs: set[str] | None,
+                installed: dict) -> Lists:
+    """Scan for what the build installed and write the package's lists (files/<pkg>.*);
+    their name and counts go into installed, its record."""
+    print("\nScanning for installed files ...", flush=True)
+    changed_dirs = []
+    changed = installed_db.scan_changed_during(windows, scan_excludes(), dirs=changed_dirs)
+    prev = (installed_db.load_db()["installed_packages"].get(name) or {}) \
+        if settings.get().installed_path.exists() else {}
+    old_path = installed_db.list_path(name)
+    has_list = old_path.exists()
+    old = installed_db.read_list(old_path) if has_list else []
+    old_modified = installed_db.read_modified(name) if has_list else None
+    old_dirs = installed_db.read_dirs(name) if has_list else None
+    old_sonames = installed_db.read_sonames(name) if has_list else None
+    old_created = [f for f in old if f not in (old_modified or ())]
+    old_date = (prev.get("installed") or {}).get("date")
+    # before the list, which it may look at, is written again
+    since = installed_db.installed_ns(name, prev["installed"], old) if old_date else 0
+    taken = installed_db.taken_by_later(name, set(old) - set(changed), old_date) if old_date else {}
+    if taken:
+        others = sorted(set(taken.values()))
+        print(f"note: {len(taken)} files of the previous list belong to {', '.join(others)}, installed "
+              f"after it; dropped from the list, e.g. {min(taken)} ({taken[min(taken)]})")
+    packed = packlist_files(changed) - set(taken)
+    if packed:
+        print(f"note: {len(packed)} files in the .packlist the install wrote were already there as it would "
+              f"install them, so it left them alone; recorded too, e.g. {min(packed)}")
+    files, modified = split_modified(name, changed + sorted(packed), existing, set(taken))
+    up_to_date = up_to_date_files(settings.get().logs_dir / f"{name}-{data['meta']['version']}") | packed
+    new_files = set(changed) | up_to_date
+    kept = sorted(set(files) - new_files)
+    if kept and modified is not None and other_database(prev):
+        # another database's build of it left them, not this one: as modified, so
+        # its next upgrade here doesn't take them for stale (install_db's systemd
+        # keeps the man pages lfs_db's installed)
+        modified = sorted(set(modified) | set(kept))
+    if kept:
+        print(f"note: {len(kept)} files from the previous install were not reinstalled; they stay "
+              f"on disk and in the list, e.g. {kept[0]}")
+    dirs = split_dirs(name, changed_dirs, existing_dirs)
+    sonames = installed_db.package_sonames(name, files, set(modified) if modified is not None else None)
+    path = installed_db.write_list(name, files)
+    installed_db.write_modified(name, modified)
+    installed_db.write_dirs(name, dirs)
+    installed_db.write_sonames(name, sonames)
+    installed["files"] = str(path.relative_to(settings.get().state_dir))  # files/<pkg>.list
+    installed["file_count"] = len(files)
+    if modified is not None:
+        installed["modified_count"] = len(modified)
+    if dirs is not None:
+        installed["dir_count"] = len(dirs)
+    print(f"{len(files)} files recorded in {path}"
+          + (f", {len(modified)} of them there before (modified, not created)" if modified
+             else "" if modified is not None else " (no snapshot from before the build: created and modified "
+             "files aren't told apart)")
+          + (f"; {len(dirs)} directories created" if dirs else ""))
+    for other, shared in installed_db.other_owners(name, files).items():
+        print(f"note: {len(shared)} of these files are also listed by {other} "
+              f"(overwritten or modified), e.g. {shared[0]}")
+    return Lists(prev, old_modified, old_dirs, old_sonames, old_created, kept, up_to_date, new_files, sonames, since)
+
+
 def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_failed: list[int],
                    skipped: list[int], build_seconds: float, existing: set[str] | None = None,
                    sbu: float | None = None, existing_dirs: set[str] | None = None) -> None:
@@ -1235,8 +1629,10 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
     files and directories there before the build, or None if there was no snapshot (a
     build started by an older runner); sbu: the book's SBU for what the build ran
     (built_sbu), for sbu_minutes = "auto"."""
+    lists = None
     installed = {
         "date": datetime.now().isoformat(timespec="seconds"),
+        "time": int(time.time()),  # the date without its time zone, which chapter 8's glibc changes
         "options": {o: v[0] for o, v in sorted(opts.get("values", {}).items())},
         "skip_tests": opts["skip_tests"], "may_failed": may_failed,
         "skipped": skipped,
@@ -1258,53 +1654,26 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
     elif windows is None:
         print("warning: this build was started by an older runner without a start time; no file list written")
     else:
-        print("\nScanning for installed files ...", flush=True)
-        changed_dirs = []
-        changed = installed_db.scan_changed_during(windows, scan_excludes(), dirs=changed_dirs)
-        taken = {}
-        old_date = ((installed_db.load_db()["installed_packages"].get(name) or {}).get("installed") or {}).get("date") \
-            if settings.get().installed_path.exists() else None
-        if old_date and installed_db.list_path(name).exists():
-            old = set(installed_db.read_list(installed_db.list_path(name)))
-            taken = installed_db.taken_by_later(name, old - set(changed), old_date)
-        if taken:
-            others = sorted(set(taken.values()))
-            print(f"note: {len(taken)} files of the previous list belong to {', '.join(others)}, installed "
-                  f"after it; dropped from the list, e.g. {min(taken)} ({taken[min(taken)]})")
-        files, modified = split_modified(name, changed, existing, set(taken))
-        kept = sorted(set(files) - set(changed))
-        if kept:
-            print(f"note: {len(kept)} files from the previous install were not reinstalled; they stay "
-                  f"on disk and in the list, e.g. {kept[0]}")
-        dirs = split_dirs(name, changed_dirs, existing_dirs)
-        path = installed_db.write_list(name, files)
-        installed_db.write_modified(name, modified)
-        installed_db.write_dirs(name, dirs)
-        installed_db.write_sonames(name, elf.sonames(files))
-        installed["files"] = str(path.relative_to(settings.get().state_dir))  # files/<pkg>.list
-        installed["file_count"] = len(files)
-        if modified is not None:
-            installed["modified_count"] = len(modified)
-        if dirs is not None:
-            installed["dir_count"] = len(dirs)
-        print(f"{len(files)} files recorded in {path}"
-              + (f", {len(modified)} of them there before (modified, not created)" if modified
-                 else "" if modified is not None else " (no snapshot from before the build: created and modified "
-                 "files aren't told apart)")
-              + (f"; {len(dirs)} directories created" if dirs else ""))
-        for other, shared in installed_db.other_owners(name, files).items():
-            print(f"note: {len(shared)} of these files are also listed by {other} "
-                  f"(overwritten or modified), e.g. {shared[0]}")
+        lists = write_lists(name, data, windows, existing, existing_dirs, installed)
     if opts.get("only"):
         record_components(name, installed, built)
         return
     installed_db.record_install(name, data["meta"], installed)
     print(f"Recorded {name}-{data['meta']['version']} in {settings.get().installed_path}")
+    if lists:  # what this upgrade took away from other packages
+        abi_rebuilds(name, data, lists.prev, installed, lists.old_dirs, lists.old_sonames, lists.old_created,
+                     lists.kept, lists.new_files, lists.sonames, lists.since)
     marked = installed_db.mark_rebuilds(name, data["meta"].get("rebuilds", []))
     if marked and not under_with_deps():  # --with-deps reports these itself
         print(f"note: {', '.join(marked)} should be rebuilt now that {name} is installed; "
-              f"'{how_to_run('sol-pkg list --needs-rebuild', 'installed_db.py list --needs-rebuild')}' lists them, "
-              f"'{how_to_run('sol-pkg unmark PKG', 'installed_db.py unmark PKG')}' drops a mark you don't need")
+              f"{MARKS_HINT[0]} lists them, {MARKS_HINT[1]} drops a mark you don't need")
+    if lists:  # not for --only (returned above): a component's build leaves the others' files alone
+        stale = stale_report(name, data, lists.prev, installed, lists.kept, lists.old_modified, lists.sonames,
+                             lists.up_to_date, lists.since) if lists.kept else None
+        report = stale if stale and (stale["files"] or stale["held"]) else None
+        installed_db.write_stale(name, report)
+        if report:
+            print_stale(name, report)
 
 
 def record_components(name: str, new: dict, built: list) -> None:
@@ -1375,6 +1744,10 @@ def check_downgrade(name: str, version: str, opts: dict) -> None:
         raise RunnerError(f"{name} {have} is installed, and {settings.get().db_label} has the older {version}; "
                           f"add --downgrade to install {version} over it")
 
+
+# how to see the packages marked for a rebuild, and to drop a mark, for the notes
+MARKS_HINT = (f"'{how_to_run('sol-pkg list --needs-rebuild', 'installed_db.py list --needs-rebuild')}'",
+              f"'{how_to_run('sol-pkg unmark PKG', 'installed_db.py unmark PKG')}'")
 
 OLD_LOGS = 3  # earlier builds' logs kept: <pkg>-<ver>.prev-1 (the last one) to .prev-3
 
@@ -1472,9 +1845,10 @@ def print_summary(runs: list[dict], not_started: list[str], seconds: float, skip
     if it failed}, in the order they ran (a package can run twice: build, rebuild)."""
     print(f"\n{'=' * 70}\nSummary{' (tests skipped: --skip-tests)' if skip_tests else ''}\n{'=' * 70}")
     rows = []
+    index = load_index()  # as it is now
     for run in runs:
         n = run["name"]
-        data = load_package(n)[0]
+        data = load_package(n, index)[0]
         full = f"{n}-{data['meta']['version']}"
         values, steps = filled_steps(data)
         log_dir = settings.get().logs_dir / full
@@ -1514,19 +1888,28 @@ def print_summary(runs: list[dict], not_started: list[str], seconds: float, skip
         print(f"\nNot started: {', '.join(not_started)}")
     warnings = sum(1 for _, _, lines, ok in rows if ok for line in lines if line.startswith("!"))
     print(f"\nTotal: {format_duration(seconds)}"
-          f"{f'; {warnings} warning' + ('' if warnings == 1 else 's') if warnings else ''}")
+          + (f"; {plural(warnings, 'warning')}" if warnings else ""))
+
+
+def check_known(targets: list[str]) -> dict[str, str]:
+    """The index, once every one of the targets is in it."""
+    index = load_index()
+    unknown = [t for t in targets if t not in index]
+    if unknown:
+        raise RunnerError(f"not in {settings.get().db_root.name}: {', '.join(unknown)}")
+    return index
 
 
 def order_targets(targets: list[str]) -> list[str]:
     """The named packages in an order that builds each after those of them it
     depends on (to build: required, recommended or optional; runtime ones don't
     count). Otherwise as named; a cycle keeps the order given."""
-    index = load_index()
+    index = check_known(targets)
     needs = {}
     for t in targets:
         d = load_json(settings.get().db_root / index[t])["meta"]["dependencies"]
         runtime = set(d.get("runtime", []))
-        needs[t] = [x for k in ("required", "recommended", "optional") for x in d.get(k, [])
+        needs[t] = [x for k in KINDS for x in d.get(k, [])
                     if x in targets and x not in runtime and x != t]
     out, state = [], {}
 
@@ -1542,6 +1925,31 @@ def order_targets(targets: list[str]) -> list[str]:
     for t in targets:
         visit(t)
     return out
+
+
+def rebuilds_after(n: str, now: dict[str, dict], walk: set[str], opts: dict, index: dict[str, str],
+                   rebuilt: set[tuple[str, str]], to_come: set[str]) -> list[str]:
+    """What installing n marked for a rebuild that this run does next; says what stays
+    marked. now: the install records; walk: what the plan installs or depends on;
+    rebuilt: the (package, what triggered it) done; to_come: still to be built, which
+    is their rebuild."""
+    marked = [p for p, e in now.items() if n in e.get("needs_rebuild", []) and p not in to_come]
+    always = load_package(n, index)[0]["meta"].get("rebuilds_always", [])
+    triggered = []
+    for p in marked:
+        if (p, n) in rebuilt or p not in index or not (p in walk or opts["rebuilds"] or p in always):
+            continue
+        new, have = load_package(p, index)[0]["meta"]["version"], now[p].get("version")
+        if not opts["downgrade"] and have and compare_versions(new, have) < 0:
+            print(f"note: {p} is not rebuilt after {n}: {have} is installed and {settings.get().db_label} has "
+                  f"the older {new} (--downgrade); it stays marked as needing a rebuild")
+        else:
+            triggered.append(p)
+    left = [p for p in marked if p not in triggered]
+    if left:
+        print(f"note: {', '.join(left)} marked as needing a rebuild now that {n} is installed "
+              f"({MARKS_HINT[0]}; {MARKS_HINT[1]} drops a mark you don't need)")
+    return triggered
 
 
 def install_with_deps(opts: dict) -> int:
@@ -1560,10 +1968,8 @@ def install_with_deps(opts: dict) -> int:
         installed = {}
     else:
         check_can_install(opts, targets[0])  # explains how to create it
-    unknown = [t for t in targets if t not in load_index()]
-    if unknown:
-        raise RunnerError(f"not in {settings.get().db_root.name}: {', '.join(unknown)}")
-    defined = {t: package_options.definitions(load_package(t)[0]) for t in targets}
+    index = check_known(targets)
+    defined = {t: package_options.definitions(load_package(t, index)[0]) for t in targets}
     nowhere = sorted(o for o in opts["opt"] if not any(o in d for d in defined.values()))
     if nowhere:
         raise RunnerError(f"none of {', '.join(targets)} has the option {', '.join(nowhere)}")
@@ -1572,16 +1978,16 @@ def install_with_deps(opts: dict) -> int:
         plan = deps.resolve(targets, installed, recommended=not opts["no_recommended"],
                             with_optional=frozenset(opts["with"]), rebuild_installed=opts["rebuilds"],
                             without=frozenset(opts["without"]), config=cfg, options=opts["opt"],
-                            all_options=opts["optional"])
+                            all_options=opts["optional"], upgrade=opts["upgrade"])
     else:
         # just these, installed or not (an update rebuilds what is installed)
         plan = deps.Plan()
         plan.order = order_targets(targets)
         for t in plan.order:
-            plan.versions[t] = load_package(t)[0]["meta"]["version"]
+            plan.versions[t] = load_package(t, index)[0]["meta"]["version"]
             have = installed.get(t, {}).get("version")
             plan.reason[t] = "requested" + (f", replacing {have}" if have else "")
-        deps.find_downgrades(plan, installed)
+        deps.find_downgrades(plan, installed, index)
     kernel_notes = kernel.notes(
         kernel.plan_sources(plan, targets, installed, cfg, opts["opt"], opts["optional"], opts["skip_tests"],
                             frozenset(opts["without"])),
@@ -1594,7 +2000,7 @@ def install_with_deps(opts: dict) -> int:
     if not plan.order:
         return 0
 
-    packages = {n: load_package(n)[0] for n in plan.order}
+    packages = {n: load_package(n, index)[0] for n in plan.order}
     full = {n: f"{n}-{d['meta']['version']}" for n, d in packages.items()}
     # the options each package will be built with, as far as can be told before the
     # earlier ones are built (what is installed now plus what the plan installs), for
@@ -1643,12 +2049,7 @@ def install_with_deps(opts: dict) -> int:
     if not opts["yes"]:
         if not sys.stdin.isatty():
             raise RunnerError("this asks before it starts; without a terminal, add --yes")
-        try:
-            answer = input(f"\nInstall {'these ' + str(len(plan.order)) + ' packages' if len(plan.order) > 1 else 'it'}? "
-                           "[y/N] ").strip().lower()
-        except (EOFError, KeyboardInterrupt):
-            answer = ""
-        if answer not in ("y", "yes"):
+        if not ask(f"\nInstall {f'these {len(plan.order)} packages' if len(plan.order) > 1 else 'it'}?"):
             print("Nothing was installed.")
             return 1
 
@@ -1663,14 +2064,8 @@ def install_with_deps(opts: dict) -> int:
         for n in plan.order:
             fetch_sources(full[n], packages[n], wants_optional[n], opts["insecure_tls"])
 
-    common = [flag for flag, key in (("--skip-tests", "skip_tests"), ("--step", "step"), ("--keep", "keep"),
-                                     ("--show-output", "show_output"),
-                                     ("--no-download", "no_download"), ("--insecure-tls", "insecure_tls"),
-                                     ("--no-config", "no_config"), ("--downgrade", "downgrade"))
-              if opts[key]] + ["--user", opts["user"]]
+    common = [flag for flag, key in SWITCHES.items() if key in PASSED_ON and opts[key]] + ["--user", opts["user"]]
     env = dict(os.environ, __RUNNER_PARENT_LOCK=str(os.getpid()))
-    index = load_index()
-    walk = plan.walk
     # (package, the package that triggered it): each rebuild runs at most once per
     # trigger, so two packages that list each other in meta.rebuilds can't loop
     rebuilt: set[tuple[str, str]] = set()
@@ -1716,45 +2111,30 @@ def install_with_deps(opts: dict) -> int:
                 print(f"   ({n} stays marked as needing a rebuild until it is reinstalled)", file=sys.stderr)
             return status
         done.append(f"{n} (rebuilt)" if is_rebuild else n)
+        if not is_rebuild and plan.built_without.get(n):
+            installed_db.note_built_without(n, plan.built_without[n])
         # what installing n marked for a rebuild: do those now, before anything
         # that might need the rebuilt version
         now = installed_db.load_db()["installed_packages"]
         run["record"] = now.get(n, {}).get("installed", {})
         record.end(entry, True, run["record"].get("build_seconds"))
-        always = (packages[n] if n in packages else load_package(n)[0])["meta"].get("rebuilds_always", [])
-        triggered = [p for p, e in now.items()
-                     if n in e.get("needs_rebuild", []) and (p, n) not in rebuilt and p in index
-                     and (p in walk or opts["rebuilds"] or p in always)]
-        older = {p: load_package(p)[0]["meta"]["version"] for p in triggered}
-        older = {p: v for p, v in older.items()
-                 if not opts["downgrade"] and compare_versions(v, now[p].get("version", v)) < 0}
-        for p, v in older.items():
-            print(f"note: {p} is not rebuilt after {n}: {now[p]['version']} is installed and {settings.get().db_label} has "
-                  f"the older {v} (--downgrade); it stays marked as needing a rebuild")
-        triggered = [p for p in triggered if p not in older]
+        triggered = rebuilds_after(n, now, plan.walk, opts, index, rebuilt, {q[0] for q in queue})
         new = []
         for p in triggered:
-            pdata = load_package(p)[0]
+            pdata = load_package(p, index)[0]
             values = package_options.decide(pdata, p, now, cfg)
             new.append(RunRecord.entry(p, f"{p}-{pdata['meta']['version']}", f"rebuild after {n}", True,
                                        book_minutes(pdata, opts["skip_tests"] or cfg.skip_tests(p), values)))
         at = record.data["packages"].index(entry) + 1
         record.data["packages"][at:at] = new
         record.save()
-        for p, e in reversed(list(zip(triggered, new))):
-            rebuilt.add((p, n))
-            queue.insert(0, (p, f"rebuild after {n}", True, e))
-        left = [p for p, e in now.items() if n in e.get("needs_rebuild", []) and p not in triggered]
-        if left:
-            print(f"note: {', '.join(left)} marked as needing a rebuild now that {n} is installed "
-                  f"('{how_to_run('sol-pkg list --needs-rebuild', 'installed_db.py list --needs-rebuild')}'; "
-                  f"'{how_to_run('sol-pkg unmark PKG', 'installed_db.py unmark PKG')}' drops a mark you don't need)")
+        queue[:0] = [(p, f"rebuild after {n}", True, e) for p, e in zip(triggered, new)]
+        rebuilt |= {(p, n) for p in triggered}
         installed = now
     record.finish("done")
     print_summary(runs, [], time.monotonic() - start, opts["skip_tests"])
-    count = f"{len(done)} package{'' if len(done) == 1 else 's'}"
     what = f" for {name}" if opts["with_deps"] else ""
-    print(f"\nInstalled {count}{what} in {format_duration(time.monotonic() - start)}: {', '.join(done)}")
+    print(f"\nInstalled {plural(len(done), 'package')}{what} in {format_duration(time.monotonic() - start)}: {', '.join(done)}")
     return 0
 
 
@@ -1845,8 +2225,9 @@ def write_scripts(order: list[str], opts: dict, cfg: system_config.SystemConfig,
     options a --with-deps plan worked out for each; else they are decided here, as
     for an install of that package alone."""
     texts = []
+    index = load_index()
     for name in order:
-        data, files_dir = load_package(name)
+        data, files_dir = load_package(name, index)
         o = dict(opts)  # apply_config may switch --skip-tests on for one package
         if decided is not None:
             values = decided[name]
@@ -1870,6 +2251,341 @@ def write_scripts(order: list[str], opts: dict, cfg: system_config.SystemConfig,
     return 0
 
 
+def print_steps(name: str, data: dict, opts: dict, steps: list[Step], values: dict, option_values: dict,
+                installed: set[str], chroot: Path | None) -> None:
+    """--dry-run: which steps would run, and the sources."""
+    version = data["meta"]["version"]
+    if not opts["only"]:
+        try:
+            check_downgrade(name, version, opts)
+        except RunnerError as e:
+            print(f"DOWNGRADE: {e}")
+    reasons = [skip_reason(s, option_values, opts["skip_tests"], installed) for s in steps]
+    print(f"{name}-{version}: {reasons.count(None)} of {len(steps)} steps selected, build_jobs={values['build_jobs']}"
+          + (f" (also MAKEFLAGS, TESTSUITEFLAGS=-j{values['build_jobs']})" if settings.get().parallel_make else ""))
+    if chroot:
+        print(f"In the chroot: the steps run in {chroot}, as root (it mounts the virtual file systems first)")
+    left_out = set()  # components none of whose steps run: one line instead of each step
+    for step, reason in zip(steps, reasons):
+        if step.component in left_out:
+            continue
+        if step.component:
+            mine = [i for i, s in enumerate(steps) if s.component == step.component]
+            why = {reasons[i] for i in mine}
+            if len(why) == 1 and None not in why:
+                left_out.add(step.component)
+                print(f"  [{mine[0]:2d}-{mine[-1]}] skip ({why.pop()}) component {step.component}")
+                continue
+        mark = f"skip ({reason})" if reason else "run"
+        print(f"  [{step.idx:2d}] {mark:22s} {step_label(step)}")
+    for c in components.components(data):
+        if c.skip:
+            print(f"  not built: {c.full} ({c.skip})")
+    needed = needed_downloads(data, option_values)
+    print("Sources:" if all_downloads(data) else "Sources: none (the steps run in an empty directory)")
+    for item in all_downloads(data):
+        path = source_path(item)
+        state = "present" if path.exists() else "missing" if item in needed else "missing (not needed)"
+        print(f"  {state:22s} {path}")
+
+
+@dataclass
+class Build:
+    """One package's build. What a --resume needs of it (the fields from src_dir on)
+    is kept in progress.json, in its state directory."""
+    name: str
+    data: dict
+    files_dir: Path
+    opts: dict
+    config_settings: dict
+    user: pwd.struct_passwd
+    chroot: Path | None
+    values: dict         # for the placeholders
+    option_values: dict
+    steps: list[Step]
+    src_dir: Path = Path()
+    comp_dir: Path | None = None  # the tree of the component being built (chowned back after root steps too)
+    selected: list[int] = field(default_factory=list)
+    pos: int = 0                  # in selected: the step to run next
+    may_failed: list[int] = field(default_factory=list)
+    skipped: list[int] = field(default_factory=list)
+    windows: list | None = None   # when the steps ran: [start_ns, end_ns] pairs
+    seconds: float = 0.0          # spent in steps only, so a pause before --resume isn't counted
+
+    def __post_init__(self):
+        s = settings.get()
+        self.full = f"{self.name}-{self.data['meta']['version']}"
+        self.state_dir = s.build_state_dir / self.full
+        self.log_dir = s.logs_dir / self.full
+        self.progress_path = self.state_dir / "progress.json"
+        # the snapshot of the files, and of the directories, there before the build
+        self.existing_path = self.state_dir / "existing"
+        self.existing_dirs_path = self.state_dir / "existing-dirs"
+        self.file_lists = s.file_lists and self.chroot is None
+
+    def save(self, running: bool = False) -> None:
+        """running: a step is about to run, so the current window stays open; if the
+        runner is killed during it, its files still count (they are rewritten when
+        the step runs again on --resume). Otherwise the window ends now."""
+        if self.windows:
+            self.windows[-1][1] = None if running else time.time_ns()
+        replace_file(self.progress_path, json.dumps({
+            "src_dir": str(self.src_dir), "total_steps": len(self.steps), "selected": self.selected, "pos": self.pos,
+            "component_dir": str(self.comp_dir) if self.comp_dir else None,
+            "options": {o: v[0] for o, v in self.option_values.items()},
+            "skip_tests": self.opts["skip_tests"], "may_failed": self.may_failed,
+            "skipped": self.skipped, "windows": self.windows, "build_seconds": self.seconds,
+            "only": self.opts["only"],
+        }))
+
+    def start(self, installed: set[str]) -> None:
+        """A build from the beginning: the source tree unpacked, the files there noted."""
+        reasons = {s.idx: skip_reason(s, self.option_values, self.opts["skip_tests"], installed) for s in self.steps}
+        self.selected = [idx for idx, why in reasons.items() if why is None]
+        for s in self.steps:
+            if reasons[s.idx] == "no graphical session":
+                print(f"note: step {s.idx} skipped, no graphical session (DISPLAY/WAYLAND_DISPLAY): {step_label(s)}")
+        tarball = check_sources(self.data, self.option_values, fetch=not self.opts["no_download"],
+                                insecure_tls=self.opts["insecure_tls"])
+        # no downloads: the steps run in an empty directory, removed like a source tree
+        self.src_dir, unpack_into = source_layout(tarball, self.full) if tarball \
+            else (settings.get().sources_dir / self.full, None)
+        if self.src_dir.exists():
+            print(f"Removing old {self.src_dir}")
+            shutil.rmtree(self.src_dir)
+        if self.state_dir.exists():
+            shutil.rmtree(self.state_dir)
+        if tarball is None:
+            self.src_dir.mkdir()
+        else:
+            unpack(tarball, unpack_into)
+            if not self.src_dir.is_dir():
+                raise RunnerError(f"expected {self.src_dir} after unpacking {tarball.name}")
+        self.state_dir.mkdir(parents=True)
+        (self.state_dir / "cwd").write_text(f"{self.src_dir}\n")
+        (self.state_dir / "vars.sh").write_text("")
+        write_baseline(self.state_dir, self.user, self.chroot)
+        keep_old_logs(self.log_dir)
+        snapshot_start = None
+        if self.file_lists:
+            print("Noting the files already installed ...", flush=True)
+            snapshot_start = time.time_ns()
+            dirs = []
+            self.note_existing(installed_db.scan_existing(scan_excludes(), dirs=dirs), dirs, "w")
+        self.windows = [new_window(snapshot_start)]
+
+    def note_existing(self, files: list[str], dirs: list[str], mode: str) -> None:
+        """Write the snapshot, or add to it (mode "w" or "a")."""
+        for path, found in ((self.existing_path, files), (self.existing_dirs_path, dirs)):
+            if mode == "w" or path.exists():  # a build started by an older runner has no directories
+                with path.open(mode, errors="surrogateescape") as f:
+                    f.write(installed_db.list_text(found))
+
+    def resume(self) -> None:
+        """Go on with the build progress.json has, with the choices it started with."""
+        if not self.progress_path.exists():
+            raise RunnerError(f"nothing to resume for {self.full} (no {self.progress_path})")
+        progress = json.loads(self.progress_path.read_text())
+        if progress["total_steps"] != len(self.steps):
+            raise RunnerError(
+                f"{self.name} now has {len(self.steps)} steps but had {progress['total_steps']} when this build "
+                "started; --resume works with edited steps, but not with a different number of steps. "
+                "Start over without --resume.")
+        options = progress.get("options", {})
+        if ({o: v[0] for o, v in self.option_values.items()}, self.opts["skip_tests"]) != (
+                options, progress["skip_tests"]):
+            print("note: resuming with the options and --skip-tests choice of the original run")
+        self.opts["skip_tests"] = progress["skip_tests"]
+        self.option_values = {o: (on, "as when this build started") for o, on in options.items()}
+        self.values, self.steps = filled_steps(self.data, self.option_values, self.config_settings)
+        self.src_dir = Path(progress["src_dir"])
+        self.comp_dir = Path(progress["component_dir"]) if progress.get("component_dir") else None
+        self.selected, self.pos = progress["selected"], progress["pos"]
+        self.may_failed, self.skipped = progress.get("may_failed", []), progress.get("skipped", [])
+        self.seconds = progress.get("build_seconds", 0.0)
+        # older runners saved only the start: everything since counts
+        self.windows = progress.get("windows") or ([[progress["start_ns"], None]] if progress.get("start_ns") else None)
+        if self.windows and self.windows[-1][1] is not None:
+            # Files changed while the build waited (e.g. a dependency installed to fix it)
+            # aren't this build's, but they were there before it touched them.
+            paused = self.windows[-1][1] + 1
+            gap_start = None
+            if self.existing_path.exists() and self.file_lists:
+                gap_start = time.time_ns()
+                print("Noting the files changed while the build was paused ...", flush=True)
+                dirs = []
+                gap = installed_db.scan_changed_during([[paused, None]], scan_excludes(), dirs=dirs)
+                self.note_existing(gap, dirs, "a")
+            self.windows.append(new_window(gap_start))
+        print(f"Resuming {self.full} " + (f"at step {self.selected[self.pos]}" if self.pos < len(self.selected)
+                                          else "after its last step"))
+
+    def chown_trees(self) -> None:
+        for tree in (self.src_dir, self.state_dir, self.comp_dir):
+            if tree and tree.exists():
+                chown_tree(tree, self.user)
+
+    def run(self) -> str:
+        """The steps from pos on: 'done', 'failed' or 'stopped' (at --step's prompt)."""
+        again = f"{self.name} --resume"
+        again = how_to_run(f"sol-pkg install {again}", f"runner.py {again}")
+        asking = self.opts["step"]
+        for pos in range(self.pos, len(self.selected)):
+            self.pos = pos
+            step = self.steps[self.selected[pos]]
+            print(f"\n==> [{step.idx}/{len(self.steps) - 1}] {step_label(step)}", flush=True)
+            self.save()
+            if asking:
+                answer = ask_step()
+                if answer == "quit":
+                    print(f"\nStopped before step {step.idx}. Continue with: {again} (add --step to keep asking)")
+                    return "stopped"
+                if answer == "skip":
+                    self.skipped.append(step.idx)
+                    print(f"   skipped step {step.idx}")
+                    continue
+                asking = answer != "rest"
+            self.save(running=True)
+            if CONFIG_FILE_RE.fullmatch(step.body.strip()):
+                install_config_file(step.body, self.files_dir, step.role, self.user, self.chroot)
+            elif components.INTERNAL_RE.fullmatch(step.body.strip()):
+                self.comp_dir = component_step(step, self.data, self.src_dir, self.state_dir, self.user,
+                                               self.opts["keep"], self.comp_dir)
+            elif not self.run_command(step):
+                if not under_with_deps():  # --with-deps prints its own hint
+                    print(f"   fix the problem, then: {again}", file=sys.stderr)
+                return "failed"
+        self.pos = len(self.selected)
+        self.save()  # a --resume from here only redoes the bookkeeping
+        return "done"
+
+    def run_command(self, step: Step) -> bool:
+        """Run a step's command. False if it failed, and isn't [may-fail]."""
+        log_path = self.log_dir / f"{step.idx:02d}-{step.role}.log"
+        t0 = time.monotonic()
+        status = run_shell_step(step.idx, step.role, step.body, self.user, self.state_dir, log_path,
+                                self.values["build_jobs"] if settings.get().parallel_make else None,
+                                self.opts["show_output"], step.tags, self.chroot)
+        self.seconds += time.monotonic() - t0
+        self.save()
+        if step.role == "root":
+            self.chown_trees()
+        if status == 0:
+            return True
+        if "may-fail" in step.tags:
+            how = "found matches" if "matches-fail" in step.tags and status == 1 else f"exit status {status}"
+            print(f"\n!! step {step.idx} failed with {how} (may-fail, continuing)", file=sys.stderr)
+            self.may_failed.append(step.idx)
+            return True
+        print(f"\n!! step {step.idx} failed with exit status {status}", file=sys.stderr)
+        print(f"   log:    {log_path}", file=sys.stderr)
+        print(f"   source: {self.comp_dir or self.src_dir}", file=sys.stderr)
+        return False
+
+    def finish(self) -> None:
+        """The file list and the install record, and the trees removed."""
+        def snapshot(path: Path) -> set[str] | None:
+            return set(installed_db.read_list(path)) if path.exists() else None
+        self.opts["values"] = self.option_values
+        finish_install(self.name, self.data, self.windows, self.opts, self.may_failed, self.skipped, self.seconds,
+                       snapshot(self.existing_path),
+                       built_sbu(self.data, self.steps, self.selected, self.skipped, self.opts["only"]),
+                       snapshot(self.existing_dirs_path))
+        shutil.rmtree(self.state_dir)
+        if not self.opts["keep"]:
+            shutil.rmtree(self.src_dir)
+
+    def print_result(self) -> None:
+        print(f"\n{self.full} installed in {format_duration(self.seconds)}. Logs: {self.log_dir}")
+        for idx in self.skipped:
+            print(f"warning: step {idx} was skipped (--step): {step_label(self.steps[idx])}")
+        for idx in self.may_failed:
+            print(f"warning: step {idx} failed but is marked may-fail; see "
+                  f"{self.log_dir / f'{idx:02d}-{self.steps[idx].role}.log'}")
+        for note in self.data.get("notes", []):
+            print(f"note: {fill_placeholders(note, self.values)}")
+
+
+def run_package(opts: dict) -> int:
+    """One package on its own: its steps (--dry-run), its sources (--download-only) or its install."""
+    name = opts["package"]
+    data, files_dir = load_package(name)
+    version = data["meta"]["version"]
+    full = f"{name}-{version}"
+    installed = load_installed_names([])
+    progress_path = settings.get().build_state_dir / full / "progress.json"
+    if opts["resume"] and progress_path.exists():
+        saved_only = json.loads(progress_path.read_text()).get("only", [])
+        if saved_only != opts["only"]:
+            print(f"note: resuming the original run, which built "
+                  f"{'only ' + ', '.join(saved_only) if saved_only else 'every component'}")
+        opts["only"] = saved_only
+    if opts["only"]:
+        data = narrow_to_components(name, data, opts)
+    cfg = load_config(opts)
+    option_values, shown = apply_config(opts, cfg, name, data, installed)
+    for line in shown:
+        print(f"{name}: {line}")
+
+    values, steps = filled_steps(data, option_values, cfg.settings)
+    chroot = chroot_root(data)
+    # on its own (a --with-deps run's plan had them), and not again when resuming
+    if data.get("kernel") and not under_with_deps() and not opts["resume"]:
+        ctx = kernel.Context(
+            tests=any("test" in s.tags for s in select_steps(steps, option_values, opts["skip_tests"], installed)),
+            options={o: on for o, (on, _) in option_values.items()}, present=set(installed) | {name})
+        args = kernel.hint_args(opts["skip_tests"], not opts["no_config"], opts["without"], opts["opt"],
+                                opts["optional"])
+        for line in kernel.notes([(name, data["kernel"], ctx)], args, [name]):
+            print(line)
+
+    if opts["dry_run"]:
+        print_steps(name, data, opts, steps, values, option_values, installed, chroot)
+        return 0
+    if opts["download_only"]:
+        fetch_sources(full, data, option_values, opts["insecure_tls"])
+        return 0
+
+    check_can_install(opts, name)
+    if opts["only"]:
+        check_installed_version(name, version)
+    else:
+        check_downgrade(name, version, opts)
+    # with --with-deps, the parent runner holds the lock for the whole run, and records it
+    lock = None if under_with_deps() else take_lock()  # noqa: F841
+    record = None if lock is None else RunRecord(
+        [RunRecord.entry(name, full, opts["reason"], False, book_minutes(data, opts["skip_tests"], option_values))],
+        opts["skip_tests"])
+    if record:
+        record.start(record.data["packages"][0])
+    try:
+        # in the chroot everything is root's (changingowner): no build user
+        user = pwd.getpwuid(0) if chroot else pwd.getpwnam(opts["user"])
+    except KeyError:
+        raise RunnerError(f"build user '{opts['user']}' does not exist; create it with: useradd -m {opts['user']}")
+    build = Build(name, data, files_dir, opts, cfg.settings, user, chroot, values, option_values, steps)
+    if chroot:
+        in_chroot(settings.get().sources_dir, chroot)
+        in_chroot(build.state_dir, chroot)
+        mount_kernfs(chroot)
+    if opts["resume"]:
+        build.resume()
+    else:
+        build.start(installed)
+    build.log_dir.mkdir(parents=True, exist_ok=True)
+    build.chown_trees()
+    result = build.run()
+    if result == "done":
+        build.finish()
+    if record and result != "stopped":
+        record.end(record.data["packages"][0], result == "done", build.seconds)
+        record.finish(result)
+    if result != "done":
+        return 1
+    build.print_result()
+    return 0
+
+
 def main() -> int:
     opts = parse_args(sys.argv[1:])
     if opts["script"] and not opts["script_dir"]:
@@ -1882,297 +2598,22 @@ def main() -> int:
         # `sol-pkg steps a b`: each one's steps
         status = 0
         for n in opts["packages"]:
-            args = [a for a in sys.argv[1:] if a not in opts["packages"]] + [n]
             print(f"{'=' * 70}\n{n}\n{'=' * 70}", flush=True)
-            status |= subprocess.run([sys.executable, str(Path(__file__).resolve()), *args]).returncode
+            try:
+                run_package({**opts, "package": n})
+            except RunnerError as e:
+                sys.stdout.flush()
+                print(f"error: {e}", file=sys.stderr, flush=True)
+                status = 1
         return status
     if opts["with_deps"] or len(opts["packages"]) > 1:
         return install_with_deps(opts)
-    name = opts["package"]
-    data, files_dir = load_package(name)
-    version = data["meta"]["version"]
-    full = f"{name}-{version}"
-    installed = load_installed_names([])
-    state_dir = settings.get().build_state_dir / full
-    if opts["resume"] and (state_dir / "progress.json").exists():
-        saved_only = json.loads((state_dir / "progress.json").read_text()).get("only", [])
-        if saved_only != opts["only"]:
-            print(f"note: resuming the original run, which built "
-                  f"{'only ' + ', '.join(saved_only) if saved_only else 'every component'}")
-        opts["only"] = saved_only
-    if opts["only"]:
-        data = narrow_to_components(name, data, opts)
-    cfg = load_config(opts)
-    option_values, shown = apply_config(opts, cfg, name, data, installed)
-    opts["values"] = option_values
-    for line in shown:
-        print(f"{name}: {line}")
-
-    values, steps = filled_steps(data, option_values, cfg.settings)
-    chroot = chroot_root(data)
-    file_lists = settings.get().file_lists and chroot is None
-    # on its own (a --with-deps run's plan had them), and not again when resuming
-    if data.get("kernel") and not under_with_deps() and not opts["resume"]:
-        ctx = kernel.Context(
-            tests=any("test" in s.tags for s in select_steps(steps, option_values, opts["skip_tests"], installed)),
-            options={o: on for o, (on, _) in option_values.items()}, present=set(installed) | {name})
-        args = kernel.hint_args(opts["skip_tests"], not opts["no_config"], opts["without"], opts["opt"],
-                                opts["optional"])
-        for line in kernel.notes([(name, data["kernel"], ctx)], args, [name]):
-            print(line)
-
-    if opts["dry_run"]:
-        if not opts["only"]:
-            try:
-                check_downgrade(name, version, opts)
-            except RunnerError as e:
-                print(f"DOWNGRADE: {e}")
-        selected = select_steps(steps, option_values, opts["skip_tests"], installed)
-        print(f"{full}: {len(selected)} of {len(steps)} steps selected, build_jobs={values['build_jobs']}"
-              + (f" (also MAKEFLAGS, TESTSUITEFLAGS=-j{values['build_jobs']})" if settings.get().parallel_make else ""))
-        if chroot:
-            print(f"In the chroot: the steps run in {chroot}, as root (it mounts the virtual file systems first)")
-        reasons = [skip_reason(s, option_values, opts["skip_tests"], installed) for s in steps]
-        shown = set()
-        for step, reason in zip(steps, reasons):
-            if step.component and step.component not in shown:
-                # a component none of whose steps run: one line instead of each step
-                mine = [i for i, s in enumerate(steps) if s.component == step.component]
-                why = {reasons[i] for i in mine}
-                if len(why) == 1 and None not in why:
-                    shown.add(step.component)
-                    print(f"  [{mine[0]:2d}-{mine[-1]}] skip ({why.pop()}) component {step.component}")
-                    continue
-            if step.component in shown:
-                continue
-            mark = f"skip ({reason})" if reason else "run"
-            print(f"  [{step.idx:2d}] {mark:22s} {step_label(step)}")
-        for c in components.components(data):
-            if c.skip:
-                print(f"  not built: {c.full} ({c.skip})")
-        needed = needed_downloads(data, option_values)
-        print("Sources:" if all_downloads(data) else "Sources: none (the steps run in an empty directory)")
-        for item in all_downloads(data):
-            path = source_path(item)
-            state = "present" if path.exists() else "missing" if item in needed else "missing (not needed)"
-            print(f"  {state:22s} {path}")
-        return 0
-
-    if opts["download_only"]:
-        fetch_sources(full, data, option_values, opts["insecure_tls"])
-        return 0
-
-    check_can_install(opts, name)
-    if opts["only"]:
-        check_installed_version(name, version)
-    else:
-        check_downgrade(name, version, opts)
-    # with --with-deps, the parent runner holds the lock for the whole run
-    lock = None if under_with_deps() else take_lock()  # noqa: F841
-    # on its own (not one of a --with-deps run's packages): a plan of one
-    record = None if lock is None else RunRecord(
-        [RunRecord.entry(name, full, opts["reason"], False, book_minutes(data, opts["skip_tests"], option_values))], opts["skip_tests"])
-    if record:
-        record.start(record.data["packages"][0])
-    try:
-        # in the chroot everything is root's (changingowner): no build user
-        user = pwd.getpwuid(0) if chroot else pwd.getpwnam(opts["user"])
-    except KeyError:
-        raise RunnerError(f"build user '{opts['user']}' does not exist; create it with: useradd -m {opts['user']}")
-    if chroot:
-        in_chroot(settings.get().sources_dir, chroot)
-        in_chroot(state_dir, chroot)
-        mount_kernfs(chroot)
-
-    log_dir = settings.get().logs_dir / full
-    progress_path = state_dir / "progress.json"
-    existing_path = state_dir / "existing"  # the snapshot of the files there before the build
-    existing_dirs_path = state_dir / "existing-dirs"  # and of the directories
-
-    if opts["resume"]:
-        if not progress_path.exists():
-            raise RunnerError(f"nothing to resume for {full} (no {progress_path})")
-        progress = json.loads(progress_path.read_text())
-        if progress["total_steps"] != len(steps):
-            raise RunnerError(
-                f"{name} now has {len(steps)} steps but had {progress['total_steps']} when this build started; "
-                "--resume works with edited steps, but not with a different number of steps. "
-                "Start over without --resume.")
-        saved = {o: (on, "as when this build started") for o, on in progress.get("options", {}).items()}
-        if ({o: v[0] for o, v in option_values.items()}, opts["skip_tests"]) != (
-                progress.get("options", {}), progress["skip_tests"]):
-            print("note: resuming with the options and --skip-tests choice of the original run")
-        opts["skip_tests"] = progress["skip_tests"]
-        option_values = opts["values"] = saved
-        values, steps = filled_steps(data, option_values, cfg.settings)
-        src_dir = Path(progress["src_dir"])
-        selected = progress["selected"]
-        pos = progress["pos"]
-        may_failed = progress.get("may_failed", [])
-        skipped = progress.get("skipped", [])
-        # older runners saved only the start: everything since counts
-        windows = progress.get("windows") or ([[progress["start_ns"], None]] if progress.get("start_ns") else None)
-        build_seconds = progress.get("build_seconds", 0.0)
-        if windows and windows[-1][1] is not None:
-            # Files changed while the build waited (e.g. a dependency installed to fix it)
-            # aren't this build's, but they were there before it touched them.
-            paused = windows[-1][1] + 1
-            if existing_path.exists() and file_lists:
-                print("Noting the files changed while the build was paused ...", flush=True)
-                gap_dirs = []
-                gap = installed_db.scan_changed_during([[paused, None]], scan_excludes(), dirs=gap_dirs)
-                with existing_path.open("a") as f:
-                    f.write("".join(p + "\n" for p in gap))
-                if existing_dirs_path.exists():  # a build started by an older runner has none
-                    with existing_dirs_path.open("a") as f:
-                        f.write("".join(p + "\n" for p in gap_dirs))
-            windows.append([time.time_ns() - 1_000_000_000, None])
-        if pos < len(selected):
-            print(f"Resuming {full} at step {selected[pos]}")
-        else:
-            print(f"Resuming {full} after its last step")
-    else:
-        selected = [s.idx for s in select_steps(steps, option_values, opts["skip_tests"], installed)]
-        if not graphical_session():
-            for s in steps:
-                if "graphical" in s.tags and skip_reason(s, option_values, opts["skip_tests"], installed) \
-                        == "no graphical session":
-                    print(f"note: step {s.idx} skipped, no graphical session (DISPLAY/WAYLAND_DISPLAY): "
-                          f"{step_label(s)}")
-        pos = 0
-        may_failed = []
-        skipped = []
-        tarball = check_sources(data, option_values, fetch=not opts["no_download"],
-                                insecure_tls=opts["insecure_tls"])
-        # no downloads: the steps run in an empty directory, removed like a source tree
-        src_dir, unpack_into = source_layout(tarball, full) if tarball else (settings.get().sources_dir / full, None)
-        if src_dir.exists():
-            print(f"Removing old {src_dir}")
-            shutil.rmtree(src_dir)
-        if state_dir.exists():
-            shutil.rmtree(state_dir)
-        if tarball is None:
-            src_dir.mkdir()
-        else:
-            unpack(tarball, unpack_into)
-            if not src_dir.is_dir():
-                raise RunnerError(f"expected {src_dir} after unpacking {tarball.name}")
-        state_dir.mkdir(parents=True)
-        (state_dir / "cwd").write_text(f"{src_dir}\n")
-        (state_dir / "vars.sh").write_text("")
-        write_baseline(state_dir, user, chroot)
-        keep_old_logs(log_dir)
-        if file_lists:
-            print("Noting the files already installed ...", flush=True)
-            dirs = []
-            existing_path.write_text("".join(p + "\n" for p in installed_db.scan_existing(scan_excludes(), dirs=dirs)))
-            existing_dirs_path.write_text("".join(p + "\n" for p in dirs))
-        # 1 s of slack: file ctimes come from the kernel's coarse clock
-        windows = [[time.time_ns() - 1_000_000_000, None]]
-        build_seconds = 0.0
-
-    log_dir.mkdir(parents=True, exist_ok=True)
-    chown_tree(src_dir, user)
-    chown_tree(state_dir, user)
-
-    # the tree of the component being built (chowned back after root steps like src_dir)
-    comp_dir = Path(progress["component_dir"]) if opts["resume"] and progress.get("component_dir") else None
-
-    def save_progress(pos: int, running: bool = False) -> None:
-        """running: a step is about to run, so the current window stays open; if the
-        runner is killed during it, its files still count (they are rewritten when
-        the step runs again on --resume). Otherwise the window ends now."""
-        if windows:
-            windows[-1][1] = None if running else time.time_ns()
-        replace_file(progress_path, json.dumps({
-            "src_dir": str(src_dir), "total_steps": len(steps), "selected": selected, "pos": pos,
-            "component_dir": str(comp_dir) if comp_dir else None,
-            "options": {o: v[0] for o, v in option_values.items()},
-            "skip_tests": opts["skip_tests"], "may_failed": may_failed,
-            "skipped": skipped, "windows": windows, "build_seconds": build_seconds,
-            "only": opts["only"],
-        }))
-
-    asking = opts["step"]
-    for pos in range(pos, len(selected)):
-        step = steps[selected[pos]]
-        print(f"\n==> [{step.idx}/{len(steps) - 1}] {step_label(step)}", flush=True)
-        save_progress(pos)
-        if asking:
-            answer = ask_step()
-            if answer == "quit":
-                print(f"\nStopped before step {step.idx}. Continue with: "
-                      f"{how_to_run(f'sol-pkg install {name} --resume', f'runner.py {name} --resume')}"
-                      " (add --step to keep asking)")
-                return 1
-            if answer == "skip":
-                skipped.append(step.idx)
-                save_progress(pos + 1)
-                print(f"   skipped step {step.idx}")
-                continue
-            if answer == "rest":
-                asking = False
-        save_progress(pos, running=True)
-        if CONFIG_FILE_RE.fullmatch(step.body.strip()):
-            install_config_file(step.body, files_dir, step.role, user, chroot)
-            continue
-        if components.INTERNAL_RE.fullmatch(step.body.strip()):
-            comp_dir = component_step(step, data, src_dir, state_dir, user, opts["keep"])
-            save_progress(pos + 1)
-            continue
-        log_path = log_dir / f"{step.idx:02d}-{step.role}.log"
-        t0 = time.monotonic()
-        status = run_shell_step(step.idx, step.role, step.body, user, state_dir, log_path,
-                                values["build_jobs"] if settings.get().parallel_make else None, opts["show_output"],
-                                step.tags, chroot)
-        # time spent in steps only, so a pause before --resume isn't counted
-        build_seconds += time.monotonic() - t0
-        save_progress(pos)
-        if step.role == "root":
-            chown_tree(src_dir, user)
-            chown_tree(state_dir, user)
-            if comp_dir and comp_dir.exists():
-                chown_tree(comp_dir, user)
-        if status != 0 and "may-fail" in step.tags:
-            how = "found matches" if "matches-fail" in step.tags and status == 1 else f"exit status {status}"
-            print(f"\n!! step {step.idx} failed with {how} (may-fail, continuing)", file=sys.stderr)
-            may_failed.append(step.idx)
-        elif status != 0:
-            print(f"\n!! step {step.idx} failed with exit status {status}", file=sys.stderr)
-            print(f"   log:    {log_path}", file=sys.stderr)
-            print(f"   source: {comp_dir or src_dir}", file=sys.stderr)
-            if record:
-                record.end(record.data["packages"][0], False, build_seconds)
-                record.finish("failed")
-            if not under_with_deps():  # --with-deps prints its own hint
-                print(f"   fix the problem, then: "
-                      f"{how_to_run(f'sol-pkg install {name} --resume', f'runner.py {name} --resume')}",
-                      file=sys.stderr)
-            return 1
-
-    save_progress(len(selected))  # a --resume from here only redoes the bookkeeping below
-    existing = set(installed_db.read_list(existing_path)) if existing_path.exists() else None
-    existing_dirs = set(installed_db.read_list(existing_dirs_path)) if existing_dirs_path.exists() else None
-    finish_install(name, data, windows, opts, may_failed, skipped, build_seconds, existing,
-                   built_sbu(data, steps, selected, skipped, opts["only"]), existing_dirs)
-
-    shutil.rmtree(state_dir)
-    if not opts["keep"]:
-        shutil.rmtree(src_dir)
-    if record:
-        record.end(record.data["packages"][0], True, build_seconds)
-        record.finish("done")
-    print(f"\n{full} installed in {format_duration(build_seconds)}. Logs: {log_dir}")
-    for idx in skipped:
-        print(f"warning: step {idx} was skipped (--step): {step_label(steps[idx])}")
-    for idx in may_failed:
-        print(f"warning: step {idx} failed but is marked may-fail; see {log_dir / f'{idx:02d}-{steps[idx].role}.log'}")
-    for note in data.get("notes", []):
-        print(f"note: {fill_placeholders(note, values)}")
-    return 0
+    return run_package(opts)
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(errors="surrogateescape")  # a file name that isn't UTF-8
     try:
         sys.exit(main())
     except RunnerError as e:

@@ -76,6 +76,7 @@ import textwrap
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import deps
 from packages import load_index, load_json
 import settings
 
@@ -687,7 +688,6 @@ def package_context(data: dict, name: str, present: set[str], cfg, cli: dict, cl
                     without: frozenset[str] = frozenset()) -> Context:
     """The options and tests a build of name would have now (as runner.py decides them).
     extra_on: the options another package's option needs on (the plan's required_options)."""
-    import deps
     import options as package_options
     cli = {**{o: True for o in (extra_on or {})}, **cli}
     values = {k: v for k, (v, _) in package_options.decide(data, name, present, cfg, cli, cli_all,
@@ -773,59 +773,29 @@ def notes(sources: list[tuple[str, list, Context]], args: tuple[list[str], list[
 
 
 def main(argv: list[str]) -> int:
-    targets, with_deps, system, everything, lfs = [], False, False, False, False
-    config_path, missing_only, no_check, skip_tests, as_fragment = None, False, False, False, False
-    recommended, with_optional, without, use_config = True, set(), set(), True
-    cli_options, all_options, installed_path = {}, False, None
+    switches = dict.fromkeys(("--with-deps", "--system", "--all", "--lfs", "--missing", "--no-check", "--fragment"),
+                             False)
+    opts, targets, config_path = deps.PlanOptions(), [], None
     it = iter(argv)
     try:
         for a in it:
             if a in ("-h", "--help"):
                 print(__doc__.rstrip())
                 return 0
-            if a == "--with-deps":
-                with_deps = True
-            elif a == "--system":
-                system = True
-            elif a == "--all":
-                everything = True
-            elif a == "--lfs":
-                lfs = True
+            if a in switches:
+                switches[a] = True
             elif a == "--config":
-                config_path = Path(next(it))
-            elif a == "--missing":
-                missing_only = True
-            elif a == "--no-check":
-                no_check = True
-            elif a == "--fragment":
-                as_fragment = True
-            elif a == "--skip-tests":
-                skip_tests = True
-            elif a == "--no-recommended":
-                recommended = False
-            elif a in ("--with", "--without"):
-                names = {v.strip() for v in next(it).split(",") if v.strip()}
-                (with_optional if a == "--with" else without).update(names)
-            elif a == "--no-config":
-                use_config = False
-            elif a == "--opt":
-                import deps
-                cli_options.update(deps.parse_opt_arg(next(it)))
-            elif a == "--optional":
-                all_options = True
-            elif a == "--installed":
-                installed_path = Path(next(it))
+                config_path = Path(deps.option_value(a, it, "a file"))
+            elif opts.take(a, it):
+                pass
             elif a.startswith("-"):
-                print(f"error: unknown option {a}", file=sys.stderr)
-                return 2
+                raise ValueError(f"unknown option {a}")
             else:
                 targets.append(a)
-    except StopIteration:
-        print(f"error: {a} needs a value", file=sys.stderr)
-        return 2
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
+    with_deps, system, everything, lfs, missing_only, no_check, as_fragment = switches.values()
     if sum(map(bool, (targets, system, everything))) != 1 or (with_deps and not targets):
         print(__doc__.rstrip())
         return 2
@@ -858,13 +828,13 @@ def main(argv: list[str]) -> int:
                 return 1
 
     try:
-        installed = read_installed(installed_path)
+        installed = read_installed(opts.installed_path)
     except Exception as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     import system_config
     try:
-        cfg = system_config.load(enabled=use_config)
+        cfg = system_config.load(enabled=opts.use_config)
     except system_config.ConfigError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -891,16 +861,15 @@ def main(argv: list[str]) -> int:
                 sources.append((name, groups, Context(tests=False, options=recorded_options(installed[name]),
                                                       present=present)))
     elif with_deps:
-        import deps
-        plan = deps.resolve(targets, installed, recommended, frozenset(with_optional), False,
-                            frozenset(without), cfg, cli_options, all_options)
+        plan = deps.resolve(targets, installed, opts.recommended, frozenset(opts.with_optional), False,
+                            frozenset(opts.without), cfg, opts.options, opts.all_options)
         if not plan.ok:
-            deps.print_plan(targets, plan, skip_tests)
+            deps.print_plan(targets, plan, opts.skip_tests)
             return 1
         present = set(installed) | set(plan.order)
         title = f"the plan for {', '.join(targets)} ({len(plan.order)} to build, {len(plan.installed)} installed)"
-        sources += plan_sources(plan, targets, installed, cfg, cli_options, all_options, skip_tests,
-                                frozenset(without))
+        sources += plan_sources(plan, targets, installed, cfg, opts.options, opts.all_options, opts.skip_tests,
+                                frozenset(opts.without))
         for name in sorted(plan.installed, key=str.lower):
             if name in index and name in installed and (groups := data_of(name).get("kernel")):
                 sources.append((name, groups, Context(tests=False, options=recorded_options(installed[name]),
@@ -911,9 +880,9 @@ def main(argv: list[str]) -> int:
         for name in targets:
             data = data_of(name)
             if data.get("kernel"):
-                sources.append((name, data["kernel"], package_context(data, name, present, cfg, cli_options,
-                                                                       all_options, skip_tests,
-                                                                       without=frozenset(without))))
+                sources.append((name, data["kernel"], package_context(data, name, present, cfg, opts.options,
+                                                                       opts.all_options, opts.skip_tests,
+                                                                       without=frozenset(opts.without))))
     if lfs:
         sources.insert(0, (lfs_table.get("name") or "LFS", lfs_table["system"],
                            Context(everything=everything, present=set(installed))))

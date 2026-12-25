@@ -14,14 +14,16 @@
         "version": "3.0.4",
         "dependencies": {
             "required": [
-                "nano"
+                "nano",
+                "setuptools"
             ],
             "recommended": [],
             "optional": []
         },
         "book_differences": {
             "dep:nano": "nano (from BLFS) is built between Vim and MarkupSafe in this chain",
-            "dep:vim": "nano (from BLFS) is built between Vim and MarkupSafe in this chain"
+            "dep:vim": "nano (from BLFS) is built between Vim and MarkupSafe in this chain",
+            "dep:setuptools": "built with setuptools (setuptools.build_meta). The chain puts it after setuptools on a first build, but a rebuild after a Python upgrade plans only the marked packages, and the chain stops at installed ones (nano, vim): without this, markupsafe was rebuilt before setuptools, which the new python3 doesn't find yet"
         }
     },
     "installation": [

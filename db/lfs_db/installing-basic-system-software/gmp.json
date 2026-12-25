@@ -25,7 +25,7 @@
         "root: ./configure --prefix=/usr --enable-cxx --disable-static --docdir=/usr/share/doc/gmp-{version}",
         "root: make -j{build_jobs}",
         "root[opt:docs]: make html",
-        "root[may-fail]: make check",
+        "root[critical,may-fail]: make check",
         "root[test,may-fail]: cat $(find -name '*.log') | grep -c ^PASS",
         "root: make install",
         "root[opt:docs]: make install-html"

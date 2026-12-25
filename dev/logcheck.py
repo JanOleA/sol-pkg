@@ -49,10 +49,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))  # the runtime modules
 import components  # noqa: E402
-from packages import DOC_TOOLS, load_index, load_json  # noqa: E402
+from packages import DOC_TOOLS, KINDS, load_index, load_json  # noqa: E402
 import settings  # noqa: E402
 
-KINDS = ("required", "recommended", "optional")
 
 # Documentation tools (packages.DOC_TOOLS): left out of the report unless --docs.
 
