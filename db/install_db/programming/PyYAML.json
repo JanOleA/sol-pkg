@@ -4,14 +4,14 @@
             "urls": [
                 "https://files.pythonhosted.org/packages/source/P/PyYAML/pyyaml-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "2082224b40289ab30458dc43793c239a"}
+            "sums": {"md5sum": "dbc6f815cd75160ccf12e470be1c8d6e"}
         }
     ],
     "dl_size": 0.1,
-    "inst_size": 12.0,
+    "inst_size": 8.6,
     "sbu": 0.1,
     "meta": {
-        "version": "6.0.5",
+        "version": "6.0.3",
         "dependencies": {
             "required": [],
             "recommended": [
@@ -32,6 +32,6 @@
         "user[test,if:pytest]: pytest"
     ],
     "installed_directories": [
-        "/usr/lib/python3.15/site-packages/PyYAML-0.2.7.dist-info"
+        "/usr/lib/python3.14/site-packages/PyYAML-0.2.5.dist-info"
     ]
 }

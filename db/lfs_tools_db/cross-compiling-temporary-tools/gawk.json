@@ -4,14 +4,14 @@
             "urls": [
                 "https://ftpmirror.gnu.org/gawk/gawk-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "e060a8efe8b2215933d178b4f8e8eb94"}
+            "sums": {"md5sum": "d379c2110e7a3e15347dd5559a41ad64"}
         }
     ],
     "dl_size": 3.7,
     "inst_size": 52.0,
     "sbu": 0.1,
     "meta": {
-        "version": "5.4.2",
+        "version": "5.4.1",
         "dependencies": {
             "required": [
                 "findutils"

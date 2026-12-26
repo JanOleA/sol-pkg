@@ -4,14 +4,14 @@
             "urls": [
                 "https://github.com/shadow-maint/shadow/releases/download/{version}/shadow-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "afcc4fb5b6ddce28ba20fc7df480670b"}
+            "sums": {"md5sum": "f52e717bd330818c67bd57c897ec5a8e"}
         }
     ],
     "dl_size": 2.2,
     "inst_size": 112.0,
     "sbu": 0.1,
     "meta": {
-        "version": "4.20.4",
+        "version": "4.20.2",
         "dependencies": {
             "required": [
                 "libxcrypt"

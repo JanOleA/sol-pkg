@@ -4,14 +4,14 @@
             "urls": [
                 "https://download.savannah.gnu.org/releases/man-db/man-db-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "5bb8a42b509c0ad84a1d284a2f382c89"}
+            "sums": {"md5sum": "b6335533cbeac3b24cd7be31fdee8c83"}
         }
     ],
-    "dl_size": 2.1,
+    "dl_size": 2.0,
     "inst_size": 44.0,
     "sbu": 0.3,
     "meta": {
-        "version": "2.13.3",
+        "version": "2.13.1",
         "dependencies": {
             "required": [
                 "dbus"

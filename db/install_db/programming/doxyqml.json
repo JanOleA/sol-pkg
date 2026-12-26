@@ -4,14 +4,14 @@
             "urls": [
                 "https://files.pythonhosted.org/packages/source/d/doxyqml/doxyqml-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "ffba8fc6ee27acc0a59e475efbb400a5"}
+            "sums": {"md5sum": "3d394a0d896721e27beb62bf032f7f43"}
         }
     ],
     "dl_size": 0.03,
-    "inst_size": 1.3,
+    "inst_size": 0.6,
     "sbu": 0.1,
     "meta": {
-        "version": "0.6.0",
+        "version": "0.5.3",
         "dependencies": {
             "required": [
                 "doxygen"
@@ -35,7 +35,7 @@
         "doxyqml"
     ],
     "installed_directories": [
-        "/usr/lib/python3.15/site-packages/doxyqml",
-        "/usr/lib/python3.15/site-packages/doxyqml-{version}.dist-info"
+        "/usr/lib/python3.14/site-packages/doxyqml",
+        "/usr/lib/python3.14/site-packages/doxyqml-{version}.dist-info"
     ]
 }

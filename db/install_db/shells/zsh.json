@@ -2,7 +2,8 @@
     "download": [
         {
             "urls": [
-                "https://www.zsh.org/pub/zsh-{version}.tar.xz"
+                "https://www.zsh.org/pub/zsh-{version}.tar.xz",
+                "https://www.zsh.org/pub/old/zsh-{version}.tar.xz"
             ],
             "sums": {"md5sum": "5c8305ba85166838ef062c5e7b245820"}
         }

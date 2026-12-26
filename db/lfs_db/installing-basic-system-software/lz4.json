@@ -4,14 +4,14 @@
             "urls": [
                 "https://github.com/lz4/lz4/releases/download/v{version}/lz4-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "c7e92491e736fcf5916315103cc188c8"}
+            "sums": {"md5sum": "dead9f5f1966d9ae56e1e32761e4e675"}
         }
     ],
-    "dl_size": 0.5,
+    "dl_size": 0.4,
     "inst_size": 4.2,
     "sbu": 0.1,
     "meta": {
-        "version": "1.11.1",
+        "version": "1.10.0",
         "dependencies": {
             "required": [
                 "xz"

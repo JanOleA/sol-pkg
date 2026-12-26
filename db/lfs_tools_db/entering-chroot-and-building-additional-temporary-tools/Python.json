@@ -4,14 +4,14 @@
             "urls": [
                 "https://www.python.org/ftp/python/{version}/Python-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "c1d07a3c80e6ed11628b959d020b368d"}
+            "sums": {"md5sum": "a4c4c2991b4126e227073c2d9445f432"}
         }
     ],
-    "dl_size": 25.0,
+    "dl_size": 23.4,
     "inst_size": 603.0,
     "sbu": 0.5,
     "meta": {
-        "version": "3.15.3",
+        "version": "3.14.7",
         "dependencies": {
             "required": [
                 "mpdecimal"

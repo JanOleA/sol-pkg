@@ -4,7 +4,7 @@
             "urls": [
                 "https://github.com/cracklib/cracklib/releases/download/v{version}/cracklib-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "e920993cf89287673d7b8c2078f10b5d"}
+            "sums": {"md5sum": "e8ea2b86de774fc09fdd0f2829680b19"}
         },
         {
             "urls": [
@@ -14,10 +14,10 @@
         }
     ],
     "dl_size": 0.4,
-    "inst_size": 5.9,
+    "inst_size": 5.0,
     "sbu": 0.1,
     "meta": {
-        "version": "2.10.4",
+        "version": "2.10.3",
         "dependencies": {
             "required": [],
             "recommended": [],

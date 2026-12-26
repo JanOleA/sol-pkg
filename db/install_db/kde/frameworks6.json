@@ -371,16 +371,7 @@
             },
             {
                 "name": "kholidays",
-                "md5sum": "74e7b660e4f6993cd95e9fd961e34d0b",
-                "steps": [
-                    "user: sed -i '/plan2\\/FlexLexer.h/d' src/CMakeLists.txt &&\nrm -v src/parsers/plan2/FlexLexer.h",
-                    "user: mkdir build",
-                    "user: cd    build",
-                    "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_PREFIX_PATH=$QT6DIR -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D BUILD_PYTHON_BINDINGS=OFF -W no-author ..",
-                    "user: make -j{build_jobs}",
-                    "root: make install",
-                    "root: /sbin/ldconfig"
-                ]
+                "md5sum": "74e7b660e4f6993cd95e9fd961e34d0b"
             },
             {
                 "name": "purpose",
@@ -559,8 +550,5 @@
             "description": "the book's /opt layout: move an existing /opt/kf6 aside to /opt/kf6.old first, and afterwards rename the new tree to /opt/kf6-{version} with /opt/kf6 a symlink to it. Off: build into the existing /opt/kf6 (an update in place, which keeps Plasma and the KDE applications installed there)",
             "default": false
         }
-    },
-    "notes": [
-        "KHolidays: its source has a FlexLexer.h from flex 2.6, which doesn't go with the scanner flex 2.7 generates (`FlexLexer.h version mismatch`). It is removed, so that the installed flex's is used, as KDE did after 6.32. The book has kholidays-6.32.0-flex_fixes-1.patch for its version."
-    ]
+    }
 }

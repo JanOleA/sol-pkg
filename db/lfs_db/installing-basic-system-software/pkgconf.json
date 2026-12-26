@@ -4,20 +4,20 @@
             "urls": [
                 "https://distfiles.ariadne.space/pkgconf/pkgconf-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "d5c53daae80ef33dd46108af84f65e0a"}
+            "sums": {"md5sum": "18c528161e6b04ae36dc981af8c4d97e"}
         },
         {
             "urls": [
-                "https://github.com/mesonbuild/meson/releases/download/1.12.1/meson-1.12.1.tar.gz"
+                "https://github.com/mesonbuild/meson/releases/download/1.12.0/meson-1.12.0.tar.gz"
             ],
-            "sums": {"md5sum": "c6eb71722ba220419cbebab8b1bd895f"}
+            "sums": {"md5sum": "9f943c267d63016012efcb0f31ecdd7d"}
         }
     ],
     "dl_size": 2.8,
     "inst_size": 47.0,
     "sbu": 0.1,
     "meta": {
-        "version": "3.0.11",
+        "version": "3.0.5",
         "dependencies": {
             "required": [
                 "ninja"
@@ -27,11 +27,10 @@
         }
     },
     "installation": [
-        "root: sed '/^test_api_util_exe/,/^test(.*test_api_util_exe)/d' -i meson.build",
-        "root: tar -xf ../meson-1.12.1.tar.gz",
+        "root: tar -xf ../meson-1.12.0.tar.gz",
         "root: mkdir build",
         "root: cd    build",
-        "root: python3 ../meson-1.12.1/meson.py setup --prefix=/usr --buildtype=release ..",
+        "root: python3 ../meson-1.12.0/meson.py setup --prefix=/usr --buildtype=release ..",
         "root: ninja",
         "root[test,may-fail]: ninja test",
         "root: ninja install",

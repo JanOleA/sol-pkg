@@ -4,14 +4,14 @@
             "urls": [
                 "https://www.kernel.org/pub/linux/utils/net/iproute2/iproute2-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "b51e7e3eaf2cee927417192045f3466d"}
+            "sums": {"md5sum": "4f322144fb9a0877c5f9ef71b2f11180"}
         }
     ],
     "dl_size": 0.9,
     "inst_size": 18.0,
     "sbu": 0.1,
     "meta": {
-        "version": "7.3.0",
+        "version": "7.1.0",
         "dependencies": {
             "required": [
                 "gzip"

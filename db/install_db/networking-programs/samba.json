@@ -94,7 +94,7 @@
         "user: make -j{build_jobs}",
         "user[test,opt:tests,may-fail]: PATH=$PWD/pyvenv/bin:$PATH make quicktest",
         "user: sed '1s@^.*$@#!/usr/bin/python3@' -i ./bin/default/source4/scripting/bin/*.inst",
-        "root: rm -rf /usr/lib/python3.15/site-packages/samba",
+        "root: rm -rf /usr/lib/python3.14/site-packages/samba",
         "root: make install",
         "root: install -v -m644 examples/smb.conf.default /etc/samba",
         "root: sed -e \"s;log file =.*;log file = /var/log/samba/%m.log;\" -e \"s;path = /usr/spool/samba;path = /var/spool/samba;\" -i /etc/samba/smb.conf.default",
