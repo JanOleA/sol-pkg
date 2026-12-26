@@ -29,11 +29,15 @@
         },
         "dependency_notes": {
             "gpm": "runtime"
+        },
+        "book_differences": {
+            "switch:tcl": "newt's Tcl module, whiptcl.so, doesn't compile with Tcl 9 (it uses interp->result, which 9 removed). Nothing here uses it; whiptail and libnewt don't need it",
+            "switch:python": "the book explains --with-python but doesn't use it. Without it newt builds its module for every Python with headers in /usr/include, also the version before an upgrade, whose files are still there"
         }
     },
     "installation": [
         "user: sed -e '/install -m 644 $(LIBNEWT)/ s/^/#/' -e '/$(LIBNEWT):/,/rv/ s/^/#/' -e 's/$(LIBNEWT)/$(LIBNEWTSH)/g' -i Makefile.in",
-        "user: ./configure --prefix=/usr --with-gpm-support",
+        "user: ./configure --prefix=/usr --with-gpm-support --without-tcl --with-python=python$(python3 -c 'import sys; print(\"%d.%d\" % sys.version_info[:2])')",
         "user: make -j{build_jobs}",
         "root: make install"
     ],
@@ -42,7 +46,6 @@
     ],
     "installed_libraries": [
         "libnewt.so",
-        "whiptcl.so",
-        "/usr/lib/python3.14/site-packages/_snack.so"
+        "/usr/lib/python3.15/site-packages/_snack.so"
     ]
 }
