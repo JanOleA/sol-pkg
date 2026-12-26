@@ -605,6 +605,64 @@ class AbiRebuilds(Base):
         self.assertIn(f"note: 1 installed package has modules built for cpython-314, which Python 3.15.3 "
                       f"doesn't load: glib2 ({giscanner})", out)
 
+    def test_built_again_after_the_upgrade(self):
+        """Python 3.15 and a module rebuilt for it still list 3.14's files (they stay
+        until removed): installing either again marks nothing, or each would mark the
+        other for ever (Python and markupsafe, cython and glib2)."""
+        stdlib, existing = self.python_314()
+        dynload = self.touch("usr/lib/python3.14/lib-dynload/_ssl.cpython-314-x86_64-linux-gnu.so")
+        lib = test_elf.make_elf(self.fs / "usr/lib/libpython3.14.so.1.0", "libpython3.14.so.1.0")
+        idb.write_list("Python", [stdlib, dynload, lib])
+        idb.write_sonames("Python", runner.elf.sonames([lib]))
+        site = "lib/python3.{}/site-packages/{}.cpython-3{}-x86_64-linux-gnu.so"
+        for n in ("markupsafe", "cython"):
+            idb.write_list(n, [self.touch("usr/" + site.format(14, n, 14))])
+            idb.write_modified(n, [])
+            idb.write_dirs(n, [])
+            existing |= set(idb.read_list(idb.list_path(n)))
+        idb.write_sonames("gdb", {"provides": {}, "needs": ["libpython3.14.so.1.0"]})
+        # its own copy, which gdb doesn't find
+        idb.write_sonames("kitty", {"provides": {"/opt/kitty/lib/libpython3.14.so.1.0": "libpython3.14.so.1.0"}, "needs": []})
+        self.records(Python=("3.14.10", {}), markupsafe=("3.0.3", {}), cython=("3.2.9", {}), meson=("1.12.0", {}),
+                     gdb=("17.2", {}), kitty=("0.51.1", {}))
+
+        def build(name, version, *rels):
+            start = time.time_ns()
+            time.sleep(0.05)
+            old = set(idb.read_list(idb.list_path(name)))
+            self.install(name, version, [self.touch(r) for r in rels], existing | old, start)
+            time.sleep(0.05)
+        python = ("usr/lib/python3.15/os.py", "usr/lib/python3.15/lib-dynload/_ssl.cpython-315-x86_64-linux-gnu.so")
+        build("Python", "3.15.3", *python)
+        self.assertEqual(self.marks(), {n: ["Python"] for n in ("markupsafe", "cython", "meson", "gdb")})
+        build("markupsafe", "3.0.4", "usr/" + site.format(15, "markupsafe", 15))
+        self.assertEqual(self.marks(), {n: ["Python"] for n in ("cython", "meson", "gdb")})  # nor marked by markupsafe
+        build("cython", "3.3.2", "usr/" + site.format(15, "cython", 15))
+        idb.cmd_unmark(["meson", "gdb"])
+        for name, version, rels in (("Python", "3.15.3", python),
+                                    ("cython", "3.3.2", ["usr/" + site.format(15, "cython", 15)]),
+                                    ("Python", "3.15.3", python)):
+            build(name, version, *rels)
+            self.assertEqual(self.marks(), {}, name)
+
+    def test_shared_data_is_not_built_against(self):
+        # vim's install leaves its icons alone when they are there: nothing of the
+        # new version is in /usr/share/icons, which it created, but Dolphin's icon
+        # there isn't lost
+        icon = self.touch("usr/share/icons/hicolor/48x48/apps/gvim.png")
+        idb.write_list("vim", [icon])
+        idb.write_modified("vim", [])
+        idb.write_dirs("vim", [str(self.fs / "usr/share/icons"), str(self.fs / "usr/share/icons/hicolor/48x48/apps")])
+        idb.write_list("dolphin", [self.touch("usr/share/icons/hicolor/scalable/apps/dolphin.svg")])
+        self.records(vim=("9.2.1025", {}), dolphin=("26.04.3", {}))
+        start = time.time_ns()
+        time.sleep(0.05)
+        self.install("vim", "9.2.1434", [self.touch("usr/bin/vim")], {icon}, start)
+        self.assertEqual(self.marks(), {})
+        self.assertEqual(idb.built_against_dirs(["/usr/share/icons", "/usr/lib/python3.14", "/usr/share/vala-0.56",
+                                                 "/usr/lib/ruby/gems/4.0.0", "/usr/lib"], "0.56.19"),
+                         {"/usr/lib/python3.14", "/usr/share/vala-0.56", "/usr/lib/ruby/gems/4.0.0"})
+
     def test_no_files_left_behind_there(self):
         # a reinstall writes nothing into glib2's /usr/lib/gio/modules, which it
         # creates empty, nor into frameworks6's mime/application, whose files
@@ -688,7 +746,7 @@ class AbiRebuilds(Base):
         idb.write_sonames("foo", runner.elf.sonames([old, compat]))
         idb.write_sonames("bar", {"provides": {}, "needs": ["libfoo.so.1"]})
         idb.write_sonames("baz", {"provides": {}, "needs": ["libfoo-compat.so.0"]})
-        idb.write_sonames("compat", {"provides": {"/elsewhere/libfoo-compat.so.0": "libfoo-compat.so.0"},
+        idb.write_sonames("compat", {"provides": {str(self.fs / "usr/lib/libfoo-compat.so.0"): "libfoo-compat.so.0"},
                                      "needs": []})
         self.records(foo=("1.0", {}), bar=("1", {}), baz=("1", {}), compat=("1", {}))
         start = time.time_ns()

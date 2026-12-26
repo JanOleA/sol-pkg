@@ -530,6 +530,10 @@ cairo after HarfBuzz. The triggering package lists them in `meta.rebuilds`
     `/usr/lib/python3.14`, so every package with modules there (meson, kmod's
     bindings, pygobject3, ...) is marked: python3 no longer finds them. A
     package that only modified a file there (compiled a module) isn't. Only a
+    directory below a `lib` directory, or one named after the version, counts:
+    not shared data such as `/usr/share/icons`, where vim leaves its icons alone
+    when they are there. Nor does one a still earlier version left, so building
+    Python 3.15 again marks nothing. Only a
     directory where the version before left files of its own that haven't
     changed since counts: not one it creates empty (glib2's
     `/usr/lib/gio/modules`, for the other packages' modules), nor one whose
@@ -541,15 +545,16 @@ cairo after HarfBuzz. The triggering package lists them in `meta.rebuilds`
     (`sol-pkg info` shows no "directories" line), the directories of its files
     named after its version count instead: `python3.14` for 3.14.7 (the whole
     version: jinja2 3.1.6's `3.1` isn't in `python3.14`);
-  - those with extension modules built for an ABI tag the version before's
-    modules had and the new one's don't, wherever they are: after Python 3.15,
+  - after a new Python, those with extension modules built for an ABI tag it
+    no longer has, wherever they are: after Python 3.15,
     glib2, whose gobject-introspection has
     `/usr/lib/gobject-introspection/giscanner/_giscanner.cpython-314-x86_64-linux-gnu.so`,
     so `g-ir-scanner` fails until it is rebuilt. A module built for the stable
     ABI (`.abi3.so`) loads in any Python 3 and doesn't count;
   - those that need a soname the version before provided and neither the new
-    version nor another package does (`libfoo.so.1` after an upgrade to
-    `libfoo.so.2`), as the book's Upgrade Issues ask. The old library is left
+    version nor another package does in the same directory (`libfoo.so.1` after
+    an upgrade to `libfoo.so.2`; a copy kitty keeps for itself in `/opt/kitty`
+    doesn't help gdb), as the book's Upgrade Issues ask. The old library is left
     on disk until they are rebuilt (see [Files an upgrade leaves
     behind](#files-an-upgrade-leaves-behind)).
 
@@ -588,7 +593,9 @@ cairo after HarfBuzz. The triggering package lists them in `meta.rebuilds`
     [maintaining.md](maintaining.md#checking-a-machines-build-logs).
 - `--with-deps` rebuilds a marked package right after the package that
   marked it, if it is part of the plan or one of the installed packages the
-  plan depends on, so the rebuilt version is there for what comes next.
+  plan depends on, so the rebuilt version is there for what comes next. One
+  that is built with packages still to come in the plan waits for those: after
+  Python 3.15, wheel is rebuilt once flit_core and packaging are upgraded.
   Others are only marked, unless `--rebuilds`, or the triggering package's
   `meta.rebuilds_always` lists them: linux-pam's shadow and systemd, which
   only use PAM once rebuilt, are rebuilt whenever they are installed.

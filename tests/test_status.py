@@ -8,6 +8,7 @@ import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
@@ -65,6 +66,22 @@ class Status(unittest.TestCase):
         self.assertIn("[3/100] Compiling c.o", shown)
         self.assertRegex(shown, r"waiting +rust-1.0 +~30m")
         self.assertIn("Still to come: 1 package, about 30m", shown)
+
+    def test_step_of_another_database(self):
+        """lfs_db's builds are in its own sources directory: without --db, status
+        looked in install_db's, and said 'preparing' throughout."""
+        record = self.start_run()
+        record.data["db"] = "lfs_db"
+        record.start(record.data["packages"][1])
+        toml = self.dir / "sol-pkg.toml"
+        toml.write_text(f'[db.lfs_db]\nsources_dir = "{self.dir}/lfs"\n')
+        with mock.patch.dict(os.environ, {"SOL_PKG_SETTINGS": str(toml)}):
+            self.assertIn("preparing", self.show())  # nothing there yet
+            state = status.build_state_dir("lfs_db") / "llvm-1.0"
+            self.assertTrue(state.is_relative_to(self.dir / "lfs"))
+            state.mkdir(parents=True)
+            (state / "progress.json").write_text(json.dumps({"total_steps": 12, "selected": [2, 5, 7], "pos": 1}))
+            self.assertIn("step 5/11 (2 of 3 to run)", self.show())
 
     def test_done_ones_shortened(self):
         self.start_run(n_done=8)

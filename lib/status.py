@@ -18,6 +18,7 @@ import os
 import sys
 import time
 from datetime import datetime
+from pathlib import Path
 
 import deps
 import settings
@@ -48,9 +49,18 @@ def when(ts: float) -> str:
     return t.strftime("%H:%M" if t.date() == datetime.now().date() else "%b %d %H:%M")
 
 
-def step_lines(entry: dict) -> list[str]:
+def build_state_dir(db: str | None) -> Path:
+    """The .state/ of the database the run is in: lfs_db's builds have their own
+    sources directory, also when status is asked without --db."""
+    here = settings.get()
+    if not db or db == here.db_label:
+        return here.build_state_dir
+    return settings.load(env={**os.environ, "SOL_PKG_DB": db}).build_state_dir
+
+
+def step_lines(entry: dict, state_dir: Path) -> list[str]:
     """The running package's step: 'step 7/12, 3m 10s: ninja' and its status line."""
-    state = settings.get().build_state_dir / entry["full"]
+    state = state_dir / entry["full"]
     progress = read_json(state / "progress.json")
     step = read_json(state / "step.json")
     if not progress:
@@ -131,7 +141,7 @@ def main(argv: list[str]) -> int:
             what = f"~{book}"
         print(f"  {st:<8} {name:<{width}}  {what.strip()}")
         if st == "running":
-            for line in step_lines(p):
+            for line in step_lines(p, build_state_dir(run.get("db"))):
                 print(f"  {'':<8} {line}")
 
     waiting = [p for p in pkgs if p["state"] == "waiting"]

@@ -452,6 +452,38 @@ class SeveralPackages(unittest.TestCase):
         self.assertNotIn("marked as needing a rebuild", out.getvalue())
 
 
+    def test_rebuild_waits_for_what_it_is_built_with(self):
+        """Python 3.15 marks wheel, whose build needs flit_core and packaging: they
+        are upgraded first (3.15 doesn't find the ones for 3.14), and wheel comes
+        before setuptools, which needs it. A rebuild that needs nothing to come is next."""
+        from tests.test_deps import FakeDB, pkg
+        db = {"Python": pkg(version="2.0", rebuilds=["jinja2", "wheel", "expect"]), "flit_core": pkg(["Python"], version="2.0"),
+              "packaging": pkg(["flit_core"], version="2.0"), "wheel": pkg(["packaging"]),
+              "setuptools": pkg(["wheel"], version="2.0"), "markupsafe": pkg(["setuptools"], version="2.0"),
+              "jinja2": pkg(["markupsafe"]), "expect": pkg()}
+        built = []
+
+        def run(args, env):
+            name = args[2]
+            built.append(name)
+            runner.installed_db.record_install(name, {"version": db[name]["meta"]["version"]}, {"date": "2026-12-01T10:00:00"})
+            runner.installed_db.mark_rebuilds(name, db[name]["meta"].get("rebuilds", []))
+            return mock.Mock(returncode=0)
+        with tempfile.TemporaryDirectory() as d, FakeDB(db), \
+                settings.override(state_dir=Path(d), sources_dir=Path(d), logs_dir=Path(d) / "logs"), \
+                mock.patch.object(runner.os, "geteuid", return_value=0), \
+                mock.patch.object(runner.subprocess, "run", run), mock.patch.object(runner, "take_lock"), \
+                mock.patch("sys.stdout", io.StringIO()):
+            (Path(d) / "installed.json").write_text(json.dumps(
+                {"installed_groups": [], "installed_packages": {n: {"version": "1.0"} for n in db}}))
+            args = ["Python", "flit_core", "packaging", "setuptools", "markupsafe", "--with-deps", "--upgrade", "--rebuilds",
+                    "--yes", "--no-download", "--no-config"]
+            self.assertEqual(runner.install_with_deps(runner.parse_args(args)), 0)
+            shown = json.loads((Path(d) / "run.json").read_text())["packages"]
+        self.assertEqual(built, ["Python", "expect", "flit_core", "packaging", "wheel", "setuptools", "markupsafe", "jinja2"])
+        self.assertEqual([p["name"] for p in shown], built)  # sol-pkg status has them in that order
+
+
 class StoppedInACycle(unittest.TestCase):
     def test_the_next_run_finishes_it(self):
         """A run that stops between gdk-pixbuf (built without glycin) and glycin: the

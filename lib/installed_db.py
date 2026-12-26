@@ -754,6 +754,23 @@ def versioned_dirs(files, version: str) -> set[str]:
 ABI_TAG_RE = re.compile(r"\.(cpython-\d+[a-z]*)(?:-[^/]*)?\.so$")
 
 
+def interpreter_tags(files) -> set[str]:
+    """The ABI tags of the Python interpreter among files: those of the modules in
+    its lib-dynload. A module's own tag says what it was built for, not what it
+    loads: PyYAML going from cpython-314 to 315 takes nothing from other modules."""
+    return abi_tags(f for f in files if "/lib-dynload/" in f)
+
+
+def built_against_dirs(dirs, version: str) -> set[str]:
+    """Those of dirs (a package's own) whose files from other packages may be built
+    for it, so that they are lost when it no longer uses the directory: below a lib
+    directory (python3.14, Ruby's gems/4.0.0), or named after version. Not shared
+    data: vim leaves its icons alone when they are there, so an upgrade installs
+    nothing into /usr/share/icons, which isn't lost to Dolphin."""
+    named = versioned_dirs({f"{d}/." for d in dirs}, version)
+    return {d for d in dirs if d in named or {"lib", "lib32", "lib64", "libexec"} & set(d.split("/")[:-1])}
+
+
 def abi_tags(files) -> set[str]:
     """The ABI tags of the extension modules among files: {'cpython-314'}."""
     return {m.group(1) for f in files if (m := ABI_TAG_RE.search(f))}
@@ -800,13 +817,17 @@ def created_by_others(files, skip: str | None = None) -> set[str]:
     return found
 
 
-def soname_providers(skip: str | None = None, exclude=frozenset()) -> set[str]:
-    """The sonames the packages but skip provide, by their .sonames (all_sonames),
-    from files not in exclude (skip's own: another package that lists one of them
-    has the same file, not another copy)."""
-    provided: set[str] = set()
+def soname_providers(skip: str | None = None, exclude=frozenset()) -> dict[str, set[str]]:
+    """{soname: the directories they are in} of the sonames the packages but skip
+    provide, by their .sonames (all_sonames), from files not in exclude (skip's own:
+    another package that lists one of them has the same file, not another copy). The
+    directories, since a program's own copy isn't one others can use: kitty has
+    Python's libpython3.14.so.1.0 in /opt/kitty/lib."""
+    provided: dict[str, set[str]] = {}
     for info in all_sonames(skip).values():
-        provided.update(so for f, so in info.get("provides", {}).items() if f not in exclude)
+        for f, so in info.get("provides", {}).items():
+            if f not in exclude:
+                provided.setdefault(so, set()).add(os.path.dirname(f))
     return provided
 
 

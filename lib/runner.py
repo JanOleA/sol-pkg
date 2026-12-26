@@ -1385,7 +1385,8 @@ def abi_rebuilds(name: str, data: dict, prev: dict, installed: dict, old_dirs: l
     against, and say so; returns those marked:
       * those with files in a directory the previous version created and this one
         installs nothing into: Python 3.15 leaves /usr/lib/python3.14 and the
-        modules in it, which python3 no longer finds. Only one where the previous
+        modules in it, which python3 no longer finds. Only a directory modules can
+        be in (installed_db.built_against_dirs). Only one where the previous
         version left files of its own that haven't changed since (stale ones):
         not glib2's /usr/lib/gio/modules, which it creates empty, nor
         frameworks6's /opt/kf6/share/mime/application, whose files
@@ -1393,11 +1394,16 @@ def abi_rebuilds(name: str, data: dict, prev: dict, installed: dict, old_dirs: l
         changed: a shared directory such as /usr/share/gtk-doc is left by
         turning docs off; nor when the version before was another database's
         build (other_database).
-      * those with extension modules built for an ABI tag the previous version's
-        had and this one's don't, wherever they are: cpython-314 after Python
+      * after an upgrade of Python (interpreter_tags), those with extension modules
+        built for an ABI tag it no longer has, wherever they are: cpython-314 after Python
         3.15, gobject-introspection's _giscanner (in glib2) outside python3.14.
       * those that need a soname the previous version provided, and this one (or
-        another package) doesn't: libfoo.so.1 after an upgrade to libfoo.so.2.
+        another package, in the same directory) doesn't: libfoo.so.1 after an
+        upgrade to libfoo.so.2.
+    What an install before the previous one left (in the previous one's stale
+    report) doesn't count: it marked them then, and they may be rebuilt since.
+    Python 3.15 built again still lists 3.14's files, which marked every module
+    again, however often they were rebuilt.
     old_dirs, old_sonames: the previous install's (None: not recorded); old_files:
     the files the previous install created; kept: those of its files this build
     didn't install again; new_files: what this build installed; sonames:
@@ -1412,8 +1418,14 @@ def abi_rebuilds(name: str, data: dict, prev: dict, installed: dict, old_dirs: l
     to = f"{name} {data['meta']['version']}"
     targets: set[str] = set()
     notes = []
+    if report := installed_db.read_stale(name):
+        before = set(report.get("files", ())) | set(report.get("held", ()))
+        old_files = [f for f in old_files if f not in before]
+        kept = [f for f in kept if f not in before]
+        old_sonames = {**(old_sonames or {}),
+                       "provides": {f: so for f, so in (old_sonames or {}).get("provides", {}).items() if f not in before}}
     named = installed_db.versioned_dirs(set(old_files) | set(kept), prev["version"])
-    old_dirs = set(old_dirs or ()) | (named - installed_db.dirs_of_others(name) if named else set())
+    old_dirs = installed_db.built_against_dirs(old_dirs or (), prev["version"]) | (named - installed_db.dirs_of_others(name) if named else set())
     if not other_options(prev, installed) and not other_database(prev):
         left_behind = [f for f in kept if os.path.lexists(f) and os.lstat(f).st_ctime_ns <= since]
         left = [d for d in installed_db.abandoned_dirs(old_dirs, new_files)
@@ -1424,7 +1436,7 @@ def abi_rebuilds(name: str, data: dict, prev: dict, installed: dict, old_dirs: l
         if users:
             notes.append(f"{plural(len(users), 'installed package')} {'has' if len(users) == 1 else 'have'} files in "
                          f"{', '.join(hit)}, which {to} installs nothing into")
-    tags = installed_db.abi_tags(set(old_files) | set(kept)) - installed_db.abi_tags(new_files)
+    tags = installed_db.interpreter_tags(set(old_files) | set(kept)) - installed_db.interpreter_tags(new_files)
     modules = installed_db.modules_tagged(tags, skip=name)
     targets.update(modules)
     if modules:
@@ -1432,11 +1444,14 @@ def abi_rebuilds(name: str, data: dict, prev: dict, installed: dict, old_dirs: l
                      f"modules built for {', '.join(sorted(tags))}, which {to} doesn't load: "
                      f"{', '.join(f'{p} ({min(fs)})' for p, fs in sorted(modules.items())[:3])}")
     kept_set = set(kept)
-    had = set((old_sonames or {}).get("provides", {}).values()) \
-        | {so for f, so in sonames["provides"].items() if f in kept_set}
+    had: dict[str, set[str]] = {}  # soname -> the directories it was in
+    for f, so in [*(old_sonames or {}).get("provides", {}).items(),
+                  *((f, so) for f, so in sonames["provides"].items() if f in kept_set)]:
+        had.setdefault(so, set()).add(os.path.dirname(f))
     if had:
         now = {so for f, so in sonames["provides"].items() if f in new_files}
-        dropped = had - now - installed_db.soname_providers(skip=name, exclude=set(old_files) | kept_set | new_files)
+        others = installed_db.soname_providers(skip=name, exclude=set(old_files) | kept_set | new_files)
+        dropped = {so for so, dirs in had.items() if so not in now and not dirs & others.get(so, set())}
         needers = installed_db.soname_needers(skip=name)
         lost: dict[str, list[str]] = {}
         for so in sorted(dropped):
@@ -1952,6 +1967,23 @@ def rebuilds_after(n: str, now: dict[str, dict], walk: set[str], opts: dict, ind
     return triggered
 
 
+def place_rebuilds(queue: list[str], rebuilds: list[str], index: dict[str, str]) -> list[tuple[int, str]]:
+    """Where a run's rebuilds go in its queue (the packages still to be built):
+    [(position, package)], to insert in that order. First, before anything that might
+    need the rebuilt version, but after those it needs itself that are still to come:
+    after Python 3.15, wheel is built with flit_core, whose upgrade is in the queue
+    (3.15 doesn't find the one installed)."""
+    queue, placed, front = list(queue), [], 0
+    for p in order_targets(rebuilds):
+        d = load_json(settings.get().db_root / index[p])["meta"]["dependencies"]
+        needs = {*d.get("required", []), *d.get("recommended", [])} - set(d.get("runtime", []))
+        at = max([front, *(i + 1 for i, q in enumerate(queue) if q in needs)])
+        front += at == front
+        queue.insert(at, p)
+        placed.append((at, p))
+    return placed
+
+
 def install_with_deps(opts: dict) -> int:
     """--with-deps, or several packages: plan, confirm, fetch every source, then run
     this script once per package (so each sees what the previous ones installed,
@@ -2113,22 +2145,20 @@ def install_with_deps(opts: dict) -> int:
         done.append(f"{n} (rebuilt)" if is_rebuild else n)
         if not is_rebuild and plan.built_without.get(n):
             installed_db.note_built_without(n, plan.built_without[n])
-        # what installing n marked for a rebuild: do those now, before anything
-        # that might need the rebuilt version
+        # what installing n marked for a rebuild: do those next (place_rebuilds)
         now = installed_db.load_db()["installed_packages"]
         run["record"] = now.get(n, {}).get("installed", {})
         record.end(entry, True, run["record"].get("build_seconds"))
         triggered = rebuilds_after(n, now, plan.walk, opts, index, rebuilt, {q[0] for q in queue})
-        new = []
-        for p in triggered:
+        first = record.data["packages"].index(entry) + 1  # the queue's first entry there
+        for at, p in place_rebuilds([q[0] for q in queue], triggered, index):
             pdata = load_package(p, index)[0]
             values = package_options.decide(pdata, p, now, cfg)
-            new.append(RunRecord.entry(p, f"{p}-{pdata['meta']['version']}", f"rebuild after {n}", True,
-                                       book_minutes(pdata, opts["skip_tests"] or cfg.skip_tests(p), values)))
-        at = record.data["packages"].index(entry) + 1
-        record.data["packages"][at:at] = new
+            e = RunRecord.entry(p, f"{p}-{pdata['meta']['version']}", f"rebuild after {n}", True,
+                                book_minutes(pdata, opts["skip_tests"] or cfg.skip_tests(p), values))
+            record.data["packages"].insert(first + at, e)
+            queue.insert(at, (p, f"rebuild after {n}", True, e))
         record.save()
-        queue[:0] = [(p, f"rebuild after {n}", True, e) for p, e in zip(triggered, new)]
         rebuilt |= {(p, n) for p in triggered}
         installed = now
     record.finish("done")
