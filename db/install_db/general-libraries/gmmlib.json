@@ -1,0 +1,43 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lfs-book/gmmlib/archive/v{version}/gmmlib-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "f94f6903e7df944c7a064f85b1b4a99b"}
+        }
+    ],
+    "dl_size": 0.8,
+    "inst_size": 59.0,
+    "sbu": 0.7,
+    "meta": {
+        "version": "22.10.0",
+        "dependencies": {
+            "required": [
+                "cmake"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=/usr -D BUILD_TYPE=Release {opt:tests-build} -G Ninja -W no-author ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "options": {
+        "tests-build": {
+            "description": "build and run the test suite: the plain `ninja` does both, so --skip-tests doesn't leave it out",
+            "off": "-D RUN_TEST_SUITE=NO",
+            "default": true
+        }
+    },
+    "installed_libraries": [
+        "libigdgmm.so"
+    ],
+    "installed_directories": [
+        "/usr/include/igdgmm"
+    ]
+}
