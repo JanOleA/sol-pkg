@@ -4,14 +4,14 @@
             "urls": [
                 "https://github.com/lfs-book/intel-media-driver/archive/v{version}/intel-media-driver-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "507c81a204cbb38da19ac915ec16a618"}
+            "sums": {"md5sum": "3ffafc6e04ca20357d710b95ad10b73a"}
         }
     ],
     "dl_size": 28.0,
     "inst_size": 3276.8,
-    "sbu": 6.0,
+    "sbu": 5.5,
     "meta": {
-        "version": "26.2.4",
+        "version": "26.3.5",
         "dependencies": {
             "required": [
                 "cmake",

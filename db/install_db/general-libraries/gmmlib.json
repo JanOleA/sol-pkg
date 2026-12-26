@@ -4,14 +4,14 @@
             "urls": [
                 "https://github.com/lfs-book/gmmlib/archive/v{version}/gmmlib-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "f94f6903e7df944c7a064f85b1b4a99b"}
+            "sums": {"md5sum": "010cd76480886fc2921c38b02ff4b3a6"}
         }
     ],
     "dl_size": 0.8,
-    "inst_size": 59.0,
-    "sbu": 0.7,
+    "inst_size": 55.0,
+    "sbu": 0.5,
     "meta": {
-        "version": "22.10.0",
+        "version": "22.10.2",
         "dependencies": {
             "required": [
                 "cmake"
