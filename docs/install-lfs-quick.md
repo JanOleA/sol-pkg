@@ -135,7 +135,8 @@ before the reboot (see 5), so that systemd-resolved makes its own
 
 These are yours. On the live system, bring in the firmware the kernel needs (if
 any; `sol-pkg lfs start` copied `/mnt/usb/firmware` in already) and a newer kernel's tarball (if you want one, → [11.2](install-lfs.md#112-the-kernel)),
-mount the EFI system partition (UEFI), and enter the chroot:
+mount the EFI system partition (UEFI; at `$LFS/boot` instead if it is shared with
+another system as its `/boot`, → [11.3](install-lfs.md#113-grub)), and enter the chroot:
 
 ```
 # cp -rv /mnt/usb/firmware/. $LFS/lib/firmware/

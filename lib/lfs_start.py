@@ -13,7 +13,8 @@ lfsdata) holding sol-pkg:
     # /mnt/usb/sol-pkg/lib/sol-pkg lfs start
 
 Partitioning stays yours (fdisk, cfdisk). It asks which partitions to use: the
-one for LFS, the EFI system partition (UEFI), and optionally swap and a separate
+one for LFS, the EFI system partition (UEFI) and where to mount it (/boot/efi,
+or /boot if another system shares it), and optionally swap and a separate
 /home. Then it asks for the settings files: the desktop for after the first
 boot (examples/), your login, the host name, time zone, keymap, locale, paper
 size, wifi and the BLFS tests; or it uses the files in the data partition's
@@ -69,6 +70,9 @@ RC_LINE = f"[ -f {ENV_FILE} ] && . {ENV_FILE}   # sol-pkg lfs start"
 LSBLK = ["lsblk", "-J", "-l", "-b", "-o", "NAME,PATH,SIZE,TYPE,FSTYPE,LABEL,UUID,PARTTYPE,PARTTYPENAME,"
          "PKNAME,MOUNTPOINT"]
 ESP_TYPES = {"c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "0xef"}
+# where LFS can mount the EFI system partition: the book's, or a /boot shared with another system
+ESP_MOUNTS = ("/boot/efi", "/boot", "/efi")
+BOOT_FILE_RE = re.compile(r"^(vmlinu[xz]|bzImage|initramfs|initrd|grub$)", re.I)
 SWAP_TYPES = {"0657fd6d-a4ab-43c4-84e5-0933c84b4f4f", "0x82"}
 LIVE_LABELS = (DATA_LABEL, "Ventoy", "VTOYEFI")   # and the ISO's ARCH_YYYYMM
 MKFS = {"ext4": ["mkfs.ext4", "-F"], "vfat": ["mkfs.fat", "-F", "32"], "swap": ["mkswap"]}
@@ -153,6 +157,7 @@ class Host:
     keymaps: Path = Path("/usr/share/kbd/keymaps")
     i18n: Path = Path("/usr/share/i18n/locales")
     probe: object = None               # dev -> whether sol-pkg's settings are on it
+    is_boot: object = None             # dev -> whether another system has it as its /boot
 
 
 def detect_host(devs: list[Dev]) -> Host:
@@ -176,19 +181,35 @@ def detect_host(devs: list[Dev]) -> Host:
         st = os.statvfs(COWSPACE)
         h.cowspace = st.f_blocks * st.f_frsize
     h.probe = probe_build
+    h.is_boot = probe_boot
     return h
 
 
 def probe_build(dev: str) -> bool:
     """Whether dev has sol-pkg's settings (an LFS build started by this script, or
-    by hand): mounted read-only, for a look."""
+    by hand)."""
+    return look_in(dev, lambda d: (d / "etc" / "sol-pkg" / "sol-pkg.toml").is_file())
+
+
+def probe_boot(dev: str) -> bool:
+    return look_in(dev, has_boot_files)
+
+
+def has_boot_files(d: Path) -> bool:
+    """Whether d, an EFI system partition, is a system's whole /boot: kernels, their
+    initramfs or GRUB's directory at its top, not only EFI/."""
+    return any(BOOT_FILE_RE.match(f.name) for f in d.iterdir())
+
+
+def look_in(dev: str, test) -> bool:
+    """test(where dev is mounted), read-only and only for that; False if it can't be."""
     if os.geteuid() != 0:
         return False
     with tempfile.TemporaryDirectory(dir="/run") as d:
         if subprocess.run(["mount", "-o", "ro", dev, d], capture_output=True).returncode:
             return False
         try:
-            return (Path(d) / "etc" / "sol-pkg" / "sol-pkg.toml").is_file()
+            return test(Path(d))
         finally:
             subprocess.run(["umount", d], capture_output=True)
 
@@ -301,6 +322,8 @@ class Choice:
 class Answers:
     root: Choice
     esp: Choice | None = None
+    esp_mount: str = ESP_MOUNTS[0]     # where LFS mounts it
+    esp_shared: bool = False           # another system's kernels or GRUB are on it
     swap: Choice | None = None
     home: Choice | None = None
     resume: bool = False               # a build set up before: mount, link, prepare again
@@ -319,7 +342,7 @@ class Answers:
     prepare: bool = True
 
     def partitions(self) -> list[tuple[str, Choice]]:
-        return [(m, c) for m, c in (("/", self.root), ("/boot/efi", self.esp), ("/home", self.home),
+        return [(m, c) for m, c in (("/", self.root), (self.esp_mount, self.esp), ("/home", self.home),
                                     ("swap", self.swap)) if c]
 
 
@@ -427,7 +450,7 @@ def make_fstab(parts: list[tuple[str, Choice]], uuids: dict[str, str | None]) ->
         fs = c.fstype or "auto"
         if mount == "swap":
             opts, dump, order = "pri=1", 0, 0
-        elif mount == "/boot/efi":
+        elif mount in ESP_MOUNTS:
             opts, dump, order = "rw,relatime,codepage=437,iocharset=iso8859-1", 0, 2
         else:
             opts, dump, order = "defaults", 1 if fs.startswith("ext") else 0, 1 if mount == "/" else 2
@@ -522,7 +545,7 @@ def dev_path(ans: str) -> str:
 
 
 def ask_partition(p: Prompter, devs: list[Dev], question: str, default: str | None, taken: dict[str, str],
-                  optional: bool, may_be_mounted_at: str | None = None) -> Dev | None:
+                  optional: bool, *may_be_mounted_at: str) -> Dev | None:
     by_path = {d.path: d for d in devs}
 
     def check(ans):
@@ -535,7 +558,7 @@ def ask_partition(p: Prompter, devs: list[Dev], question: str, default: str | No
             return f"{ans} isn't one of the partitions above"
         if d.path in taken:
             return f"{d.path} is already the {taken[d.path]} partition"
-        if d.mountpoint and d.mountpoint != may_be_mounted_at:
+        if d.mountpoint and d.mountpoint not in may_be_mounted_at:
             return f"{d.path} is mounted at {d.mountpoint}: unmount it first"
         return None
     ans = p.ask(question, default or ("none" if optional else ""), check)
@@ -559,6 +582,21 @@ def ask_format(p: Prompter, d: Dev, want: str, keep_other: bool) -> Choice | Non
         return Choice(d)
     p.say(f"  It has to be {shown}: choose another partition, or let it be formatted")
     return None
+
+
+def ask_esp_mount(p: Prompter, host: Host, a: Answers) -> None:
+    """Where LFS mounts the EFI system partition: suggests where it is mounted under
+    $LFS already, or /boot if it is another system's /boot."""
+    dev = a.esp.dev
+    default = next((m for m in ESP_MOUNTS if dev.mountpoint == f"{LFS}{m}"), None)
+    if not a.esp.format_as:
+        a.esp_shared = (has_boot_files(Path(dev.mountpoint)) if default else
+                        bool(host.is_boot and host.is_boot(dev.path)))
+        if a.esp_shared:
+            p.say(f"  {dev.path} has a system's kernels or GRUB on it, as its /boot")
+    a.esp_mount = p.ask(f"Where LFS mounts it ({', '.join(ESP_MOUNTS)})",
+                        default or ("/boot" if a.esp_shared else ESP_MOUNTS[0]),
+                        lambda x: None if x in ESP_MOUNTS else f"one of: {', '.join(ESP_MOUNTS)}")
 
 
 def gather(p: Prompter, host: Host, devs: list[Dev], examples: Path) -> Answers:
@@ -595,10 +633,11 @@ def gather(p: Prompter, host: Host, devs: list[Dev], examples: Path) -> Answers:
     if host.boot != "bios":
         esps = [d for d in usable if d.parttype in ESP_TYPES and d.path not in taken]
         while a.esp is None:
-            d = ask_partition(p, usable, "The EFI system partition (/boot/efi; this machine booted with UEFI)",
-                              esps[0].path if len(esps) == 1 else None, taken, False, str(LFS / "boot" / "efi"))
+            d = ask_partition(p, usable, "The EFI system partition (this machine booted with UEFI)",
+                              esps[0].path if len(esps) == 1 else None, taken, False, *(f"{LFS}{m}" for m in ESP_MOUNTS))
             a.esp = ask_format(p, d, "vfat", keep_other=False)
         taken[a.esp.dev.path] = "EFI system"
+        ask_esp_mount(p, host, a)
     swaps = [d for d in usable if (d.parttype in SWAP_TYPES or d.fstype == "swap") and d.path not in taken]
     while True:
         d = ask_partition(p, usable, "A swap partition (optional)", swaps[0].path if len(swaps) == 1 else None,
@@ -949,8 +988,13 @@ def next_steps(a: Answers) -> list[str]:
     if not a.resume:
         later.append("chapter 10: in the chroot, check /etc/sol-pkg/fstab and copy it to /etc/fstab")
     if a.esp:
-        later.append(f"before GRUB (chapter 10): mkdir -pv $LFS/boot/efi && mount -v {a.esp.dev.path} "
-                     "$LFS/boot/efi")
+        # the kernel goes in /boot too, so a partition there has to be mounted before it
+        before = "the kernel and GRUB" if a.esp_mount == "/boot" else "GRUB"
+        later.append(f"before {before} (chapter 10): mkdir -pv $LFS{a.esp_mount} && "
+                     f"mount -v {a.esp.dev.path} $LFS{a.esp_mount}")
+        if a.esp_shared:
+            later.append(f"{a.esp.dev.path} has another system's boot files: keep its kernels and its boot "
+                         "loader's configuration, and add LFS to that rather than writing a new one")
     if a.user:
         later.append(f"after the first boot, before the desktop: useradd -m {a.user} && passwd {a.user}")
     if later:

@@ -191,7 +191,7 @@ overlay), then go on where you were.
 
 `sol-pkg lfs start` (lib/lfs_start.py) does all of this from the Arch live system
 in one go, once the partitions exist: it asks which to use (LFS, the EFI system
-partition, swap, `/home`) and for the settings files, or takes those in the data
+partition and its mount point, swap, `/home`) and for the settings files, or takes those in the data
 partition's `machine/`; it formats what has no file system (and what you say
 to), mounts the LFS partition, copies sol-pkg onto it, writes the settings
 (made from examples/) and `etc/sol-pkg/fstab` for chapter 10, puts a
