@@ -1,0 +1,124 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://github.com/lfs-book/intel-media-driver/archive/v{version}/intel-media-driver-{version}.tar.gz"
+            ],
+            "sums": {"md5sum": "507c81a204cbb38da19ac915ec16a618"}
+        }
+    ],
+    "dl_size": 28.0,
+    "inst_size": 3276.8,
+    "sbu": 6.0,
+    "meta": {
+        "version": "26.2.4",
+        "dependencies": {
+            "required": [
+                "cmake",
+                "gmmlib",
+                "libva",
+                "xorg-env"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$XORG_PREFIX -D CMAKE_POLICY_VERSION_MINIMUM=3.5 -D INSTALL_DRIVER_SYSCONF=OFF -D BUILD_TYPE=Release -D MEDIA_BUILD_FATAL_WARNINGS=OFF {opt:gen8} {opt:gen9} {opt:gen11} {opt:gen12} {opt:mtl} {opt:arl} {opt:lnl} {opt:bmg} {opt:ptl} {opt:nvl} {opt:cri} -G Ninja -W no-author ..",
+        "user: ninja",
+        "root: ninja install"
+    ],
+    "options": {
+        "gen8": {
+            "description": "support for generation 8 GPUs: Broadwell",
+            "off": "-D GEN8=OFF",
+            "default": true
+        },
+        "gen9": {
+            "description": "support for generation 9 GPUs: Skylake, Kaby Lake, Coffee Lake, Comet Lake, Apollo Lake, Gemini Lake",
+            "off": "-D GEN9=OFF",
+            "default": true
+        },
+        "gen11": {
+            "description": "support for generation 11 GPUs: Ice Lake, Jasper Lake",
+            "off": "-D GEN11=OFF",
+            "default": true
+        },
+        "gen12": {
+            "description": "support for generation 12 GPUs: Tiger Lake, Rocket Lake, Alder Lake, Raptor Lake, DG1 and the first Arc cards",
+            "off": "-D GEN12=OFF",
+            "default": true
+        },
+        "mtl": {
+            "description": "support for Meteor Lake",
+            "off": "-D MTL=OFF",
+            "default": true
+        },
+        "arl": {
+            "description": "support for Arrow Lake",
+            "off": "-D ARL=OFF",
+            "default": true
+        },
+        "lnl": {
+            "description": "support for Lunar Lake",
+            "off": "-D LNL=OFF",
+            "default": true
+        },
+        "bmg": {
+            "description": "support for Battlemage: Arc B-Series",
+            "off": "-D BMG=OFF",
+            "default": true
+        },
+        "ptl": {
+            "description": "support for Panther Lake",
+            "off": "-D PTL=OFF",
+            "default": true
+        },
+        "nvl": {
+            "description": "support for Nova Lake",
+            "off": "-D NVL=OFF",
+            "default": true
+        },
+        "cri": {
+            "description": "support for Crescent Island",
+            "off": "-D CRI=OFF",
+            "default": true
+        }
+    },
+    "kernel": [
+        {
+            "for": "the kernel's DRM drivers, which the VA-API driver uses",
+            "config": {
+                "DRM": "y/m"
+            }
+        },
+        {
+            "for": "the DRM driver for your GPU: i915, or Xe for the newest (Mesa's kernel options say more)",
+            "any": true,
+            "config": {
+                "DRM_I915": "y/m",
+                "DRM_XE": "y/m"
+            }
+        },
+        {
+            "for": "the Xe driver: probing every GPU it supports (FORCE_PROBE \"*\")",
+            "when": "kernel:DRM_XE",
+            "config": {
+                "DRM_XE_FORCE_PROBE": "=*"
+            }
+        }
+    ],
+    "installed_libraries": [
+        "iHD_drv_video.so",
+        "libigfxcmrt.so"
+    ],
+    "installed_directories": [
+        "/usr/include/igfxcmrt"
+    ],
+    "notes": [
+        "Every GPU generation is built by default, which takes long: the book's time and size are for a single one, with 4 jobs. Switch off those you don't have. `lspci -nn | grep -Ei 'VGA|DISPLAY'` shows the GPU's device ID (8086:9a49), and `grep -ri 'RegisterDevice(0x9a49'` in the source tree the file that registers it: media_sysinfo_g12.cpp means GEN12. The number is the GPU's generation, not the CPU's. The book warns that some combinations may not build.",
+        "libva uses Mesa's driver unless this one is chosen: with = [\"intel-media-driver\"] under [packages.libva] in system.toml."
+    ]
+}

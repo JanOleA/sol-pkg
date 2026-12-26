@@ -33,9 +33,9 @@
             ],
             "one_of": [
                 [
+                    "mesa",
                     "intel-vaapi-driver",
-                    "intel-media-driver",
-                    "mesa"
+                    "intel-media-driver"
                 ]
             ]
         },
@@ -44,7 +44,7 @@
             "intel-media-driver": "for Intel GPUs provided with Broadwell CPUs or later and Intel Arc GPUs"
         },
         "book_differences": {
-            "one_of:intel-vaapi-driver/intel-media-driver/mesa": "the book lists them as 'the VA API driver suitable for the hardware in your system': one is needed, picked per machine (system.toml with = [\"intel-media-driver\"] on an Intel GPU; Mesa otherwise)"
+            "one_of:mesa/intel-vaapi-driver/intel-media-driver": "the book lists them as 'the VA API driver suitable for the hardware in your system': one is needed, picked per machine (system.toml with = [\"intel-media-driver\"] on an Intel GPU; Mesa otherwise, so it is first here)"
         }
     },
     "options": {
