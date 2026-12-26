@@ -61,7 +61,7 @@ class Base(unittest.TestCase):
             "date": date, "options": options or {}, "files": f"files/{name}.list"}}})
 
     def install(self, name: str, version: str, new: list[str], existing: set[str], start: int, options=None,
-                only=None, skipped=()) -> str:
+                only=None, skipped=(), src_dir=None) -> str:
         """finish_install for name-version, which wrote new (created after start)."""
         data = {"meta": {"version": version, "dependencies": {}}, "installation": ["root: make install"]}
         opts = {"values": {o: (v, "") for o, v in (options or {}).items()}, "skip_tests": False,
@@ -70,7 +70,8 @@ class Base(unittest.TestCase):
         with mock.patch.object(runner.installed_db, "scan_changed_during",
                                lambda w, ex, dirs=None: real(w, ex, top=str(self.fs), dirs=dirs)), \
                 mock.patch("sys.stdout", io.StringIO()) as out:
-            runner.finish_install(name, data, [[start, None]], opts, [], list(skipped), 60, existing, None, None)
+            runner.finish_install(name, data, [[start, None]], opts, [], list(skipped), 60, existing, None, None,
+                                  src_dir)
         return out.getvalue()
 
 
@@ -107,6 +108,81 @@ class Stale(Base):
         # they stay in the list until removed
         self.assertIn(gawk_old, idb.read_list(idb.list_path("foo")))
 
+    def test_left_alone_without_a_word(self):
+        """openssl 4.1 doesn't copy a header that is the same as the one there, nor
+        make a manual page link again; vim's install only copies its icons when they
+        aren't there: this version's files, not stale ones (stale --remove would have
+        deleted openssl's aes.h)."""
+        aes, gone = self.touch("usr/include/openssl/aes.h"), self.touch("usr/include/openssl/engine.h")
+        changed = self.touch("usr/include/openssl/rc4.h")  # another one is in the build tree
+        icon = self.touch("usr/share/icons/gvim.png")
+        page = self.touch("usr/share/man/man1/openssl-ca.1ssl")
+        alias = self.link("usr/share/man/man1/ca.1ssl", "openssl-ca.1ssl")
+        alias2 = self.link("usr/share/man/man1/CA.1ssl", "ca.1ssl")
+        # the same as a file of the new version, but in a directory it doesn't use
+        moved = self.touch("usr/lib/ossl-4.0/aes.h")
+        Path(moved).write_text(Path(aes).read_text())
+        moved_link = self.link("usr/lib/ossl-4.0/ssl.h", "../../include/openssl/ssl.h")
+        old = [aes, gone, changed, icon, page, alias, alias2, moved, moved_link]
+        self.old_install("openssl", "4.0.3", old)
+        tree = self.root / "openssl-4.1.1"
+        (tree / "include/openssl").mkdir(parents=True)
+        (tree / "include/openssl/aes.h").write_text(Path(aes).read_text())
+        (tree / "include/openssl/rc4.h").write_text("changed")
+        logs = self.root / "logs/openssl-4.1.1"
+        logs.mkdir(parents=True)
+        (logs / "06-root.log").write_text(f"if test -d {self.fs}/usr/share/icons \\\n\t-a ! -f {icon}; then \\\n")
+        start = time.time_ns()
+        time.sleep(0.05)
+        new = [self.touch("usr/include/openssl/ssl.h"), self.touch("usr/share/man/man1/openssl-ca.1ssl")]
+        out = self.install("openssl", "4.1.1", new, set(old), start, src_dir=tree)
+        self.assertIn("note: 4 files of the previous install are this version's too, which left them as they were", out)
+        report = idb.read_stale("openssl")
+        self.assertEqual(report["files"], sorted([gone, changed, moved]))
+        self.assertEqual(report["held"], {moved_link: "a link to a file that is installed"})
+        self.assertLessEqual({aes, icon, alias, alias2}, set(idb.read_list(idb.list_path("openssl"))))
+
+    def test_the_same_version_again(self):
+        """Installing openssl 4.1.1 again writes none of its headers and pages: they
+        aren't stale, nor are those an older report (from before silently_kept) lists.
+        What 4.0 left still is, and 4.1.2 can tell what 4.1.1 left."""
+        aes, evp = self.touch("usr/include/openssl/aes.h"), self.touch("usr/include/openssl/evp.h")
+        page, alias = self.touch("usr/share/man/ca.1ssl"), self.link("usr/share/man/CA.1ssl", "ca.1ssl")
+        gone, module = self.touch("usr/include/openssl/engine.h"), self.touch("usr/lib/ossl-4.0/aes.h")
+        lib = self.touch("usr/lib/libssl.so.4")
+        Path(module).write_text(Path(aes).read_text())
+        old = [aes, evp, page, alias, gone, module, lib]
+        self.old_install("openssl", "4.1.1", old)
+        idb.write_stale("openssl", {"from": "4.0.3", "to": "4.1.1", "date": LATER, "since": LATER, "options": {},
+                                    "db": None, "held_all": None, "files": sorted([aes, alias, gone, module]), "held": {}})
+        tree = self.root / "openssl-4.1.1"
+        tree.mkdir()
+        for f in (aes, evp):
+            (tree / Path(f).name).write_text(Path(f).read_text())
+        start = time.time_ns()
+        time.sleep(0.05)
+        self.install("openssl", "4.1.1", [self.touch("usr/lib/libssl.so.4")], set(old), start, src_dir=tree)
+        report = idb.read_stale("openssl")
+        self.assertEqual(report["files"], sorted([gone, module]))
+        self.assertEqual(report["held"], {page: "4.1.1 is the version that installed them"})  # not named so in the tree
+        start = time.time_ns()
+        time.sleep(0.05)
+        self.write_db({"openssl": {"version": "4.1.1", "installed": {"date": LATER, "options": {}}}})
+        self.install("openssl", "4.1.2", [self.touch("usr/lib/libssl.so.4"), self.touch("usr/include/openssl/aes.h")],
+                     set(old), start, src_dir=tree)
+        self.assertIn(page, idb.read_stale("openssl")["files"])
+
+    def test_link_to_an_installed_file_in_an_older_report(self):
+        # a report from before the check above: vim's da/man1/ex.1 to vim.1
+        page, gone = self.touch("usr/share/man/vim.1"), self.touch("usr/share/man/old.1")
+        alias, dead = self.link("usr/share/man/ex.1", "vim.1"), self.link("usr/share/man/older.1", "old.1")
+        self.old_install("vim", "9.2.1434", [page, gone, alias, dead])
+        idb.write_stale("vim", {"from": "9.2.1025", "to": "9.2.1434", "date": LATER, "since": LATER,
+                                "files": sorted([alias, dead, gone]), "held": {}})
+        _, remove, held = idb.stale_now("vim")
+        self.assertEqual(remove, sorted([dead, gone]))
+        self.assertEqual(held, {alias: "a link to a file that is installed"})
+
     def test_core_dumps_leave_the_list(self):
         # ibus-compose crashed while ibus was built, before core dumps were left
         # out of the scans: the next install drops it from the list
@@ -119,6 +195,25 @@ class Stale(Base):
             self.install("ibus", "1.5.34", [self.touch("usr/bin/ibus")], {bus, core}, start)
         self.assertEqual(idb.read_list(idb.list_path("ibus")), [bus])
         self.assertIsNone(idb.read_stale("ibus"))
+
+    def test_flatpaks_own_files_leave_the_list(self):
+        # LibreWolf, installed with flatpak while frameworks6 was built: not
+        # frameworks6's, neither the files nor the directories
+        self.assertIn("/var/lib/flatpak", idb.SCAN_EXCLUDE)
+        for d in idb.DROPPED_FROM_LISTS:  # or the next scan would find them again
+            self.assertIn(d.rstrip("/"), idb.SCAN_EXCLUDE)
+        app = self.touch("var/lib/flatpak/app/librewolf/files/bin/librewolf")
+        lib = self.touch("opt/kf6/lib/libKF6Archive.so.6")
+        store = self.fs / "var/lib/flatpak"
+        self.old_install("frameworks6", "6.29.0", [lib, app])
+        idb.write_dirs("frameworks6", [str(self.fs / "opt/kf6"), str(store), str(store / "app")])
+        with mock.patch.object(idb, "DROPPED_FROM_LISTS", (f"{store}/",)):
+            start = time.time_ns()
+            time.sleep(0.05)
+            self.install("frameworks6", "6.32.0", [self.touch("opt/kf6/lib/libKF6Archive.so.6")], {lib, app}, start)
+            self.assertEqual(idb.read_list(idb.list_path("frameworks6")), [lib])
+            idb.write_dirs("frameworks6", [str(self.fs / "opt/kf6"), str(store), str(store / "app")])
+            self.assertEqual(runner.split_dirs("frameworks6", [], set()), [str(self.fs / "opt/kf6")])
 
     def test_pip_already_satisfied(self):
         """A reinstall's ensurepip (or a module's pip3 install) finds the same version
@@ -138,6 +233,8 @@ class Stale(Base):
         old_lib = self.touch("usr/lib/python3.14/os.py")
         old = pip + [dep, old_lib]
         self.old_install("Python", "3.15.3", old)
+        idb.write_stale("Python", {"from": "3.14.10", "to": "3.15.3", "date": LATER, "since": LATER, "options": {},
+                                   "db": None, "held_all": None, "files": [old_lib], "held": {}})
         (self.root / "logs/Python-3.15.3").mkdir(parents=True)
         (self.root / "logs/Python-3.15.3/03-root.log").write_text(
             f"Requirement already satisfied: pip in {self.fs / site} (26.3)\n"
@@ -241,7 +338,7 @@ class Stale(Base):
         for old_db, stale in (("lfs_db", False), ("install_db", True)):
             with self.subTest(old_db=old_db), settings.override(db_root=self.root / "install_db"):
                 page = self.touch("usr/share/man/man8/systemd-udevd.8")
-                self.old_install("systemd", "261.2", [page, self.touch("usr/bin/udevadm")])
+                self.old_install("systemd", "261.1", [page, self.touch("usr/bin/udevadm")])
                 rec = json.loads((self.root / "installed.json").read_text())
                 rec["installed_packages"]["systemd"]["installed"]["db"] = old_db
                 (self.root / "installed.json").write_text(json.dumps(rec))
@@ -644,6 +741,36 @@ class AbiRebuilds(Base):
                                     ("Python", "3.15.3", python)):
             build(name, version, *rels)
             self.assertEqual(self.marks(), {}, name)
+
+    def test_scripts_of_the_old_interpreter(self):
+        """Plasma's firewall helper starts with #!/usr/bin/python3.14, outside
+        python3.14: marked too, or removing Python 3.14's files would break it."""
+        stdlib, existing = self.python_314()
+        old = self.touch("usr/bin/python3.14")
+        idb.write_list("Python", [stdlib, old])
+
+        def script(rel, first, mode=0o755):
+            path = Path(self.touch(rel))
+            path.write_text(f"{first}\nimport sys\n")
+            path.chmod(mode)
+            return str(path)
+        helper = script("opt/kf6/libexec/helper.py", f"#!{old}")
+        idb.write_list("plasma-all", [helper])
+        idb.write_list("flatpak", [script("var/lib/flatpak/runtime/files/bin/pydoc3.14", f"#!{old}")])
+        idb.write_list("env", [script("usr/bin/a", "#!/usr/bin/env -S python3.14 -u")])
+        idb.write_list("any", [script("usr/bin/b", "#!/usr/bin/env python3"), script("usr/bin/c", f"#!{old}", 0o644)])
+        idb.write_list("rebuilt", [left := script("usr/bin/d-1.0", f"#!{old}")])
+        idb.write_stale("rebuilt", {"files": [], "held": {left: "x"}})
+        self.records(Python=("3.14.10", {}), meson=("1.12.0", {}), env=("1", {}), any=("1", {}), rebuilt=("1", {}),
+                     flatpak=("1.18.1", {}), **{"plasma-all": ("6.7.4", {})})
+        self.enterContext(mock.patch.object(idb, "VAR", str(self.fs / "var") + "/"))
+        start = time.time_ns()
+        time.sleep(0.05)
+        out = self.install("Python", "3.15.3", [self.touch("usr/lib/python3.15/os.py"), self.touch("usr/bin/python3.15")],
+                           existing | {old}, start)
+        self.assertEqual(self.marks(), {n: ["Python"] for n in ("meson", "env", "plasma-all")})
+        self.assertIn(f"note: 2 installed packages have programs run by {old}, which Python 3.15.3 doesn't install: "
+                      f"env ({self.fs}/usr/bin/a), plasma-all ({helper})", out)
 
     def test_shared_data_is_not_built_against(self):
         # vim's install leaves its icons alone when they are there: nothing of the

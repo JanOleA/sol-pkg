@@ -557,8 +557,13 @@ cairo after HarfBuzz. The triggering package lists them in `meta.rebuilds`
     doesn't help gdb), as the book's Upgrade Issues ask. The old library is left
     on disk until they are rebuilt (see [Files an upgrade leaves
     behind](#files-an-upgrade-leaves-behind)).
+  - those with programs run by an interpreter named after the version that the new
+    one doesn't install: `#!/usr/bin/python3.14` in Plasma's firewall helper. The
+    install names the file. When it is one component of a loop page, rebuilding that
+    is enough (`sol-pkg install plasma-all --only plasma-firewall`, then `sol-pkg
+    unmark plasma-all`).
 
-  Neither is done after a build that skipped steps (`--step`) or had a step
+  None of this is done after a build that skipped steps (`--step`) or had a step
   other than a test fail. The marks are the same as the book's rebuilds:
   `sol-pkg list --needs-rebuild` shows them, a plan that needs a marked package
   rebuilds it first, and `sol-pkg install` on the marked packages rebuilds them
@@ -807,6 +812,8 @@ two groups: those to remove, and those left alone, with why:
   package: install_db's systemd over lfs_db's builds with its `man` option off,
   and leaves the man pages LFS installed from its tarball on purpose. They stay
   in its list as modified, not created, so its later upgrades leave them too;
+- those the same version installed, when it is built again: its installer has more
+  likely left them as they were than dropped them;
 - files in `/etc`, and in `/var`: state made once, which a new version doesn't write
   again (flatpak's remotes, colord's databases, the mailboxes `useradd` makes);
 - files changed after the old version was installed: by another package, or by
@@ -843,7 +850,7 @@ just before it changed in its last second, such as make's `/usr/bin/make` in
 patch's list.
 
 Files in `/var/lib/systemd/coredump` (a program that crashed while a package
-was built) aren't recorded, and a list that got some before they were left out
+was built) and `/var/lib/flatpak` (an application installed meanwhile) aren't recorded, and a list that got some before they were left out
 drops them at the package's next install.
 
 CMake's install leaves files that haven't changed as they are, printing
@@ -860,6 +867,13 @@ it placed in the `.packlist` it writes, so the files there are recorded too: cha
 8's perl keeps most of chapter 7's files, the same version, and they are in its
 list as modified. A `.packlist` keeps the entries it had, so a file an earlier
 version placed and this one didn't counts as installed again, not as stale.
+
+Others say nothing and leave no list. There a file counts as installed again when
+the build tree has one of that name with the same contents (openssl doesn't copy a
+header that hasn't changed), when it is a link to a file the build installed
+(openssl's and vim's manual page aliases), both not in a directory named after a
+version that the build installed nothing in (`python3.14`), or when the log shows the install testing for it (`! -f
+/usr/share/icons/hicolor/48x48/apps/gvim.png`, vim's icons).
 
 ```
 sol-pkg stale                # the packages with stale files, how many to remove and left alone

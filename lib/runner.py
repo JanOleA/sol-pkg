@@ -146,6 +146,7 @@ import ast
 import codecs
 import csv
 import fcntl
+import filecmp
 import hashlib
 import json
 import operator
@@ -1248,7 +1249,8 @@ def split_dirs(name: str, changed: list[str], existing: set[str] | None) -> list
     old = installed_db.read_dirs(name)
     if old is None and installed_db.list_path(name).exists():
         return None
-    kept = {d for d in old or [] if os.path.isdir(d) and not os.path.islink(d)}
+    kept = {d for d in old or [] if os.path.isdir(d) and not os.path.islink(d)
+            and not f"{d}/".startswith(installed_db.DROPPED_FROM_LISTS)}
     return sorted({d for d in changed if d not in existing} | kept)
 
 
@@ -1340,6 +1342,58 @@ def up_to_date_files(log_dir: Path) -> set[str]:
     return found
 
 
+# vim's Makefile: 'test ... -a ! -f /usr/share/icons/hicolor/48x48/apps/gvim.png; then cp ...'
+UNLESS_THERE_RE = re.compile(r"""! -[efrs] ["']?(/[^\s;"')\]]+)""")
+
+
+VERSIONED_DIR_RE = re.compile(r"\d\.\d")  # python3.14, aclocal-1.18, ruby/4.0.0
+
+
+def silently_kept(candidates: set[str], installed: set[str], log_dir: Path, src_dir: Path | None) -> set[str]:
+    """Those of candidates (files of the previous install this one didn't write) that
+    this version has too, though its installer left them alone without a word:
+      * the same as a file of that name in the build tree (src_dir): openssl 4.1
+        doesn't copy a header that hasn't changed;
+      * a link to a file this build installed: openssl's and vim's manual page
+        aliases (ex.1 to vim.1);
+      * a file the install only writes when it isn't there, by its log (vim's icons).
+    installed: what this build installed, and when it is the version that was there,
+    what that had. In a directory named after a version, the first two only where
+    installed has files: much of Python 3.15's library is the same as 3.14's, but
+    python3.14 is stale."""
+    used = {os.path.dirname(f) for f in installed}
+    found: set[str] = set()
+    links: dict[str, str] = {}
+    wanted: dict[str, list[str]] = {}
+    for f in candidates:
+        if os.path.dirname(f) not in used and VERSIONED_DIR_RE.search(os.path.dirname(f)):
+            continue
+        if os.path.islink(f):
+            links[f] = installed_db.link_target(f)
+        elif os.path.isfile(f):
+            wanted.setdefault(os.path.basename(f), []).append(f)
+    if wanted and src_dir and src_dir.is_dir():
+        for d, _, names in os.walk(src_dir):
+            for n in wanted.keys() & set(names):
+                built = os.path.join(d, n)
+                try:
+                    found.update(f for f in wanted[n] if f not in found and os.path.isfile(built)
+                                 and filecmp.cmp(f, built, shallow=False))
+                except OSError:
+                    continue
+    if candidates and log_dir.is_dir():
+        for log in log_dir.glob("*.log"):
+            with open(log, errors="replace") as fh:
+                for line in fh:
+                    if "! -" in line:
+                        found.update(candidates.intersection(UNLESS_THERE_RE.findall(line)))
+    more = {f for f, target in links.items() if target in installed or target in found}
+    while more:  # a link to a link
+        found |= more
+        more = {f for f, target in links.items() if f not in found and target in found}
+    return found
+
+
 def other_options(prev: dict, installed: dict) -> list[str]:
     """['built with other options than 1.0 (docs off)'] when this build's options
     (installed, its record) differ from the previous install's (prev); else []."""
@@ -1400,6 +1454,9 @@ def abi_rebuilds(name: str, data: dict, prev: dict, installed: dict, old_dirs: l
       * those that need a soname the previous version provided, and this one (or
         another package, in the same directory) doesn't: libfoo.so.1 after an
         upgrade to libfoo.so.2.
+      * those with programs run by an interpreter named after its version that this one
+        no longer has (scripts_run_by): "#!/usr/bin/python3.14" in Plasma's firewall
+        helper, outside python3.14 and in no other way tied to it.
     What an install before the previous one left (in the previous one's stale
     report) doesn't count: it marked them then, and they may be rebuilt since.
     Python 3.15 built again still lists 3.14's files, which marked every module
@@ -1462,6 +1519,15 @@ def abi_rebuilds(name: str, data: dict, prev: dict, installed: dict, old_dirs: l
             notes.append(f"{plural(len(lost), 'installed package')} {'needs' if len(lost) == 1 else 'need'} "
                          f"{', '.join(sorted(dropped & {so for sos in lost.values() for so in sos}))}, "
                          f"which {to} no longer provides")
+    interpreters = {f for f in kept if installed_db.VERSIONED_PROGRAM_RE.search(f)}
+    if interpreters:
+        scripts = installed_db.scripts_run_by(interpreters, skip=name)
+        targets.update(scripts)
+        if scripts:
+            notes.append(f"{plural(len(scripts), 'installed package')} {'has' if len(scripts) == 1 else 'have'} programs "
+                         f"run by {', '.join(sorted(interpreters & {i for by in scripts.values() for i in by.values()}))}, "
+                         f"which {to} doesn't install: "
+                         f"{', '.join(f'{p} ({min(by)})' for p, by in sorted(scripts.items())[:3])}")
     marked = installed_db.mark_rebuilds(name, sorted(targets))
     if marked:
         for note in notes:
@@ -1472,9 +1538,18 @@ def abi_rebuilds(name: str, data: dict, prev: dict, installed: dict, old_dirs: l
     return marked
 
 
+def same_version(prev: dict, data: dict) -> list[str]:
+    """['3.0 is the version that installed them'] when prev was the same version: a
+    build of it again would install them too, so its installer has more likely left
+    them as they were (openssl's, all of its headers) than dropped them."""
+    version = data["meta"]["version"]
+    return [f"{version} is the version that installed them"] if prev.get("version") == version else []
+
+
 def hold_all(prev: dict, data: dict, installed: dict) -> str | None:
     """Why all of prev's files this build didn't install are left alone, or None."""
-    return "; ".join(other_options(prev, installed) + other_database(prev) + incomplete(data, installed)) or None
+    return "; ".join(other_options(prev, installed) + other_database(prev) + incomplete(data, installed)
+                     or same_version(prev, data)) or None
 
 
 def earlier_installs(report: dict | None, candidates: set[str], data: dict, installed: dict) -> list[dict]:
@@ -1535,9 +1610,10 @@ def stale_report(name: str, data: dict, prev: dict, installed: dict, kept: list[
     stripped = installed_db.stripped_since(name, candidates, lambda f: origin[f][0] if f in origin else since)
     provides = {f: so for f, so in sonames["provides"].items() if f in candidates}
     still = {so for f, so in sonames["provides"].items() if f not in candidates}
+    current = set(installed_db.read_list(installed_db.list_path(name))) - candidates
     remove, held = installed_db.sort_stale(candidates, since, prev["version"], provides, still,
                                            installed_db.soname_needers(name), why_all,
-                                           installed_db.rebuilds_waiting(name), shared, origin, stripped)
+                                           installed_db.rebuilds_waiting(name), shared, origin, stripped, current)
     return {"from": prev["version"], "to": data["meta"]["version"], "date": installed["date"],
             "since": rec["date"], "since_ns": since, "options": rec.get("options") or {}, "db": rec.get("db"),
             "held_all": why_all, **({"earlier": earlier} if earlier else {}), "files": remove, "held": held}
@@ -1574,7 +1650,7 @@ class Lists(NamedTuple):
 
 
 def write_lists(name: str, data: dict, windows: list, existing: set[str] | None, existing_dirs: set[str] | None,
-                installed: dict) -> Lists:
+                installed: dict, src_dir: Path | None = None) -> Lists:
     """Scan for what the build installed and write the package's lists (files/<pkg>.*);
     their name and counts go into installed, its record."""
     print("\nScanning for installed files ...", flush=True)
@@ -1602,7 +1678,17 @@ def write_lists(name: str, data: dict, windows: list, existing: set[str] | None,
         print(f"note: {len(packed)} files in the .packlist the install wrote were already there as it would "
               f"install them, so it left them alone; recorded too, e.g. {min(packed)}")
     files, modified = split_modified(name, changed + sorted(packed), existing, set(taken))
-    up_to_date = up_to_date_files(settings.get().logs_dir / f"{name}-{data['meta']['version']}") | packed
+    log_dir = settings.get().logs_dir / f"{name}-{data['meta']['version']}"
+    up_to_date = up_to_date_files(log_dir) | packed
+    there = set(changed) | (up_to_date & set(files))
+    if prev.get("version") == data["meta"]["version"]:
+        report = installed_db.read_stale(name) or {}
+        there |= set(files) - set(report.get("files", ())) - set(report.get("held", ()))
+    silent = silently_kept(set(files) - set(changed) - up_to_date, there, log_dir, src_dir)
+    if silent:
+        print(f"note: {len(silent)} files of the previous install are this version's too, which left them as "
+              f"they were, e.g. {min(silent)}")
+    up_to_date |= silent
     new_files = set(changed) | up_to_date
     kept = sorted(set(files) - new_files)
     if kept and modified is not None and other_database(prev):
@@ -1638,12 +1724,13 @@ def write_lists(name: str, data: dict, windows: list, existing: set[str] | None,
 
 def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_failed: list[int],
                    skipped: list[int], build_seconds: float, existing: set[str] | None = None,
-                   sbu: float | None = None, existing_dirs: set[str] | None = None) -> None:
+                   sbu: float | None = None, existing_dirs: set[str] | None = None,
+                   src_dir: Path | None = None) -> None:
     """Write the package's file list and record it in the installed-packages database.
     windows: when the steps ran ([start_ns, end_ns] pairs); existing, existing_dirs: the
     files and directories there before the build, or None if there was no snapshot (a
     build started by an older runner); sbu: the book's SBU for what the build ran
-    (built_sbu), for sbu_minutes = "auto"."""
+    (built_sbu), for sbu_minutes = "auto"; src_dir: the build tree (silently_kept)."""
     lists = None
     installed = {
         "date": datetime.now().isoformat(timespec="seconds"),
@@ -1669,7 +1756,7 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
     elif windows is None:
         print("warning: this build was started by an older runner without a start time; no file list written")
     else:
-        lists = write_lists(name, data, windows, existing, existing_dirs, installed)
+        lists = write_lists(name, data, windows, existing, existing_dirs, installed, src_dir)
     if opts.get("only"):
         record_components(name, installed, built)
         return
@@ -2520,7 +2607,7 @@ class Build:
         finish_install(self.name, self.data, self.windows, self.opts, self.may_failed, self.skipped, self.seconds,
                        snapshot(self.existing_path),
                        built_sbu(self.data, self.steps, self.selected, self.skipped, self.opts["only"]),
-                       snapshot(self.existing_dirs_path))
+                       snapshot(self.existing_dirs_path), self.src_dir)
         shutil.rmtree(self.state_dir)
         if not self.opts["keep"]:
             shutil.rmtree(self.src_dir)

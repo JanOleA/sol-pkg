@@ -125,10 +125,11 @@ SCAN_EXCLUDE = {
     "/proc", "/sys", "/dev", "/run", "/tmp", "/var/tmp", "/var/log", "/var/cache",
     "/home", "/root", "/mnt", "/media", "/lost+found",
     "/var/lib/systemd/coredump",  # a program that crashed while a package was built (ibus-compose)
+    "/var/lib/flatpak",  # applications installed with it while a package was built (frameworks6's list got LibreWolf)
 }
-# directories left out of the scans after lists had files in them: those files go
-# from a list at the package's next install
-DROPPED_FROM_LISTS = ("/var/lib/systemd/coredump/",)
+# directories left out of the scans after lists had files in them: those files (and
+# directories) go from a list at the package's next install
+DROPPED_FROM_LISTS = ("/var/lib/systemd/coredump/", "/var/lib/flatpak/")
 # The scans cover the filesystems of these directories (one for all of them, or a
 # partition for /usr, /var or /boot), and no other filesystem mounted below them:
 # a data disk, a network share, a btrfs subvolume of its own.
@@ -606,11 +607,16 @@ def soname_needers(skip: str | None = None, infos: dict[str, dict] | None = None
     return needers
 
 
+def link_target(path: str) -> str:
+    """Where the link path points, one step."""
+    return os.path.normpath(os.path.join(os.path.dirname(path), os.readlink(path)))
+
+
 def sort_stale(candidates, since: int, old_version: str, provides: dict[str, str], still_provided: set[str],
                needers: dict[str, list[str]], held_all: str | None = None,
                waiting: str | None = None, shared: dict[str, str] | None = None,
                earlier: dict[str, tuple[int, str, str | None]] | None = None,
-               stripped: set[str] = frozenset()) -> tuple[list[str], dict[str, str]]:
+               stripped: set[str] = frozenset(), current: set[str] = frozenset()) -> tuple[list[str], dict[str, str]]:
     """(the files to remove, {file: why it is left alone}) of candidates: files the
     package's previous install (old_version) created that a later one didn't
     install. One that is gone is left out. Left alone: all of them with held_all
@@ -624,7 +630,8 @@ def sort_stale(candidates, since: int, old_version: str, provides: dict[str, str
     package's list has too (shared: {file: that package}): patch's list got
     make's /usr/bin/make when its build's scan started in make's last second, and
     in lfs_db neither created it, both modified chapter 6's; and a link to a file
-    left alone (libfoo.so.1 to libfoo.so.1.0.0).
+    left alone (libfoo.so.1 to libfoo.so.1.0.0), or to one of current, the package's
+    files that aren't candidates (vim's ex.1 to vim.1, made only when it isn't there).
     earlier: {file: (since, old_version, held_all)} for those an install before the
     previous one left, which that one didn't install either: what counts for them is
     what changed since that install. stripped: files whose change was only that."""
@@ -651,8 +658,12 @@ def sort_stale(candidates, since: int, old_version: str, provides: dict[str, str
         else:
             remove.append(f)
     for f in remove:
-        if os.path.islink(f) and (target := os.path.realpath(f)) in held:
+        if not os.path.islink(f):
+            continue
+        if (target := os.path.realpath(f)) in held:
             held[f] = f"a link to {target}, which is left alone"
+        elif (target := link_target(f)) in current:
+            held[f] = "a link to a file that is installed"
     return [f for f in remove if f not in held], held
 
 
@@ -684,7 +695,8 @@ def stale_now(name: str, infos: dict[str, dict] | None = None) -> tuple[dict, li
     since, earlier = report_since(report), earlier_files(report.get("earlier", []))
     stripped = stripped_since(name, candidates, lambda f: earlier[f][0] if f in earlier else since)
     remove, held = sort_stale(candidates, since, report["from"], provides, still, soname_needers(name, infos),
-                              report.get("held_all"), rebuilds_waiting(name), shared, earlier, stripped)
+                              report.get("held_all"), rebuilds_waiting(name), shared, earlier, stripped,
+                              listed - candidates)
     return report, remove, held
 
 
@@ -797,6 +809,44 @@ def modules_tagged(tags: set[str], skip: str | None = None) -> dict[str, list[st
     but skip, wherever they are: gobject-introspection's _giscanner in
     /usr/lib/gobject-introspection. Only those a package created count."""
     return _created_files([f".{t}" for t in tags], lambda f: abi_tags([f]) & tags, skip)
+
+
+# a program named after its version: /usr/bin/python3.14, tclsh8.6, perl5.44.0
+VERSIONED_PROGRAM_RE = re.compile(r"/s?bin/[^/]*[A-Za-z+_-]\d+(?:\.\d+)*$")
+
+
+def interpreter_of(path: str) -> str | None:
+    """What a script's first line runs it with: '/usr/bin/python3.14', or 'python3.14'
+    for '#!/usr/bin/env python3.14'. None for anything else."""
+    try:
+        st = os.lstat(path)
+        if not stat.S_ISREG(st.st_mode) or not st.st_mode & 0o111:
+            return None
+        with open(path, "rb") as f:
+            first = f.read(256)
+    except OSError:
+        return None
+    words = os.fsdecode(first[2:].split(b"\n")[0]).split() if first.startswith(b"#!") else []
+    if words and os.path.basename(words[0]) == "env":
+        words = [w for w in words[1:] if not w.startswith("-") and "=" not in w]
+    return words[0] if words else None
+
+
+def scripts_run_by(interpreters: set[str], skip: str | None = None) -> dict[str, dict[str, str]]:
+    """{package: {its script: which of interpreters runs it}}, of the packages but
+    skip: the programs they created whose first line names one, but those an upgrade
+    of theirs left behind (in their stale report), and those in /var (a Flatpak
+    runtime installed during a build, which runs with its own Python)."""
+    by_name = {**{os.path.basename(i): i for i in interpreters}, **{i: i for i in interpreters}}
+    found: dict[str, dict[str, str]] = {}
+    for name, path in package_lists(skip):
+        report = read_stale(name) or {}
+        not_its = (read_modified(name) or set()) | set(report.get("files", ())) | set(report.get("held", ()))
+        hits = {f: by_name[i] for f in read_list(path)
+                if f not in not_its and not f.startswith(VAR) and (i := interpreter_of(f)) in by_name}
+        if hits:
+            found[name] = hits
+    return found
 
 
 def files_in(dirs: list[str], skip: str | None = None) -> dict[str, list[str]]:
