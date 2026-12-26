@@ -63,5 +63,8 @@
         "/usr/include/goa-1.0",
         "/usr/lib/goa-1.0",
         "/usr/share/doc/gnome-online-accounts-{version}"
+    ],
+    "notes": [
+        "The Google client ID and secret in the meson command are the book's, and specific to LFS: for another distribution, or to distribute binary copies, get your own (https://www.chromium.org/developers/how-tos/api-keys)."
     ]
 }
