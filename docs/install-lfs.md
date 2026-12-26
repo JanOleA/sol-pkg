@@ -193,7 +193,9 @@ Partitioning and making the file system are left to you
 
 > **The short way:** once the partitions exist, `sol-pkg lfs start` does the rest
 > of this chapter, and 3 and 4. It asks which partitions to use: the one for LFS,
-> the EFI system partition (UEFI), and optionally swap and a separate `/home`.
+> the EFI system partition (UEFI) and where to mount it, and optionally swap and a
+> separate `/home`. It suggests the book's `/boot/efi`, or `/boot` if the partition
+> has another system's kernels on it (a dual boot that shares it).
 > Then it asks what the settings files need (the desktop for later, your login,
 > the host name, time zone, keymap, locale, paper size, wifi, the BLFS tests), or
 > uses the files in `/mnt/usb/machine/` as they are. After one last look at what
@@ -717,7 +719,8 @@ partitions you named, by UUID. Check it, and copy it:
 
 Otherwise, write `/etc/fstab` as in
 [10.2](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter10/fstab.html),
-and on a UEFI machine, add the EFI system partition at `/boot/efi`. `blkid` (on
+and on a UEFI machine, add the EFI system partition at `/boot/efi` (or at `/boot`,
+if it is shared with another system that has it there). `blkid` (on
 the live system) gives the UUIDs, which survive a change of disk order better
 than `/dev/` names.
 
@@ -762,6 +765,10 @@ against those, and against what the packages you will install later need (see
 (lfs chroot) # sol-pkg kernel @packages.txt --with-deps --lfs --config /sources/linux-<version>
 ```
 
+If the EFI system partition is to be `/boot` itself, mount it before copying the
+kernel there: `mount -v /dev/<esp> $LFS/boot`, on the live system. Give the kernel
+files names the other system doesn't use.
+
 The build. `--fragment` writes what the `.config` lacks as a fragment, to
 merge in instead of setting each option in menuconfig; its comments list what
 is yours to choose, such as your GPU's driver:
@@ -793,6 +800,9 @@ installs it.
 (lfs chroot) # mountpoint /sys/firmware/efi/efivars || mount -v -t efivarfs efivarfs /sys/firmware/efi/efivars
 ```
 
+(If it is mounted at `/boot` or `/efi`, use that instead of `/boot/efi` here, in
+`--efi-directory` and when unmounting.)
+
 With efibootmgr installed (from [9](#9-the-first-blfs-packages)), grub-install
 adds its own boot entry, under a name you choose. `Sol` (with sol-release) or
 `LFS` (with lfs-release) matches efibootmgr's folder:
@@ -811,6 +821,12 @@ where most firmware looks by itself.
 Either way, write `/boot/grub/grub.cfg` as in 10.4.5, with the kernel's name from
 [11.2](#112-the-kernel) and the root partition (its UUID, from `blkid`, is the
 safer choice).
+
+> **Note:** On an EFI system partition shared with another system as `/boot`,
+> `/boot/grub` is shared too, if that system uses GRUB: keep its `grub.cfg`, and
+> add a menu entry for LFS to it, or an entry to whichever boot loader it has,
+> instead of running `grub-install`. The kernel's path in an entry is from the top
+> of the partition: `/vmlinuz-...`, not `/boot/vmlinuz-...`.
 
 ## 12 Rebooting (chapter 11)
 

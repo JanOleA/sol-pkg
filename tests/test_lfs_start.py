@@ -178,6 +178,8 @@ class Fstab(unittest.TestCase):
             ["UUID=AAAA-BBBB", "/boot/efi", "vfat", "rw,relatime,codepage=437,iocharset=iso8859-1", "0", "2"],
             ["UUID=home-uuid", "/home", "ext4", "defaults", "1", "2"],
             ["/dev/sda2", "swap", "swap", "pri=1", "0", "0"]])   # no UUID known: the device
+        text2 = L.make_fstab([("/boot", L.Choice(d["/dev/sda1"]))], {})   # vfat's options there too
+        self.assertIn("rw,relatime,codepage=437,iocharset=iso8859-1  0     2", text2)
         self.assertTrue(text.startswith("# Begin /etc/fstab") and text.endswith("# End /etc/fstab\n"))
 
 
@@ -202,7 +204,7 @@ class Questions(unittest.TestCase):
             p, said = scripted([
                 "sdb3",        # the data partition: not offered
                 "sda3",        # no file system: formatted
-                "",            # the EFI system partition: the one there is
+                "", "",        # the EFI system partition: the one there is, at /boot/efi
                 "",            # swap: the one there is
                 "sda4", "",    # /home: has ext4, not formatted
                 "xfce", "tester", "", "", "", "", "", "", "",
@@ -212,7 +214,7 @@ class Questions(unittest.TestCase):
         self.assertIn("  sdb3 isn't one of the partitions above", said)
         self.assertIn("  /dev/sda3 has no file system: it will be formatted as ext4", said)
         self.assertEqual((a.root.dev.path, a.root.format_as), ("/dev/sda3", "ext4"))
-        self.assertEqual((a.esp.dev.path, a.esp.format_as), ("/dev/sda1", None))
+        self.assertEqual((a.esp.dev.path, a.esp.format_as, a.esp_mount), ("/dev/sda1", None, "/boot/efi"))
         self.assertEqual((a.swap.dev.path, a.swap.format_as), ("/dev/sda2", None))
         self.assertEqual((a.home.dev.path, a.home.format_as), ("/dev/sda4", None))
         self.assertEqual((a.desktop, a.user, a.hostname, a.timezone, a.paper), ("xfce", "tester", "lfs", "UTC", "A4"))
@@ -220,6 +222,45 @@ class Questions(unittest.TestCase):
         saving = said.index(f"Your answers make the settings files for {L.LFS}/etc/sol-pkg/: "
                             + ", ".join(L.FILES) + ".")   # what the next question saves
         self.assertTrue(said[saving + 1].startswith(f"Also save a copy of them in {d}/machine,"))
+
+    def esp(self, answer: str, devs=None, **kw) -> tuple[L.Answers, list[str]]:
+        a = L.Answers(root=L.Choice(L.Dev("/dev/sda3")), esp=L.Choice((devs or devices())[1], kw.pop("fmt", None)))
+        p, said = scripted([answer, "/boot"])
+        L.ask_esp_mount(p, host(None, **kw), a)
+        return a, said
+
+    def test_where_the_efi_partition_goes(self):
+        """Another system's /boot (its kernels are on it) is suggested as /boot here too."""
+        a, said = self.esp("", is_boot=lambda dev: dev == "/dev/sda1")
+        self.assertEqual((a.esp_mount, a.esp_shared), ("/boot", True))
+        self.assertEqual([m for m, _ in a.partitions()], ["/", "/boot"])
+        a, _ = self.esp("/boot/efi", is_boot=lambda dev: True)       # the suggestion can be changed
+        self.assertEqual((a.esp_mount, a.esp_shared), ("/boot/efi", True))
+        a, _ = self.esp("", is_boot=lambda dev: False)               # only EFI/ on it
+        self.assertEqual((a.esp_mount, a.esp_shared), ("/boot/efi", False))
+        a, _ = self.esp("", is_boot=lambda dev: True, fmt="vfat")    # formatted: nothing stays on it
+        self.assertEqual((a.esp_mount, a.esp_shared), ("/boot/efi", False))
+        a, said = self.esp("/boot/EFI")                              # asked again
+        self.assertIn("  one of: /boot/efi, /boot, /efi", said)
+        self.assertEqual(a.esp_mount, "/boot")
+
+    def test_an_efi_partition_mounted_already(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(L, "LFS", Path(d)):
+            (Path(d) / "boot").mkdir()
+            devs = devices()
+            devs[1].mountpoint = f"{d}/boot"
+            a, _ = self.esp("", devs)
+            self.assertEqual((a.esp_mount, a.esp_shared), ("/boot", False))
+            (Path(d) / "boot" / "vmlinuz-linux").touch()
+            a, _ = self.esp("", devs)
+            self.assertEqual((a.esp_mount, a.esp_shared), ("/boot", True))
+
+    def test_boot_files(self):
+        for name, shared in (("EFI", False), ("loader", False), ("vmlinuz-linux-zen", True),
+                             ("initramfs-linux.img", True), ("grub", True), ("grubx64.efi", False)):
+            with tempfile.TemporaryDirectory() as d:
+                (Path(d) / name).mkdir()
+                self.assertEqual(L.has_boot_files(Path(d)), shared, name)
 
     def test_checks(self):
         p, said = scripted(["sda3",            # BIOS: no EFI system partition asked for
@@ -286,7 +327,7 @@ class Questions(unittest.TestCase):
             machine.mkdir()
             for f in L.NEEDED:
                 (machine / f).write_text("")
-            p, said = scripted(["sda3", "", "", "none", "", "", ""])
+            p, said = scripted(["sda3", "", "", "", "none", "", "", ""])
             a = L.gather(p, host(Path(d)), devices(), EXAMPLES)
         self.assertEqual(a.machine, machine)
         self.assertIsNone(a.desktop)   # nothing more asked
@@ -392,6 +433,11 @@ class Execute(unittest.TestCase):
         self.assertIn("sol-pkg --db lfs_tools_db install cleanup --with-deps", text)
         self.assertIn("mount -v /dev/sda1 $LFS/boot/efi", text)
         self.assertIn("useradd -m tester", text)
+        self.assertNotIn("another system's boot files", text)
+        text = "\n".join(L.next_steps(self.answers(esp_mount="/boot", esp_shared=True)))
+        self.assertIn("before the kernel and GRUB (chapter 10): mkdir -pv $LFS/boot && "
+                      "mount -v /dev/sda1 $LFS/boot\n", text)
+        self.assertIn("/dev/sda1 has another system's boot files", text)
 
 
 class CopyOnRerun(unittest.TestCase):
