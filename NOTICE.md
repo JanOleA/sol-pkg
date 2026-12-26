@@ -63,6 +63,17 @@ The books themselves are not part of sol-pkg. The maintainer tools in `dev/`
 read a local copy of them (`dev/books/`), which is not in git and not in a
 release.
 
+## The Google API credentials
+
+Two packages have Google credentials the LFS project provides in BLFS:
+`geoclue2` an API key (in its `90-lfs-google.conf`), and `gnome-online-accounts`
+an OAuth client ID and secret (in its `meson setup` step). The book says they are
+specific to LFS. They are here only for building LFS systems from source, as the
+book does, and the licenses here give no right to use them for anything else. If
+you adapt sol-pkg for another distribution, or distribute binary copies of these
+packages, replace them with
+[your own](https://www.chromium.org/developers/how-tos/api-keys).
+
 ## The MIT License (the books' computer instructions)
 
 Copyright © 1999-2026 Gerard Beekmans\
