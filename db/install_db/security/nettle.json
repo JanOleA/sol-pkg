@@ -20,13 +20,13 @@
             ]
         },
         "dependency_notes": {
-            "valgrind": "optional for the tests"
+            "valgrind": "only for the tests left out here (see the notes)"
         }
     },
     "installation": [
         "user: ./configure --prefix=/usr --disable-static",
         "user: make -j{build_jobs}",
-        "user[test]: make check",
+        "user[test]: make check TS_SC=",
         "root: make install",
         "root: chmod   -v   755 /usr/lib/lib{hogweed,nettle}.so",
         "root: install -v -m755 -d /usr/share/doc/nettle-{version}",
@@ -46,5 +46,8 @@
     "installed_directories": [
         "/usr/include/nettle",
         "/usr/share/doc/nettle-{version}"
+    ],
+    "notes": [
+        "The book runs plain make check. TS_SC= leaves out the 12 tests that nettle repeats under valgrind when it's installed (they check that timing doesn't depend on secrets): valgrind 3.27.1 doesn't know AVX-512, which GMP is built with on CPUs that have it, so sc-rsa-sec-decrypt stops with \"Illegal opcode\" in __gmpz_invert. The same tests still run without valgrind."
     ]
 }
