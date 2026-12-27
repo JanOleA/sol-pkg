@@ -824,7 +824,7 @@ two groups: those to remove, and those left alone, with why:
 - a library whose soname another installed package needs and the new version
   doesn't provide (`libfoo.so.1` after an upgrade to `libfoo.so.2`), and links
   to it. The book's [Upgrade
-  Issues](https://www.linuxfromscratch.org/lfs/view/stable-systemd/chapter08/pkgmgt.html)
+  Issues](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter08/pkgmgt.html)
   say to keep an old library until everything linked to it has been rebuilt.
   Once none of the packages that needed it does (by their `.sonames`), it moves
   to the files to remove;
@@ -849,9 +849,10 @@ the scans of sol-pkg before 0.6.0 could give a package a file the package built
 just before it changed in its last second, such as make's `/usr/bin/make` in
 patch's list.
 
-Files in `/var/lib/systemd/coredump` (a program that crashed while a package
-was built) and `/var/lib/flatpak` (an application installed meanwhile) aren't recorded, and a list that got some before they were left out
-drops them at the package's next install.
+Files in `/var/lib/systemd/coredump` (a program that crashed while a package was
+built) and `/var/lib/flatpak` (an application installed meanwhile) aren't
+recorded, and a list that got some before they were left out drops them at the
+package's next install.
 
 CMake's install leaves files that haven't changed as they are, printing
 `-- Up-to-date: PATH`, so their ctime doesn't show it installed them. pip does
@@ -868,11 +869,12 @@ it placed in the `.packlist` it writes, so the files there are recorded too: cha
 list as modified. A `.packlist` keeps the entries it had, so a file an earlier
 version placed and this one didn't counts as installed again, not as stale.
 
-Others say nothing and leave no list. There a file counts as installed again when
-the build tree has one of that name with the same contents (openssl doesn't copy a
-header that hasn't changed), when it is a link to a file the build installed
-(openssl's and vim's manual page aliases), both not in a directory named after a
-version that the build installed nothing in (`python3.14`), or when the log shows the install testing for it (`! -f
+Others say nothing and leave no list. There a file counts as installed again
+when the build tree has one of that name with the same contents (openssl doesn't
+copy a header that hasn't changed), when it is a link to a file the build
+installed (openssl's and vim's manual page aliases), both not in a directory
+named after a version that the build installed nothing in (`python3.14`), or
+when the log shows the install testing for it (`! -f
 /usr/share/icons/hicolor/48x48/apps/gvim.png`, vim's icons).
 
 ```
@@ -888,16 +890,16 @@ package's files can make another's removable: once newt's module for Python
 3.14 is gone, nothing needs `libpython3.14.so` any more. It says so at the end,
 and running it again removes those.
 
-`--remove` checks each file again first (one changed since is left alone),
-then takes the removed files out of the package's list, its directories and
-sonames, and runs `ldconfig` if a library went. The directories it removes once
-empty are those the package created, and those named after the version before
-and what is in them: `/usr/lib/python3.14`, which lfs_db's Python doesn't
-record as its own (chapter 7's temporary Python created it). A file no list has
-keeps its directory, e.g. one from a build that recorded no files (in the chroot). Nothing is removed by an
-install itself: look at the reports for a while before trusting them. A
-reinstall writes a new report; a component's build (`--only`) leaves it as it
-is.
+`--remove` checks each file again first (one changed since is left alone), then
+takes the removed files out of the package's list, its directories and sonames,
+and runs `ldconfig` if a library went. The directories it removes once empty are
+those the package created, and those named after the version before and what is
+in them: `/usr/lib/python3.14`, which lfs_db's Python doesn't record as its own
+(chapter 7's temporary Python created it). A file no list has keeps its
+directory, e.g. one from a build that recorded no files (in the chroot). Nothing
+is removed by an install itself: look at the reports for a while before trusting
+them. A reinstall writes a new report; a component's build (`--only`) leaves it
+as it is.
 
 ## Shell completion
 

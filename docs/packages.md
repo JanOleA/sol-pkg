@@ -8,6 +8,7 @@ differs from the book on purpose is recorded with a reason (see
 feature, and `sol-pkg validate` checks all of this.
 
 - [Format](#format)
+  - [Dependencies](#dependencies)
 - [Steps](#steps)
 - [Tags](#tags)
 - [Placeholders](#placeholders)
@@ -25,7 +26,7 @@ feature, and `sol-pkg validate` checks all of this.
 | `dl_size`, `inst_size` | yes | sizes in MB, from the book |
 | `sbu`, `sbu_tests` | no | the book's estimated build time in SBU, and the extra time for its tests when the book gives that separately ("add 4.1 SBU for tests"); plans show them in minutes (see [using.md](using.md#settings)). `sbu_tests` only counts if the package has a `[test]` step |
 | `meta.version` | yes | the package version; everywhere else, write `{version}` |
-| `meta.dependencies` | yes | `required`, `recommended`, `optional`: lists of package names; optionally `runtime`: which of those are only needed to run the package, not to build it, or that the book says to install after it (cups's "Required (Postinstall)" cups-filters); these are installed after the package; optionally `one_of`: groups of alternatives, any one of which will do, e.g. `[["gtk3", "gtk4"]]` (the names are also in one of the kind lists, all in the same one; a package may be in two groups, as Mesa is in scenefx's `[["libgbm", "mesa"], ["libglvnd", "mesa"]]`; see [using.md](using.md#plans-dependencies)) |
+| `meta.dependencies` | yes | the packages it needs, by kind: `required`, `recommended` and `optional`, and if needed `runtime` and `one_of` (see [Dependencies](#dependencies)) |
 | `meta.license` | no | |
 | `meta.dependency_notes` | no | the book's remark on a dependency, by name: `{"libavif": "runtime, deprecated"}`; the importer fills it in, `sol-pkg choices` shows it |
 | `meta.dependency_options` | no | dependencies that must be built with some of their options on, by name: `{"libcanberra": ["gtk3"]}` for the book's "libcanberra (built with GTK-3 support)" (see [Options](#options)) |
@@ -56,6 +57,31 @@ A package with `"download": []` has no source: its steps run in an empty
 directory. That suits a package that only installs config files, and setup
 pages such as the Xorg build environment (`xorg-env`), so packages can depend
 on them.
+
+### Dependencies
+
+`meta.dependencies` has the book's three kinds, each a list of package names, and
+two lists that say more about names in those:
+
+```json
+"dependencies": {
+    "required": ["libpng", "gtk3", "gtk4"],
+    "recommended": ["cups-filters"],
+    "optional": [],
+    "runtime": ["cups-filters"],
+    "one_of": [["gtk3", "gtk4"]]
+}
+```
+
+- `required`, `recommended`, `optional`: always there, as the book lists them.
+- `runtime` (if any): the ones only needed to run the package, not to build it, or
+  that the book says to install after it (cups's "Required (Postinstall)"
+  cups-filters). They are installed after the package.
+- `one_of` (if any): groups of alternatives, any one of which will do. A group's
+  names are all in the same kind list. A package may be in two groups, as Mesa is
+  in scenefx's `[["libgbm", "mesa"], ["libglvnd", "mesa"]]`.
+
+[using.md](using.md#plans-dependencies) has how a plan uses them.
 
 ## Steps
 

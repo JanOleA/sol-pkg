@@ -46,7 +46,7 @@ details behind the commands are in [lfs.md](lfs.md).
   - `machine/`: the machine's sol-pkg files: `sol-pkg.toml`, `lfs.toml`,
     `system.toml`, `lfs-host.toml`, `firstboot.txt` and `packages.txt`; or let
     `sol-pkg lfs start` make them from the questions it asks (see
-    [2.2](#22-partition-and-format)), and keep them there for the next time;
+    [2.3](#23-the-short-way-sol-pkg-lfs-start)), and keep them there for the next time;
   - optionally, copies of the sources, which save downloading them again on
     every install: `sources/`, the LFS sources (the book's
     [wget-list-systemd](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/wget-list-systemd)
@@ -163,6 +163,16 @@ downloads them; otherwise `sol-pkg lfs prepare` downloads them on the live syste
 
 ## 2 Preparing the live system (chapter 2)
 
+Boot the live system ([2.1](#21-boot-the-live-system)) and partition the disk
+([2.2](#22-partition-the-disk)). From there, there are two ways to chapter 5:
+
+- **The short way:** `sol-pkg lfs start`
+  ([2.3](#23-the-short-way-sol-pkg-lfs-start)) asks a few questions and does the
+  rest of this section, and 3 and 4.
+- **By hand:** skip 2.3, and go through [2.4](#24-format-and-mount-the-partition)
+  to [4](#4-the-host-the-sources-and-the-lfs-user-chapters-2-to-4) one command at
+  a time.
+
 ### 2.1 Boot the live system
 
 Boot from the USB drive and pick the Arch ISO in Ventoy's menu (in normal mode,
@@ -180,47 +190,51 @@ describes. A wired connection works by itself; for wireless, use `iwctl`:
 # ping -c 3 archlinux.org
 ```
 
-### 2.2 Partition and format
+### 2.2 Partition the disk
 
-Partitioning and making the file system are left to you
-([2.4](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter02/creatingpartition.html),
-[2.5](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter02/creatingfilesystem.html)):
+Partitioning is left to you
+([2.4](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter02/creatingpartition.html)):
+a partition for LFS, the EFI system partition if the machine boots with UEFI,
+and swap and a separate `/home` if you like.
 
 ```
 # fdisk /dev/<disk>
-# mkfs -v -t ext4 /dev/<xxx>
 ```
 
-> **The short way:** once the partitions exist, `sol-pkg lfs start` does the rest
-> of this chapter, and 3 and 4. It asks which partitions to use: the one for LFS,
-> the EFI system partition (UEFI) and where to mount it, and optionally swap and a
-> separate `/home`. It suggests the book's `/boot/efi`, or `/boot` if the partition
-> has another system's kernels on it (a dual boot that shares it).
-> Then it asks what the settings files need (the desktop for later, your login,
-> the host name, time zone, keymap, locale, paper size, wifi, the BLFS tests), or
-> uses the files in `/mnt/usb/machine/` as they are. After one last look at what
-> it will do, it formats the partitions that have no file system yet (and those
-> you said to), mounts the LFS partition, copies sol-pkg and the settings onto it
-> (and, if you like, the settings to `/mnt/usb/machine/`), writes an fstab for
-> [11.1](#111-fstab), and runs `sol-pkg lfs prepare`:
->
-> ```
-> # mount --mkdir LABEL=lfsdata /mnt/usb
-> # /mnt/usb/sol-pkg/lib/sol-pkg lfs start
-> # . /root/lfs-env.sh                     # LFS, SOL_PKG_SETTINGS, umask: new shells have them
-> ```
->
-> Then go on with [5](#5-the-cross-toolchain-chapter-5). `--dry-run` asks the same
-> and shows what it would do, and the files it would write. The sections up to 5
-> are what it does, by hand.
+### 2.3 The short way: sol-pkg lfs start
 
-### 2.3 Mount the partition
+```
+# mount --mkdir LABEL=lfsdata /mnt/usb
+# /mnt/usb/sol-pkg/lib/sol-pkg lfs start
+```
 
-Set `LFS` and the umask, and mount the partition
+It asks which partitions to use, and what the settings files need (or uses the
+files in `/mnt/usb/machine/` as they are). It shows what it will do before it
+changes anything. Then it formats the partitions that have no file system yet
+(and those you said to), mounts the LFS partition, copies sol-pkg and the
+settings onto it, writes an fstab for [11.1](#111-fstab), and runs `sol-pkg lfs
+prepare`. `--dry-run` asks the same and only shows what it would do.
+[lfs.md](lfs.md#sol-pkg-lfs-start) has the details.
+
+When it's done, set this shell up for chapters 5 to 7:
+
+```
+# . /root/lfs-env.sh                     # LFS, SOL_PKG_SETTINGS, umask: new shells have them
+# export SOL_PKG_DB=lfs_tools_db         # chapters 5 to 7's packages: new shells don't
+```
+
+Then go on with [5](#5-the-cross-toolchain-chapter-5).
+
+### 2.4 Format and mount the partition
+
+Make the file system
+([2.5](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter02/creatingfilesystem.html)),
+set `LFS` and the umask, and mount the partition
 ([2.6](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter02/aboutlfs.html),
 [2.7](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter02/mounting.html)):
 
 ```
+# mkfs -v -t ext4 /dev/<xxx>
 # export LFS=/mnt/lfs
 # umask 022
 # mkdir -pv $LFS
@@ -230,7 +244,7 @@ Set `LFS` and the umask, and mount the partition
 > **Note:** Leave the ownership and mode of `$LFS` to sol-pkg: `sol-pkg lfs
 > prepare` makes it root's with mode 755, as 2.7 asks.
 
-### 2.4 Mount the data partition
+### 2.5 Mount the data partition
 
 The label saves working out which `/dev/sdX` the drive is on this machine:
 
@@ -294,8 +308,15 @@ this shell, so the commands below are short:
 `/mnt/lfs`, `sources_dir` `/mnt/lfs/sources`, and `config` the `lfs.toml` in
 `$LFS/etc/sol-pkg/`.
 
-> **Tip:** Put the `export` lines of [2.3](#23-mount-the-partition) and this
-> section in a file on the medium, and `source` it in each new shell.
+> **Tip:** Each new shell needs these settings again. Put them in a file on the
+> medium, and `source` it there:
+>
+> ```
+> export LFS=/mnt/lfs
+> export SOL_PKG_SETTINGS=$LFS/etc/sol-pkg/sol-pkg.toml
+> export SOL_PKG_DB=lfs_tools_db
+> umask 022
+> ```
 
 ## 4 The host, the sources and the lfs user (chapters 2 to 4)
 
@@ -465,16 +486,27 @@ is optional, but it lets you start chapter 8 again without the hour before it.
 It unmounts the virtual file systems and packs `$LFS` into `backup_dir`:
 
 ```
-# sol-pkg lfs backup                 # -> /mnt/usb/backup/lfs-temp-tools-13.1-systemd.tar.xz
+# sol-pkg lfs backup                 # -> /mnt/usb/backup/lfs-temp-tools-<version>-systemd.tar.xz
 ```
 
 To restore it ([7.15.3](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter07/cleanup.html)),
-which starts by deleting everything in `$LFS`:
+on the live system, first find the archive's name (`<version>` is that of the
+book it was made from), and unmount everything inside `$LFS`:
 
 ```
-# cd $LFS
-# rm -rf ./*
-# tar -xpf /mnt/usb/backup/lfs-temp-tools-13.1-systemd.tar.xz
+# ls /mnt/usb/backup/
+# BACKUP=/mnt/usb/backup/lfs-temp-tools-<version>-systemd.tar.xz
+# sol-pkg lfs umount
+# findmnt -R $LFS                    # must list $LFS alone
+```
+
+If `findmnt` lists anything below `$LFS`, such as the EFI system partition at
+`$LFS/boot/efi`, unmount it too. The next command deletes everything in `$LFS`,
+and in whatever is still mounted there, before it unpacks the backup. It does
+nothing if `LFS` isn't set or the archive can't be read:
+
+```
+# test -r "$BACKUP" && cd "${LFS:?}" && rm -rf ./* && tar -xpf "$BACKUP"
 ```
 
 > **Tip:** Instead of sections 5 to 7, the book's commands can also be run by
@@ -973,21 +1005,20 @@ failed:
 ### 14.2 The live system rebooted
 
 Nothing on the LFS partition is lost, but the live system forgets the mounts,
-the lfs user and its settings. If `sol-pkg lfs start` set the build up, mount
-the data partition and run it again: it finds the build on the LFS partition,
-and mounts it, puts sol-pkg back and runs `prepare` (the settings stay as they
-are). If the sol-pkg on the data partition is newer than the copy on the LFS
-partition (a higher version, or a fix copied there since), it replaces the copy.
-Not while an install is running from it, and not without asking if a build is
-waiting for `--resume` whose package file the newer one changes: `--resume`
-refuses a build whose number of steps changed, so it would have to start over.
-Keeping the copy lets such builds finish first; run it again after that:
+the lfs user and its settings. If `sol-pkg lfs start` set the build up, run it
+again:
 
 ```
 # mount --mkdir LABEL=lfsdata /mnt/usb
 # /mnt/usb/sol-pkg/lib/sol-pkg lfs start
 # . /root/lfs-env.sh
+# export SOL_PKG_DB=lfs_tools_db         # in chapters 5 to 7
 ```
+
+It finds the build on the LFS partition, mounts it, puts sol-pkg back and runs
+`prepare`. The settings stay as they are. If the data partition has a newer
+sol-pkg, such as one with a fix, it takes over; when that would affect a build
+waiting for `--resume`, it asks first (see [lfs.md](lfs.md#sol-pkg-lfs-start)).
 
 By hand: mount again, put sol-pkg back in the `PATH`, and let `prepare` bring the
 rest back:
