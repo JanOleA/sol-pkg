@@ -102,13 +102,11 @@ Optionally, save the temporary system to `backup_dir`:
 
 ## 3 Chapter 8 (→ 8)
 
-Install sol-pkg and the install records into the new system, then build the
-chapter in the chroot, about 106 SBU:
+Install sol-pkg into the new system, then build the chapter in the chroot, about
+106 SBU:
 
 ```
 # DESTDIR=$LFS $LFS/sources/sol-pkg/install.sh
-# mkdir -pv $LFS/var/lib/sol-pkg
-# echo '{"installed_groups": [], "installed_packages": {}}' > $LFS/var/lib/sol-pkg/installed.json
 # sol-pkg lfs chroot sol-pkg --db lfs_db install sol-release --with-deps --yes
 ```
 

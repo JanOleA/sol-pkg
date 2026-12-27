@@ -317,9 +317,8 @@ without the ssl, zlib, bz2 and lzma modules. [install-lfs.md
 1. The sources from chapter 3 are in `/sources` (`sol-pkg lfs prepare` puts
    them there).
 2. From the host, install sol-pkg into the new system
-   (`DESTDIR=$LFS $LFS/sources/sol-pkg/install.sh`), and create its empty
-   `installed.json` in `$LFS/var/lib/sol-pkg/`, as in
-   [First install](../README.md#first-install).
+   (`DESTDIR=$LFS $LFS/sources/sol-pkg/install.sh`). Its first install creates
+   the install records.
 3. `/etc/sol-pkg/lfs.toml`, from `lfs.toml.example`, with its `[settings]`
    filled in.
 4. In the chroot (`sol-pkg lfs chroot`), build the chapter:

@@ -176,7 +176,7 @@ command grep -rln -E 'python3\.[0-9]+|perl5/(site_perl/|vendor_perl/)?5\.[0-9]+'
 - `docs/install-lfs.md` links the book's sections by number
   (`grep -n /lfs/view/13.1-systemd/ docs/install-lfs.md` lists them). Check the
   numbers as well as the version: sections get renumbered.
-- `docs/install-lfs-quick.md`, `docs/lfs.md`, `README.md`.
+- `docs/install-lfs-quick.md`, `docs/lfs.md`, `docs/internals.md`, `README.md`.
 - The release notes: the move to the new books, and the packages whose
   commands changed.
 

@@ -12,7 +12,8 @@ chroot, where Python has no ssl, zlib, bz2 or lzma modules.
 
 | file | for |
 |---|---|
-| [docs/using.md](docs/using.md) | installing packages: settings, system.toml, options, plans, running and resuming, rebuilds, the install records |
+| [docs/using.md](docs/using.md) | installing packages: settings, system.toml, options, plans, running and resuming, upgrades and rebuilds |
+| [docs/internals.md](docs/internals.md) | the details behind it: how a plan is worked out, what gets rebuilt, what the install records hold, stale files |
 | [docs/packages.md](docs/packages.md) | writing a package file: the format, steps, tags, placeholders, config files, options, rebuilds, loop pages |
 | [docs/maintaining.md](docs/maintaining.md) | keeping the databases in step with the books: importing drafts, bookdiff, the repository layout, tests |
 | [docs/new-book-version.md](docs/new-book-version.md) | a checklist for moving to a new release of the books: what bookdiff doesn't report |
@@ -48,19 +49,12 @@ update it: link `lib/sol-pkg` into the `PATH`, e.g.
 
 ### First install
 
-On a new system, create an empty install database before the first install:
-
-```
-mkdir -p /var/lib/sol-pkg
-echo '{"installed_groups": [], "installed_packages": {}}' > /var/lib/sol-pkg/installed.json
-```
-
-Then, as root:
-
 ```
 sol-pkg deps git                 # what installing git takes, in build order
-sol-pkg install git --with-deps  # install that plan
+sol-pkg install git --with-deps  # install that plan (as root)
 ```
+
+The first install creates the install records, `/var/lib/sol-pkg/installed.json`.
 
 ## Commands
 

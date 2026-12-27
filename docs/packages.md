@@ -81,7 +81,7 @@ two lists that say more about names in those:
   names are all in the same kind list. A package may be in two groups, as Mesa is
   in scenefx's `[["libgbm", "mesa"], ["libglvnd", "mesa"]]`.
 
-[using.md](using.md#plans-dependencies) has how a plan uses them.
+[internals.md](internals.md#which-dependencies-a-plan-has) has how a plan uses them.
 
 ## Steps
 
@@ -267,7 +267,7 @@ harfbuzz.json:    "rebuilds": ["cairo"]
 
 `meta.rebuilds_always` lists those to rebuild whenever they are installed, not
 only when a plan needs them: linux-pam's shadow and systemd, which only use PAM
-once rebuilt. What a plan does with these is in [using.md](using.md#rebuilds).
+once rebuilt. What a plan does with these is in [internals.md](internals.md#rebuilds-in-a-plan).
 
 The same entries break dependency cycles. cairo recommends harfbuzz and harfbuzz
 recommends cairo; since harfbuzz rebuilds cairo, the plan is cairo, harfbuzz,
