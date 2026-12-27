@@ -15,15 +15,14 @@ bookdiff itself is in [maintaining.md](maintaining.md#comparing-with-the-books).
   ./lib/sol-pkg --db lfs_tools_db bookdiff
   ```
 
-- Keep the old books, outside `dev/books/`. You'll compare old and new pages
-  often, and the tools read only one book of each name: two `lfs-*`
-  directories is an error. Git checkouts of the books work well here, because
-  `git diff` between the release tags shows every change (see below).
+- Keep the old books, outside `dev/books/` (which may hold only one of each), to
+  compare old and new pages. In a git checkout of a book, `git diff` between the
+  release tags shows every change.
 
 ## Put the new books in place
 
-- Replace `dev/books/lfs-*`, `blfs-*` and `slfs-*` (a tarball, an unpacked HTML
-  book, or a git checkout; [maintaining.md](maintaining.md#drafting-packages-from-the-book)).
+- Replace `dev/books/lfs-*`, `blfs-*` and `slfs-*` (a tarball, an unpacked HTML book, or
+  a git checkout; [maintaining.md](maintaining.md#drafting-packages-from-the-book)).
 - Replace `dev/books/security-advisories/` with the new version's advisories
   page.
 - Update the book versions in `NOTICE.md`. Its license text also needs
@@ -34,17 +33,15 @@ bookdiff itself is in [maintaining.md](maintaining.md#comparing-with-the-books).
 - bookdiff, `-a` included, on all three databases (the commands above). `-a`
   also reports accepted differences that no longer match anything, such as a
   version bump the new book has caught up with. Remove those entries.
-- `./lib/sol-pkg test`. Several tests convert real book pages and pin down
-  their shape (`tests/test_import.py`, `test_lfs.py`, `test_book.py`). When one
-  fails, the page probably changed: fix the importer and keep the test,
-  updating its expectations only once you know the new behavior is right.
+- `./lib/sol-pkg test`. Several tests convert real book pages
+  (`tests/test_import.py`, `test_lfs.py`, `test_book.py`). When one fails, the page
+  probably changed: fix the importer, and update what the test expects only once you
+  know the new behavior is right.
 - `./lib/sol-pkg validate` with each `--db`.
 
 ## What bookdiff doesn't compare
 
-bookdiff compares versions, dependencies, build switches, loop pages'
-components and kernel options. All of the following can change without it
-saying anything.
+All of the following can change without bookdiff saying anything.
 
 ### Commands
 
@@ -54,12 +51,10 @@ post-install steps aren't compared. Two ways to see them:
 - In git checkouts of the books: `git diff r13.1 r14.0 -- chapter08/` (LFS),
   or the BLFS directories for the packages you have. Use the books' actual
   tag names (`git tag`).
-- Per package: `./lib/sol-pkg import PAGE --diff --force` shows the whole
-  package file against a fresh draft. It writes the draft to `dev/drafts/`,
-  and `--force` overwrites one already there, so move your own drafts aside
-  first. The draft isn't meant to replace the package file: copy over only
-  the changes. For LFS pages, add `--db lfs_db` (or `lfs_tools_db`) before
-  `import`.
+- Per package: `./lib/sol-pkg import PAGE --diff --force` shows the package file
+  against a fresh draft; copy over only the book's changes. `--force` overwrites a
+  draft already in `dev/drafts/`, so move your own aside first. For LFS pages, add
+  `--db lfs_db` (or `lfs_tools_db`) before `import`.
 
 Then check the book's changes against the deliberate changes in our files,
 which bookdiff doesn't list either:
@@ -106,7 +101,8 @@ KERNEL_TREE` ([maintaining.md](maintaining.md)).
 
 ### Pages that moved, split or disappeared
 
-- `meta.book_page` names a page; the validator checks that it exists.
+- `meta.book_page` names a page. bookdiff and a test (`test_book_pages_exist`) report one
+  that is gone.
 - A package the book no longer has shows up with `bookdiff -v` as not in the
   books. Decide whether to keep it (as from SLFS, or upstream) or drop it.
 - Loop pages (x7lib, frameworks6, plasma-all): bookdiff compares the
