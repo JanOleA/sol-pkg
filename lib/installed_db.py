@@ -147,6 +147,56 @@ STRIP_PACKAGES = 10            # when they are those of at least so many package
 
 # ---------------------------------------------------------------- database
 
+# what installed.json starts as, on a system with nothing installed
+EMPTY_TEXT = '{"installed_groups": [], "installed_packages": {}}\n'
+
+
+class NoRecordsError(Exception):
+    """installed.json isn't there, and an empty one would be wrong or can't be written."""
+
+
+def lost_records() -> str | None:
+    """When installed.json isn't there: why this isn't simply a system with nothing
+    installed yet, so an empty one would hide what is wrong. None if it may be."""
+    s = settings.get()
+    path = s.installed_path
+    if path.is_symlink():
+        return f"{path} is a link to {os.readlink(path)}, which does not exist"
+    if next(s.files_dir.glob("*.list"), None):
+        return (f"{path} does not exist, but {s.files_dir} has the file lists of installed packages. "
+                f"Put {path.name} back (from a backup), or move {s.files_dir} away to start with nothing installed")
+    old = settings.OLD_STATE_DIR / path.name
+    if s.origin.get("state_dir") == "default" and old.is_file():
+        return f"{path} does not exist, but {old} does, from before sol-pkg had its name: move it to {s.state_dir}"
+    if not s.state_dir.is_dir() and not s.state_dir.parent.is_dir():
+        return (f"{path} does not exist, nor does {s.state_dir.parent}: is the partition it is on mounted, "
+                "and state_dir right (sol-pkg settings)?")
+    return None
+
+
+def create_if_missing() -> bool:
+    """Start the install records of a new system: an empty installed.json, if there
+    is none. True if it was made. Raises NoRecordsError if it shouldn't be
+    (lost_records) or can't be."""
+    s = settings.get()
+    if s.installed_path.exists():
+        return False
+    problem = lost_records()
+    if problem:
+        raise NoRecordsError(problem)
+    try:
+        s.state_dir.mkdir(exist_ok=True)
+        with open(s.installed_lock_path, "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)  # as updating(): another command may be making it too
+            if s.installed_path.exists():
+                return False
+            _write_keeping_owner(s.installed_path, EMPTY_TEXT)
+    except OSError as e:
+        raise NoRecordsError(f"can't create {s.installed_path}: {e.strerror}") from None
+    print(f"Created {s.installed_path}: nothing is installed yet")
+    return True
+
+
 def load_db() -> dict:
     if not settings.get().installed_path.exists():
         raise FileNotFoundError(f"{settings.get().installed_path} does not exist")
@@ -930,8 +980,6 @@ def other_owners(name: str | None, files) -> dict[str, list[str]]:
 
 def cmd_add(args: list[str]) -> int:
     """add PKG[=VERSION]...: all are checked first, then all are recorded."""
-    if not _db_exists():
-        return 1
     index = load_index()
     metas, dbs = {}, {}
     for arg in args:
@@ -954,6 +1002,11 @@ def cmd_add(args: list[str]) -> int:
             return 1
         metas[name] = meta
 
+    try:
+        create_if_missing()
+    except NoRecordsError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
     date, now = datetime.now().isoformat(timespec="seconds"), int(time.time())
     with updating() as db:
         for name, meta in metas.items():
@@ -1050,7 +1103,7 @@ def print_table(head: tuple, rows: list[tuple]) -> None:
 def _db_exists() -> bool:
     path = settings.get().installed_path
     if not path.exists():
-        print(f"error: {path} does not exist", file=sys.stderr)
+        print(f"error: {lost_records() or f'{path} does not exist: nothing is installed yet'}", file=sys.stderr)
         return False
     return True
 

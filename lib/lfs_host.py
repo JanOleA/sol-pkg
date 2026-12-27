@@ -455,8 +455,9 @@ class Host:
         if path.is_file():
             self.ok(f"{path}")
         elif self.todo(f"create an empty {path}"):
+            import installed_db
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text('{"installed_groups": [], "installed_packages": {}}\n')
+            path.write_text(installed_db.EMPTY_TEXT)
 
     def tasks(self):
         return [("$LFS (2.4 to 2.7)", self.check_lfs), ("live ISO overlay", self.check_cowspace),

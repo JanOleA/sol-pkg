@@ -55,6 +55,59 @@ class InstalledDB(unittest.TestCase):
         self.run_db("add", "not-a-package=1.0")  # not from a database
         self.assertNotIn("db", self.read()["not-a-package"]["installed"])
 
+    def test_add_starts_the_records_of_a_new_system(self):
+        (self.state / "installed.json").unlink()
+        (self.state / "files").rmdir()
+        r = self.run_db("add", "not-a-package=1.0")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Created", r.stdout)
+        self.assertEqual(set(self.read()), {"not-a-package"})
+
+    def test_looking_does_not_make_the_records(self):
+        (self.state / "installed.json").unlink()
+        for command in (["list"], ["info", "zsh"], ["forget", "zsh"], ["unmark", "zsh"]):
+            r = self.run_db(*command)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("nothing is installed yet", r.stderr)
+        self.assertEqual(self.run_db("add", "not-a-package").returncode, 1)  # nothing to record
+        self.assertFalse((self.state / "installed.json").exists())
+
+    def test_lost_records_are_not_replaced_by_empty_ones(self):
+        """An empty installed.json would hide what is wrong: file lists of packages
+        that were installed, a link to nowhere, records in their old place, a
+        partition that isn't mounted."""
+        path = self.state / "installed.json"
+        path.unlink()
+        def refused(why: str, state: Path = self.state) -> None:
+            with settings.override(state_dir=state), self.assertRaisesRegex(installed_db.NoRecordsError, why):
+                installed_db.create_if_missing()
+            self.assertFalse((state / "installed.json").exists())
+        (self.state / "files" / "zsh.list").write_text("/usr/bin/zsh\n")
+        refused("has the file lists of installed packages")
+        r = self.run_db("add", "not-a-package=1.0")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("has the file lists of installed packages", r.stderr)
+        self.assertIn("has the file lists of installed packages", self.run_db("list").stderr)
+        (self.state / "files" / "zsh.list").unlink()
+        path.symlink_to(self.state / "elsewhere.json")
+        refused("is a link to")
+        path.unlink()
+        refused("mounted", self.state / "mnt" / "lfs" / "sources" / ".sol-pkg-tools")
+        old = self.state / "lfs-installer"
+        old.mkdir()
+        (old / "installed.json").write_text("{}")
+        with settings.override(origin={"state_dir": "default"}), mock.patch.object(settings, "OLD_STATE_DIR", old):
+            refused("from before sol-pkg had its name")
+
+    def test_created_once(self):
+        state = self.state / "new"  # its directory is made too
+        with settings.override(state_dir=state), mock.patch("sys.stdout"):
+            self.assertTrue(installed_db.create_if_missing())
+            self.assertEqual(installed_db.load_db(), {"installed_groups": [], "installed_packages": {}})
+            installed_db.record_install("zsh", {"version": "5.9"}, None)
+            self.assertFalse(installed_db.create_if_missing())  # left as it is
+            self.assertIn("zsh", installed_db.load_db()["installed_packages"])
+
     def test_forget_manual_record(self):
         self.run_db("add", "pyyaml=6.0", "PyYAML=6.0")
         r = self.run_db("forget", "pyyaml")

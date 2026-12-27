@@ -1871,17 +1871,16 @@ def keep_old_logs(log_dir: Path, keep: int = OLD_LOGS) -> None:
 
 
 def check_can_install(opts: dict, name: str) -> None:
+    """Whether an install can start; makes the empty installed.json of a new system."""
     if opts["step"] and not sys.stdin.isatty():
         raise RunnerError("--step asks before each step, so it needs a terminal")
     if os.geteuid() != 0:
         raise RunnerError(f"must run as root (use {how_to_run(f'sol-pkg steps {name}', '--dry-run')} "
                           "to just list the steps)")
-    s = settings.get()
-    if not s.installed_path.exists():
-        raise RunnerError(f"{s.installed_path} does not exist. Move the existing database "
-                          "there (see docs/using.md), or create an empty one:\n"
-                          f"  mkdir -p {s.state_dir}\n"
-                          f"  echo '{{\"installed_groups\": [], \"installed_packages\": {{}}}}' > {s.installed_path}")
+    try:
+        installed_db.create_if_missing()  # a new system's first install
+    except installed_db.NoRecordsError as e:
+        raise RunnerError(str(e)) from None
 
 
 SETTING_RE = step_settings.SETTING_RE
@@ -2078,15 +2077,16 @@ def install_with_deps(opts: dict) -> int:
     installed one again), in the order their dependencies on each other need."""
     targets = opts["packages"]
     name = " ".join(targets)  # for messages
-    if settings.get().installed_path.exists():
-        installed = installed_db.load_db()["installed_packages"]
-    elif opts["download_only"]:  # fetching needs neither root nor install records
-        installed = {}
-    elif opts["dry_run"]:  # nor does a plan, its steps or scripts (before `sol-pkg lfs prepare`)
-        print(f"note: no {settings.get().installed_path}: planned as if nothing is installed")
+    # fetching needs neither root nor install records, nor does a plan, its steps or
+    # scripts (before `sol-pkg lfs prepare`)
+    if not settings.get().installed_path.exists() and (opts["download_only"] or opts["dry_run"]):
+        if not opts["download_only"]:
+            print(f"note: no {settings.get().installed_path}: planned as if nothing is installed")
         installed = {}
     else:
-        check_can_install(opts, targets[0])  # explains how to create it
+        if not settings.get().installed_path.exists():
+            check_can_install(opts, targets[0])  # makes it
+        installed = installed_db.load_db()["installed_packages"]
     index = check_known(targets)
     defined = {t: package_options.definitions(load_package(t, index)[0]) for t in targets}
     nowhere = sorted(o for o in opts["opt"] if not any(o in d for d in defined.values()))
