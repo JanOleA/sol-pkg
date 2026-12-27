@@ -43,8 +43,10 @@ class Version(unittest.TestCase):
         (self.root / "lib" / "VERSION.git").write_text("$Format:%h$\n")  # not filled in: a plain copy
         self.assertEqual(version.version(self.root), "0.1.0")
 
+    @unittest.skipUnless((ROOT / ".git").exists(), "not a git checkout")
     def test_archive_fills_in_the_commit(self):
-        # .gitattributes: lib/VERSION.git export-subst, and the repo's copy is the placeholder
+        # .gitattributes: lib/VERSION.git export-subst, and the repo's copy is the placeholder.
+        # In a release tarball the commit is filled in, and .gitattributes left out.
         self.assertIn("lib/VERSION.git export-subst", (ROOT / ".gitattributes").read_text().splitlines())
         self.assertEqual((ROOT / "lib" / "VERSION.git").read_text().strip(), "$Format:%h$")
 
