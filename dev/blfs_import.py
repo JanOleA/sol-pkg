@@ -1571,6 +1571,26 @@ def kernel_groups(section: "Node") -> list[dict]:
     return groups
 
 
+# ---------------------------------------------------------------- the book's version
+
+def shown_version(book: Path) -> str | None:
+    """The version as index.html's subtitle has it: 13.1-systemd, r13.1-937, #c6f7."""
+    index = book / "index.html"
+    m = re.search(r'class="subtitle"[^>]*>\s*Version\s+(\S+?)\s*<',
+                  index.read_text(encoding="utf-8", errors="replace")) if index.is_file() else None
+    return m.group(1) if m else None
+
+
+def book_version(book: Path) -> str | None:
+    """The book's version, without the edition: 13.1 for LFS 13.1-systemd. A book
+    rendered from a git checkout has git-version.sh's version, from `git describe`:
+    r13.1-50 for r13.1-50-systemd (50 commits after r13.1), and r13.1-50-wip for
+    r13.1-50-systemd-wip (the checkout had changes). None if what it shows isn't a
+    version: SLFS's development book has a commit, a copy without git "unknown"."""
+    version = re.sub(r"-systemd(?=-wip$|$)", "", shown_version(book) or "")
+    return version if re.fullmatch(r"r?\d[\w.]*(?:-[\w.]+)*", version) else None
+
+
 # ---------------------------------------------------------------- loop pages
 
 # x7lib, x7app, frameworks6, plasma-all: a list of tarballs with their md5 sums
@@ -1732,8 +1752,10 @@ class LoopConverter(Converter):
                         and (fm := COMPONENT_FILE_RE.match(line.split()[-1]))}
             if len(versions) == 1:
                 return versions.pop()
-            m = re.search(r"-(\d[\w.]*)$", self.book.name)
-            version = m.group(1) if m else "1"
+            version = book_version(self.book)
+            if not version:  # SLFS's development book only has a commit (#c6f7)
+                m = re.search(r"-(\d[\w.]*)$", self.book.name)
+                version = m.group(1) if m else "1"
             self.note(f"the page title has no version; the package's version is the book's ({version}), "
                       "and each component has its own")
             return version
@@ -1942,17 +1964,12 @@ class LfsConverter(Converter):
 
 
 def lfs_book_version(book: Path) -> str:
-    """The version in index.html's subtitle, without the edition: 13.1 for LFS
-    13.1-systemd. A book rendered from a git checkout has git-version.sh's version,
-    from `git describe`: r13.1-50 for r13.1-50-systemd (50 commits after r13.1), and
-    r13.1-50-wip for r13.1-50-systemd-wip (the checkout had changes)."""
-    m = re.search(r'class="subtitle"[^>]*>\s*Version\s+(\S+?)\s*<',
-                  (book / "index.html").read_text(encoding="utf-8", errors="replace"))
-    if not m:
-        sys.exit(f"error: no version in {book / 'index.html'}")
-    version = re.sub(r"-systemd(?=-wip$|$)", "", m.group(1))
-    if not re.fullmatch(r"r?\d[\w.]*(?:-[\w.]+)*", version):
-        sys.exit(f"error: the book's version is {m.group(1)!r} in {book / 'index.html'}: rendered from "
+    """book_version, for the pages that need it: stops when the book has none."""
+    version = book_version(book)
+    if not version:
+        shown = shown_version(book)
+        sys.exit(f"error: no version in {book / 'index.html'}" if shown is None else
+                 f"error: the book's version is {shown!r} in {book / 'index.html'}: rendered from "
                  "a copy without git? (git-version.sh needs the checkout's git history)")
     return version
 

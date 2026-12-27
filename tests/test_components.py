@@ -197,6 +197,24 @@ class Only(unittest.TestCase):
 
 
 class Importer(unittest.TestCase):
+    def test_book_version_for_the_set(self):
+        """Components with versions of their own: the set has the book's, from its
+        title page, not its directory's name (blfs-git has none)."""
+        import blfs_import as b
+        page = ('<html><head><title>Xorg Libraries</title></head><body><div class="sect1"><h1 class="sect1">'
+                'Xorg Libraries</h1><pre class="userinput">cat &gt; lib-7.md5 &lt;&lt; "EOF"\n'
+                f'{"a" * 32}  xtrans-1.6.0.tar.xz\n{"b" * 32}  libX11-1.8.12.tar.xz\nEOF</pre></div></body></html>')
+        cases = [("blfs-git", "r13.1-937", "r13.1-937"), ("blfs-13.1", "13.1", "13.1"),
+                 ("slfs-git", "#c6f7", "1"), ("blfs-13.1", None, "13.1")]  # no usable one: the directory's
+        for name, shown, want in cases:
+            with self.subTest(name=name, shown=shown), tempfile.TemporaryDirectory() as d:
+                book = Path(d) / name
+                (book / "x").mkdir(parents=True)
+                if shown:
+                    (book / "index.html").write_text(f'<h2 class="subtitle">Version {shown}</h2>')
+                conv = b.LoopConverter(book / "x" / "x7lib.html", book, b.parse_html(page))
+                self.assertEqual(conv.title_version(), want)
+
     def test_x7lib(self):
         draft = import_page("x7lib")["x7lib"][0]
         spec = draft["components"]
