@@ -169,7 +169,7 @@ def main(argv: list[str]) -> int:
             return 2
         installed_path = Path(args[i + 1])
     if not installed_path.is_file():
-        print(f"error: {installed_path} does not exist", file=sys.stderr)
+        print(f"error: {installed_path} does not exist, so nothing is recorded as installed", file=sys.stderr)
         return 1
     dbs = databases()
     given: dict[str, set[str]] = {}  # database -> the packages its runs were given

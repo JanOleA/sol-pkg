@@ -554,6 +554,54 @@ class Downgrade(unittest.TestCase):
         self.assertFalse(runner.parse_args(["lib"])["downgrade"])
 
 
+class FirstInstall(unittest.TestCase):
+    """A new system has no installed.json: the first install makes it; a plan, the
+    steps, a download, or a user who isn't root doesn't."""
+    def run_first(self, *args: str, uid: int = 0) -> tuple[int | None, str, dict | None]:
+        from tests.test_deps import FakeDB, pkg
+
+        def run(argv, env):
+            runner.installed_db.record_install(argv[2], {"version": "1.0"}, {"date": "2026-12-01T10:00:00"})
+            return mock.Mock(returncode=0)
+        with tempfile.TemporaryDirectory() as d, FakeDB({"app": pkg(required=["lib"]), "lib": pkg()}), \
+                settings.override(state_dir=Path(d) / "state", sources_dir=Path(d), logs_dir=Path(d) / "logs"), \
+                mock.patch.object(runner.os, "geteuid", return_value=uid), \
+                mock.patch.object(runner.subprocess, "run", run), mock.patch.object(runner, "take_lock"), \
+                mock.patch("sys.stdout", io.StringIO()) as out:
+            try:
+                status = runner.install_with_deps(runner.parse_args(["app", "--with-deps", "--no-config", *args]))
+            except runner.RunnerError as e:
+                status = None
+                print(e, file=out)
+            path = Path(d) / "state" / "installed.json"
+            return status, out.getvalue(), json.loads(path.read_text()) if path.exists() else None
+
+    def test_makes_the_records(self):
+        status, out, db = self.run_first("--yes", "--no-download")
+        self.assertEqual(status, 0, out)
+        self.assertIn("nothing is installed yet", out)
+        self.assertEqual(set(db["installed_packages"]), {"lib", "app"})
+
+    def test_not_for_a_plan_or_another_user(self):
+        status, out, db = self.run_first("--dry-run")
+        self.assertEqual((status, db), (0, None))
+        self.assertIn("planned as if nothing is installed", out)
+        status, out, db = self.run_first("--yes", "--no-download", uid=1000)
+        self.assertEqual((status, db), (None, None))
+        self.assertIn("must run as root", out)
+
+    def test_one_package(self):
+        with tempfile.TemporaryDirectory() as d, settings.override(state_dir=Path(d)), \
+                mock.patch.object(runner.os, "geteuid", return_value=0), mock.patch("sys.stdout", io.StringIO()):
+            runner.check_can_install({"step": False}, "app")
+            self.assertEqual(runner.installed_db.load_db()["installed_packages"], {})
+            (Path(d) / "installed.json").unlink()
+            (Path(d) / "files").mkdir()
+            (Path(d) / "files" / "app.list").write_text("/usr/bin/app\n")
+            with self.assertRaisesRegex(runner.RunnerError, "file lists of installed packages"):
+                runner.check_can_install({"step": False}, "app")
+
+
 class SettingsBeforeAPlan(unittest.TestCase):
     """A step using {setting:NAME} that [settings] doesn't have stops the plan before
     it starts, not when that package's turn comes (networkmanager's desktop_user)."""
