@@ -65,5 +65,8 @@
     "installed_directories": [
         "/usr/include/pango-1.0",
         "/usr/share/doc/pango-{version}"
+    ],
+    "notes": [
+        "The book: the tests test-font-data and test-font are known to fail due to missing font data. When no fonts are installed yet, as when pango is built early in a new system, testiter, test-ellipsize, test-bidi, test-harfbuzz and testmisc are likely to fail too (seen on miralfs on 2026-12-27)."
     ]
 }
