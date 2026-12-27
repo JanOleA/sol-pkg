@@ -11,17 +11,16 @@ Everything here is explained, section by section, in
 
 ## What you need
 
-- a USB drive of 8 GB or more, with Ventoy and the Arch ISO, and an ext4 data
-  partition labelled `lfsdata` (see [0](#0-the-usb-drive--13)), booted on the target machine, with
+- a USB drive of 8 GB or more, with Ventoy and the Arch ISO, and an ext4 data partition
+  labelled `lfsdata` (see [0](#0-the-usb-drive--13)), booted on the target machine, with
   network (wired, or `iwctl` for wireless);
 - a partition for LFS (and an EFI system partition for UEFI);
-- on `lfsdata`: sol-pkg (`sol-pkg/`), optionally the machine's settings
-  (`machine/`: sol-pkg.toml, lfs.toml, system.toml, lfs-host.toml, firstboot.txt,
-  packages.txt; `sol-pkg lfs start` makes them if they aren't there), and
-  optionally copies of the sources (→
-  [1.1](install-lfs.md#11-what-you-need)); what isn't there is downloaded;
+- on `lfsdata`: sol-pkg (`sol-pkg/`), and optionally the machine's settings (`machine/`)
+  and copies of the sources. `sol-pkg lfs start` makes the settings if they aren't
+  there, and downloads the sources (→ [1.1](install-lfs.md#11-what-you-need));
 - `firstboot.txt` to suit the machine: make-ca, plus efibootmgr for UEFI and
-  wpa_supplicant, libnl and iw for wireless (→ [9](install-lfs.md#9-the-first-blfs-packages));
+  wpa_supplicant, libnl and iw for wireless (→
+  [9](install-lfs.md#9-the-first-blfs-packages));
 - about 7 hours at 3 minutes per SBU, most of it unattended.
 
 ## 0 The USB drive (→ 1.3)
@@ -48,12 +47,10 @@ Turn Secure Boot off, boot from the drive, and pick the Arch ISO in Ventoy's men
 
 ## 1 The live system (→ 2 to 4)
 
-Partition the disk (`fdisk` or `cfdisk`: a partition for LFS, the EFI system
-partition for UEFI, swap and `/home` if you like). Then mount the data partition
-and let `sol-pkg lfs start` do the rest. It asks which partitions to use, and
-for the settings (or uses those in `machine/`), formats what has no file system
-yet, mounts the LFS partition, copies sol-pkg and the settings onto it, and runs
-`sol-pkg lfs prepare` (→ [2.3](install-lfs.md#23-the-short-way-sol-pkg-lfs-start)):
+Partition the disk (`fdisk` or `cfdisk`): a partition for LFS, the EFI system partition
+for UEFI, and swap and `/home` if you like. Then mount the data partition and let
+`sol-pkg lfs start` do the rest. It asks which partitions to use and for the settings
+(or uses those in `machine/`), and shows what it will do before it changes anything:
 
 ```
 # mount --mkdir LABEL=lfsdata /mnt/usb
@@ -61,28 +58,11 @@ yet, mounts the LFS partition, copies sol-pkg and the settings onto it, and runs
 # . /root/lfs-env.sh
 ```
 
-Or by hand: format and mount the LFS partition, mount the data partition, set
-sol-pkg up on the partition,
-
-```
-# mkfs -v -t ext4 /dev/<xxx>
-# export LFS=/mnt/lfs SOL_PKG_SETTINGS=/mnt/lfs/etc/sol-pkg/sol-pkg.toml
-# umask 022
-# mkdir -pv $LFS /mnt/usb
-# mount -v -t ext4 /dev/<xxx> $LFS
-# mount -v /dev/disk/by-label/lfsdata /mnt/usb
-# mkdir -pv $LFS/sources $LFS/etc/sol-pkg
-# cp -a --no-preserve=ownership /mnt/usb/sol-pkg $LFS/sources/
-# cp -v /mnt/usb/machine/{sol-pkg.toml,lfs.toml,system.toml,lfs-host.toml,firstboot.txt,packages.txt} $LFS/etc/sol-pkg/
-# ln -sfv $LFS/sources/sol-pkg/lib/sol-pkg /usr/local/bin/sol-pkg
-```
-
-and prepare the host: the build tools, the lfs user, `$LFS`'s layout, and every
-source the install needs, copied or downloaded, and checked:
-
-```
-# sol-pkg lfs prepare
-```
+It formats what has no file system yet, mounts the LFS partition, copies sol-pkg and the
+settings onto it, and prepares the host: the build tools, the lfs user, and every source
+the install needs (→ [2.3](install-lfs.md#23-the-short-way-sol-pkg-lfs-start)). To do
+these by hand instead, follow [2.4](install-lfs.md#24-format-and-mount-the-partition) to
+[4](install-lfs.md#4-the-host-the-sources-and-the-lfs-user-chapters-2-to-4).
 
 ## 2 Chapters 5 to 7 (→ 5 to 7)
 
@@ -110,18 +90,15 @@ Install sol-pkg into the new system, then build the chapter in the chroot, about
 # sol-pkg lfs chroot sol-pkg --db lfs_db install sol-release --with-deps --yes
 ```
 
-`sol-release`, last, writes the release files (11.1) for Sol, sol-pkg's own
-system. For the book's files, which describe Linux From Scratch, use `lfs-release`
-instead. Before you do, set `release_codename` (your name for the system) in
-`$LFS/etc/sol-pkg/lfs.toml`. [install-lfs.md 8.2](install-lfs.md#82-build-the-chapter)
-compares the two.
+`sol-release`, last, makes the system Sol, sol-pkg's own. To have it say Linux From
+Scratch, use `lfs-release` instead, with a `release_codename` in
+`$LFS/etc/sol-pkg/lfs.toml` (→ [8.2](install-lfs.md#82-build-the-chapter)).
 
 ## 4 The first BLFS packages (→ 9)
 
-The packages of `firstboot.txt`. make-ca needs name resolution, so the live
-system's resolver goes in first. That copy is only for the chroot: remove it
-before the reboot (see 5), so that systemd-resolved makes its own
-(→ [9](install-lfs.md#9-the-first-blfs-packages)).
+The packages of `firstboot.txt`. make-ca needs name resolution, so the live system's
+resolver goes in first, until the reboot (→
+[9](install-lfs.md#9-the-first-blfs-packages)):
 
 ```
 # cp -L /etc/resolv.conf $LFS/etc/
@@ -202,7 +179,5 @@ To have NetworkManager manage the network instead, as desktops do, see
 - **A build failed:** fix the cause, then run the same command again with
   `--resume` added. The logs are in `.logs/` in the sources directory
   (→ [14.1](install-lfs.md#141-a-build-failed)).
-- **The live system rebooted:** mount the data partition and run `sol-pkg lfs
-  start` again (or by hand: mount the partitions again, `export` the two
-  variables and `umask 022`, link sol-pkg again, run `sol-pkg lfs prepare`), and
-  go on (→ [14.2](install-lfs.md#142-the-live-system-rebooted)).
+- **The live system rebooted:** mount the data partition, run `sol-pkg lfs start` again,
+  and go on where you were (→ [14.2](install-lfs.md#142-the-live-system-rebooted)).

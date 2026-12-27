@@ -22,10 +22,12 @@ details behind the commands are in [lfs.md](lfs.md).
 1. [Before you start](#1-before-you-start)
 2. [Preparing the live system (chapter 2)](#2-preparing-the-live-system-chapter-2)
 3. [sol-pkg on the live system](#3-sol-pkg-on-the-live-system)
-4. [The host, the sources and the lfs user (chapters 2 to 4)](#4-the-host-the-sources-and-the-lfs-user-chapters-2-to-4)
+4. [The host, the sources and the lfs user (chapters 2 to
+   4)](#4-the-host-the-sources-and-the-lfs-user-chapters-2-to-4)
 5. [The cross toolchain (chapter 5)](#5-the-cross-toolchain-chapter-5)
 6. [Temporary tools (chapter 6)](#6-temporary-tools-chapter-6)
-7. [The chroot and more temporary tools (chapter 7)](#7-the-chroot-and-more-temporary-tools-chapter-7)
+7. [The chroot and more temporary tools (chapter
+   7)](#7-the-chroot-and-more-temporary-tools-chapter-7)
 8. [The base system (chapter 8)](#8-the-base-system-chapter-8)
 9. [The first BLFS packages](#9-the-first-blfs-packages)
 10. [System configuration (chapter 9)](#10-system-configuration-chapter-9)
@@ -39,19 +41,17 @@ details behind the commands are in [lfs.md](lfs.md).
 ### 1.1 What you need
 
 - **A USB drive** of 8 GB or more, prepared as in
-  [1.3](#13-preparing-the-usb-drive), which boots the Arch Linux live system on
-  the machine LFS goes on (or on another machine, with the target disk attached)
-  and holds, on its data partition `lfsdata`:
+  [1.3](#13-preparing-the-usb-drive). It boots the Arch Linux live system on the
+  machine LFS goes on (or on another, with the target disk attached), and has a data
+  partition, `lfsdata`, with:
   - `sol-pkg/`: a checkout or an unpacked release of sol-pkg;
-  - `machine/`: the machine's sol-pkg files: `sol-pkg.toml`, `lfs.toml`,
-    `system.toml`, `lfs-host.toml`, `firstboot.txt` and `packages.txt`; or let
-    `sol-pkg lfs start` make them from the questions it asks (see
-    [2.3](#23-the-short-way-sol-pkg-lfs-start)), and keep them there for the next time;
-  - optionally, copies of the sources, which save downloading them again on
-    every install: `sources/`, the LFS sources (the book's
-    [wget-list-systemd](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/wget-list-systemd)
-    and patches), and `blfs_sources/`, those of the BLFS packages for before the
-    first boot (see [9](#9-the-first-blfs-packages));
+  - `machine/`: the machine's settings files ([3.2](#32-the-machines-settings)). You
+    can leave it empty: `sol-pkg lfs start` ([2.3](#23-the-short-way-sol-pkg-lfs-start))
+    makes them from the questions it asks, and can save them here for the next time;
+  - optionally, copies of the sources, to save downloading them on every install:
+    `sources/` for LFS (the book's
+    [wget-list-systemd](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/wget-list-systemd)),
+    and `blfs_sources/` for [the first BLFS packages](#9-the-first-blfs-packages);
   - optionally, room for the backup after chapter 7 (about 1 GB).
 
   Two separate media (the Arch ISO written to one, the files on another) work
@@ -63,12 +63,10 @@ details behind the commands are in [lfs.md](lfs.md).
 - **Time.** At 3 minutes per SBU: about 1 hour for chapters 5 to 7, and 5 to 6
   hours for chapter 8.
 
-> **Note:** You don't need any sources beforehand: `sol-pkg lfs prepare`
-> downloads whatever isn't on the medium, and checks every file against the
-> book's md5 sums. It has to happen on the live system, though. From chapter 8 on,
-> builds run in the chroot, which can't download (no CA certificates, no name
-> resolution), so `prepare` fetches all the sources up front: chapters 5 to 8, and
-> the packages of [9](#9-the-first-blfs-packages).
+> **Note:** You don't need any sources beforehand: `sol-pkg lfs prepare` downloads
+> what isn't on the drive, and checks every file. It fetches everything up front, for
+> chapters 5 to 8 and [9](#9-the-first-blfs-packages), since the chroot can't download
+> (no CA certificates, no name resolution).
 
 ### 1.2 Paths to adjust
 
@@ -105,10 +103,9 @@ but 4 GiB, which is room for Ventoy and the ISO:
 # echo $(( $(lsblk -bdno SIZE /dev/<sdX>) / 1048576 - 4096 ))
 ```
 
-That's the size in MiB to reserve: about 26400 for a 32 GB drive, 11100 for a
-16 GB one, 3500 for an 8 GB one. Leave more than 4 GiB for Ventoy if you want
-other ISOs on the drive too. The data partition needs about 3 GB: the sources,
-the backup, and room to spare; more if you keep firmware there.
+That's the size in MiB to reserve: about 26400 for a 32 GB drive, 3500 for an 8 GB
+one. The data partition needs about 3 GB for the sources and the backup, and more if
+you keep firmware there. Leave Ventoy more than 4 GiB if you want other ISOs too.
 
 Download `ventoy-<version>-linux.tar.gz` from
 [Ventoy's releases](https://github.com/ventoy/Ventoy/releases), unpack it, and
@@ -181,8 +178,8 @@ small for the build tools that come later. Either boot it with
 `cow_spacesize=8G` added to the kernel command line, or set `cowspace = "8G"` in
 lfs-host.toml and let sol-pkg enlarge it.
 
-Connect to the network, as the
-[Arch installation guide](https://wiki.archlinux.org/title/Installation_guide#Connect_to_the_internet)
+Connect to the network, as the [Arch installation
+guide](https://wiki.archlinux.org/title/Installation_guide#Connect_to_the_internet)
 describes. A wired connection works by itself; for wireless, use `iwctl`:
 
 ```
@@ -194,8 +191,8 @@ describes. A wired connection works by itself; for wireless, use `iwctl`:
 
 Partitioning is left to you
 ([2.4](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter02/creatingpartition.html)):
-a partition for LFS, the EFI system partition if the machine boots with UEFI,
-and swap and a separate `/home` if you like.
+a partition for LFS, the EFI system partition if the machine boots with UEFI, and swap
+and a separate `/home` if you like.
 
 ```
 # fdisk /dev/<disk>
@@ -208,12 +205,17 @@ and swap and a separate `/home` if you like.
 # /mnt/usb/sol-pkg/lib/sol-pkg lfs start
 ```
 
-It asks which partitions to use, and what the settings files need (or uses the
-files in `/mnt/usb/machine/` as they are). It shows what it will do before it
-changes anything. Then it formats the partitions that have no file system yet
-(and those you said to), mounts the LFS partition, copies sol-pkg and the
-settings onto it, writes an fstab for [11.1](#111-fstab), and runs `sol-pkg lfs
-prepare`. `--dry-run` asks the same and only shows what it would do.
+It asks which partitions to use, and what the settings files need (or uses those in
+`/mnt/usb/machine/` as they are), and shows what it will do before it changes anything.
+Then it:
+
+- formats the partitions that have no file system yet, and those you said to;
+- mounts the LFS partition, and copies sol-pkg and the settings onto it;
+- writes an fstab for [11.1](#111-fstab);
+- runs `sol-pkg lfs prepare`
+  ([4](#4-the-host-the-sources-and-the-lfs-user-chapters-2-to-4)).
+
+`--dry-run` asks the same and only shows what it would do.
 [lfs.md](lfs.md#sol-pkg-lfs-start) has the details.
 
 When it's done, set this shell up for chapters 5 to 7:
@@ -430,16 +432,13 @@ From now on, `sol-pkg lfs prepare` leaves the ownership of `$LFS` alone.
 
 ### 7.2 The virtual file systems and the chroot
 
-The rest of the chapter runs in the chroot, but you don't enter it: you go on
-running `sol-pkg install` on the live system, and sol-pkg runs each step through
-`chroot $LFS`, as root, with the book's environment
-([7.4](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter07/chroot.html)).
-Before the first such step it mounts the virtual file systems
+There's nothing to do here. The rest of the chapter runs in the chroot, but you go on
+running `sol-pkg install` on the live system: sol-pkg mounts the virtual file systems
 ([7.3](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter07/kernfs.html)),
-and they stay mounted.
+and runs each step in the chroot with the book's environment
+([7.4](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter07/chroot.html)).
 
-So there's nothing to do for 7.3 and 7.4. To look around in the chroot, or to do
-them by hand anyway:
+To look around in the chroot, or to do them by hand anyway:
 
 ```
 # sol-pkg lfs mount                  # 7.3 only
@@ -447,10 +446,8 @@ them by hand anyway:
 (lfs chroot) # exit                  # back to the live system
 ```
 
-> **Warning:** Leave the chroot shell (`exit`) before going on. The commands in
-> the rest of this chapter run on the live system: the chroot has no `sol-pkg`
-> command until [8.1](#81-sol-pkg-in-the-new-system), and chapters 5 to 7 are
-> built from outside it.
+> **Warning:** Leave the chroot shell (`exit`) before going on: the commands in the rest
+> of this chapter run on the live system.
 
 ### 7.3 Directories, essential files and the last tools
 
@@ -481,17 +478,19 @@ the cleaning:
 # sol-pkg install cleanup            # 7.15.1
 ```
 
-The backup ([7.15.2](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter07/cleanup.html))
-is optional, but it lets you start chapter 8 again without the hour before it.
-It unmounts the virtual file systems and packs `$LFS` into `backup_dir`:
+The backup
+([7.15.2](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter07/cleanup.html))
+is optional, but it lets you start chapter 8 again without the hour before it. It
+unmounts the virtual file systems and packs `$LFS` into `backup_dir`:
 
 ```
 # sol-pkg lfs backup                 # -> /mnt/usb/backup/lfs-temp-tools-<version>-systemd.tar.xz
 ```
 
-To restore it ([7.15.3](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter07/cleanup.html)),
-on the live system, first find the archive's name (`<version>` is that of the
-book it was made from), and unmount everything inside `$LFS`:
+To restore it
+([7.15.3](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter07/cleanup.html)),
+on the live system, first find the archive's name (`<version>` is that of the book it
+was made from), and unmount everything inside `$LFS`:
 
 ```
 # ls /mnt/usb/backup/
@@ -520,63 +519,54 @@ nothing if `LFS` isn't set or the archive can't be read:
 
 ### 8.1 sol-pkg in the new system
 
-Chapter 8 is built in the chroot by the chroot's own sol-pkg, which the
-temporary Python of chapter 7 can run. Install it into `$LFS`, from the live system:
+Chapter 8 is built in the chroot, by a sol-pkg installed there. Install it from the live
+system:
 
 ```
 # DESTDIR=$LFS $LFS/sources/sol-pkg/install.sh
 ```
 
-Its first install there creates the finished system's install records,
-`/var/lib/sol-pkg/installed.json`: chapter 8 and every BLFS package go in them. Chapters 5 to 7 keep theirs on the side, in `$LFS/sources/.sol-pkg-tools`.
+Its first install starts the finished system's records,
+`/var/lib/sol-pkg/installed.json`, for chapter 8 and every BLFS package. Chapters 5 to 7
+keep theirs in `$LFS/sources/.sol-pkg-tools`.
 
 ### 8.2 Build the chapter
 
-This time, enter the chroot and work in it:
+First choose what the system calls itself. The last package of the plan writes the
+release files of
+[11.1](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter11/theend.html)
+(`/etc/lfs-release`, `/etc/lsb-release` and `/etc/os-release`), which desktops' About
+pages and tools such as fastfetch show. Two packages write them, so install one:
+
+| | `sol-release` (used in this guide) | `lfs-release` |
+|---|---|---|
+| The system is | Sol, sol-pkg's own system built from the books | Linux From Scratch, with the book's files as they are |
+| `/etc/os-release` | `NAME="Sol"`, `ID=sol`; a rolling release without a version, with the LFS book it started from in `SOL_LFS_VERSION` | `NAME="Linux From Scratch"`, `ID=lfs`, `VERSION="13.1-systemd"` and your codename |
+| appstream's metainfo, later | `no.akerholm.sol.xml` | the book's `org.linuxfromscratch.lfs.xml` |
+| efibootmgr's folder on the EFI partition, later | `EFI/Sol` | `EFI/LFS` |
+
+For `lfs-release`, set the codename in `$LFS/etc/sol-pkg/lfs.toml` first, and put
+`lfs-release` in place of `sol-release` below:
+
+```
+[settings]
+release_codename = "nova"     # lower case, no spaces
+```
+
+Then enter the chroot; this time you work in it. The settings are in `/etc/sol-pkg/` there,
+so nothing needs to be exported:
 
 ```
 # sol-pkg lfs chroot
 ```
 
-The settings are `/etc/sol-pkg/` there, so nothing needs to be exported.
-
-The plan's last package writes the release files of
-[11.1](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter11/theend.html),
-which tell programs what the system is: `/etc/lfs-release`, `/etc/lsb-release`
-and `/etc/os-release`. What they say is your choice. Two packages write the
-same three files, so install one of them:
-
-- **`sol-release`**: the system is Sol, sol-pkg's own system built from the
-  books. `/etc/os-release` has `NAME="Sol"` and `ID=sol`, and describes a
-  rolling release: no version, with the LFS book it started from in
-  `SOL_LFS_VERSION`. This guide uses it.
-- **`lfs-release`**: the system is Linux From Scratch, with the book's files as
-  they are: `NAME="Linux From Scratch"`, `ID=lfs`, `VERSION="13.1-systemd"`, and
-  a codename of your own. The book asks you to choose it, so set it in
-  `/etc/sol-pkg/lfs.toml` first. Without it the plan stops before it starts:
-
-  ```
-  [settings]
-  release_codename = "nova"     # lower case, no spaces
-  ```
-
-Both write the book's `/etc/lfs-release` (`13.1-systemd`). Two BLFS packages
-follow the choice when they are built: appstream installs the system's metainfo
-(`no.akerholm.sol.xml` for Sol, the book's `org.linuxfromscratch.lfs.xml` for
-LFS), and efibootmgr names the system's folder on the EFI system partition
-(`EFI/Sol`, or the book's `EFI/LFS`). Desktops' About pages, GNOME Software,
-Discover and tools such as fastfetch show the name these files give.
-
-The commands below use `sol-release`. For the book's files, put `lfs-release`
-in its place. See the plan: the book's 79 packages in order, then the release
-files:
+See the plan: the book's 79 packages in order, then the release files:
 
 ```
 (lfs chroot) # sol-pkg --db lfs_db deps sol-release
 ```
 
-And build it (about 106 SBU). Its sources are in `/sources` already
-(`prepare` put them there):
+And build it (about 106 SBU):
 
 ```
 (lfs chroot) # sol-pkg --db lfs_db install sol-release --with-deps
@@ -585,9 +575,8 @@ And build it (about 106 SBU). Its sources are in `/sources` already
 - The choices the book leaves to you (GRUB for UEFI or BIOS, extra locales, the
   timezone, the paper size) come from `lfs.toml`; `sol-pkg --db lfs_db choices
   glibc` shows what there is to choose for a package.
-- The test suites run, and a failing test doesn't stop the build: the summary at
-  the end lists them, with their logs. The book expects some to fail; read
-  each package's page for which.
+- Failing tests don't stop the build: the summary at the end lists them, with their
+  logs. The book expects some to fail; each package's page says which.
 - To build one package at a time instead, as in chapters 5 to 7, name each in the
   plan's order: `sol-pkg --db lfs_db install man-pages`, and so on.
 - To change the release files later, also on the finished system: install the
@@ -603,9 +592,10 @@ Set root's password (8.30, Shadow), which the build leaves to you:
 (lfs chroot) # passwd root
 ```
 
-[8.83 Stripping](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter08/stripping.html)
-is optional and left to you. The
-[8.84 Cleaning up](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter08/cleanup.html):
+[8.83
+Stripping](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter08/stripping.html)
+is optional and left to you. The [8.84 Cleaning
+up](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter08/cleanup.html):
 
 ```
 (lfs chroot) # rm -rf /tmp/{*,.*}
@@ -616,12 +606,12 @@ is optional and left to you. The
 
 ## 9 The first BLFS packages
 
-The new system can't download with TLS until it has CA certificates
+A few BLFS packages are needed before the first boot: CA certificates
 ([make-ca](https://www.linuxfromscratch.org/blfs/view/13.1-systemd/postlfs/make-ca.html)),
-and a wireless-only machine has no network at all until its wifi packages are
-in. So a few BLFS packages are built in the chroot, from sources `prepare` has
-put in `/blfs_sources`. `firstboot.txt` lists them; what belongs there depends on
-the machine:
+without which sol-pkg can't download over HTTPS, and on a wireless-only machine the wifi
+packages. They are built in the chroot, from the sources `prepare` put in
+`/blfs_sources`. `firstboot.txt` lists them, and what belongs there depends on the
+machine:
 
 | Machine | `firstboot.txt` |
 |---|---|
@@ -638,16 +628,12 @@ that in, on the live system:
 # cp -L /etc/resolv.conf $LFS/etc/
 ```
 
-> **Note:** This copy is only for the chroot. The new system uses
-> systemd-resolved (LFS's default,
-> [9.2.2.1](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter09/network.html)),
-> which makes `/etc/resolv.conf` itself, as a link to its own
-> `stub-resolv.conf`, but only if the file doesn't exist yet. A copy left in
-> place takes over from it: it names the live system's nameserver, and
-> resolved's DNS settings (from DHCP, `resolvectl`) never reach programs that
-> read the file. So remove it before the reboot ([12](#12-rebooting-chapter-11)).
-> If you use a static `/etc/resolv.conf` instead of systemd-resolved (9.2.2.2),
-> write your own then.
+> **Note:** Remove this copy before the reboot ([12](#12-rebooting-chapter-11)). The new
+> system uses systemd-resolved
+> ([9.2.2.1](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter09/network.html)),
+> which makes `/etc/resolv.conf` itself, but only if the file doesn't exist. A copy left
+> in place would keep pointing at the live system's nameserver. If you use a static
+> `/etc/resolv.conf` instead (9.2.2.2), write your own then.
 
 Then, in the chroot, create the user BLFS packages are built as, and build the
 list:
@@ -719,17 +705,16 @@ connect:
 (lfs chroot) # chmod 600 /etc/wpa_supplicant/wpa_supplicant-<iface>.conf
 ```
 
-`wpa_passphrase` reads the passphrase from the terminal (type it and press
-Enter), so it stays out of the shell's history. The `sed`, as in the book,
-drops the comment line that would hold it in plain text. See BLFS's
+`wpa_passphrase` reads the passphrase from the terminal (type it and press Enter), so it
+stays out of the shell's history. The `sed`, as in the book, drops the comment line that
+would hold it in plain text. See BLFS's
 [wpa_supplicant](https://www.linuxfromscratch.org/blfs/view/13.1-systemd/basicnet/wpa_supplicant.html)
 for more.
 
-> **Note:** wpa_supplicant's file and service are named after the interface,
-> and only the new system's first boot shows its name for certain: `ip link`
-> on the live system usually shows the same one (`wlp3s0`, say), but not always.
-> So enable the service on the first boot (see [13](#13-after-the-first-boot)),
-> and rename the file then if the name differs. It needs no network to do that.
+> **Note:** The file and the service are named after the interface. `ip link` on the
+> live system usually shows the name it will have (`wlp3s0`, say), but not always. So
+> enable the service on the first boot ([13](#13-after-the-first-boot)), and rename the
+> file then if the name differs.
 
 This gets the system online. To use NetworkManager later, as desktops do, see
 [13.1](#131-switching-to-networkmanager).
@@ -758,23 +743,18 @@ than `/dev/` names.
 The kernel is configured and built by hand,
 [10.3](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter10/kernel.html).
 
-> **Note:** Which version: the kernel is updated often, many times for security
-> fixes, and the book says that "the latest available stable kernel version may
-> be used, unless the errata page says otherwise"
+> **Note:** Which version: the book allows the latest stable kernel, "unless the errata
+> page says otherwise"
 > ([3.2](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter03/packages.html)).
-> Generally go for the latest stable or longterm (LTS) release on
-> [kernel.org](https://www.kernel.org/), and check the book's
-> [errata](https://www.linuxfromscratch.org/lfs/errata/13.1-systemd/). The
-> sources `prepare` fetched have one kernel: the version of the linux-headers
-> package, which may be newer than the book's (`ls $LFS/sources/linux-*`). For
-> another one, download it on the live system:
+> Since many updates are security fixes, go for the latest stable or longterm (LTS)
+> release on [kernel.org](https://www.kernel.org/), and check the
+> [errata](https://www.linuxfromscratch.org/lfs/errata/13.1-systemd/). `prepare` fetched
+> one version, that of the linux-headers package (`ls $LFS/sources/linux-*`); the kernel
+> doesn't have to match it. To download another, on the live system:
 >
 > ```
 > # cd $LFS/sources && curl -LO https://cdn.kernel.org/pub/linux/kernel/v<major>.x/linux-<version>.tar.xz
 > ```
->
-> (The API headers of 5.4 are built from the linux-headers package's version;
-> the kernel doesn't need to match it.)
 
 Firmware that has to be built into the kernel, or that a driver loads (wifi,
 mostly), goes into `$LFS/lib/firmware` first, from the live system
@@ -784,31 +764,23 @@ mostly), goes into `$LFS/lib/firmware` first, from the live system
 # cp -rv /mnt/usb/firmware/. $LFS/lib/firmware/
 ```
 
-Then in the chroot, in short (the book's page has the details, and the
-configuration options systemd needs). `sol-pkg kernel` checks a `.config`
-against those, and against what the packages you will install later need (see
-[using.md](using.md#kernel-options)), each shown where menuconfig has it:
+If the EFI system partition is to be `/boot` itself, mount it before copying the kernel
+there: `mount -v /dev/<esp> $LFS/boot`, on the live system. Give the kernel files names
+the other system doesn't use.
 
-```
-(lfs chroot) # sol-pkg --db lfs_db kernel --all --config /sources/linux-<version>   # LFS 10.3's list
-(lfs chroot) # sol-pkg kernel @packages.txt --with-deps --lfs --config /sources/linux-<version>
-```
-
-If the EFI system partition is to be `/boot` itself, mount it before copying the
-kernel there: `mount -v /dev/<esp> $LFS/boot`, on the live system. Give the kernel
-files names the other system doesn't use.
-
-The build. `--fragment` writes what the `.config` lacks as a fragment, to
-merge in instead of setting each option in menuconfig; its comments list what
-is yours to choose, such as your GPU's driver:
+Then build it in the chroot; the book's page has the details. `sol-pkg kernel` checks
+the `.config` against what LFS 10.3 asks for and what the packages you will install
+later need. Its `--fragment` writes what is missing, to merge in instead of setting each
+option in menuconfig; the comments in it list what is yours to choose, such as your
+GPU's driver ([using.md](using.md#configuring-a-new-kernel)):
 
 ```
 (lfs chroot) # cd /sources && tar -xf linux-<version>.tar.xz && cd linux-<version>
 (lfs chroot) # make mrproper
 (lfs chroot) # make menuconfig                # or: cp <your config> .config && make olddefconfig
-(lfs chroot) # sol-pkg kernel @packages.txt --with-deps --lfs --config . --fragment --missing > /tmp/needs.config
+(lfs chroot) # sol-pkg kernel @/etc/sol-pkg/packages.txt --with-deps --lfs --config . --fragment --missing > /tmp/needs.config
 (lfs chroot) # scripts/kconfig/merge_config.sh -m .config /tmp/needs.config && make olddefconfig
-(lfs chroot) # sol-pkg kernel @packages.txt --with-deps --lfs --config . --missing   # anything left?
+(lfs chroot) # sol-pkg kernel @/etc/sol-pkg/packages.txt --with-deps --lfs --config . --missing   # anything left?
 (lfs chroot) # make && make modules_install
 (lfs chroot) # cp -iv arch/x86/boot/bzImage /boot/vmlinuz-<version>-lfs-13.1-systemd
 (lfs chroot) # cp -iv System.map /boot/System.map-<version>
@@ -914,12 +886,10 @@ See [using.md](using.md) for installing, updating and choosing options, and
 
 ### 13.1 Switching to NetworkManager
 
-The network from [10.1](#101-the-network) is systemd-networkd, with
-wpa_supplicant for wireless. To have NetworkManager manage it instead (a
-desktop's network applet, `nmcli`, `nmtui`), the book says to disable
-systemd-networkd, remove the interfaces' earlier configuration and bring them
-down first. The networkmanager package enables its service but doesn't start
-it, and leaves the old setup alone, so the switch is by hand.
+The network from [10.1](#101-the-network) is systemd-networkd, with wpa_supplicant for
+wireless. To have NetworkManager manage it instead (a desktop's network applet, `nmcli`,
+`nmtui`), the old setup has to be stopped by hand: the networkmanager package enables
+its own service, but doesn't start it, and leaves the old one alone.
 
 Install it while the old network still works:
 
@@ -940,10 +910,8 @@ Stop the old setup:
 # ip link set <iface> down
 ```
 
-`systemd-networkd-wait-online` goes too: left enabled without systemd-networkd,
-it would hold up services that wait for the network at boot until it times out.
-NetworkManager has its own (`NetworkManager-wait-online`, which its
-`no-wait-online` option disables).
+`systemd-networkd-wait-online` goes too: without systemd-networkd, it would hold up
+services that wait for the network until it times out. NetworkManager has its own.
 
 Then have system-setup remove its `.network` files, so that installing it again
 doesn't bring them back. In `/etc/sol-pkg/system.toml`, switch both options off
@@ -1039,4 +1007,5 @@ itself; for chapter 8, `sol-pkg lfs chroot` does.
 - [lfs.md](lfs.md): lfs_tools_db, lfs_db, `sol-pkg lfs` and the settings in detail
 - [using.md](using.md): settings, plans, options and how an install runs
 - [Linux From Scratch 13.1-systemd](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/)
-- [Beyond Linux From Scratch 13.1-systemd](https://www.linuxfromscratch.org/blfs/view/13.1-systemd/)
+- [Beyond Linux From Scratch
+  13.1-systemd](https://www.linuxfromscratch.org/blfs/view/13.1-systemd/)

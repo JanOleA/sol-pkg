@@ -18,30 +18,27 @@ examples/
     packages.txt      what to install after the first boot (sol-pkg install @packages.txt)
 ```
 
-Each desktop's packages.txt lists only what you ask for. The plan pulls in
-everything those packages need, together with the book's recommended
-dependencies, so the lists stay short. "Minimal" means the desktop, its login
-screen, a terminal, a file manager and a font. The system.toml files leave out
-a few large recommended dependencies that the desktop doesn't use. Each one
-gives its reason, and lists other things you could leave out.
+Each desktop's packages.txt lists only what you ask for: the desktop, its login screen,
+a terminal, a file manager and a font. The plan pulls in what those need, with the
+book's recommended dependencies. The system.toml files leave out a few large recommended
+ones the desktop doesn't use, with the reason for each, and list others you could leave
+out.
 
 ## Using them
 
-`sol-pkg lfs start` (on the Arch live system, see
-[install-lfs.md 2.3](../docs/install-lfs.md#23-the-short-way-sol-pkg-lfs-start)) makes
-a machine's files from these: it asks for the desktop, your login, the host
-name, time zone, keymap, locale and so on, and fills them in, as below. To
-start from them by hand instead:
+`sol-pkg lfs start`, on the Arch live system, asks for the desktop, your login, the host
+name and so on, and makes a machine's files from these ([install-lfs.md
+2.3](../docs/install-lfs.md#23-the-short-way-sol-pkg-lfs-start)).
 
-Put the common files and one desktop's files together in one machine
-directory, e.g. on the USB drive that [install-lfs.md](../docs/install-lfs.md)
-uses, and edit them there:
+To make them by hand instead, put the common files and one desktop's together in one
+directory, e.g. on the USB drive that [install-lfs.md](../docs/install-lfs.md) uses, and
+edit them there:
 
 ```
 cp -v examples/common/* examples/gnome/* /mnt/usb/machine/
 ```
 
-Before installing:
+Then:
 
 - Set what's marked "set this" in each file: the time zone in lfs.toml (UTC
   here), and `desktop_user` in system.toml for GNOME, Plasma and LXQt.

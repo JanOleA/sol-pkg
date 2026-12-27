@@ -6,7 +6,15 @@ compared with them, and the tools' own tests. The package format itself is in
 
 - [Layout](#layout)
 - [Drafting packages from the book](#drafting-packages-from-the-book)
+  - [The books](#the-books)
+  - [What the importer does](#what-the-importer-does)
+  - [Finishing a draft](#finishing-a-draft)
+  - [Pages with several packages](#pages-with-several-packages)
+  - [Loop pages](#loop-pages)
 - [Comparing with the books](#comparing-with-the-books)
+  - [Kernel options](#kernel-options)
+  - [Packages outside the books](#packages-outside-the-books)
+  - [Looking at a book page](#looking-at-a-book-page)
 - [Checking a machine's build logs](#checking-a-machines-build-logs)
 - [Versions](#versions)
 - [Tests](#tests)
@@ -76,39 +84,14 @@ lfs.toml.example            the same for LFS chapter 8 (lfs_db): timezone, local
 lfs-host.toml.example       the host for LFS chapters 5 to 7 (sol-pkg lfs prepare, backup)
 ```
 
-The package files are adapted from the books, so they carry the books'
-licenses: their commands and config files the MIT License, their text and data
-CC BY-NC-SA 2.0. [NOTICE.md](../NOTICE.md) says which is which. Keep it in step
-with the books: a new book version changes its version and copyright years, and
-a new book (one the importer reads) needs its own row and copyright line. The
-tests check both.
+The package files are adapted from the books, so they carry the books' licenses;
+[NOTICE.md](../NOTICE.md) says which is which. A new book version changes its version and
+copyright years there, and a new book needs its own row and copyright line. The tests check
+both.
 
 ## Drafting packages from the book
 
-`sol-pkg import` (dev/blfs_import.py) reads the books in `dev/books/` and writes
-a draft for each page you name. A page is looked up in BLFS first, then SLFS
-(`--book blfs|slfs` to pick one):
-
-- `books/blfs-<version>/` (and `books/lfs-<version>/`): the HTML book, unpacked
-  (`index.html` at the top) or as its tarball (unpacked once into `.book-cache/`).
-- `books/slfs-<version>/`: SLFS only comes as DocBook XML; it is rendered to HTML
-  into `.book-cache/` with the book's own Makefile (needs make, xsltproc, xmllint
-  and the DocBook XSL stylesheets), again whenever a source file is newer.
-  SLFS pages have no sizes, checksums or build times, and link BLFS dependencies
-  by URL; those are recorded by their BLFS page name.
-- Any of the three can also be a git checkout of the book's XML sources
-  (`books/lfs-git/`, say), rendered the same way: the systemd edition
-  (`REV=systemd`), with the Makefile's `html` target (`book` in LFS), and its
-  intermediate files in a temporary directory instead of `~/tmp`. SLFS is
-  rendered as its release book (`STAB=release`) at a release tag, and as the
-  development book past one, so its links and patch URLs are the development
-  books'. Tarballs the Makefile leaves in the checkout (LFS's
-  `lfs-bootscripts-*.tar.xz`) are ignored. A git fetch alone doesn't render it
-  again; changed sources do. Its version is
-  `git describe`'s, e.g. `r13.1-50` (50 commits after r13.1), which the
-  chapter 7 setup pages get as their version, and `sol-pkg book` links to the
-  development book on the website (`/lfs/view/systemd/`, `/blfs/view/systemd/`,
-  `/slfs/view/dev/`). Only one directory per book: two `lfs-*` is an error.
+`sol-pkg import` writes a draft to `dev/drafts/` for each book page you name:
 
 ```
 sol-pkg import wget                      # -> dev/drafts/networking-programs/wget.json
@@ -118,73 +101,77 @@ sol-pkg import linux-pam --diff --force  # compare with the package in install_d
 sol-pkg import socat --fetch-sums        # from SLFS (not in BLFS)
 ```
 
+A page is looked up in BLFS first, then SLFS (`--book blfs|slfs` picks one). The
+category is the book's chapter (`--category` changes it). After each draft it warns if
+the package is already in install_db, and lists the required and recommended
+dependencies that aren't there yet: the next ones to import.
+
+### The books
+
+They are in `dev/books/`, one directory per book (two `lfs-*` is an error):
+
+| | what | version |
+|---|---|---|
+| `blfs-<version>/`, `lfs-<version>/` | the HTML book, unpacked or as its tarball | the directory's |
+| `slfs-<version>/` | the book's DocBook XML, the only form SLFS comes in | the directory's |
+| `lfs-git/`, `blfs-git/`, `slfs-git/` | a git checkout of the book's XML | `git describe`'s: `r13.1-50` is 50 commits after r13.1 |
+
+XML is rendered to HTML into `.book-cache/` with the book's own Makefile, again whenever
+a source file changes. That needs make, xsltproc, xmllint and the DocBook XSL
+stylesheets. LFS and BLFS are rendered as the systemd edition. SLFS is rendered as its
+release book at a release tag, and as the development book past one. `sol-pkg book`
+links a checkout's pages to the development books on the website.
+
+SLFS pages have no sizes, checksums or build times, and link BLFS dependencies by URL;
+those are recorded by their BLFS page name.
+
+### What the importer does
+
 It takes from the page:
 
-- the downloads, sizes, version, dependencies (including which are runtime-only,
-  the book's remark on each, such as "(for PDF support)", and alternatives:
-  "GTK-3 or GTK-4", "one of Lynx, Links, or W3m" become `one_of` groups) and
-  Contents;
-- one step per command, splitting `a &&` chains, but keeping each
-  `pushd … popd` together in one step (the directory stack isn't kept between
-  steps);
-- test commands from text like "To test the results, issue: make check";
-- `cat > /etc/... << "EOF"` heredocs as config files. A heredoc whose `EOF`
-  is not quoted and that uses `$VARIABLES` stays a shell step, since the shell
-  fills those in;
-- `export FOO=...` blocks from other sections, such as qt6's installation
-  prefix, as the first steps;
-- the configuration section's commands too, since many are needed;
-- the book's choices as options: steps it offers "if you want" become
-  `[opt:docs]`, `[opt:tests]` or a new option described by the book's sentence
-  (named `extra`, for you to rename); a `make install-<unit>` offered "to start
-  the daemon at boot" becomes `[opt:service]`; and each switch Command
-  Explanations shows as optional (`<code class="option">`) becomes an option
-  with that switch as its `on` text (or `off` text for `--disable-...` and the
-  like), with what its explanation links as `needs`. Where its `{opt:NAME}`
-  goes in the commands is left for you, in `_review`.
+- **the package's data:** downloads, sizes, version, Contents, and dependencies, with
+  which are runtime-only, the book's remarks ("(for PDF support)"), and alternatives
+  ("GTK-3 or GTK-4") as `one_of` groups;
+- **the steps:** one per command, with `a &&` chains split and `pushd … popd` kept
+  together. Test commands come from text like "To test the results, issue: make check".
+  `export FOO=...` blocks from other sections (qt6's installation prefix) come first,
+  and the configuration section's commands are included, since many are needed;
+- **config files,** from `cat > /etc/... << "EOF"`. One whose `EOF` isn't quoted and
+  that uses `$VARIABLES` stays a shell step;
+- **options:**
+  - steps offered "if you want" become `[opt:docs]`, `[opt:tests]`, or a new option
+    named `extra`, for you to rename;
+  - `make install-<unit>` "to start the daemon at boot" becomes `[opt:service]`;
+  - an optional switch in Command Explanations becomes an option with it as the `on`
+    text (or `off`, for `--disable-...`), and what its explanation links as `needs`.
+    Where its `{opt:NAME}` goes in the commands is left to you, in `_review`.
 
-It replaces the spelled-out version with `{version}` and a plain `make` with
-`make -j{build_jobs}`. The category is the book's chapter name; use
-`--category` to change it.
+And it changes some things for the runner:
 
-After each draft it warns if the package is already in install_db (with its
-version there), and lists the required and recommended dependencies that are
-not in install_db yet, marking those that already have a draft: the next ones
-to import when you build a chain one package at a time.
-
-**Systemd units** from the book's BLFS Systemd Units tarball: the
-`blfs-systemd-units` package keeps that tarball's tree in
-`/usr/src/blfs-systemd-units`, and the importer turns a page's
-`make install-<unit>` into `make -C /usr/src/blfs-systemd-units install-<unit>`
-(as root; it also enables the unit) and adds `blfs-systemd-units` to the
-required dependencies.
-
-**Python test venvs:** each step runs in a new shell that only carries variables
-over, so `deactivate` (a shell function from `activate`) would fail in a later
-step. The importer drops `source testenv/bin/activate` and `deactivate` and
-runs `python3`, `pip3` and `pytest` in between from `testenv/bin/` instead
-(`testenv/bin/pip3 install ...`, `testenv/bin/python3 /usr/bin/pytest`).
+- the spelled-out version becomes `{version}`, and a plain `make` becomes `make
+  -j{build_jobs}`;
+- **systemd units:** `make install-<unit>`, from the BLFS Systemd Units tarball, becomes
+  `make -C /usr/src/blfs-systemd-units install-<unit>`, and `blfs-systemd-units`, which
+  keeps that tarball's tree there, a required dependency;
+- **Python test venvs:** `source testenv/bin/activate` and `deactivate` are dropped,
+  since shell functions don't carry over between steps. What is between them runs from
+  `testenv/bin/` instead (`testenv/bin/pip3 install ...`).
 
 ### Finishing a draft
 
-Everything the importer had to guess is listed in the draft's `_review` key, e.g.
-why a step got an option, notes and warnings from the page, or commands from the
-configuration section. The validator rejects that key, so a draft has to be
-reviewed before it can be used. To finish one:
+What the importer had to guess is listed in the draft's `_review` key: why a step got an
+option, notes and warnings from the page, commands from the configuration section. The
+validator rejects that key, so a draft can't be used before it is reviewed:
 
-1. Go through `_review`.
-2. Fix the steps.
-3. If the page has a kernel configuration section, the draft has a `kernel`
-   list, one group per menuconfig tree with the text before it as `for`: say
-   what each is for, and check `when`, `any` and `optional` (see
-   [packages.md](packages.md#kernel-options)). Add what the page's text names
-   ("fails if the kernel does not have CONFIG_X").
-4. Delete the key.
-5. Move the draft and its config files into `db/install_db/`:
-   `sol-pkg promote NAME` puts it in the category directory the draft is in. The
-   tools find it there by its file name; there is no index file to update.
-6. If it has kernel options kernel.json doesn't have yet, run
-   `dev/kernel_menus.py` ([Kernel options](#kernel-options)).
+1. Go through `_review`, and fix the steps.
+2. If the page has a kernel configuration section, the draft has a `kernel` list. Say
+   what each group is `for`, check `when`, `any` and `optional`, and add what the page's
+   text names ("fails if the kernel does not have CONFIG_X"); see
+   [packages.md](packages.md#kernel-options).
+3. Delete the `_review` key.
+4. Move the draft and its config files into `db/install_db/` with `sol-pkg promote NAME`.
+5. If it has kernel options `kernel.json` doesn't have yet, run `dev/kernel_menus.py`
+   ([Kernel options](#kernel-options)).
 
 ```
 sol-pkg promote wget                     # dev/drafts/networking-programs/wget.json (and wget/)
@@ -194,53 +181,54 @@ sol-pkg promote linux-pam --force        # replace the package (an import --forc
 sol-pkg --db lfs_db promote --all        # dev/drafts/lfs_db/ -> db/lfs_db/
 ```
 
-It won't move a draft that still has `_review`, or replace a package the database
-already has without `--force`; with it, the package stays in its category
-directory and keeps any config files the draft doesn't have. Empty category
-directories in `dev/drafts/` are removed.
-
-`--dry-run` also validates the database as it would be with the drafts in it,
-and lists the errors and warnings that are new (the draft's own, and those
-between packages, such as an option's `needs`), and how many warnings would go
-away (another package's optional dependency that the draft packages). It exits
-1 if there is a new error. A draft that still has `_review` isn't checked.
+- It won't move a draft that still has `_review`, or replace a package without
+  `--force`. A replaced package stays in its category, and keeps config files the draft
+  doesn't have.
+- `--dry-run` also validates the database as it would be with the drafts in it. It lists
+  the new errors and warnings, and how many warnings would go away, and exits 1 if there
+  is a new error.
 
 ### Pages with several packages
 
-Some pages have several packages, each in its own section: `x7driver` (the
-Xorg input drivers), `python-modules`, `python-dependencies`, `perl-modules`
-and `perl-deps`. Each section becomes its own draft, named after its anchor in
-the book (`x7driver.html#libinput` -> `libinput`). That is also the name other
-pages' dependency lists use for it, so the drafts refer to each other
-correctly. To import:
+Some pages have several packages, each in its own section: `x7driver`, `python-modules`,
+`python-dependencies`, `perl-modules` and `perl-deps`. Each section becomes its own
+draft, named after its anchor in the book (`x7driver.html#libinput` -> `libinput`),
+which is also what other pages' dependency lists call it.
 
-- every package on the page: `sol-pkg import x7driver`;
-- one of them: `sol-pkg import x7driver#libinput`, or `sol-pkg import libinput`
-  (when no page has that name, the importer looks for a section).
+```
+sol-pkg import x7driver                  # every package on the page
+sol-pkg import libinput                  # one of them (or x7driver#libinput)
+```
 
 ### Loop pages
 
 Pages that build a list of tarballs in one bash loop become one package with a
 `components` list (see [packages.md](packages.md#loop-pages)). The importer:
 
-- reads the list from the page's `cat > ….md5 << "EOF"`: each line is a
-  component, with its version and checksum; a commented-out line gets
-  `"skip": "commented out in the book"` (give the page's reason, or turn it
-  into an option);
-- turns the loop body into the shared steps (unpacking and cleanup are the
-  runner's job). A `case` branch gives the components it matches their own
-  steps, or just `args` when it only adds to one shared step (x7lib's libXt,
-  libXpm, libXfont2);
+- reads the list from the page's `cat > ….md5 << "EOF"`: each line is a component, with
+  its version and checksum. A commented-out line gets `"skip": "commented out in the
+  book"`; give the page's reason, or turn it into an option;
+- turns the loop body into the shared steps. A `case` branch gives the components it
+  matches their own steps, or just `args` when it only adds to a shared one (x7lib's
+  libXt);
 - puts a `{components}` step where the loop was;
-- takes the version from the title, or, if the title has none ("Building
-  Plasma"), from the components when they all share one, else the book's.
+- takes the version from the title, else from the components when they all share one,
+  else the book's.
 
 ## Comparing with the books
 
-`sol-pkg bookdiff` converts each package's book page as the importer would and
-lists how the package file differs, one line per difference, keyed so a
-difference can be accepted (for moving to a new release of the books, and what
-bookdiff doesn't compare, see [new-book-version.md](new-book-version.md)):
+`sol-pkg bookdiff` converts each package's book page as the importer would, and lists
+how the package file differs. [new-book-version.md](new-book-version.md) has how to move
+to a new release of the books, and what bookdiff doesn't compare.
+
+```
+sol-pkg bookdiff                 every package in install_db
+sol-pkg bookdiff systemd mesa    only these
+sol-pkg bookdiff -v              also what is only counted otherwise (below)
+sol-pkg bookdiff -a              also the accepted differences, with their reasons
+sol-pkg bookdiff --strict        exit 1 if a difference isn't accepted
+sol-pkg bookdiff --outside       the packages to follow upstream (below)
+```
 
 | key | difference |
 |---|---|
@@ -249,26 +237,14 @@ bookdiff doesn't compare, see [new-book-version.md](new-book-version.md)):
 | `one_of:A/B` | a group of alternatives that only the book or only the package has |
 | `component:NAME` | a loop page's component: only one side lists it, another version or checksum, or built on one side and commented out on the other |
 | `component:order` | a loop page's components are built in another order |
-| `switch:NAME` | a build switch (`-D NAME=…`, `--enable-NAME`, `--with-NAME`, …): the book's commands use it and the package doesn't (and has no option for it), the package uses one the book doesn't, the values differ, or the book offers it as a choice and the package has it written into a command instead of an option |
+| `switch:NAME` | a build switch (`-D NAME=…`, `--enable-NAME`, …) that only one side uses or whose value differs, or that the book offers as a choice and the package has written into a command |
 | `tied:NAME` | both use a switch that the book's explanation makes depend on a dependency that isn't required ("Remove this if you have X installed"): a candidate for an option with `needs` |
 | `choice:NAME` | the book offers a switch the package has no option for |
 | `kernel:SYMBOL` | the book's kernel configuration section names an option the package's `kernel` list doesn't (one only the package has isn't a difference: it may come from the page's text, or upstream) |
 
-```
-sol-pkg bookdiff                 every package in install_db
-sol-pkg bookdiff systemd mesa    only these
-sol-pkg bookdiff -v              also optional dependencies, choices without an option,
-                                 switches tied to unpackaged dependencies and the
-                                 packages that aren't in the books
-sol-pkg bookdiff -a              also the accepted differences, with their reasons
-sol-pkg bookdiff --strict        exit 1 if a difference isn't accepted
-sol-pkg bookdiff --outside       the packages to follow upstream (below)
-```
-
-Differences in optional dependencies, `choice:` lines, and `tied:` lines whose
-dependency isn't packaged are only counted unless `-v` is given: package files
-often leave out optional dependencies nobody has packaged, and a switch can't be
-turned on for something that isn't there.
+Only counted, unless `-v` is given: differences in optional dependencies, `choice:`
+lines, `tied:` lines whose dependency isn't packaged, and the packages that aren't in
+the books.
 
 A difference that is on purpose goes into the package file, with the reason:
 
@@ -279,56 +255,48 @@ A difference that is on purpose goes into the package file, with the reason:
 ```
 
 It is then only shown with `-a` (`--accepted`). An entry that no longer matches a
-difference (the book caught up, or the package changed) is reported, so it can
-be removed. An accepted `version` covers only a newer version here: once the
-book has a newer one than the package, the difference is shown again.
+difference is reported, so it can be removed. An accepted `version` covers only a newer
+version here: once the book has a newer one than the package, the difference is shown
+again.
 
 ### Kernel options
 
-Where `make menuconfig` has each kernel option the packages name (its prompt,
-its type, the menus above it) is in each database's `kernel.json`, under
-`menus`. `dev/kernel_menus.py` writes it from a kernel tree's Kconfig files,
-for every symbol the database's packages and its `system` list name, and the
-symbols above them:
+Each database's `kernel.json` says where `make menuconfig` has the kernel options its
+packages name: the prompt, the type, and the menus above it. `dev/kernel_menus.py`
+writes it from a kernel tree's Kconfig files:
 
 ```
-dev/kernel_menus.py /usr/src/linux-<version>      # a kernel source tree
-dev/kernel_menus.py /usr/lib/modules/$(uname -r)/build   # or a distribution's headers
-dev/kernel_menus.py TREE --check                  # exit 1 if a kernel.json would change
+dev/kernel_menus.py /usr/src/linux-<version>             # a kernel source tree
+dev/kernel_menus.py /usr/lib/modules/$(uname -r)/build   # or a distribution's headers (Arch's have the Kconfig files)
+dev/kernel_menus.py TREE --check                         # exit 1 if a kernel.json would change
 ```
 
-A distribution's kernel headers often have the Kconfig files (Arch's do);
-the script says which of the files it reads are missing. It parses them as
-the books' own script does (kernel-config.py in the SLFS sources): an entry that
-depends on the one above it is shown under it. An option that is only shown
-with another (`bool "Enable timerfd() system call" if EXPERT`, on by default)
-gets `visible_if`, so `sol-pkg kernel` doesn't count that one as needed.
-`sol-pkg validate` reports a symbol that isn't in kernel.json, and a symbol the
-tree doesn't have stops the script: newer kernels rename and remove options
-(CRYPTO_AES_TI is gone in 7.3). The menus can change a little between kernel
-versions; `kernel` in kernel.json says which tree they are from.
+- Run it when a package names a new option (`sol-pkg validate` reports one that isn't in
+  `kernel.json`), and for a new kernel version. `kernel` in `kernel.json` says which
+  tree it is from.
+- An option the tree doesn't have stops the script: newer kernels rename and remove them
+  (CRYPTO_AES_TI is gone in 7.3).
+- An option that is on by default and only shown with another (`bool "Enable timerfd()
+  system call" if EXPERT`) gets `visible_if`, so `sol-pkg kernel` doesn't count that one
+  as needed.
 
 ### Packages outside the books
 
-A few packages come from a book page that isn't a package page: The Bash Shell
-Startup Files, Which, the Xorg build environment, the KF6 and TeX Live
-prefixes, blfs-systemd-units, LXQt's final instructions. There is nothing on
-the page to convert, so the package names the page:
+A few packages come from a book page that isn't a package page: The Bash Shell Startup
+Files, Which, the Xorg build environment, the KF6 and TeX Live prefixes. There is
+nothing on the page to convert, so the package names the page:
 
 ```json
 "meta": {"book_page": "BLFS general/which.html"}
 ```
 
-bookdiff then counts it as from the books, and if it has a download, checks
-that the download's file name at the package's version (`which-2.25.tar.gz`) is
-on the page; when a new book has another version, that's a `version`
-difference. Of its `book_differences`, only `version` is checked. A test
-checks that every `book_page` is a page of the book in `dev/books/`.
+bookdiff then counts it as from the books. If it has a download, bookdiff checks that
+its file name (`which-2.25.tar.gz`) is on the page, and reports a `version` difference
+if not.
 
-Everything else bookdiff can't find a page for is outside the books: its new
-versions come from upstream. So do those of a package with an accepted
-`version` difference (a security fix), until the book catches up. `sol-pkg
-bookdiff --outside` lists both, for going through them before an upgrade:
+For everything else without a page, new versions come from upstream. So do those of a
+package with an accepted `version` difference (a security fix), until the book catches
+up. `sol-pkg bookdiff --outside` lists both, for going through them before an upgrade:
 
 ```
 Not in the books: new versions come from upstream (22):
@@ -342,11 +310,9 @@ Written here, no download (3):
   dotfiles      2       wayland-compositors
 ```
 
-The address is where releases are announced, worked out from the first
-download URL: a GitHub, GitLab or Forgejo project's releases, the PyPI or
-crates.io page, or else the download directory above the first part with the
-version in it. When that's not the right place (Go's tags on GitHub, NSS's
-directory named after the version), `meta.upstream` gives it:
+The address is worked out from the first download URL. When that isn't the right place
+(Go's tags on GitHub, NSS's directory named after the version), `meta.upstream` gives
+it:
 
 ```json
 "meta": {"upstream": "https://go.dev/dl/"}
@@ -354,10 +320,10 @@ directory named after the version), `meta.upstream` gives it:
 
 ### Looking at a book page
 
-In a terminal, each package's `== NAME (...; BLFS x/libdrm.html)` line in
-bookdiff's output is a link to that page in `dev/books/` (most terminals open it
-with Ctrl+click; piped output is plain text). `sol-pkg book` finds the page the
-same way, for a package or any page name:
+`sol-pkg book` opens a package's page, or any page by name. It is the one in
+`dev/books/`, which bookdiff compares with, not the current one on the website. In a
+terminal, each package's `== NAME` line in bookdiff's output links to it too (Ctrl+click
+in most terminals).
 
 ```
 sol-pkg book libdrm                      open the page in the browser ($BROWSER, or xdg-open)
@@ -370,20 +336,15 @@ sol-pkg book wget --text | less          the whole page (only the package's sect
 sol-pkg book scenefx --url               its address on linuxfromscratch.org (SLFS here)
 ```
 
-The page is the one in `dev/books/`, the version bookdiff compares with, not the
-current one on the website.
-
 ## Checking a machine's build logs
 
-The book doesn't always list what a package looks for while it is configured:
-plasma-desktop needs the Xorg libinput driver, accountsservice json-c, Discover
-finds flatpak only if it is installed first. `sol-pkg logcheck` reads what the
-configure steps of a machine's builds reported (meson's `Dependency X found:
-NO`, CMake's `Could NOT find X` and feature summary, pkg-config's misses), finds
-which package provides each name on that machine now, and compares that with
-the package files. On the machine itself (sol-pkg installed with `--with-dev`)
-it reads that machine's logs, file lists and installed.json; elsewhere it needs
-copies of them:
+The book doesn't always list what a package looks for while it is configured: Discover
+finds flatpak only if it is installed first, plasma-desktop needs the Xorg libinput
+driver. `sol-pkg logcheck` reads what the configure steps of a machine's builds didn't
+find (from meson, CMake and pkg-config), finds which package provides it there now, and
+compares that with the package files.
+
+It runs on the machine itself (sol-pkg installed with `--with-dev`), or elsewhere on copies:
 
 ```
 sol-pkg logcheck                         # on the machine
@@ -397,48 +358,37 @@ sol-pkg logcheck logs/ --files files/ --installed installed.json
 sol-pkg logcheck logs/ --files files/ --installed installed.json plasma-all -v
 ```
 
-Not every miss matters: systemd looks for `polkit-gobject-1` only to install
-the rules files of old polkit versions, and has polkit support without it.
-Such names, once checked against a build log, go in `IGNORE` in
-`dev/logcheck.py` (the package, or `package/component`, and the name), with the
-reason, and are left out of the report.
-
-Documentation tools (gi-docgen, doxygen, xmlto, scdoc, gtk-doc, docutils and a
-few more: `DOC_TOOLS` in lib/packages.py, which plans also use) are left out
-too, with a count at the end: a build that didn't find one only lacks
-documentation, which the package's `docs` (or `man`) option decides, and
-`sol-pkg list --options-changed` follows. `--docs` shows them.
-
 It reports, by the package that provides the name:
 
-1. not found when built, installed later, though the package needs it (a
-   required or recommended dependency, or through those): a build order problem
-2. not found when built, installed later, and not a dependency at all: one the
-   package file may be missing (or an optional one the book lists and the file
-   leaves out; `sol-pkg bookdiff -v` shows those)
-3. not found when built: an optional dependency, installed later; the feature
-   is missing until the package is rebuilt
-4. not found, though installed before: a version, prefix or detection problem
-5. not found, not installed, but a package of that name is in install_db (a
-   guess by name)
-6. found, but not a dependency, directly or through what it builds on: a plan on
-   another machine may build it later
+| | when built | now | what it means |
+|---|---|---|---|
+| 1 | not found | installed; the package needs it | a build order problem |
+| 2 | not found | installed; not a dependency | the package file may be missing one (`sol-pkg bookdiff -v` shows optional ones it leaves out) |
+| 3 | not found | installed; an optional dependency | the feature is missing until a rebuild |
+| 4 | not found, though installed before | | a version, prefix or detection problem |
+| 5 | not found | not installed, but install_db has a package of that name | a guess by name |
+| 6 | found | not a dependency, directly or through what it builds on | a plan on another machine may build it later |
 
-`--rebuilds` shows only categories 1 to 3, by the package (or a loop page's
-component) to rebuild: what it didn't find when it was built and is installed
-now, so a rebuild would find it.
+`--rebuilds` shows only 1 to 3, by the package (or loop page component) to rebuild. `-v`
+lists the names looked for.
 
-`-v` lists the names looked for. Packages of the base LFS system are never
-reported. A file in several file lists counts for the package installed first:
-a build stopped and resumed later also lists what was installed in between.
-Only a package's last build is checked; the runner keeps the logs of the builds
-before it in `<pkg>-<ver>.prev-1` to `.prev-3`, which logcheck skips.
+Left out of the report:
+
+- packages of the base LFS system, and builds before a package's last;
+- documentation tools (`DOC_TOOLS` in lib/packages.py), with a count at the end;
+  `--docs` shows them. The package's `docs` or `man` option decides those, and `sol-pkg
+  list --options-changed` follows them;
+- names that were checked against a build log and don't matter: systemd looks for
+  `polkit-gobject-1` only to install the rules of old polkit versions. They go in
+  `IGNORE` in `dev/logcheck.py`, with the reason.
+
+A file in several file lists counts for the package installed first.
 
 ## Versions
 
-`lib/VERSION` holds the version (`0.5.4`, say); `lib/version.py` adds the git
-commit, and install records and `run.json` keep it. Make a release when one is
-worth marking, e.g. after a whole system built from scratch with it:
+`lib/VERSION` holds the version, and `lib/version.py` adds the git commit; install
+records keep both. Make a release when one is worth marking, e.g. after a whole system
+built from scratch with it:
 
 1. Write its release notes in `dev/release_notes/VERSION.md` (the earlier
    ones show the form: what's new, fixes, the package database, upgrading).
@@ -450,33 +400,32 @@ worth marking, e.g. after a whole system built from scratch with it:
    (`git push origin v0.6.0`, `gh release create ...`). Give `gh release create`
    the notes with `--notes-file dev/release_notes/0.6.0.md`.
 
-Installed copies update to the newest release with `sol-pkg sync`
-(`lib/update.py`), which finds it through GitHub's "latest release" and needs
-both the tarball and its `.sha256` uploaded.
+Installed copies update to it with `sol-pkg sync`, which finds it through GitHub's
+"latest release" and needs both the tarball and its `.sha256` uploaded.
 
-The tarball is `git archive` of the tag, so it holds what git holds there.
-`.gitattributes` leaves out the repo-only files (`CLAUDE.md`, `.gitignore`,
-`.gitattributes`) and has git archive write the commit into `lib/VERSION.git`
-(`$Format:%h$` in the repo), so the unpacked copy, which has no `.git`, still
-reports `0.6.0 (git COMMIT)`; the script checks that it does. `dist/` is not in
-git.
+The tarball is `git archive` of the tag. `.gitattributes` leaves out the repo-only
+files, and has git write the commit into `lib/VERSION.git`, so an unpacked copy still
+reports `0.6.0 (git COMMIT)`. `dist/` is not in git.
 
 ## Tests
 
-`sol-pkg test` (or `python3 -m unittest discover -s tests -t .` here) runs the
-tools' own tests. They use only the standard library, need no root and touch
-nothing outside a temporary directory, so they run on the LFS system and on
-the host alike. They ignore this machine's sol-pkg.toml. `sol-pkg test -v` names
-each test; `sol-pkg test 'test_deps*.py'` runs one file. There is one test file per tool (`test_runner.py`,
-`test_deps.py`, ...); those that need a book (the importer, bookdiff) skip
-their tests on book pages when the book isn't in `dev/books/`.
+```
+sol-pkg test                             # all; -v names each test
+sol-pkg test 'test_deps*.py'             # one file
+python3 -m unittest discover -s tests -t .
+```
 
-The tools read their settings with `settings.get()` when they need them, not
-when they are imported, so a test points every module at a temporary place with
-`settings.override(...)`: `state_dir=tmp` for installed.json and the file lists,
-`sources_dir=tmp` for the build area, `db_root=tmp` for a small package database
-(`FakeDB` in `test_deps.py` builds one). In a `TestCase`,
-`self.enterContext(settings.override(...))` keeps it for the whole test.
+Run them and `sol-pkg validate` after every change. When fixing a bug in the tools, add
+a test that fails without the fix.
 
-Run the tests and `sol-pkg validate` after every change. When fixing a bug in
-the tools, add a test that fails without the fix.
+- They use only the standard library, need no root, touch nothing outside a temporary
+  directory and ignore this machine's sol-pkg.toml, so they run on the LFS system and on
+  the host alike.
+- There is one test file per tool. Those that need a book skip their tests on book pages
+  when it isn't in `dev/books/`.
+- The tools read their settings with `settings.get()` when they need them, not when they
+  are imported. So a test points them at a temporary place with
+  `settings.override(...)`: `state_dir=tmp` for the records, `sources_dir=tmp` for the
+  build area, `db_root=tmp` for a small package database (`FakeDB` in `test_deps.py`
+  builds one). In a `TestCase`, `self.enterContext(settings.override(...))` keeps it for
+  the whole test.
