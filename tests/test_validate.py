@@ -85,6 +85,12 @@ class ValidateItem(unittest.TestCase):
         errors, _ = self.check(package(_review=["check this"]))
         self.assertTrue(any("_review" in e for e in errors), errors)
 
+    def test_sbu_jobs(self):
+        self.assertEqual(self.check(package(sbu=11, sbu_jobs=8)), ([], []))
+        for data in (package(sbu=1, sbu_jobs=4), package(sbu_jobs=8), package(sbu=1, sbu_jobs="8")):
+            errors, _ = self.check(data)
+            self.assertTrue(any("sbu_jobs" in e for e in errors), errors)
+
     def test_chroot(self):
         self.assertEqual(self.check(package(installation=["root: make install"], chroot=True)), ([], []))
         errors, _ = self.check(package(installation=["user: make"], chroot=True))

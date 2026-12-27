@@ -88,6 +88,9 @@ class Helpers(unittest.TestCase):
     def test_sizes_and_sbu(self):
         self.assertEqual(b.size_mb("12 MB"), 12.0)
         self.assertEqual(b.parse_sbu("0.4 SBU (add 1.2 SBU for tests)"), (0.4, 1.2))
+        self.assertEqual(b.parse_sbu_jobs("13 SBU (Add 19 SBU for tests; both using parallelism=8)"), 8)
+        self.assertIsNone(b.parse_sbu_jobs("1.6 SBU (using parallelism=4)"))
+        self.assertIsNone(b.parse_sbu_jobs("1.8 SBU"))
 
 
 class BLFS(unittest.TestCase):

@@ -451,6 +451,35 @@ class SeveralPackages(unittest.TestCase):
         self.assertEqual(built, ["aa", "bb"])
         self.assertNotIn("marked as needing a rebuild", out.getvalue())
 
+    def test_estimates_follow_the_run(self):
+        """With sbu_minutes = "auto", what a build teaches changes the estimates of the
+        packages after it, also of a rebuild; they were those of the run's start."""
+        from tests.test_deps import FakeDB, pkg
+        db = {"aa": {**pkg(rebuilds=["old"]), "sbu": 10}, "bb": {**pkg(["aa"]), "sbu": 5}, "old": {**pkg(), "sbu": 2}}
+        shown = []
+
+        def run(args, env):
+            shown.append({p["name"]: (p["minutes"], p["last"]) for p in
+                          json.loads(settings.get().run_path.read_text())["packages"]})
+            name = args[2]
+            seconds = db[name]["sbu"] * 60 * 7  # 7 minutes per SBU
+            runner.installed_db.record_install(name, {"version": "1.0"}, {
+                "date": "2026-12-01T10:00:00", "build_seconds": seconds, "sbu": db[name]["sbu"], "sbu_jobs": None})
+            runner.installed_db.mark_rebuilds(name, db[name]["meta"].get("rebuilds", []))
+            return mock.Mock(returncode=0)
+        with tempfile.TemporaryDirectory() as d, FakeDB(db), \
+                settings.override(state_dir=Path(d), sources_dir=Path(d), logs_dir=Path(d) / "logs", sbu_auto=True,
+                                  sbu_auto_default=3, sbu_auto_min_sbu=1, sbu_minutes=3), \
+                mock.patch.object(runner.os, "geteuid", return_value=0), \
+                mock.patch.object(runner.subprocess, "run", run), mock.patch.object(runner, "take_lock"), \
+                mock.patch("sys.stdout", io.StringIO()):
+            (Path(d) / "installed.json").write_text(json.dumps({"installed_groups": [], "installed_packages": {
+                "old": {"version": "1.0", "installed": {"build_seconds": 420, "sbu": 1}}}}))
+            args = ["bb", "--with-deps", "--rebuilds", "--yes", "--no-download", "--no-config"]
+            self.assertEqual(runner.install_with_deps(runner.parse_args(args)), 0)
+        self.assertEqual(shown[0], {"aa": (30, False), "bb": (15, False)})
+        self.assertEqual(shown[1]["bb"], (35, False))
+        self.assertEqual(shown[1]["old"], (14, True))  # 7 minutes last time, for half the SBU
 
     def test_rebuild_waits_for_what_it_is_built_with(self):
         """Python 3.15 marks wheel, whose build needs flit_core and packaging: they

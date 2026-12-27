@@ -4,6 +4,7 @@
     "inst_size": 3584.0,
     "max_build_jobs": "{mem_gb} / 2",
     "sbu": 19,
+    "sbu_jobs": 8,
     "meta": {
         "version": "6.7.4",
         "dependencies": {

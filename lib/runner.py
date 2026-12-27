@@ -992,8 +992,9 @@ def write_json_atomic(path: Path, data) -> None:
 
 class RunRecord:
     """run.json (settings.get().run_path): what an install runs, in order, and how far it is, for sol-pkg
-    status. packages: {"name", "full", "reason", "rebuild", "minutes" (the book's
-    estimate), "state": waiting/running/done/failed, "started", "seconds"}."""
+    status. packages: {"name", "full", "reason", "rebuild", "minutes" (the
+    estimate), "last" (the estimate is from its last build here, not the book's SBU),
+    "state": waiting/running/done/failed, "started", "seconds"}."""
 
     def __init__(self, entries: list[dict], skip_tests: bool):
         how = "sol-pkg install" if os.environ.get("SOL_PKG") else "runner.py"
@@ -1004,9 +1005,15 @@ class RunRecord:
         self.save()
 
     @staticmethod
-    def entry(name: str, full: str, reason: str, rebuild: bool, minutes: float | None) -> dict:
-        return {"name": name, "full": full, "reason": reason, "rebuild": rebuild, "minutes": minutes,
-                "state": "waiting", "started": None, "seconds": None}
+    def entry(name: str, full: str, reason: str, rebuild: bool, estimate: sbu.Estimate | None) -> dict:
+        entry = {"name": name, "full": full, "reason": reason, "rebuild": rebuild,
+                 "state": "waiting", "started": None, "seconds": None}
+        RunRecord.set_estimate(entry, estimate)
+        return entry
+
+    @staticmethod
+    def set_estimate(entry: dict, estimate: sbu.Estimate | None) -> None:
+        entry.update(minutes=estimate.minutes if estimate else None, last=bool(estimate and estimate.last))
 
     def save(self) -> None:
         write_json_atomic(settings.get().run_path, self.data)
@@ -1030,15 +1037,12 @@ class RunRecord:
         self.save()
 
 
-def book_minutes(data: dict, skip_tests: bool, values: dict) -> float | None:
-    """The book's build time of a package in minutes on this machine (sbu_minutes),
-    with its tests if a test step runs (not skip_tests, and its opt: tags match the
-    option values); None if the package has no SBU figure."""
-    if data.get("sbu") is None:
-        return None
-    runs = deps.tests_run(deps.test_gates(data), lambda o: option_on(values, o))
-    tests = 0 if skip_tests or not runs else (data.get("sbu_tests") or 0)
-    return (data["sbu"] + tests) * settings.get().sbu_minutes
+def estimate_build(data: dict, skip_tests: bool, values: dict, record: dict | None = None) -> sbu.Estimate | None:
+    """How long a package takes to build here (sbu.estimate), with its tests if a test
+    step runs (not skip_tests, and its opt: tags match the option values). record: its
+    install record, if it has one."""
+    tests = not skip_tests and deps.tests_run(deps.test_gates(data), lambda o: option_on(values, o))
+    return sbu.estimate(settings.get(), data, tests, record)
 
 
 def built_sbu(data: dict, steps: list, selected: list[int], skipped: list[int], only: list[str]) -> float | None:
@@ -1742,6 +1746,7 @@ def finish_install(name: str, data: dict, windows: list | None, opts: dict, may_
         **({"config": opts["config"]} if opts.get("config") else {}),
         "build_seconds": int(round(build_seconds)),
         "sbu": sbu,
+        "sbu_jobs": data.get("sbu_jobs"),
         "sol_pkg": version.version(),  # the tool and database that built it
         "db": settings.get().db_label,
         "files": None,
@@ -2112,7 +2117,7 @@ def install_with_deps(opts: dict) -> int:
                             frozenset(opts["without"])),
         kernel.hint_args(opts["skip_tests"], not opts["no_config"], opts["without"], opts["opt"], opts["optional"]),
         targets) if plan.ok else []
-    deps.print_plan(targets, plan, skip_tests=opts["skip_tests"], kernel_notes=kernel_notes)
+    deps.print_plan(targets, plan, skip_tests=opts["skip_tests"], kernel_notes=kernel_notes, records=installed)
     if not plan.ok:
         print("\nNothing was installed.")
         return 1
@@ -2173,9 +2178,11 @@ def install_with_deps(opts: dict) -> int:
             return 1
 
     lock = take_lock()  # noqa: F841 (held until exit; the runs below skip taking it)
-    record = RunRecord([RunRecord.entry(n, full[n], plan.reason[n], False,
-                                        book_minutes(packages[n], opts["skip_tests"] or cfg.skip_tests(n),
-                                                     wants_optional[n]))
+
+    def time_for(n: str, data: dict, values: dict) -> sbu.Estimate | None:
+        return estimate_build(data, opts["skip_tests"] or cfg.skip_tests(n), values, installed.get(n))
+
+    record = RunRecord([RunRecord.entry(n, full[n], plan.reason[n], False, time_for(n, packages[n], wants_optional[n]))
                         for n in plan.order], opts["skip_tests"])
     if not opts["no_download"]:
         record.phase("fetching sources")
@@ -2189,6 +2196,7 @@ def install_with_deps(opts: dict) -> int:
     # trigger, so two packages that list each other in meta.rebuilds can't loop
     rebuilt: set[tuple[str, str]] = set()
     queue = [(n, plan.reason[n], False, e) for n, e in zip(plan.order, record.data["packages"])]
+    rebuild_files: dict[str, tuple[dict, dict]] = {}  # package rebuilt -> its file, its option values
     done: list[str] = []
     runs: list[dict] = []
     start = time.monotonic()
@@ -2233,7 +2241,7 @@ def install_with_deps(opts: dict) -> int:
         if not is_rebuild and plan.built_without.get(n):
             installed_db.note_built_without(n, plan.built_without[n])
         # what installing n marked for a rebuild: do those next (place_rebuilds)
-        now = installed_db.load_db()["installed_packages"]
+        now = installed = installed_db.load_db()["installed_packages"]
         run["record"] = now.get(n, {}).get("installed", {})
         record.end(entry, True, run["record"].get("build_seconds"))
         triggered = rebuilds_after(n, now, plan.walk, opts, index, rebuilt, {q[0] for q in queue})
@@ -2241,13 +2249,16 @@ def install_with_deps(opts: dict) -> int:
         for at, p in place_rebuilds([q[0] for q in queue], triggered, index):
             pdata = load_package(p, index)[0]
             values = package_options.decide(pdata, p, now, cfg)
-            e = RunRecord.entry(p, f"{p}-{pdata['meta']['version']}", f"rebuild after {n}", True,
-                                book_minutes(pdata, opts["skip_tests"] or cfg.skip_tests(p), values))
+            rebuild_files[p] = pdata, values
+            e = RunRecord.entry(p, f"{p}-{pdata['meta']['version']}", f"rebuild after {n}", True, None)
             record.data["packages"].insert(first + at, e)
             queue.insert(at, (p, f"rebuild after {n}", True, e))
+        # the estimates of what is left, with what this build taught (sbu_minutes = "auto")
+        settings.get().relearn_sbu()
+        for p, _, again, e in queue:
+            record.set_estimate(e, time_for(p, *(rebuild_files[p] if again else (packages[p], wants_optional[p]))))
         record.save()
         rebuilt |= {(p, n) for p in triggered}
-        installed = now
     record.finish("done")
     print_summary(runs, [], time.monotonic() - start, opts["skip_tests"])
     what = f" for {name}" if opts["with_deps"] else ""
@@ -2671,7 +2682,10 @@ def run_package(opts: dict) -> int:
     # with --with-deps, the parent runner holds the lock for the whole run, and records it
     lock = None if under_with_deps() else take_lock()  # noqa: F841
     record = None if lock is None else RunRecord(
-        [RunRecord.entry(name, full, opts["reason"], False, book_minutes(data, opts["skip_tests"], option_values))],
+        [RunRecord.entry(name, full, opts["reason"], False,
+                         None if opts["only"] else  # some of its components: no estimate for those
+                         estimate_build(data, opts["skip_tests"], option_values,
+                                        installed_db.load_db()["installed_packages"].get(name)))],
         opts["skip_tests"])
     if record:
         record.start(record.data["packages"][0])

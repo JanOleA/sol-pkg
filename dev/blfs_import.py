@@ -55,6 +55,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))  # the runtime modules
+import sbu  # noqa: E402
 import settings  # noqa: E402
 from packages import PACKAGE_NAME_RE, download_filename, load_index, load_json  # noqa: E402
 from settings import ROOT  # noqa: E402
@@ -395,6 +396,13 @@ def parse_sbu(text: str) -> tuple[float | None, float | None]:
     return tidy(build), tidy(tests)
 
 
+def parse_sbu_jobs(text: str) -> int | None:
+    """The jobs the book timed a build with ("11 SBU (using parallelism=8)"), if so
+    many that the time has a rate of its own (lib/sbu.py), else None."""
+    m = re.search(r"\bparallelism\s*=\s*(\d+)", text, re.I)
+    return int(m.group(1)) if m and sbu.is_wide(int(m.group(1))) else None
+
+
 def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
@@ -729,7 +737,7 @@ class Converter:
     def downloads(self, package: Node) -> tuple[list[dict], float | None, float | None]:
         main = {"urls": [], "sums": {}}
         dl_size = inst_size = None
-        self.sbu = self.sbu_tests = None
+        self.sbu = self.sbu_tests = self.sbu_jobs = None
         # "Package Information", or with a name when the page has more than one
         # download: "Lightdm Package Information", "Back Ends Package Information" (sane)
         titles = [h.text().strip() for h in package.find_all(self.h_sec) if "title" not in h.classes]
@@ -756,6 +764,7 @@ class Converter:
                 inst_size = size_mb(value)
             elif label == "estimated build time":
                 self.sbu, self.sbu_tests = parse_sbu(value)
+                self.sbu_jobs = parse_sbu_jobs(value)
                 if self.sbu is None:
                     self.note(f"no SBU estimate in '{p.text().strip()}'; set sbu by hand if you know it")
             else:
@@ -1478,6 +1487,7 @@ class Converter:
             "inst_size": inst_size if inst_size is not None else 0,
             **({"sbu": self.sbu} if self.sbu is not None else {}),
             **({"sbu_tests": self.sbu_tests} if self.sbu_tests is not None else {}),
+            **({"sbu_jobs": self.sbu_jobs} if self.sbu_jobs is not None else {}),
             "meta": {"version": version, "dependencies": {**deps, **({"one_of": self.one_of} if self.one_of else {})},
                      **({"dependency_notes": self.dep_notes} if self.dep_notes else {})},
             "installation": [rerunnable(s) for s in steps],
@@ -1898,10 +1908,11 @@ class LfsConverter(Converter):
     def downloads(self, package: Node) -> tuple[list[dict], float | None, float | None]:
         text = " ".join(package.text().split())
         m = re.search(r"Approximate build time:\s*(.+?SBU[^R]*?)\s*Required disk space:\s*([\d.,]+\s*[KMG]B)", text)
-        self.sbu = self.sbu_tests = None
+        self.sbu = self.sbu_tests = self.sbu_jobs = None
         inst_size = None
         if m:
             self.sbu, self.sbu_tests = parse_sbu(m.group(1))
+            self.sbu_jobs = parse_sbu_jobs(m.group(1))
             inst_size = size_mb(m.group(2))
         urls, sums, sizes = lfs_sources(self.book)
         title = " ".join((self.scope.find("h1") or self.scope).text().split())
