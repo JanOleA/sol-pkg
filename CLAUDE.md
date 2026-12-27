@@ -4,42 +4,26 @@ A package installer for a BLFS system built on LFS: a database of packages
 (sources, checksums, build steps taken from the BLFS/SLFS/LFS books) and a
 runner that builds and installs them, recording what was installed and which
 files each package owns. The documentation is in docs/: using.md (settings,
-system.toml, options, plans, how an install runs), packages.md (the package
+system.toml, options, plans, how an install runs, upgrades), internals.md (how
+plans, rebuilds, install records and stale files work), packages.md (the package
 format, steps, tags, options, loop pages), maintaining.md (import, bookdiff,
-layout, tests) and lfs.md (lfs_db, lfs_tools_db). Read the relevant section before changing a
-package or the tools.
+layout, tests) and lfs.md (lfs_db, lfs_tools_db). Read the relevant section before
+changing a package or the tools.
 
 ## Layout
 
-- `lib/`: the tool, and what `install.sh` installs, together with `db/`. It
-  includes `lib/sol-pkg`, the command, which runs the other scripts.
-  - `settings.py`: paths and machine settings (`/etc/sol-pkg/sol-pkg.toml`)
-  - `steps.py`: the step syntax
-  - `packages.py`: reading package files and the index
-  - `text.py`: what the tools share for printing (plurals, durations) and asking
-  - `completion.py` (with `completion/`): shell completion; a test checks it
-    knows every flag the scripts' usage texts name
-  - `runner.py` (with `stepscript.py`, for `steps --script`), `deps.py`, `options.py`, `components.py`, `installed_db.py` (with `elf.py`: the sonames in a package's files),
-    `system_config.py`, `step_settings.py` (`{setting:NAME}`: defaults, `--set`), `sbu.py` (`sbu_minutes = "auto"`), `kernel.py` (`sol-pkg kernel`: the kernel options packages need, checked), `validate_db.py`, `status.py`, `rebuild.py` (`sol-pkg rebuild`/`upgrade`: every marked or outdated package, lfs_db's first), `lfs_host.py` (`sol-pkg lfs prepare|chroot|backup`), `lfs_start.py` (`sol-pkg lfs start`: from the live system to chapter 5, asking for the partitions and settings), `version.py` (with `VERSION`), `update.py` (`sync` in an
-    installed copy: the latest release)
-- `db/install_db/<category>/<pkg>.json`: one package. `db/install_db/<category>/<pkg>/`
-  holds its config files, if it has any. `db/lfs_db/` is LFS chapter 8, built
-  in the chroot; `db/lfs_tools_db/` is chapters 5 to 7.
-- `dev/`: the maintainer tools. It isn't installed by default.
-  - `blfs_import.py` drafts packages from the books.
-  - `promote.py` moves finished drafts into the database (`sol-pkg promote`).
-  - `bookdiff.py` compares the databases with the books.
-  - `book.py` shows a package's book page (`sol-pkg book PKG -s explanations`).
-  - `kernel_menus.py KERNEL_TREE` writes each database's `kernel.json` (where
-    menuconfig has the kernel options packages name) from a kernel tree's Kconfig;
-    the dev machine's `/usr/lib/modules/*-arch*/build` has them.
-  - `release.sh VERSION` tags a release and makes `dist/sol-pkg-VERSION.tar.xz`.
-  - `books/`, `.book-cache/` and `drafts/` are not in git.
-- `docs/`: the documentation (README.md only gives an overview).
-- `tests/`: unittest, standard library only.
-- `LICENSE` (MIT) and `NOTICE.md`: the books' copyright and licenses. Package
-  files' commands are under the books' MIT License, their text and data under
-  CC BY-NC-SA 2.0. A new book or book version means updating NOTICE.md.
+docs/maintaining.md "Layout" says what every file is for. Read it to find where
+something lives, and add new files there, not here. In short: `lib/` is the tool
+(`lib/sol-pkg` is the command, which runs the other scripts), `db/` the package
+databases, `dev/` the maintainer tools (not installed by default), `docs/` the
+documentation and `tests/` the tests (unittest, standard library only).
+
+- A new flag goes in the script's usage text and in `lib/completion.py`: a test
+  checks that completion knows every flag the usage texts name.
+- `dev/kernel_menus.py KERNEL_TREE` needs a kernel tree's Kconfig; the dev
+  machine's `/usr/lib/modules/*-arch*/build` has them.
+- `dev/books/`, `dev/.book-cache/` and `dev/drafts/` are not in git.
+- A new book or book version means updating NOTICE.md.
 
 The runtime uses only Python's standard library (3.11+, for tomllib). It also
 has to work in the LFS chroot, where Python has no ssl, zlib, bz2 or lzma

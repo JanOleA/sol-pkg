@@ -521,17 +521,14 @@ nothing if `LFS` isn't set or the archive can't be read:
 ### 8.1 sol-pkg in the new system
 
 Chapter 8 is built in the chroot by the chroot's own sol-pkg, which the
-temporary Python of chapter 7 can run. Install it into `$LFS`, and create the
-system's install records, from the live system:
+temporary Python of chapter 7 can run. Install it into `$LFS`, from the live system:
 
 ```
 # DESTDIR=$LFS $LFS/sources/sol-pkg/install.sh
-# mkdir -pv $LFS/var/lib/sol-pkg
-# echo '{"installed_groups": [], "installed_packages": {}}' > $LFS/var/lib/sol-pkg/installed.json
 ```
 
-These records are the finished system's: chapter 8 and every BLFS package go in
-them. Chapters 5 to 7 keep theirs on the side, in `$LFS/sources/.sol-pkg-tools`.
+Its first install there creates the finished system's install records,
+`/var/lib/sol-pkg/installed.json`: chapter 8 and every BLFS package go in them. Chapters 5 to 7 keep theirs on the side, in `$LFS/sources/.sol-pkg-tools`.
 
 ### 8.2 Build the chapter
 

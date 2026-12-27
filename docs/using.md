@@ -1,7 +1,9 @@
 # Using sol-pkg
 
-How to install packages with sol-pkg, and where it keeps what it knows. How
-to write a package file is in [packages.md](packages.md).
+How to install packages with sol-pkg and keep them up to date, and where it keeps
+what it knows. How plans, rebuilds and records work inside is in
+[internals.md](internals.md), and how to write a package file in
+[packages.md](packages.md).
 
 - [Settings](#settings)
 - [Where things are](#where-things-are)
@@ -11,12 +13,14 @@ to write a package file is in [packages.md](packages.md).
 - [Installing a plan](#installing-a-plan)
 - [Running an install](#running-an-install)
   - [Steps as a script](#steps-as-a-script)
-- [Rebuilds](#rebuilds)
-  - [Rebuilding some components of a loop page](#rebuilding-some-components-of-a-loop-page)
+- [Keeping the system up to date](#keeping-the-system-up-to-date)
+  - [New versions](#new-versions)
+  - [Packages to rebuild](#packages-to-rebuild)
+  - [Files an upgrade leaves behind](#files-an-upgrade-leaves-behind)
+- [Rebuilding some components of a loop page](#rebuilding-some-components-of-a-loop-page)
 - [Kernel options](#kernel-options)
 - [Install records](#install-records)
 - [Shell completion](#shell-completion)
-- [Upgrading from lfs-installer](#upgrading-from-lfs-installer)
 
 ## Settings
 
@@ -56,9 +60,6 @@ records:
 
 `sol-pkg settings` shows the value and how many builds it comes from. A build
 with steps skipped at `--step`'s prompt, or with `--only`, isn't counted.
-Records from before sol-pkg 0.5.1 have no SBU figure. They count when the
-package file's is certain to apply: the installed version, and tests skipped
-or none to run.
 
 ```toml
 sbu_minutes = "auto"
@@ -118,13 +119,16 @@ What is installed is recorded on the system itself (`state_dir`), not in the rep
 /var/lib/sol-pkg/files/<pkg>.modified ... those of them that were there before it
 /var/lib/sol-pkg/files/<pkg>.dirs     the directories it created
 /var/lib/sol-pkg/files/<pkg>.sonames  the sonames its libraries provide and its files need
+/var/lib/sol-pkg/files/<pkg>.stale    files an upgrade left behind
 /var/lib/sol-pkg/runner.lock          only one install runs at a time, whichever database it is from
-/var/lib/sol-pkg/installed.json.lock  held while installed.json is changed (add, forget, unmark, an install's record)
-/var/lib/sol-pkg/run.json             the plan of the install running now (or the last one), for sol-pkg status
+/var/lib/sol-pkg/installed.json.lock  held while installed.json is changed
+/var/lib/sol-pkg/run.json             the plan of the install running now, or the last one (sol-pkg status)
 ```
 
-A new system needs an empty `installed.json` before the first install; see
-[First install](../README.md#first-install).
+The first `sol-pkg install` or `add` on a new system creates `installed.json`. It
+stops instead when the file is missing for another reason: there are file lists of
+installed packages without it, or its partition isn't mounted. [What an install
+records](internals.md#what-an-install-records) has more on each file.
 
 `state_dir` in sol-pkg.toml, or `SOL_PKG_STATE=DIR`, makes every command use DIR
 instead, e.g. to look at the LFS system from the host:
@@ -202,40 +206,27 @@ reason = "sshd at boot"
 
 Options are the book's choices for a package: steps to run only if you want them
 (documentation, extra test suites, starting a daemon at boot, extra components,
-configuration files), and build switches to add or change. How a package
-defines them is in [packages.md](packages.md#options).
+configuration files), and build switches to add or change. `sol-pkg choices PKG`
+lists a package's options; `sol-pkg steps PKG` and every install print each option's
+value and why.
 
-- Whether an option is on, first match wins: the command line (`--opt NAME`,
-  `--opt NAME=off`, `--optional` for all of them; only for the requested
-  package), system.toml (`options` in `[packages.PKG]`, then `[defaults]`), the
-  option's `default`, and for an option with `needs`: on when everything it needs
-  is installed and not left out (`without`). So `without = ["gnome-desktop"]`
-  for xdg-desktop-portal-gtk builds it with `-D wallpaper=disabled`.
-- Names shared across packages make one choice in `[defaults]` work everywhere:
-  `docs` (extra documentation), `tests` (extra test suites: very long ones, or
-  ones that fetch data or modules from the network; both are off unless switched
-  on) and `service` (install and enable the package's systemd unit).
-- A need can also be a package built with one of its options: plasma-all's
-  `discover` needs `"appstream:qt"`, met when appstream's install record says
-  it was built with `qt` on. A record without options (an install from before
-  options, or `sol-pkg add`) counts as built with it. An option switched on
-  anyway (command line, system.toml) says what is missing: "on (system.toml
-  [packages.plasma-all]; but appstream built without qt)".
-- In a plan, such an option switched on also switches the needed option on for
-  that package ("note: appstream is built with its option qt on: plasma-all's
-  discover needs it"): what that option needs (qt6) is built before it, its
-  build gets `--opt qt`, and an installed copy whose record says it was built
-  without the option is rebuilt first.
-- A package's `meta.dependency_options` works the same way: notification-daemon
-  lists `{"libcanberra": ["gtk3"]}`, so a plan that pulls libcanberra in for it
-  builds libcanberra with `gtk3` on (GTK-3 first, even with `--no-recommended`),
-  and rebuilds an installed libcanberra whose record says `gtk3` was off.
-  `sol-pkg choices notification-daemon` shows it next to the dependency.
-- In a plan, an option switched on (command line or system.toml) pulls in what it
-  needs ("recommended (option wallpaper) by xdg-desktop-portal-gtk"); one
-  switched off leaves that out.
-- `sol-pkg choices PKG` lists a package's options; `sol-pkg steps PKG` and every
-  install print each option's value and why.
+Whether an option is on is decided by the first of these that says:
+
+1. the command line: `--opt NAME`, `--opt NAME=off`, or `--optional` for all of
+   them; only for the requested package;
+2. system.toml: `options` in `[packages.PKG]`, then in `[defaults]`;
+3. the option's own `default`;
+4. for an option with `needs`: on when everything it needs is installed and not
+   left out (`without`). So `without = ["gnome-desktop"]` for
+   xdg-desktop-portal-gtk builds it with `-D wallpaper=disabled`.
+
+`docs`, `tests` and `service` mean the same in every package, so one choice in
+`[defaults]` works everywhere ([packages.md](packages.md#options) says what each
+covers).
+
+In a plan, an option that is switched on pulls in what it needs. Where it needs
+another package built with one of its options, that one is switched on too (see
+[Options that need other packages](internals.md#options-that-need-other-packages)).
 
 ## Plans: dependencies
 
@@ -246,6 +237,22 @@ out). `sol-pkg install PKG --with-deps` shows the same list. Its notes include
 the kernel options the packages need that the running kernel lacks (see
 [Kernel options](#kernel-options)).
 
+- Required dependencies are always pulled in, recommended ones unless
+  `--no-recommended`, and optional ones only when named with `--with a,b`.
+  `--without a,b` leaves out recommended ones.
+- Of alternatives ("GTK-3 or GTK-4"), one is pulled in: the one you name with
+  `--with`, else one that is installed or in the plan anyway, else the first the
+  book lists. The plan has a note for each such choice.
+- Installed packages are skipped. A version that differs from install_db is
+  reported.
+- Installed packages that are marked for a rebuild, and that the plan needs, are
+  rebuilt (see [Packages to rebuild](#packages-to-rebuild)).
+- Dependencies that are not in install_db are listed: write a package for them, or
+  record them with `sol-pkg add NAME=VERSION`.
+
+[Which dependencies a plan has](internals.md#which-dependencies-a-plan-has) has
+every rule, also for the order.
+
 A machine's package list can live in a file: `@FILE` in place of package names
 reads them from FILE, any number to a line, with `#` comments and blank lines
 left out. It works wherever a command takes package names:
@@ -255,46 +262,6 @@ sol-pkg deps @packages.txt                    # the plan for everything in the l
 sol-pkg install @packages.txt --with-deps
 sol-pkg deps @packages.txt --installed FILE   # against a copy of installed.json
 ```
-
-The dependencies:
-
-- required dependencies are always pulled in, recommended ones unless
-  `--no-recommended`, optional ones only when named with `--with a,b`;
-- alternatives (`one_of`, "GTK-3 or GTK-4"): of a required or recommended
-  group, one is pulled in. That is the one named with `--with` or `with` in
-  system.toml, else one picked for another of the package's groups (scenefx's
-  "GBM (libgbm or Mesa)" and "OpenGL (libglvnd or Mesa)": Mesa once, for both),
-  else one that is installed or already in the plan, or that
-  another package in the plan needs anyway (nasm for libjpeg's "NASM or yasm",
-  since dav1d needs nasm: the plan is worked out again if the first pass picked
-  otherwise), else the first the book lists that is packaged and not left out
-  (`--without`, `without`). The plan has a note for each such choice. `sol-pkg available`
-  counts a required group as met when any one of it is installed;
-- installed packages are skipped and their build dependencies are not looked
-  into, but their runtime dependencies are: a missing one is installed (e.g.
-  cups-filters, when an earlier run stopped right after cups); a version that
-  differs from install_db is reported;
-- a package another one builds too counts as installed when that one is
-  installed, or placed earlier in the plan (plasma-all's `meta.provides`:
-  plasma-activities and plasma-activities-stats, which kio-extras requires);
-  `sol-pkg available` counts it too;
-- an optional dependency (or, with `--no-recommended`, a recommended one) that
-  is in the plan anyway, for another package, is placed before the package that
-  can use it: xorg-server before xdotool, whose tests need its Xvfb, so the
-  package is built with it instead of needing a rebuild later (`logcheck
-  --rebuilds`). The plan says so ("required by xorg-evdev-driver; before xdotool,
-  which can use it"). Not documentation tools (doxygen, gi-docgen, ...: the docs
-  options decide those), not dependencies left out with `--without`, and not
-  where it would be a cycle: then it stays after;
-- a dependency also listed under `runtime` is placed after the package that
-  needs it, which also resolves the usual runtime cycles. Not for a package
-  with `meta.rebuilds`: the rebuild right after it uses it at once, so its
-  runtime dependencies come first (glycin's bubblewrap, for the gdk-pixbuf
-  rebuild), unless one is the package it rebuilds or that would be a cycle;
-- a cycle through build dependencies is broken where `meta.rebuilds` allows
-  it (see [Rebuilds](#rebuilds)); other cycles are reported instead of a plan;
-- dependencies that are not in install_db are listed: write a package for
-  them, or record them with `sol-pkg add NAME=VERSION`.
 
 ## Installing a plan
 
@@ -323,39 +290,6 @@ The dependencies:
   given. A rebuild that a package's `meta.rebuilds` asks for during the run is
   left out instead, with a note, and stays marked. `list --outdated` shows such
   a version as `(older)`.
-
-### Upgrading the system
-
-After `sol-pkg sync` brings a new database (a new book release), `sol-pkg list
---outdated` shows the installed packages it has newer versions of, and `sol-pkg
-upgrade` installs them, with the marked ones (see [Rebuilds](#rebuilds)):
-
-```
-sol-pkg upgrade --dry-run                            # each database's plan
-sol-pkg upgrade --dry-run --installed copy.json      # ... for another system's records
-sol-pkg upgrade --yes --skip-tests                   # install's options go to each run
-```
-
-- Database by database, lfs_db's first, since install_db's packages are built
-  with its tools: each database's outdated and marked packages go to one
-  `sol-pkg --db DB install --with-deps --upgrade PKG...`. A requested package
-  that is installed is otherwise not built again; `--upgrade` builds the ones
-  with a newer version, in dependency order. The plan goes through the installed
-  packages they require, so lfs_db's come in the book's order (each requires the
-  one before it): zlib before openssl, though gzip, between them, is up to date.
-- What an upgrade marks (the packages it leaves without what they were built
-  against) is rebuilt right after it when the plan has it: tcl 9 drops
-  `libtcl8.6.so`, and expect, which needs it, is rebuilt next. The records are
-  read again before each run: packages a run marked that its plan didn't have get
-  a run of their own before the next database's, and lfs_db's marks in install_db
-  (Python's modules) come with install_db's.
-- A failed run stops the rest; fix it, then run `sol-pkg upgrade` again (or
-  `install --with-deps --resume` for the run that stopped).
-- Left out, with a note: packages recorded by hand (`sol-pkg add`; sol-pkg
-  didn't build them), and those whose database has an older version than the
-  installed one. Packages no database has aren't looked at.
-- Afterwards, `sol-pkg stale` shows the files the versions before left behind
-  (see [Files an upgrade leaves behind](#files-an-upgrade-leaves-behind)).
 
 ## Running an install
 
@@ -413,44 +347,10 @@ are in `/blfs_sources`, unpacks the source and runs the steps.
   started in a graphical session, and as the build user, so that user must be
   able to reach the display: the same user as the session, or let in with e.g.
   `xhost +SI:localuser:builder`. From a text console it's skipped, with a note.
-- **After the last step,** the runner:
-  - writes `/var/lib/sol-pkg/files/<pkg>.list`: every file or symlink whose ctime changed
-    while the build's steps ran. For a resumed build, the time it waited doesn't
-    count, so a dependency you installed to fix the failure stays out of the
-    list. It skips `/proc`, `/sys`, `/dev`, `/run`, `/tmp`, `/var/tmp`,
-    `/var/log`, `/var/cache`, `/home`, `/root`, `/mnt`, `/media`, `/blfs_sources`,
-    `/var/lib/sol-pkg` and the sol-pkg directory. It stays on the filesystems of
-    `/`, `/usr`, `/usr/local`, `/opt`, `/etc`, `/var`, `/srv`, `/boot`,
-    `/boot/efi` and `/efi`, so a data disk or network share mounted elsewhere
-    isn't scanned. It also leaves out a few shared
-    files such as `/etc/ld.so.cache` and the info `dir`. Files the package only
-    modified (e.g. `/etc/shells`) are listed too. On a reinstall, files from the
-    previous list that are still on disk stay in it, unless a package installed
-    since lists them as its own (created, not modified). Lists of builds resumed
-    before resumes were handled can hold other packages' files; a reinstall
-    drops those, and says so.
-  - writes `/var/lib/sol-pkg/files/<pkg>.modified`: the files in the list that were
-    there before the build. Before the first step, the runner takes a snapshot of
-    the files that exist, which takes a few seconds. A file that a previous install
-    of the same package created still counts as created. Lists from before
-    this was added have no `.modified` file and don't tell the two apart; a
-    reinstall adds it.
-  - writes `/var/lib/sol-pkg/files/<pkg>.dirs`: the directories the package
-    created (the snapshot has the directories too), which the list leaves out.
-    A package installed before this was added has none, and a reinstall doesn't
-    add it: the first install may have created some of the directories there now.
-  - writes `/var/lib/sol-pkg/files/<pkg>.sonames`: the shared libraries in the
-    list with the soname each provides, and the sonames its programs and
-    libraries need from other packages, read from the ELF files. A library
-    without a soname (Tcl's `libtcl8.6.so`) provides its file name, which is what
-    the programs linking it look for. Only the files the package created provide:
-    not one it only modified that another package created (expect's build touches
-    `libtcl8.6.so`). A package whose `.sonames` is missing, or from an older
-    sol-pkg, gets it worked out from its list when it is needed.
-  - records the package in `installed.json`: its `meta` plus date,
-    flags, failed `may-fail` steps, build time (time spent in steps, including
-    failed attempts), the database it came from (`db`) and the file list.
-  - prints the package's notes.
+- **After the last step,** the runner scans for the files the build installed,
+  writes the package's file lists and its record in `installed.json`, and prints
+  the package's notes. [What an install
+  records](internals.md#what-an-install-records) says what each has.
 
 ### Steps as a script
 
@@ -509,129 +409,103 @@ unset PACKAGE
   `/blfs_sources`; when it isn't, it is a guess, and the script's header says so.
 - Loop pages (x7lib, frameworks6, plasma-all) aren't written as scripts.
 
-## Rebuilds
+## Keeping the system up to date
 
-Some packages add features to ones built before them, and the book says to
-rebuild those: Shadow and systemd after Linux-PAM, Mesa after Vulkan-Loader,
-cairo after HarfBuzz. The triggering package lists them in `meta.rebuilds`
-(see [packages.md](packages.md#rebuilds)).
+In this order:
 
-- After an install, the runner marks the listed packages that are installed
-  as needing a rebuild (`"needs_rebuild": ["linux-pam"]` in installed.json).
-  `sol-pkg list --needs-rebuild` shows them; reinstalling one clears its mark.
-  When this system doesn't need the rebuild (the feature it would add isn't one
-  you use), `sol-pkg unmark PKG` clears the mark without rebuilding, so plans
-  stop rebuilding it. Installing the triggering package again marks it again.
-- An upgrade also marks the installed packages it leaves without what they
-  were built against, from the install records (file lists, directories and
-  sonames):
-  - those with files in a directory the version before created and the new one
-    installs nothing into. Python 3.15 installs nothing into
-    `/usr/lib/python3.14`, so every package with modules there (meson, kmod's
-    bindings, pygobject3, ...) is marked: python3 no longer finds them. A
-    package that only modified a file there (compiled a module) isn't. Only a
-    directory below a `lib` directory, or one named after the version, counts:
-    not shared data such as `/usr/share/icons`, where vim leaves its icons alone
-    when they are there. Nor does one a still earlier version left, so building
-    Python 3.15 again marks nothing. Only a
-    directory where the version before left files of its own that haven't
-    changed since counts: not one it creates empty (glib2's
-    `/usr/lib/gio/modules`, for the other packages' modules), nor one whose
-    files other packages rewrote (the MIME database in `/opt/kf6/share/mime`). This is
-    left out when the package was built with other options than the version
-    before, since turning `docs` off can leave a shared directory such as
-    `/usr/share/gtk-doc`, and when the version before was another database's
-    build. For a record from before directories were recorded
-    (`sol-pkg info` shows no "directories" line), the directories of its files
-    named after its version count instead: `python3.14` for 3.14.7 (the whole
-    version: jinja2 3.1.6's `3.1` isn't in `python3.14`);
-  - after a new Python, those with extension modules built for an ABI tag it
-    no longer has, wherever they are: after Python 3.15,
-    glib2, whose gobject-introspection has
-    `/usr/lib/gobject-introspection/giscanner/_giscanner.cpython-314-x86_64-linux-gnu.so`,
-    so `g-ir-scanner` fails until it is rebuilt. A module built for the stable
-    ABI (`.abi3.so`) loads in any Python 3 and doesn't count;
-  - those that need a soname the version before provided and neither the new
-    version nor another package does in the same directory (`libfoo.so.1` after
-    an upgrade to `libfoo.so.2`; a copy kitty keeps for itself in `/opt/kitty`
-    doesn't help gdb), as the book's Upgrade Issues ask. The old library is left
-    on disk until they are rebuilt (see [Files an upgrade leaves
-    behind](#files-an-upgrade-leaves-behind)).
-  - those with programs run by an interpreter named after the version that the new
-    one doesn't install: `#!/usr/bin/python3.14` in Plasma's firewall helper. The
-    install names the file. When it is one component of a loop page, rebuilding that
-    is enough (`sol-pkg install plasma-all --only plasma-firewall`, then `sol-pkg
-    unmark plasma-all`).
+```
+sol-pkg sync                     # the latest sol-pkg and package database
+sol-pkg list --outdated          # installed packages it has newer versions of
+sol-pkg upgrade --dry-run        # what an upgrade would build
+sol-pkg upgrade                  # install them, and rebuild what they affect
+sol-pkg list --needs-rebuild     # anything still marked for a rebuild?
+sol-pkg rebuild                  # ... rebuild it
+sol-pkg stale                    # the files the old versions left behind
+```
 
-  None of this is done after a build that skipped steps (`--step`) or had a step
-  other than a test fail. The marks are the same as the book's rebuilds:
-  `sol-pkg list --needs-rebuild` shows them, a plan that needs a marked package
-  rebuilds it first, and `sol-pkg install` on the marked packages rebuilds them
-  in order. A plan only rebuilds packages of its own database: after Python, rebuild the
-  marked lfs_db packages before the install_db ones, since those are built with
-  meson, setuptools and the rest. A plan names the marked packages of another
-  database in a note, with the command that rebuilds them (`sol-pkg --db lfs_db
-  install --with-deps flit_core meson ...`).
-- `sol-pkg rebuild` rebuilds every marked package: each database's with one
-  `sol-pkg --db DB install --with-deps PKG...`, lfs_db's first. It reads the
-  marks again before each database, and stops when one fails. Install's
-  options go to each run (`--yes`, `--skip-tests`, `--no-download`, ...).
-  `sol-pkg rebuild --dry-run` shows the plans instead, and with `--installed
-  FILE`, those for a copy of another system's installed.json. A package is
-  rebuilt from the database its record names. A record from before records named
-  theirs is in the database that has the package; one that two of them have
-  (dbus, shadow and systemd are in lfs_db and install_db) is in the one with its
-  version, else it is left out with a note. A loop page is rebuilt whole.
-- Marks only cover what the book and the install records say to rebuild. Two
-  checks find more:
-  - `sol-pkg list --options-changed`: installed packages that a build today
-    would give other options than their record has. Usually a dependency an
-    option needs was installed after it (libcanberra's `gtk3`), or system.toml
-    or the package file changed. A rebuild (`sol-pkg install PKG`) builds them
-    with today's options. Records from before options were recorded are left
-    out.
-  - `sol-pkg logcheck --rebuilds` (sol-pkg installed with `--with-dev`): what
-    the configure steps in the build logs didn't find, and that is installed
-    now, by the package to rebuild. That covers features a package picks up on
-    its own, without an option, like Discover's flatpak backend. Documentation
-    tools (doxygen, gi-docgen) show up too; those only matter with `docs`. See
-    [maintaining.md](maintaining.md#checking-a-machines-build-logs).
-- `--with-deps` rebuilds a marked package right after the package that
-  marked it, if it is part of the plan or one of the installed packages the
-  plan depends on, so the rebuilt version is there for what comes next. One
-  that is built with packages still to come in the plan waits for those: after
-  Python 3.15, wheel is rebuilt once flit_core and packaging are upgraded.
-  Others are only marked, unless `--rebuilds`, or the triggering package's
-  `meta.rebuilds_always` lists them: linux-pam's shadow and systemd, which
-  only use PAM once rebuilt, are rebuilt whenever they are installed.
-  `sol-pkg deps` shows the rebuilds and marks it expects.
-- A plan also rebuilds the installed packages it needs that are already
-  marked, before the first package that uses them: one an earlier run only
-  marked, or whose rebuild failed (gdk-pixbuf, marked by glycin, loads no
-  images until it is rebuilt). `sol-pkg deps` shows them as
-  `rebuilt, marked since ... was installed`. So is a marked one that a planned
-  package can use without pulling it in (an optional dependency, or a
-  recommended one with `--no-recommended`), since its build finds it installed:
-  after Python, markdown and Mako come before glib2, whose
-  gobject-introspection only builds `g-ir-doc-tool` when they load. One left
-  out (`--without`, system.toml's `without`, an option switched off), only
-  needed at runtime, or a documentation tool isn't, nor one that would close a
-  cycle (gjs, which needs glib2, after glib2).
-- The same entries break cycles: cairo recommends harfbuzz and harfbuzz
-  recommends cairo, but since harfbuzz rebuilds cairo, the plan is cairo
-  (built without harfbuzz), harfbuzz, cairo again. The package built after
-  comes right after, unless it needs the package that pulled the first one in:
-  librsvg recommends gdk-pixbuf, built without glycin, and glycin recommends
-  librsvg, so glycin (and the gdk-pixbuf rebuild) wait until librsvg is built.
-  It waits only for that package (or one further up that it also needs), not
-  for the rest of the plan: what is built in between gets gdk-pixbuf without
-  glycin, which loads no images (appstream-glib's tests fail with it).
-  If the run stops before glycin comes, gdk-pixbuf's install record says what it
-  was built without (`sol-pkg info gdk-pixbuf`), and the next plan that uses it
-  installs glycin and rebuilds it, as the first would have. Not with glycin left
-  out (`--without`, `--no-recommended`), or after a build whose plan left it out.
+All but `list`, `stale` and the dry run are run as root.
 
-### Rebuilding some components of a loop page
+### New versions
+
+`sol-pkg upgrade` installs the newer versions `list --outdated` shows, and rebuilds
+the packages that are marked for it:
+
+```
+sol-pkg upgrade --dry-run                            # each database's plan
+sol-pkg upgrade --dry-run --installed copy.json      # ... for another system's records
+sol-pkg upgrade --yes --skip-tests                   # install's options go to each run
+```
+
+- It goes database by database, lfs_db's packages first, since the others are built
+  with them (see [How sol-pkg upgrade works](internals.md#how-sol-pkg-upgrade-works)).
+- A failed run stops the rest. Fix it, then run `sol-pkg upgrade` again (or
+  `install --with-deps --resume` for the run that stopped).
+- Left out, with a note: packages recorded by hand (`sol-pkg add`; sol-pkg didn't
+  build them), and those whose database has an older version than the installed one.
+  Packages no database has aren't looked at.
+
+### Packages to rebuild
+
+A package is marked for a rebuild when:
+
+- one it can use is installed after it, and the book says to rebuild it then: Shadow
+  and systemd after Linux-PAM, Mesa after Vulkan-Loader, cairo after HarfBuzz;
+- an upgrade leaves it without what it was built against: Python modules in the old
+  version's directory, or a library whose soname changed (see [What an upgrade marks
+  for a rebuild](internals.md#what-an-upgrade-marks-for-a-rebuild)).
+
+```
+sol-pkg list --needs-rebuild     # the marked packages, and after what
+sol-pkg rebuild --dry-run        # the plans to rebuild them (--installed FILE: another system's)
+sol-pkg rebuild                  # rebuild them all, lfs_db's first; takes install's options
+sol-pkg unmark PKG               # not needed here: clear the mark without rebuilding
+```
+
+- `install --with-deps` and `upgrade` rebuild the marked packages their plan needs as
+  they go (see [Rebuilds in a plan](internals.md#rebuilds-in-a-plan)). `--rebuilds`
+  has them rebuild every package the run marks.
+- Installing a marked package again clears its mark. `unmark` is for when this system
+  doesn't use the feature the rebuild would add; installing the triggering package
+  again marks it again.
+
+Marks only cover what the book and the install records say to rebuild. Two checks
+find more:
+
+- `sol-pkg list --options-changed`: installed packages that a build today would give
+  other options than their record has. Usually a dependency an option needs was
+  installed after it (libcanberra's `gtk3`), or system.toml or the package file
+  changed. `sol-pkg install PKG` rebuilds one with today's options.
+- `sol-pkg logcheck --rebuilds` (sol-pkg installed with `--with-dev`): what the
+  configure steps in the build logs didn't find, and that is installed now, by the
+  package to rebuild. That covers features a package picks up on its own, without an
+  option, like Discover's flatpak backend. Documentation tools (doxygen, gi-docgen)
+  show up too; those only matter with `docs`. See
+  [maintaining.md](maintaining.md#checking-a-machines-build-logs).
+
+### Files an upgrade leaves behind
+
+An upgrade installs over the version before and removes nothing, so a file the old
+version installed and the new one doesn't stays: `/usr/bin/gawk-5.4.1` after gawk
+5.4.2, the old version's doc directory, a library whose name changed. The install
+says how many there are, and `sol-pkg stale` lists them:
+
+```
+sol-pkg stale                # the packages with stale files, how many to remove and left alone
+sol-pkg stale gawk           # each file, and why the others are left alone
+sol-pkg stale gawk --remove  # remove the files to remove, and the package's directories they leave empty
+sol-pkg stale --remove       # every package's, after showing how many and asking (--yes: without asking)
+```
+
+- An install never removes them itself. Look at the reports for a while before
+  trusting them.
+- Files that may still be needed or are yours are left alone, with the reason: those
+  in `/etc` and `/var`, those changed since, a library another package still needs,
+  and all of them until the packages marked for a rebuild are rebuilt ([Which ones are
+  left alone](internals.md#which-ones-are-left-alone) has the full list).
+- So run `sol-pkg rebuild` first. Removing some files can also make others removable;
+  `stale --remove` then says to run it again.
+
+## Rebuilding some components of a loop page
 
 A loop page (x7lib, frameworks6, plasma-all; see
 [packages.md](packages.md#loop-pages)) is one package, but a component of it
@@ -792,114 +666,7 @@ sol-pkg add flit-core=3.12.0 pip=25.2    # not in install_db: give the version
 
 `sol-pkg forget PKG` drops a record (a mistaken or duplicate `add`); the files
 are left alone, and `--force` is needed for a package the runner installed.
-`sol-pkg unmark PKG` drops a rebuild mark (see [Rebuilds](#rebuilds)).
-
-### Files an upgrade leaves behind
-
-An upgrade installs over the version before and removes nothing, so a file the
-old version installed and the new one doesn't stays: `/usr/bin/gawk-5.4.1`
-after gawk 5.4.2, the old version's doc directory, a library whose name
-changed. The install notes how many files of the previous list it didn't
-install again, and they stay in the package's list. Those the old version
-created (not ones it only modified) are in a report, `files/<pkg>.stale`, in
-two groups: those to remove, and those left alone, with why:
-
-- the whole lot, when the build may just not have run the steps that install
-  them: other options than the version before had (glibc's `running-system`
-  leaves out the timezone data), steps skipped with `--step`, or a step that
-  failed that isn't a test;
-- the whole lot, when the version before was another database's build of the
-  package: install_db's systemd over lfs_db's builds with its `man` option off,
-  and leaves the man pages LFS installed from its tarball on purpose. They stay
-  in its list as modified, not created, so its later upgrades leave them too;
-- those the same version installed, when it is built again: its installer has more
-  likely left them as they were than dropped them;
-- files in `/etc`, and in `/var`: state made once, which a new version doesn't write
-  again (flatpak's remotes, colord's databases, the mailboxes `useradd` makes);
-- files changed after the old version was installed: by another package, or by
-  hand. Being stripped (LFS 8.83) doesn't count: programs and libraries of ten or
-  more packages, changed after those were installed and within a minute of each
-  other, that no other package lists. The times found are kept in `stripped.json`
-  in the state directory;
-- a library whose soname another installed package needs and the new version
-  doesn't provide (`libfoo.so.1` after an upgrade to `libfoo.so.2`), and links
-  to it. The book's [Upgrade
-  Issues](https://www.linuxfromscratch.org/lfs/view/13.1-systemd/chapter08/pkgmgt.html)
-  say to keep an old library until everything linked to it has been rebuilt.
-  Once none of the packages that needed it does (by their `.sonames`), it moves
-  to the files to remove;
-- the rest, while packages marked for a rebuild after this one are still
-  marked: after Python 3.15, meson's script still runs with
-  `/usr/bin/python3.14` and the modules in `/usr/lib/python3.14` until meson is
-  rebuilt. Once `sol-pkg list --needs-rebuild` no longer shows any (rebuilt with
-  `sol-pkg rebuild`, or `sol-pkg unmark`ed), they move to the files to remove.
-
-A file stays in the report until a build installs it again or it is removed, and
-is compared with the install it is from, not only with the one before: after
-glibc is upgraded with `running-system` on, the timezone data is left alone by
-the upgrades after that too. A build that ran every step ends what skipped or
-failed steps held.
-
-In lfs_db, a package's files that the temporary tools of chapters 6 and 7
-installed first are in its `.modified` (Python's `/usr/lib/python3.14`, gawk's
-`/usr/bin/gawk-5.4.1`), since they were there before its first build. There they
-count as the package's own, unless another package's list has them as created.
-One that another package's list has too is left alone ("also in make's list"):
-the scans of sol-pkg before 0.6.0 could give a package a file the package built
-just before it changed in its last second, such as make's `/usr/bin/make` in
-patch's list.
-
-Files in `/var/lib/systemd/coredump` (a program that crashed while a package was
-built) and `/var/lib/flatpak` (an application installed meanwhile) aren't
-recorded, and a list that got some before they were left out drops them at the
-package's next install.
-
-CMake's install leaves files that haven't changed as they are, printing
-`-- Up-to-date: PATH`, so their ctime doesn't show it installed them. pip does
-the same with a whole distribution when that version is installed already
-(`Requirement already satisfied: pip in /usr/lib/python3.15/site-packages (26.3)`
-from Python's ensurepip, or a module's `pip3 install` on a reinstall), and its
-files are those its dist-info's `RECORD` lists. The build's logs are read for
-both, and those files count as installed again.
-
-Perl's install (and a Perl module's `make install`) also leaves a file alone when
-it is the same as the one it would install, and says nothing. It lists every file
-it placed in the `.packlist` it writes, so the files there are recorded too: chapter
-8's perl keeps most of chapter 7's files, the same version, and they are in its
-list as modified. A `.packlist` keeps the entries it had, so a file an earlier
-version placed and this one didn't counts as installed again, not as stale.
-
-Others say nothing and leave no list. There a file counts as installed again
-when the build tree has one of that name with the same contents (openssl doesn't
-copy a header that hasn't changed), when it is a link to a file the build
-installed (openssl's and vim's manual page aliases), both not in a directory
-named after a version that the build installed nothing in (`python3.14`), or
-when the log shows the install testing for it (`! -f
-/usr/share/icons/hicolor/48x48/apps/gvim.png`, vim's icons).
-
-```
-sol-pkg stale                # the packages with stale files, how many to remove and left alone
-sol-pkg stale gawk           # each file, and why the others are left alone
-sol-pkg stale gawk --remove  # remove the files to remove, and the package's directories they leave empty
-sol-pkg stale --remove       # every package's, after showing how many and asking (--yes: without asking)
-```
-
-`sol-pkg stale --remove` without packages removes only the files the list it
-shows counts, checking each package's again when it comes to it. Removing one
-package's files can make another's removable: once newt's module for Python
-3.14 is gone, nothing needs `libpython3.14.so` any more. It says so at the end,
-and running it again removes those.
-
-`--remove` checks each file again first (one changed since is left alone), then
-takes the removed files out of the package's list, its directories and sonames,
-and runs `ldconfig` if a library went. The directories it removes once empty are
-those the package created, and those named after the version before and what is
-in them: `/usr/lib/python3.14`, which lfs_db's Python doesn't record as its own
-(chapter 7's temporary Python created it). A file no list has keeps its
-directory, e.g. one from a build that recorded no files (in the chroot). Nothing
-is removed by an install itself: look at the reports for a while before trusting
-them. A reinstall writes a new report; a component's build (`--only`) leaves it
-as it is.
+`sol-pkg unmark PKG` drops a rebuild mark (see [Packages to rebuild](#packages-to-rebuild)).
 
 ## Shell completion
 
@@ -922,11 +689,3 @@ offer (`sol-pkg __complete`, in `lib/completion.py`); the shell scripts in
 In a git checkout used as it is, source `lib/completion/sol-pkg.bash` from
 `~/.bashrc`, or for zsh put `fpath=(/path/to/sol-pkg/lib/completion $fpath)`
 before `compinit`.
-
-## Upgrading from lfs-installer
-
-Before sol-pkg had its own name, the install records were in
-`/var/lib/lfs-installer` (and `SOL_PKG_STATE` was `LFS_INSTALLER_STATE`, which
-still works). If that directory is there and `/var/lib/sol-pkg` isn't, every
-command stops and says to move it: `mv /var/lib/lfs-installer /var/lib/sol-pkg`,
-with no install running. Nothing in it depends on where it is.
