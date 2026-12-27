@@ -93,8 +93,9 @@ are in [docs/maintaining.md](docs/maintaining.md).
 
 ## Not done yet
 
-- There is no uninstall yet. File lists tell created files apart from modified
-  ones only for packages installed since that was added.
+- There is no uninstall yet. `sol-pkg stale --remove` only removes files an upgrade
+  left behind. File lists tell created files apart from modified ones only for
+  packages installed since that was added.
 
 ## Thanks
 

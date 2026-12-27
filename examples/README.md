@@ -27,7 +27,8 @@ gives its reason, and lists other things you could leave out.
 
 ## Using them
 
-`sol-pkg lfs start` (on the Arch live system, see docs/install-lfs.md 2.2) makes
+`sol-pkg lfs start` (on the Arch live system, see
+[install-lfs.md 2.3](../docs/install-lfs.md#23-the-short-way-sol-pkg-lfs-start)) makes
 a machine's files from these: it asks for the desktop, your login, the host
 name, time zone, keymap, locale and so on, and fills them in, as below. To
 start from them by hand instead:

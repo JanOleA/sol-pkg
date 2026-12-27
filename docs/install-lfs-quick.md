@@ -53,7 +53,7 @@ partition for UEFI, swap and `/home` if you like). Then mount the data partition
 and let `sol-pkg lfs start` do the rest. It asks which partitions to use, and
 for the settings (or uses those in `machine/`), formats what has no file system
 yet, mounts the LFS partition, copies sol-pkg and the settings onto it, and runs
-`sol-pkg lfs prepare` (→ [2.2](install-lfs.md#22-partition-and-format)):
+`sol-pkg lfs prepare` (→ [2.3](install-lfs.md#23-the-short-way-sol-pkg-lfs-start)):
 
 ```
 # mount --mkdir LABEL=lfsdata /mnt/usb
@@ -134,9 +134,11 @@ before the reboot (see 5), so that systemd-resolved makes its own
 ## 5 Configure and boot (→ 8.3, 10 to 12)
 
 These are yours. On the live system, bring in the firmware the kernel needs (if
-any; `sol-pkg lfs start` copied `/mnt/usb/firmware` in already) and a newer kernel's tarball (if you want one, → [11.2](install-lfs.md#112-the-kernel)),
-mount the EFI system partition (UEFI; at `$LFS/boot` instead if it is shared with
-another system as its `/boot`, → [11.3](install-lfs.md#113-grub)), and enter the chroot:
+any; `sol-pkg lfs start` copied `/mnt/usb/firmware` in already) and a newer
+kernel's tarball (if you want one, → [11.2](install-lfs.md#112-the-kernel)),
+mount the EFI system partition (UEFI; at `$LFS/boot` instead if it is shared
+with another system as its `/boot`, → [11.3](install-lfs.md#113-grub)), and
+enter the chroot:
 
 ```
 # cp -rv /mnt/usb/firmware/. $LFS/lib/firmware/
