@@ -11,6 +11,7 @@
     "inst_size": 884.0,
     "sbu": 1.2,
     "sbu_tests": 12,
+    "sbu_jobs": 8,
     "meta": {
         "version": "17.2",
         "dependencies": {

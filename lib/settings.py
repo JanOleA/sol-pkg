@@ -19,7 +19,8 @@ SOL_PKG_SETTINGS=FILE reads FILE instead of /etc/sol-pkg/sol-pkg.toml
     default_db = "install_db" # the database used without --db
     db_dir = "/srv/sol-pkg"   # where databases given by name are (default: db/ in the sol-pkg directory)
     sbu_minutes = 5           # how long one SBU takes on this machine, or "auto":
-                              # learned from its builds (see sbu.py)
+                              # learned from its builds, with one value for what the
+                              # book times with 8 jobs and one for the rest (see sbu.py)
     sbu_auto_default = 3      # "auto" before it has learned enough
     sbu_auto_min_sbu = 1      # "auto" counts only builds of at least this many SBU
     # these can also be set by a database's settings.json:
@@ -219,17 +220,28 @@ class Settings:
         if not self.sbu_auto:
             self.sbu_minutes = sbu_minutes
         # with "auto", sbu_minutes is worked out the first time it's used (__getattr__):
-        # it reads installed.json and package files, which most commands don't need
+        # it reads installed.json and package files, which most commands don't need.
+        # So is sbu_minutes_wide, the same for what the book times with 8 jobs
 
     def __getattr__(self, name):
-        # only called for attributes not set: sbu_minutes with "auto", before its first use
-        if name == "sbu_minutes" and self.__dict__.get("sbu_auto"):
+        # only called for attributes not set: these two with "auto", before their first use
+        if name in ("sbu_minutes", "sbu_minutes_wide") and self.__dict__.get("sbu_auto"):
             import sbu  # here: it imports packages, which imports this module
-            value, origin = sbu.minutes_per_sbu(self)
-            self.sbu_minutes = value
+            rate, wide, origin = sbu.minutes_per_sbu(self)
+            self.__dict__.setdefault("sbu_minutes", rate)  # not over an override()
+            self.sbu_minutes_wide = wide
             self.origin["sbu_minutes"] = origin
-            return value
+            return getattr(self, name)
+        if name == "sbu_minutes_wide" and "sbu_minutes" in self.__dict__:
+            return self.sbu_minutes  # a number: for every package
         raise AttributeError(name)
+
+    def relearn_sbu(self) -> None:
+        """With "auto", work the minutes per SBU out again at their next use: the runner
+        does after each package, whose build may have changed them."""
+        if self.sbu_auto:
+            self.__dict__.pop("sbu_minutes", None)
+            self.__dict__.pop("sbu_minutes_wide", None)
 
     @property
     def db_label(self) -> str:

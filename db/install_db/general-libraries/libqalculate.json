@@ -10,6 +10,7 @@
     "dl_size": 3.5,
     "inst_size": 240.0,
     "sbu": 0.6,
+    "sbu_jobs": 8,
     "meta": {
         "version": "5.12.0",
         "dependencies": {

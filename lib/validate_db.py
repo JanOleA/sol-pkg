@@ -30,6 +30,7 @@ import options as package_options
 from options import NAME_RE as OPTION_NAME_RE, option_tag
 from packages import (PACKAGE_NAME_RE, VERSION_FIELDS, JSONLoadError, build_index, database_dirs, download_filename,
                       group_of, load_installed_names, load_json, one_of_groups, package_files_dir)
+import sbu
 import settings
 from settings import how_to_run
 from steps import (CONFIG_FILE_RE, KNOWN_TAGS, PLACEHOLDER_NAME_RE, conditional_tag, parse_config_file_args,
@@ -46,6 +47,7 @@ REQUIRED_TOP_KEYS = {
 OPTIONAL_TOP_KEYS = {
     "sbu": (int, float),
     "sbu_tests": (int, float),
+    "sbu_jobs": int,  # the jobs the book timed it with, if 8 or more; see sbu.py
     "max_build_jobs": (int, str),
     "chroot": bool,  # the steps run in lfs_dir's chroot (LFS chapter 7 after changingowner)
     "notes": list,
@@ -503,6 +505,9 @@ def validate_item(name: str, path: Path, known_packages: set[str],
     for k in ("dl_size", "inst_size", "sbu", "sbu_tests"):
         if is_type(data.get(k), (int, float)) and data[k] < 0:
             errors.append(f"[{name}] '{k}' must not be negative")
+
+    if is_type(data.get("sbu_jobs"), int) and (data["sbu_jobs"] < sbu.WIDE_JOBS or "sbu" not in data):
+        errors.append(f"[{name}] 'sbu_jobs' is for an 'sbu' the book timed with {sbu.WIDE_JOBS} jobs or more")
 
     # lists of strings
     for k in ("notes", "installed_programs", "installed_libraries", "installed_directories"):

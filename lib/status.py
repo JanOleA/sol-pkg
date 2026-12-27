@@ -4,9 +4,11 @@ Usage: status.py [-a|--all]
 
 Shows the command, how long it has run, each package of its plan with how long
 it took (done), the step running now with its status line (lines, share done,
-time left; see runner.py), and what is still to come with the book's estimate
-(sbu_minutes in sol-pkg.toml). Of the packages done, only the last few are
-listed; --all lists every one.
+time left; see runner.py), and what is still to come with an estimate: how long
+the package's last build here took ("last time"), else the book's SBU
+(sbu_minutes in sol-pkg.toml). With sbu_minutes = "auto" the estimates follow what
+the run's own builds teach. Of the packages done, only the last few are listed;
+--all lists every one.
 
 The runner writes this to /var/lib/sol-pkg/run.json when an install starts and
 after each package; the step running now writes its status line to step.json in
@@ -21,6 +23,7 @@ from datetime import datetime
 from pathlib import Path
 
 import deps
+import sbu
 import settings
 from text import format_duration, plural
 
@@ -129,14 +132,15 @@ def main(argv: list[str]) -> int:
             continue
         name = p["full"] + (" (rebuild)" if p["rebuild"] else "")
         book = deps.format_minutes(p["minutes"]) if p.get("minutes") is not None else "?"
+        estimate = f" ({'last time' if p.get('last') else 'book'}: {book})" if p.get("minutes") else ""
         st = p["state"]
         if st == "running" and not running:
             st = "stopped"
         if st == "done" or st == "failed":
-            what = format_duration(p["seconds"] or 0) + (f" (book: {book})" if p.get("minutes") else "")
+            what = format_duration(p["seconds"] or 0) + estimate
         elif st in ("running", "stopped"):
             what = (f"{format_duration(now - p['started'])} so far" if st == "running" else "")
-            what += f" (book: {book})" if p.get("minutes") else ""
+            what += estimate
         else:
             what = f"~{book}"
         print(f"  {st:<8} {name:<{width}}  {what.strip()}")
@@ -148,9 +152,11 @@ def main(argv: list[str]) -> int:
     if waiting and (running or not run.get("finished")):
         minutes = sum(p["minutes"] or 0 for p in waiting)
         unknown = sum(1 for p in waiting if p.get("minutes") is None)
+        last = sum(1 for p in waiting if p.get("last"))
         print(f"\nStill to come: {plural(len(waiting), 'package')}, about "
-              f"{deps.format_minutes(minutes)} by the book's SBUs ({settings.get().sbu_minutes:g} min per SBU"
-              f"{', tests left out' if run.get('skip_tests') else ''})"
+              f"{deps.format_minutes(minutes)} ({sbu.rates_text(settings.get())}"
+              f"{f'; {last} by the time of the last build here' if last else ''}"
+              f"{'; tests left out' if run.get('skip_tests') else ''})"
               + (f"; no estimate for {unknown}" if unknown else ""))
     return 0
 

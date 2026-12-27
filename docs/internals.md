@@ -323,6 +323,7 @@ Records keep what the sol-pkg that wrote them knew. What is different for older 
 |---|---|
 | is in `/var/lib/lfs-installer/` | It is from before sol-pkg had its own name. If that directory is there and `/var/lib/sol-pkg` isn't, every command stops and says to move it, with no install running: `mv /var/lib/lfs-installer /var/lib/sol-pkg`. Nothing in it depends on where it is. `LFS_INSTALLER_STATE`, the old name of `SOL_PKG_STATE`, still works |
 | has no SBU figure (before 0.5.1) | `sbu_minutes = "auto"` counts it when the package file's is certain to apply: the installed version, and tests skipped or none to run |
+| doesn't say whether the book timed it with 8 jobs (before 0.6.0) | The package file's `sbu_jobs` counts |
 | has no options | It counts as built with an option another package needs. `list --options-changed` leaves it out. The same goes for `sol-pkg add` |
 | doesn't name its database | `sol-pkg rebuild` takes the database that has the package. If two have it (dbus, shadow and systemd are in lfs_db and install_db), it takes the one with the record's version, else it leaves the package out with a note |
 | has no `.modified` | Its list doesn't tell created files from modified ones. A reinstall adds it |

@@ -254,6 +254,26 @@ class InstalledAndMissing(unittest.TestCase):
         self.assertIn("note: b 1.0 is installed; lfs_db has 2.0 (not rebuilt)", out.getvalue())
 
 
+class Times(unittest.TestCase):
+    def shown(self, plan, records=None, wide=4) -> str:
+        with settings.override(sbu_minutes=2) as s, redirect_stdout(io.StringIO()) as out:
+            s.sbu_minutes_wide = wide
+            deps.print_plan(["app"], plan, records=records)
+        return out.getvalue()
+
+    def test_estimates(self):
+        db = {"app": pkg(["qt6", "lib"]), "qt6": {**pkg(), "sbu": 10, "sbu_jobs": 8}, "lib": {**pkg(), "sbu": 5}}
+        plan = plan_for(db, ["app"])
+        out = self.shown(plan)
+        self.assertRegex(out, r"qt6 1.0 +40m ")
+        self.assertRegex(out, r"lib 1.0 +10m ")
+        self.assertIn("Estimated build time: 16.0 SBU, about 52m at 2 min per SBU, 4 for the book's 8-job times\n", out)
+        # by how long the last build took, for the packages built here before
+        out = self.shown(plan, {"qt6": {"version": "0.9", "installed": {"build_seconds": 1800, "sbu": 10}}})
+        self.assertRegex(out, r"qt6 1.0 +30m ")
+        self.assertIn("16.0 SBU, about 42m at 2 min per SBU; 1 by the time of the last build here\n", out)
+
+
 class Cycles(unittest.TestCase):
     def test_cycle_broken_through_rebuilds(self):
         # the gdk-pixbuf <-> glycin case: gdk-pixbuf first without glycin, then

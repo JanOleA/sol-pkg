@@ -52,6 +52,7 @@ Those for information, and for comparing with the books:
 | key | meaning |
 |---|---|
 | `sbu`, `sbu_tests` | the book's build time in SBU, and the extra time for the tests if it gives that separately; `sbu_tests` only counts with a `[test]` step |
+| `sbu_jobs` | the jobs the book timed that with ("using parallelism=8"), only if 8 or more: such times are [learned apart](using.md#learning-the-sbu) |
 | `notes` | printed after a successful install |
 | `installed_programs`, `installed_libraries`, `installed_directories` | from the book's "Contents" section |
 | `meta.license` | the package's license |

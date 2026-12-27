@@ -97,6 +97,7 @@ from pathlib import Path
 import options as package_options
 from packages import (DOC_TOOLS, KINDS, compare_versions, database_dirs, load_index, load_json, one_of_groups,
                       provided, provides_map)
+import sbu
 import settings
 from steps import parse_step
 
@@ -116,7 +117,7 @@ class Plan:
     built_without: dict[str, list[str]] = field(default_factory=dict)  # pkg -> deps it is built without first
     rebuilds: dict[str, list[str]] = field(default_factory=dict)  # pkg -> packages rebuilt right after it
     marks: dict[str, list[str]] = field(default_factory=dict)   # pkg -> installed packages only marked
-    sbu: dict[str, tuple[float | None, float | None]] = field(default_factory=dict)  # pkg -> (build, tests)
+    files: dict[str, dict] = field(default_factory=dict)        # pkg -> its package file, for the time estimates
     # installed packages the plan builds (or rebuilds) whose install_db version is older
     # than the installed one: pkg -> (installed, install_db version)
     downgrades: dict[str, tuple[str, str]] = field(default_factory=dict)
@@ -178,10 +179,11 @@ class _Request:
     upgrade: bool
     index: dict[str, str]
     provides: dict[str, list[str]]  # package -> those that build it too (meta.provides)
-    # read once: package -> its meta, its option definitions, (build, tests, test_gates)
+    # read once: package -> its meta, its option definitions, its file, test_gates(file)
     metas: dict[str, dict] = field(default_factory=dict)
     odefs: dict[str, dict] = field(default_factory=dict)
-    sbus: dict[str, tuple] = field(default_factory=dict)
+    files: dict[str, dict] = field(default_factory=dict)
+    gates: dict[str, list] = field(default_factory=dict)
     # learned (all of these only grow, so the tries end)
     deferred: set[tuple[str, str]] = field(default_factory=set)  # (A, B): A is built without B first, B after it
     # (A, B) of deferred where B goes later: right after A, B would need a package that is
@@ -353,9 +355,9 @@ def _resolve_once(r: _Request) -> Plan:
             data = load_json(settings.get().db_root / index[name])
             r.metas[name] = data["meta"]
             r.odefs[name] = package_options.definitions(data)
-            r.sbus[name] = (data.get("sbu"), data.get("sbu_tests"), test_gates(data))
+            r.files[name], r.gates[name] = data, test_gates(data)
         plan.versions[name] = r.metas[name]["version"]
-        plan.sbu[name] = r.sbus[name][:2]
+        plan.files[name] = r.files[name]
         return r.metas[name]
 
     def wanted(name: str) -> list[tuple[str, str, bool]]:
@@ -377,7 +379,7 @@ def _resolve_once(r: _Request) -> Plan:
                                            r.all_options and name in targets, required.get(name))
         # the book's test time only where a test step runs (svt-av1's are [opt:tests], off)
         on = lambda o: decided[o][0] if o in decided else defs.get(o, {}).get("default", bool(defs.get(o, {}).get("needs")))
-        if not tests_run(r.sbus[name][2], on):
+        if not tests_run(r.gates[name], on):
             plan.no_tests.add(name)
         # PKG:OPTION needs of the options switched on: that option on for PKG too
         for o, (on, _) in decided.items():
@@ -648,19 +650,20 @@ def tests_run(gates: list[list[tuple[bool, str]]], on) -> bool:
     return any(all(on(o) == want for want, o in gate) for gate in gates)
 
 
-def _sbu_of(plan: Plan, name: str) -> tuple[float | None, float | None]:
-    if name not in plan.sbu:
+def _file_of(plan: Plan, name: str) -> dict:
+    if name not in plan.files:
         index = load_index()
-        data = load_json(settings.get().db_root / index[name]) if name in index else {}
-        plan.sbu[name] = (data.get("sbu"), data.get("sbu_tests"))
+        data = plan.files[name] = load_json(settings.get().db_root / index[name]) if name in index else {}
         if not test_gates(data):
             plan.no_tests.add(name)
-    return plan.sbu[name]
+    return plan.files[name]
 
 
-def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False, kernel_notes: list[str] = ()) -> None:
+def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False, kernel_notes: list[str] = (),
+               records: dict[str, dict] | None = None) -> None:
     """skip_tests: leave the book's extra time for tests out of the estimates.
-    kernel_notes: kernel.notes() for the plan, printed with the others."""
+    kernel_notes: kernel.notes() for the plan, printed with the others. records:
+    this machine's installed_packages, for the time each package took last."""
     if plan.cycle:
         print("Cannot order these: they need each other to build:")
         print("  " + " -> ".join(plan.cycle))
@@ -669,18 +672,22 @@ def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False, kernel_
         return
     if plan.order:
         width = max(len(f"{n} {plan.versions[n]}") for n in plan.order)
-        total, tests_total, unknown = 0.0, 0.0, []
+        total, tests_total, minutes, unknown, last, wide = 0.0, 0.0, 0.0, [], 0, False
 
         def estimate(name: str) -> str:
-            nonlocal total, tests_total
-            build, tests = _sbu_of(plan, name)
-            if build is None:
+            nonlocal total, tests_total, minutes, last, wide
+            data = _file_of(plan, name)
+            tests = not skip_tests and name not in plan.no_tests
+            found = sbu.estimate(settings.get(), data, tests, (records or {}).get(name))
+            if found is None:
                 unknown.append(name)
                 return "?"
-            tests = 0 if skip_tests or tests is None or name in plan.no_tests else tests
-            total += build + tests
-            tests_total += tests
-            return format_minutes((build + tests) * settings.get().sbu_minutes)
+            total += sbu.run_sbu(data, tests) or 0
+            tests_total += (data.get("sbu_tests") or 0) if tests else 0
+            minutes += found.minutes
+            last += found.last
+            wide = wide or not found.last and sbu.is_wide(data.get("sbu_jobs"))
+            return format_minutes(found.minutes)
 
         print(f"To install {', '.join(targets)}:")
         for i, n in enumerate(plan.order, 1):
@@ -689,9 +696,9 @@ def print_plan(targets: list[str], plan: Plan, skip_tests: bool = False, kernel_
             for r in plan.rebuilds.get(n, []):
                 print(f"       {'':<{width}} {estimate(r):>6}  then rebuild {r} ({n} lists it in meta.rebuilds)")
         tests_part = f", of which tests {tests_total:.1f} SBU" if tests_total else ""
-        sbu_minutes = settings.get().sbu_minutes
         print(f"\nEstimated build time: {total:.1f} SBU{tests_part}, about "
-              f"{format_minutes(total * sbu_minutes)} at {sbu_minutes:g} min per SBU")
+              f"{format_minutes(minutes)} at {sbu.rates_text(settings.get(), wide)}"
+              + (f"; {last} by the time of the last build here" if last else ""))
         if unknown:
             print(f"  no estimate for {len(unknown)}: {', '.join(unknown)}")
         for n, deps_ in sorted(plan.left_out.items()):
@@ -859,7 +866,8 @@ def main(argv: list[str]) -> int:
             kernel.plan_sources(plan, targets, installed, config, opts.options, opts.all_options, opts.skip_tests,
                                 without),
             kernel.hint_args(opts.skip_tests, opts.use_config, without, opts.options, opts.all_options), targets)
-    print_plan(targets, plan, opts.skip_tests, kernel_notes)
+    # nor are its build times this machine's
+    print_plan(targets, plan, opts.skip_tests, kernel_notes, installed if opts.installed_path is None else None)
     return 0 if plan.ok else 1
 
 

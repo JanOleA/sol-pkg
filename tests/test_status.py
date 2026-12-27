@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
 
 import runner  # noqa: E402
+import sbu  # noqa: E402
 import settings  # noqa: E402
 import status  # noqa: E402
 
@@ -34,7 +35,7 @@ class Status(unittest.TestCase):
 
     def start_run(self, n_done: int = 1) -> runner.RunRecord:
         names = [f"pkg{i}" for i in range(n_done)] + ["llvm", "rust"]
-        record = runner.RunRecord([runner.RunRecord.entry(n, f"{n}-1.0", "required by x", False, 30.0)
+        record = runner.RunRecord([runner.RunRecord.entry(n, f"{n}-1.0", "required by x", False, sbu.Estimate(30.0))
                                    for n in names], skip_tests=False)
         for e in record.data["packages"][:n_done]:
             record.start(e)
@@ -93,7 +94,7 @@ class Status(unittest.TestCase):
 
     def test_rebuild_added(self):
         record = self.start_run()
-        e = runner.RunRecord.entry("shadow", "shadow-4.18", "rebuild after pkg0", True, 1.5)
+        e = runner.RunRecord.entry("shadow", "shadow-4.18", "rebuild after pkg0", True, sbu.Estimate(1.5, True))
         record.data["packages"].insert(1, e)
         record.save()
         self.assertRegex(self.show(), r"waiting +shadow-4.18 \(rebuild\) +~2m")
@@ -115,20 +116,39 @@ class Status(unittest.TestCase):
         self.assertIn(f"finished at {time.strftime('%H:%M')}", shown)
         self.assertNotIn("Still to come", shown)
 
-    def test_book_minutes(self):
+    def test_estimate(self):
         data = {"sbu": 2.0, "sbu_tests": 1.0, "installation": ["user[test]: make check"]}
         with settings.override(sbu_minutes=3):
-            self.assertEqual(runner.book_minutes(data, skip_tests=False, values={}), 9.0)
-            self.assertEqual(runner.book_minutes(data, skip_tests=True, values={}), 6.0)
-            self.assertIsNone(runner.book_minutes({}, skip_tests=False, values={}))
+            self.assertEqual(runner.estimate_build(data, skip_tests=False, values={}), (9.0, False))
+            self.assertEqual(runner.estimate_build(data, skip_tests=True, values={}), (6.0, False))
+            self.assertIsNone(runner.estimate_build({}, skip_tests=False, values={}))
+            before = {"version": "1.0", "installed": {"build_seconds": 600, "sbu": 3.0}}
+            self.assertEqual(runner.estimate_build(data, False, {}, before), (10.0, True))
 
-    def test_book_minutes_tests_behind_an_option(self):
+    def test_estimate_with_tests_behind_an_option(self):
         # lvm2: 48 SBU of tests in [opt:tests] steps; with tests off they don't run
         data = {"sbu": 2.0, "sbu_tests": 1.0, "installation": ["user: make", "root[opt:tests,test]: make check"]}
         with settings.override(sbu_minutes=3):
-            self.assertEqual(runner.book_minutes(data, False, {"tests": (False, "default")}), 6.0)
-            self.assertEqual(runner.book_minutes(data, False, {"tests": (True, "command line")}), 9.0)
-            self.assertEqual(runner.book_minutes(data, True, {"tests": (True, "command line")}), 6.0)
+            self.assertEqual(runner.estimate_build(data, False, {"tests": (False, "default")}).minutes, 6.0)
+            self.assertEqual(runner.estimate_build(data, False, {"tests": (True, "command line")}).minutes, 9.0)
+            self.assertEqual(runner.estimate_build(data, True, {"tests": (True, "command line")}).minutes, 6.0)
+
+    def test_estimate_by_the_last_build(self):
+        record = self.start_run()
+        for e, last in zip(record.data["packages"][1:], (True, False)):
+            record.set_estimate(e, sbu.Estimate(20.0, last))
+        record.save()
+        self.assertRegex(self.show(), r"Still to come: 2 packages, about 40m \([\d.]+ min per SBU.*; "
+                                      r"1 by the time of the last build here\)")
+        record.start(record.data["packages"][1])
+        self.assertRegex(self.show(), r"running +llvm-1.0 +.*so far \(last time: 20m\)")
+
+    def test_a_run_recorded_by_an_older_sol_pkg(self):
+        record = self.start_run()
+        for e in record.data["packages"]:
+            del e["last"]
+        record.save()
+        self.assertRegex(self.show(), r"done +pkg0-1.0 +1m 05s \(book: 30m\)")
 
 
 if __name__ == "__main__":

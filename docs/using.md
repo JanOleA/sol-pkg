@@ -122,8 +122,8 @@ has a progress counter (ninja's `[12/345]`, cmake's `[ 45%]`, a test suite's
 
 **From another terminal,** `sol-pkg status` shows the running install, without root:
 the finished packages (the last few, or all with `--all`), the current step with the
-same status line, and what is still to come with its estimated time. Afterwards it shows
-how the last install ended.
+same status line, and what is still to come with its
+[estimated time](#learning-the-sbu). Afterwards it shows how the last install ended.
 
 **Tests that need a display** (`[graphical]` steps) run only when sol-pkg was started in
 a graphical session, and are skipped with a note otherwise. They run as the build user,
@@ -550,9 +550,12 @@ in the chroot the same files are `/etc/sol-pkg/`.
 
 ### Learning the SBU
 
-With `sbu_minutes = "auto"`, sol-pkg works out the time from this machine's own
-builds: their total time divided by their total SBU in the book (tests included, if
-they ran).
+A package built on this machine before is expected to take as long as its last build,
+scaled if the book's SBU has changed or its tests run this time and didn't then. Any
+other takes the book's SBU times `sbu_minutes`.
+
+With `sbu_minutes = "auto"`, sol-pkg works that out from this machine's own builds:
+their total time divided by their total SBU in the book (tests included, if they ran).
 
 ```toml
 sbu_minutes = "auto"
@@ -561,8 +564,16 @@ sbu_auto_min_sbu = 2     # count only builds of 2 SBU or more (default 1)
 ```
 
 Small builds aren't counted because they are mostly configure and other fixed costs.
-Nor are builds with steps skipped at `--step`'s prompt, or with `--only`. `sol-pkg
-settings` shows the value and how many builds it comes from.
+Nor are builds with steps skipped at `--step`'s prompt, or with `--only`.
+
+The book times its largest packages with 8 jobs (LLVM, Qt 6, frameworks6, plasma-all).
+On a machine with fewer cores those take longer per SBU than the rest, so they get a
+value of their own once 10 SBU of them are built, and the general one until then. A
+number in `sbu_minutes` is used for every package.
+
+`sol-pkg settings` shows both values and how many builds they come from. During an
+install they are worked out again after each package, and `sol-pkg status` shows the new
+estimates for the packages still to come.
 
 ### Parallel make
 
