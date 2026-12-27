@@ -51,9 +51,6 @@
             "gtk3": "both required for tests",
             "xorg-server": "for X11 sessions, deprecated",
             "zenity": "the X11 tests would only run with all of the last three"
-        },
-        "book_differences": {
-            "choice:x11": "mutter 50 has no x11 option any more (X11 support was removed in GNOME 50, as the book's explanation says it would be); -D x11=true makes meson stop with an unknown option"
         }
     },
     "installation": [

@@ -44,9 +44,6 @@
         "dependency_notes": {
             "gdb": "for tests",
             "linux-pam": "PAM configuration files from Shadow-4.20.2 are used to create openssh ones"
-        },
-        "book_differences": {
-            "version": "10.6p2: sa-13.1-057 (OpenSSH 10.6p1: several sshd fixes without CVEs: GSSAPI credentials stored only after authentication, \"none\" in Match blocks, \"restrict\" and tunnel forwarding) and sa-13.1-107 (CVE-2026-123158, musl without PAM only; LFS isn't affected), not in the book yet"
         }
     },
     "installation": [

@@ -34,9 +34,6 @@
         },
         "dependency_notes": {
             "glib2": "with GObject Introspection"
-        },
-        "book_differences": {
-            "dep:json-c": "meson.build requires json-c (\"Dependency json-c not found\" without it); 13.1 doesn't list it, the development book does"
         }
     },
     "options": {
