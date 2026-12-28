@@ -1547,7 +1547,7 @@ def same_version(prev: dict, data: dict) -> list[str]:
     build of it again would install them too, so its installer has more likely left
     them as they were (openssl's, all of its headers) than dropped them."""
     version = data["meta"]["version"]
-    return [f"{version} is the version that installed them"] if prev.get("version") == version else []
+    return [installed_db.same_version_reason(version)] if prev.get("version") == version else []
 
 
 def hold_all(prev: dict, data: dict, installed: dict) -> str | None:
@@ -1614,10 +1614,13 @@ def stale_report(name: str, data: dict, prev: dict, installed: dict, kept: list[
     stripped = installed_db.stripped_since(name, candidates, lambda f: origin[f][0] if f in origin else since)
     provides = {f: so for f, so in sonames["provides"].items() if f in candidates}
     still = {so for f, so in sonames["provides"].items() if f not in candidates}
-    current = set(installed_db.read_list(installed_db.list_path(name))) - candidates
+    listed = set(installed_db.read_list(installed_db.list_path(name)))
     remove, held = installed_db.sort_stale(candidates, since, prev["version"], provides, still,
                                            installed_db.soname_needers(name), why_all,
-                                           installed_db.rebuilds_waiting(name), shared, origin, stripped, current)
+                                           installed_db.rebuilds_waiting(name), shared, origin, stripped,
+                                           listed - candidates,
+                                           installed_db.outdated_files(name, candidates, listed, prev["version"],
+                                                                       why_all, origin))
     return {"from": prev["version"], "to": data["meta"]["version"], "date": installed["date"],
             "since": rec["date"], "since_ns": since, "options": rec.get("options") or {}, "db": rec.get("db"),
             "held_all": why_all, **({"earlier": earlier} if earlier else {}), "files": remove, "held": held}
@@ -1688,7 +1691,9 @@ def write_lists(name: str, data: dict, windows: list, existing: set[str] | None,
     if prev.get("version") == data["meta"]["version"]:
         report = installed_db.read_stale(name) or {}
         there |= set(files) - set(report.get("files", ())) - set(report.get("held", ()))
-    silent = silently_kept(set(files) - set(changed) - up_to_date, there, log_dir, src_dir)
+    # six's modules for Python 3.14 are the same as those it now has for 3.15, but not in use
+    outgrown = installed_db.outgrown_files(name, files) - set(changed)
+    silent = silently_kept(set(files) - set(changed) - up_to_date - outgrown, there, log_dir, src_dir)
     if silent:
         print(f"note: {len(silent)} files of the previous install are this version's too, which left them as "
               f"they were, e.g. {min(silent)}")

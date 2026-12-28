@@ -35,7 +35,8 @@ class Base(unittest.TestCase):
         self.fs = self.root / "fs"
         for d in ("usr/bin", "usr/lib", "usr/include", "usr/share/doc", "etc"):
             (self.fs / d).mkdir(parents=True)
-        self.enterContext(settings.override(state_dir=self.root, logs_dir=self.root / "logs"))
+        # origin: these records are this system's (other_system), though tests run with SOL_PKG_STATE
+        self.enterContext(settings.override(state_dir=self.root, logs_dir=self.root / "logs", origin={}))
         self.enterContext(mock.patch.object(idb, "ETC", str(self.fs / "etc") + "/"))
         self.write_db({})
 
@@ -622,6 +623,154 @@ class Stale(Base):
         with mock.patch("sys.stdout", io.StringIO()) as out:
             self.assertEqual(idb.cmd_stale(["--remove", "--yes"]), 0)
         self.assertIn("no stale files to remove", out.getvalue())
+
+
+class SameVersionRebuilt(Base):
+    """A package rebuilt at the same version after an interpreter or a library it
+    uses was upgraded: what its build before made for the old one is stale."""
+    def setUp(self):
+        super().setUp()
+        self.site = "usr/lib/python3.14/site-packages"
+        self.new_site = "usr/lib/python3.15/site-packages"
+
+    def records(self, **versions) -> None:
+        self.write_db({n: {"version": v, "installed": {"date": LATER, "options": {}, "files": f"files/{n}.list"}}
+                       for n, v in versions.items()})
+
+    def old_report(self, name: str, version: str, held: list[str]) -> None:
+        """A report as it was written before outdated_files."""
+        why = f"{version} is the version that installed them"
+        idb.write_stale(name, {"from": version, "to": version, "date": LATER, "since": LATER, "options": {}, "db": None,
+                               "held_all": why, "files": [], "held": {f: why for f in held}})
+
+    def test_modules_for_the_old_python(self):
+        module, pyc = self.touch(f"{self.site}/six.py"), self.touch(f"{self.site}/__pycache__/six.cpython-314.pyc")
+        doc = self.touch("usr/share/doc/six/README")
+        old = [module, pyc, doc]
+        self.old_install("six", "1.17.0", old)
+        self.records(Python="3.15.3", six="1.17.0")
+        tree = self.root / "six-1.17.0"
+        tree.mkdir()
+        (tree / "six.py").write_text(Path(module).read_text())  # the same file in the build tree
+        start = time.time_ns()
+        time.sleep(0.05)
+        new = [self.touch(f"{self.new_site}/six.py"), self.touch(f"{self.new_site}/__pycache__/six.cpython-315.pyc")]
+        self.install("six", "1.17.0", new, set(old), start, src_dir=tree)
+        report = idb.read_stale("six")
+        self.assertEqual(report["files"], sorted([module, pyc]))
+        self.assertEqual(report["held"], {doc: "1.17.0 is the version that installed them"})
+        # not while something is still to be rebuilt after six
+        self.assertEqual(idb.stale_now("six")[1], sorted([module, pyc]))
+
+    def test_older_reports(self):
+        """One from before: six.py isn't in it (it took it for this version's), the
+        rest is left alone. The last one out removes python3.14, which Python left."""
+        module, pyc = self.touch(f"{self.site}/six.py"), self.touch(f"{self.site}/__pycache__/six.cpython-314.pyc")
+        page = self.touch("usr/share/man/six.1")
+        now = [self.touch(f"{self.new_site}/six.py"), self.touch(f"{self.new_site}/__pycache__/six.cpython-315.pyc")]
+        self.old_install("six", "1.17.0", [module, pyc, page, *now])
+        idb.write_dirs("six", [])
+        self.records(Python="3.15.3", six="1.17.0")
+        self.old_report("six", "1.17.0", [pyc, page])
+        _, remove, held = idb.stale_now("six")
+        self.assertEqual(remove, sorted([module, pyc]))
+        self.assertEqual(list(held), [page])
+        with mock.patch("sys.stdout", io.StringIO()):
+            self.assertEqual(idb.cmd_stale(["six", "--remove"]), 0)
+        self.assertFalse((self.fs / "usr/lib/python3.14").exists())
+        self.assertTrue((self.fs / "usr/lib").is_dir() and all(map(os.path.exists, [page, *now])))
+        self.assertEqual(idb.read_list(idb.list_path("six")), sorted([page, *now]))
+
+    def test_python_tags_outside_its_directory(self):
+        # Plasma's drkonqi has Python files of its own
+        base = "opt/kf6/share/drkonqi/__pycache__"
+        old, new = self.touch(f"{base}/core.cpython-314.pyc"), self.touch(f"{base}/core.cpython-315.pyc")
+        only_old = self.touch(f"{base}/gone.cpython-314.pyc")  # nothing shows it was replaced
+        self.old_install("plasma-all", "6.7.4", [old, new, only_old])
+        self.records(**{"Python": "3.15.3", "plasma-all": "6.7.4"})
+        self.old_report("plasma-all", "6.7.4", [old, only_old])
+        _, remove, held = idb.stale_now("plasma-all")
+        self.assertEqual((remove, list(held)), ([old], [only_old]))
+
+    def test_directories_that_are_not_an_interpreters(self):
+        """Two versions beside each other mean nothing by themselves; nor does
+        python3.14 when that is the Python installed, or the package has no files for
+        the new one."""
+        files = [self.touch(f) for f in ("usr/include/gtk-3.0/a.h", "usr/include/gtk-4.0/a.h",
+                                         "opt/kitty/lib/python3.14/os.py")]
+        perl = [self.touch(f) for f in ("usr/lib/perl5/5.42/Foo.pm", "usr/lib/perl5/5.44/Foo.pm")]
+        self.records(Python="3.15.3", perl="5.44.0", foo="1.0")
+        self.assertEqual(idb.outgrown_files("foo", files + perl), {perl[0]})
+        self.records(foo="1.0")
+        self.assertEqual(idb.outgrown_files("foo", files + perl), set())
+        both = [self.touch(f"{self.site}/a.py"), self.touch(f"{self.new_site}/a.py")]
+        self.records(Python="3.14.10", foo="1.0")
+        self.assertEqual(idb.outgrown_files("foo", both), {both[1]})
+        # its own version isn't an interpreter's
+        self.records(perl="5.44.0")
+        self.assertEqual(idb.outgrown_files("perl", perl), set())
+
+    def test_built_for_a_library_that_was_replaced(self):
+        """newt's whiptcl.so needs Tcl 8.6, and newt was built again without it: it
+        can go, and then so can libtcl8.6.so. openssl's own rebuild leaves its library
+        alone, so what needs that isn't stale."""
+        tcl_old = test_elf.make_elf(self.fs / "usr/lib/libtcl8.6.so", "libtcl8.6.so")
+        tcl = test_elf.make_elf(self.fs / "usr/lib/libtcl9.0.so", "libtcl9.0.so")
+        ssl = test_elf.make_elf(self.fs / "usr/lib/libssl.so.4", "libssl.so.4")
+        whip = test_elf.make_elf(self.fs / "usr/lib/whiptcl.so", None, ["libtcl8.6.so"])
+        tool = test_elf.make_elf(self.fs / "usr/bin/newt-ssl", None, ["libssl.so.4"])
+        for name, files in (("tcl", [tcl_old, tcl]), ("openssl", [ssl]), ("newt", [whip, tool])):
+            idb.write_list(name, files)
+            idb.write_modified(name, [])
+            idb.write_sonames(name, runner.elf.sonames(files))
+        self.records(tcl="9.0.4", openssl="4.1.1", newt="0.52.25")
+        self.old_report("openssl", "4.1.1", [ssl])
+        self.old_report("newt", "0.52.25", [whip, tool])
+        idb.write_stale("tcl", {"from": "8.6.18", "to": "9.0.4", "date": LATER, "since": LATER, "held_all": None,
+                                "files": [], "held": {tcl_old: "libtcl8.6.so is still needed by newt"}})
+        _, remove, held = idb.stale_now("newt")
+        self.assertEqual((remove, list(held)), ([whip], [tool]))
+        self.assertEqual(idb.stale_now("tcl")[1], [])
+        with mock.patch("sys.stdout", io.StringIO()) as out:
+            self.assertEqual(idb.cmd_stale(["--remove", "--yes"]), 0)
+        self.assertIn("1 file of tcl can go now", out.getvalue())
+        self.assertEqual(idb.stale_now("tcl")[1], [tcl_old])
+
+
+class AnotherSystemsRecords(Base):
+    """stale looks the files up on this system: with another's records, the list can
+    be wrong, and --remove would remove this one's files."""
+    def setUp(self):
+        super().setUp()
+        self.old = self.touch("usr/bin/gawk-5.4.1")
+        self.old_install("gawk", "5.4.2", [self.old])
+        idb.write_stale("gawk", {"from": "5.4.1", "to": "5.4.2", "date": LATER, "since": LATER, "held_all": None,
+                                 "files": [self.old], "held": {}})
+
+    def stale(self, *args) -> tuple[int, str]:
+        with mock.patch("sys.stdout", io.StringIO()), mock.patch("sys.stderr", io.StringIO()) as err:
+            return idb.cmd_stale(list(args)), err.getvalue()
+
+    def test_refused(self):
+        with settings.override(origin={"state_dir": "SOL_PKG_STATE"}):
+            for args in (["--remove", "--yes"], ["gawk", "--remove"]):
+                status, err = self.stale(*args)
+                self.assertEqual(status, 2)
+                self.assertIn("are not this system's", err)
+                self.assertTrue(os.path.lexists(self.old))
+            status, err = self.stale("gawk")
+            self.assertEqual(status, 0)
+            self.assertIn("warning:", err)
+        self.assertEqual(self.stale("gawk", "--remove"), (0, ""))
+        self.assertFalse(os.path.lexists(self.old))
+
+    def test_which_records(self):
+        env, setting = {"state_dir": "SOL_PKG_STATE"}, {"state_dir": "/etc/sol-pkg/sol-pkg.toml"}
+        for state, origin, other in (("/var/lib/sol-pkg", env, False), ("/var/lib/lfs-installer", setting, False),
+                                     ("/mnt/lfs/var/lib/sol-pkg", env, True), ("/tmp/copy", env, True),
+                                     ("/mnt/lfs/var/lib/sol-pkg", setting, True), ("/srv/sol-pkg", setting, False)):
+            with self.subTest(state=state, origin=origin), settings.override(state_dir=Path(state), origin=origin):
+                self.assertEqual(idb.other_system(), state if other else None)
 
 
 class AbiRebuilds(Base):

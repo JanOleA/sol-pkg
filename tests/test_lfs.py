@@ -376,6 +376,17 @@ class LfsBook(unittest.TestCase):
         self.assertEqual(draft["meta"]["dependencies"]["required"][:1], ["glibc"])
 
 
+class ManPages(unittest.TestCase):
+    def test_scripts_are_installed_over_older_ones(self):
+        """Its make install skips a script that is newer in /usr/bin than in the
+        source, as the version before's is after an upgrade: the source's get a new
+        date first. (Its pages are made during the install, so they are newer.)"""
+        path, = (ROOT / "db" / "lfs_db").glob("*/man-pages.json")
+        steps = json.loads(path.read_text())["installation"]
+        install = next(i for i, s in enumerate(steps) if s.endswith("prefix=/usr install"))
+        self.assertIn("root: touch src/bin/*", steps[:install])
+
+
 class ReleaseFiles(unittest.TestCase):
     """The End (11.1): sol-release or lfs-release, one of them. Both name base-lfs's
     LFS book, so a move to a new book can't leave one behind; and appstream's

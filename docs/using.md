@@ -618,7 +618,9 @@ stops instead if the records seem to be lost: there are file lists but no
 To look at another system's records:
 
 - `SOL_PKG_STATE=DIR` makes any command use the records in DIR, e.g. the LFS system's
-  from the host: `SOL_PKG_STATE=/mnt/lfs/var/lib/sol-pkg`.
+  from the host: `SOL_PKG_STATE=/mnt/lfs/var/lib/sol-pkg`. Not `stale`, which looks at the
+  files themselves: run it on that system or in a chroot there. `stale --remove` refuses
+  such records.
 - `--installed FILE` (deps, validate, available, and the dry runs of upgrade and
   rebuild) reads only the installed packages from FILE, e.g. an edited copy:
   `sol-pkg deps qt6 --installed /tmp/installed-test.json`.
