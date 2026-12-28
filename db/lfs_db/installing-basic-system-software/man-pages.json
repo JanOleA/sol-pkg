@@ -20,6 +20,7 @@
     },
     "installation": [
         "root: rm -v man3/crypt*",
+        "root: touch src/bin/*",
         "root: make -R GIT=false prefix=/usr install"
     ]
 }

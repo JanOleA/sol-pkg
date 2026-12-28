@@ -96,7 +96,8 @@ Usage:
                                        alone; --remove: remove the others, and
                                        the directories they leave empty; without
                                        PKG, every package's, after asking (--yes:
-                                       without asking)
+                                       without asking). --remove refuses another
+                                       system's records (SOL_PKG_STATE)
 
 SOL_PKG_STATE=DIR (or state_dir in /etc/sol-pkg/sol-pkg.toml) uses DIR instead of
 /var/lib/sol-pkg, e.g. to look at an LFS system from the host:
@@ -662,11 +663,105 @@ def link_target(path: str) -> str:
     return os.path.normpath(os.path.join(os.path.dirname(path), os.readlink(path)))
 
 
+def same_version_reason(version: str) -> str:
+    """Why the files of an install of version are left alone after a build of the
+    same version (runner.same_version). In reports: outgrown_files depends on it."""
+    return f"{version} is the version that installed them"
+
+
+# a directory named after a version: python3.14, or perl5's 5.44
+VERSION_NAMED_RE = re.compile(r"(\D*)(\d+(?:\.\d+)+)(\D*)")
+# a file Python 3.14 made or loads: six.cpython-314.pyc, _snack.cpython-314-x86_64-linux-gnu.so
+PYTHON_TAG_RE = re.compile(r"\.cpython-\d+(?=[.-][^/]*$)")
+
+
+def outgrown_files(name: str, files) -> set[str]:
+    """Those of files (name's list) that are for an older version of an interpreter
+    than the one installed, while name has files for that one too. After Python 3.15,
+    six 1.17.0 is built again, into python3.15: what its build before put in
+    python3.14 is stale, though it is the same version of six. By the names:
+      * in a directory named after another version than one beside it, which is named
+        after the installed version of a package the path names (Python and
+        /usr/lib/python3.15, perl and /usr/lib/perl5/5.44);
+      * with another CPython tag than the installed Python's, when name has the same
+        file with that one (foo.cpython-314.pyc and foo.cpython-315.pyc)."""
+    if not settings.get().installed_path.exists():
+        return set()
+    versions = {p.lower(): e.get("version") or "" for p, e in load_db()["installed_packages"].items() if p != name}
+    files = set(files)
+    dirs: set[str] = set()
+    for f in files:
+        d = os.path.dirname(f)
+        while d not in dirs and d not in ("/", ""):
+            dirs.add(d)
+            d = os.path.dirname(d)
+    beside: dict[tuple[str, str, str], dict[str, str]] = {}  # {(parent, before, after): {version: directory}}
+    for d in dirs:
+        parent, base = os.path.split(d)
+        if m := VERSION_NAMED_RE.fullmatch(base):
+            beside.setdefault((parent, m[1], m[3]), {})[m[2]] = d
+    old: list[str] = []
+    for (parent, before, _), found in beside.items():
+        if len(found) < 2:
+            continue
+        installed = [versions[w] for w in re.findall(r"[a-z]+", f"{parent}/{before}".lower()) if w in versions]
+        current = {v for v in found if any(f"{i}.".startswith(f"{v}.") for i in installed)}
+        if current:
+            old += [d for v, d in found.items() if v not in current]
+    roots = tuple(f"{d}/" for d in old)
+    outgrown = {f for f in files if f.startswith(roots)} if roots else set()
+    python = re.match(r"(\d+)\.(\d+)", versions.get("python", ""))
+    if python:
+        tag = f".cpython-{python[1]}{python[2]}"
+        for f in files - outgrown:
+            now = PYTHON_TAG_RE.sub(tag, f)
+            if now != f and now in files:
+                outgrown.add(f)
+    return outgrown
+
+
+def needs_replaced_library(name: str, files, infos: dict[str, dict] | None = None) -> set[str]:
+    """Those of files (name's) that need a library only an upgrade of another package
+    left behind: newt's whiptcl.so, which needs Tcl 8.6's libtcl8.6.so, after a
+    build of newt with Tcl 9. That build can't have made them. infos: all_sonames(),
+    when the caller has it."""
+    import elf
+    needed = {f: info[1] for f in files if (info := elf.dynamic(f))}
+    if not needed:
+        return set()
+    stale, current = set(), set()
+    for other, info in (all_sonames() if infos is None else infos).items():
+        report = read_stale(other) or {}
+        left = set() if report.get("held_all") or report.get("from") == report.get("to") \
+            else set(report.get("files", ())) | set(report.get("held", ()))
+        for f, so in info.get("provides", {}).items():
+            (stale if f in left and other != name else current).add(so)
+    stale -= current
+    return {f for f, sonames in needed.items() if stale.intersection(sonames)}
+
+
+def outdated_files(name: str, candidates, files, version: str, held_all: str | None,
+                   earlier: dict[str, tuple[int, str, str | None]], infos: dict[str, dict] | None = None) -> set[str]:
+    """Those of candidates (name's stale files) that the build of the same version
+    didn't leave as they were, but replaced (outgrown_files, needs_replaced_library):
+    sort_stale's outdated. files: name's list."""
+    held = set()
+    for f in candidates:
+        _, f_version, f_held_all = earlier.get(f, (0, version, held_all))
+        if f_held_all == same_version_reason(f_version):
+            held.add(f)
+    if not held:
+        return set()
+    outgrown = outgrown_files(name, files) & held
+    return outgrown | needs_replaced_library(name, held - outgrown, infos)
+
+
 def sort_stale(candidates, since: int, old_version: str, provides: dict[str, str], still_provided: set[str],
                needers: dict[str, list[str]], held_all: str | None = None,
                waiting: str | None = None, shared: dict[str, str] | None = None,
                earlier: dict[str, tuple[int, str, str | None]] | None = None,
-               stripped: set[str] = frozenset(), current: set[str] = frozenset()) -> tuple[list[str], dict[str, str]]:
+               stripped: set[str] = frozenset(), current: set[str] = frozenset(),
+               outdated: set[str] = frozenset()) -> tuple[list[str], dict[str, str]]:
     """(the files to remove, {file: why it is left alone}) of candidates: files the
     package's previous install (old_version) created that a later one didn't
     install. One that is gone is left out. Left alone: all of them with held_all
@@ -684,7 +779,9 @@ def sort_stale(candidates, since: int, old_version: str, provides: dict[str, str
     files that aren't candidates (vim's ex.1 to vim.1, made only when it isn't there).
     earlier: {file: (since, old_version, held_all)} for those an install before the
     previous one left, which that one didn't install either: what counts for them is
-    what changed since that install. stripped: files whose change was only that."""
+    what changed since that install. stripped: files whose change was only that.
+    outdated: those a build of the same version replaced (outdated_files), which are
+    not left alone for being that version's."""
     remove, held = [], {}
     for f in sorted(candidates):
         try:
@@ -693,7 +790,7 @@ def sort_stale(candidates, since: int, old_version: str, provides: dict[str, str
             continue
         so = provides.get(f)
         f_since, f_version, f_held_all = (earlier or {}).get(f, (since, old_version, held_all))
-        if f_held_all:
+        if f_held_all and not (f in outdated and f_held_all == same_version_reason(f_version)):
             held[f] = f_held_all
         elif f.startswith((ETC, VAR)):
             held[f] = "in /etc" if f.startswith(ETC) else "in /var"
@@ -732,13 +829,16 @@ def stale_now(name: str, infos: dict[str, dict] | None = None) -> tuple[dict, li
     are now: a file gone since, or no longer in the list, is left out, one changed
     since is left alone, and a library left alone because other packages needed it
     can go once none of them does, the rest once the packages marked for a rebuild
-    after name are rebuilt (or unmarked). None without a report. infos:
-    all_sonames(), when the caller has it."""
+    after name are rebuilt (or unmarked). Files for an older interpreter that the
+    report lacks (outgrown_files: reports from before those were told apart) count
+    too. None without a report. infos: all_sonames(), when the caller has it."""
     report = read_stale(name)
     if report is None:
         return None
     listed = set(read_list(list_path(name))) if list_path(name).exists() else set()
     candidates = (set(report["files"]) | set(report["held"])) & listed
+    if report["from"] == report["to"]:
+        candidates |= outgrown_files(name, listed) - (read_modified(name) or set())
     provides = (sonames_of(name) or {}).get("provides", {})
     still = {so for f, so in provides.items() if f not in candidates}
     shared = listed_by_others(name, candidates & (read_modified(name) or set()))
@@ -746,7 +846,9 @@ def stale_now(name: str, infos: dict[str, dict] | None = None) -> tuple[dict, li
     stripped = stripped_since(name, candidates, lambda f: earlier[f][0] if f in earlier else since)
     remove, held = sort_stale(candidates, since, report["from"], provides, still, soname_needers(name, infos),
                               report.get("held_all"), rebuilds_waiting(name), shared, earlier, stripped,
-                              listed - candidates)
+                              listed - candidates,
+                              outdated_files(name, candidates, listed, report["from"], report.get("held_all"),
+                                             earlier, infos))
     return report, remove, held
 
 
@@ -1515,7 +1617,9 @@ def old_versions(report: dict) -> list[str]:
 def _remove_stale(name: str, remove: list[str], versions: list[str] = (),
                   quiet: bool = False) -> tuple[list[str], list[str], bool]:
     """Remove name's stale files, then the directories they leave empty that it
-    created, or that are named after one of versions (those before) or are in one:
+    created, or that are named after one of versions (those before) or are in one, or
+    in an older interpreter's (outgrown_files: the last package's module takes
+    /usr/lib/python3.14 with it):
     /usr/lib/python3.14 and what is in it, which lfs_db's Python doesn't record as
     created (chapter 7's temporary Python made it), nor a record from before
     directories were recorded. Then update its file list, directories, sonames and
@@ -1524,6 +1628,7 @@ def _remove_stale(name: str, remove: list[str], versions: list[str] = (),
     import elf
     dirs, modified = read_dirs(name), read_modified(name)
     own_dirs = set(dirs or [])
+    outgrown = outgrown_files(name, read_list(list_path(name))) & set(remove)
     removed, removed_dirs, ok = [], [], True
     for f in remove:
         try:
@@ -1535,7 +1640,13 @@ def _remove_stale(name: str, remove: list[str], versions: list[str] = (),
         removed.append(f)
         if not quiet:
             print(f"removed {f}")
-    versioned = tuple(d for v in versions for d in versioned_dirs(removed, v))
+    versioned = {d for v in versions for d in versioned_dirs(removed, v)}
+    for f in outgrown.intersection(removed):
+        d = os.path.dirname(f)
+        while d not in ("/", ""):
+            if (m := VERSION_NAMED_RE.fullmatch(os.path.basename(d))) and m[1].lower() == "python":
+                versioned.add(d)
+            d = os.path.dirname(d)
 
     def removable(d: str) -> bool:
         return d in own_dirs or any(d == v or d.startswith(v + "/") for v in versioned)
@@ -1577,6 +1688,20 @@ def _remove_stale(name: str, remove: list[str], versions: list[str] = (),
     return removed, removed_dirs, ok
 
 
+def other_system() -> str | None:
+    """Where the install records in use are, when they aren't (or may not be) this
+    system's: /mnt/lfs/var/lib/sol-pkg, or a copy that SOL_PKG_STATE names. The paths
+    in them are those of the system they are from."""
+    s = settings.get()
+    here = (settings.DEFAULTS["state_dir"], str(settings.OLD_STATE_DIR))
+    state = os.path.abspath(s.state_dir)
+    if state in here:
+        return None
+    if state.endswith(here) or s.origin.get("state_dir") in ("SOL_PKG_STATE", "LFS_INSTALLER_STATE"):
+        return state
+    return None
+
+
 def cmd_stale(args: list[str]) -> int:
     """stale [PKG...] [--remove] [--yes]"""
     remove_them = "--remove" in args
@@ -1585,6 +1710,14 @@ def cmd_stale(args: list[str]) -> int:
     if yes and not remove_them:
         print("error: --yes goes with --remove", file=sys.stderr)
         return 2
+    if other := other_system():
+        if remove_them:
+            print(f"error: the install records in {other} are not this system's, and --remove would remove this "
+                  "system's files. Run it on the system they are from, or in a chroot there", file=sys.stderr)
+            return 2
+        print(f"warning: the install records in {other} are not this system's, but the files are looked up on "
+              "this one, so what is listed can be wrong. Run it on the system they are from, or in a chroot there",
+              file=sys.stderr)
     if not names:
         return _remove_all_stale(yes) if remove_them else _stale_summary()
     status = 0

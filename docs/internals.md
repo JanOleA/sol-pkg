@@ -290,7 +290,12 @@ list. Those the old version created, not only modified, also go in the report,
   say to keep an old library until everything linked to it has been rebuilt. Once no
   package needs it (by their `.sonames`), it can be removed;
 - **files of the same version**, when that is built again: its installer has more likely
-  left them as they were than dropped them;
+  left them as they were than dropped them. Not those the rebuild replaced, which can go:
+  - files for an older interpreter, when the package has files for the installed one too:
+    six's in `/usr/lib/python3.14` beside those in `python3.15`, or `core.cpython-314.pyc`
+    beside `core.cpython-315.pyc`;
+  - programs and libraries that need a library only another package's old version had:
+    newt's `whiptcl.so`, which needs Tcl 8.6's;
 - **files this package only modified that another package's list has too** ("also in
   make's list"), in lfs_db;
 - **links** to a file that is left alone, or that the new version installed.
@@ -306,14 +311,20 @@ created by it, unless another package's list has them as created.
 1. checks each file again, and leaves alone one that changed since;
 2. removes the files, and directories that are empty afterwards: those the package
    created, and those named after the old version and what is in them
-   (`/usr/lib/python3.14`, which chapter 7's temporary Python created). A directory with a
-   file no list has stays;
+   (`/usr/lib/python3.14`, which chapter 7's temporary Python created). The last package
+   with modules in an older Python's directory removes that too. A directory with a file no
+   list has stays;
 3. takes them out of the package's list, directories and sonames, and runs `ldconfig` if a
    library went.
 
 `sol-pkg stale --remove`, without packages, removes the files that the list it shows
 counts, and no others. That can make more removable: once newt's module for Python 3.14 is
 gone, nothing needs `libpython3.14.so` any more. It says so at the end; run it again.
+
+`--remove` refuses another system's records (`SOL_PKG_STATE=/mnt/lfs/var/lib/sol-pkg`, or
+any other place `SOL_PKG_STATE` names): the paths would be this system's files. Listing
+them gives a warning, since it looks the files up on this system too. To keep a system's own
+records in another place, set `state_dir` in its sol-pkg.toml.
 
 ## Older records
 
