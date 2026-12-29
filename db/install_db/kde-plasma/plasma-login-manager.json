@@ -4,14 +4,14 @@
             "urls": [
                 "https://download.kde.org/stable/plasma/{version}/plasma-login-manager-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "fcf0d9b0b50d85000135646e97a1296d"}
+            "sums": {"md5sum": "839bea7cf2658f53fddd299497299f7d"}
         }
     ],
     "dl_size": 0.15,
     "inst_size": 15.0,
     "sbu": 0.3,
     "meta": {
-        "version": "6.7.4",
+        "version": "6.8.4",
         "dependencies": {
             "required": [
                 "plasma-all",

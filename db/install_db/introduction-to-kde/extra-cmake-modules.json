@@ -2,16 +2,16 @@
     "download": [
         {
             "urls": [
-                "https://download.kde.org/stable/frameworks/6.29/extra-cmake-modules-{version}.tar.xz"
+                "https://download.kde.org/stable/frameworks/6.32/extra-cmake-modules-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "b3795f9b843a58746ca5461713c088d8"}
+            "sums": {"md5sum": "c3f037787c61e55c8205fe32ba12ae07"}
         }
     ],
     "dl_size": 0.3,
     "inst_size": 11.0,
     "sbu": 0.1,
     "meta": {
-        "version": "6.29.0",
+        "version": "6.32.0",
         "dependencies": {
             "required": [
                 "cmake"

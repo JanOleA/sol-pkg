@@ -1,0 +1,42 @@
+{
+    "download": [
+        {
+            "urls": [
+                "https://download.kde.org/stable/cxx-rust-cssparser/cxx-rust-cssparser-{version}.tar.xz"
+            ],
+            "sums": {"md5sum": "a9532e8d40f8fa1df59d54b3353082f9"}
+        }
+    ],
+    "dl_size": 0.05,
+    "inst_size": 144.0,
+    "sbu": 0.1,
+    "meta": {
+        "version": "1.1.0",
+        "dependencies": {
+            "required": [
+                "corrosion",
+                "extra-cmake-modules",
+                "rust"
+            ],
+            "recommended": [],
+            "optional": []
+        }
+    },
+    "installation": [
+        "user: mkdir build",
+        "user: cd    build",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_DOCS=OFF -D BUILD_TESTING=OFF ..",
+        "user: make -j{build_jobs}",
+        "root: make install"
+    ],
+    "installed_programs": [
+        "cxx-rust-cssparser-parse"
+    ],
+    "installed_libraries": [
+        "libcxx-rust-cssparser.so"
+    ],
+    "installed_directories": [
+        "$KF6_PREFIX/include/cxx-rust-cssparser",
+        "$KF6_PREFIX/lib/cmake/cxx-rust-cssparser"
+    ]
+}

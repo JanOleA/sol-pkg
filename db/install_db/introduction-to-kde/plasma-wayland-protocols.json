@@ -4,14 +4,14 @@
             "urls": [
                 "https://download.kde.org/stable/plasma-wayland-protocols/plasma-wayland-protocols-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "9a2f58d154a6cb514f60c59311e14559"}
+            "sums": {"md5sum": "d3e9204b66588757374b0081d5efc70d"}
         }
     ],
     "dl_size": 0.05,
-    "inst_size": 1.2,
+    "inst_size": 1.3,
     "sbu": 0.1,
     "meta": {
-        "version": "1.21.0",
+        "version": "1.23.0",
         "dependencies": {
             "required": [
                 "extra-cmake-modules"
