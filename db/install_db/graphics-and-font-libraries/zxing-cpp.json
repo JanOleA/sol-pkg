@@ -4,14 +4,14 @@
             "urls": [
                 "https://github.com/zxing-cpp/zxing-cpp/releases/download/v{version}/zxing-cpp-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "40092c87b4a87b2f46a54d1371866966"}
+            "sums": {"md5sum": "6139e9df97b2aa9312cbe41e7f353a87"}
         }
     ],
     "dl_size": 1.6,
-    "inst_size": 109.0,
+    "inst_size": 94.0,
     "sbu": 0.1,
     "meta": {
-        "version": "3.1.1",
+        "version": "3.2.2",
         "dependencies": {
             "required": [
                 "cmake"

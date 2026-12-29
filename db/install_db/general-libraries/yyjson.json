@@ -4,14 +4,14 @@
             "urls": [
                 "https://github.com/ibireme/yyjson/archive/{version}/yyjson-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "a0a4fe2ae717277125fdebc60630ddf1"}
+            "sums": {"md5sum": "976be93ddd3a055bd4e3f09f34ff9f7f"}
         }
     ],
     "dl_size": 1.6,
     "inst_size": 22.0,
     "sbu": 0.4,
     "meta": {
-        "version": "0.12.0",
+        "version": "0.13.0",
         "dependencies": {
             "required": [
                 "cmake"
