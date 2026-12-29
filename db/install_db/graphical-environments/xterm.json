@@ -4,14 +4,14 @@
             "urls": [
                 "https://invisible-mirror.net/archives/xterm/xterm-{version}.tgz"
             ],
-            "sums": {"md5sum": "08193f9b11db32c37aad00be4e386933"}
+            "sums": {"md5sum": "0474137c9b97a82bd4f7b5dff4f30148"}
         }
     ],
     "dl_size": 1.6,
-    "inst_size": 15.0,
+    "inst_size": 19.0,
     "sbu": 0.2,
     "meta": {
-        "version": "411",
+        "version": "415",
         "dependencies": {
             "required": [
                 "luit",
