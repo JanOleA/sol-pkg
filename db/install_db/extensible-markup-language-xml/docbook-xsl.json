@@ -25,10 +25,10 @@
     "meta": {
         "version": "1.79.2",
         "dependencies": {
-            "required": [],
-            "recommended": [
+            "required": [
                 "libxml2"
             ],
+            "recommended": [],
             "optional": [
                 "apache-ant",
                 "libxslt",
@@ -38,7 +38,6 @@
                 "xerces2-java"
             ],
             "runtime": [
-                "libxml2",
                 "apache-ant",
                 "libxslt",
                 "ruby",
@@ -46,6 +45,9 @@
                 "saxon6",
                 "xerces2-java"
             ]
+        },
+        "book_differences": {
+            "dep:libxml2": "the book has it as recommended at runtime, but the install steps run its xmlcatalog to add the stylesheets to /etc/xml/catalog: it has to be installed before (as for docbook)"
         },
         "dependency_notes": {
             "apache-ant": "to produce “webhelp” documents",
