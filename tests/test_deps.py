@@ -600,6 +600,12 @@ class RealDatabase(unittest.TestCase):
         self.assertLess(plan.order.index("gdk-pixbuf"), plan.order.index("glycin"))
         self.assertIn("gdk-pixbuf", plan.rebuilds.get("glycin", []))
 
+    def test_xmlcatalog_is_there_for_the_stylesheets(self):
+        # their install steps run libxml2's xmlcatalog, which the book calls a runtime dependency
+        for name in ("docbook-xsl", "docbook-xsl-ns"):
+            order = deps.resolve([name], {}).order
+            self.assertLess(order.index("libxml2"), order.index(name))
+
 
 if __name__ == "__main__":
     unittest.main()
