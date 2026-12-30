@@ -4,40 +4,33 @@
             "urls": [
                 "https://github.com/KDE/kquickimageeditor/archive/v{version}/kquickimageeditor-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "3ae93b786dfb9e2586f3142cb859d5d8"}
+            "sums": {"md5sum": "31cdd5d939a2a450f62581f117ae6ffe"}
         }
     ],
-    "dl_size": 4.3,
-    "inst_size": 22.0,
-    "sbu": 0.2,
+    "dl_size": 4.4,
+    "inst_size": 27.0,
+    "sbu": 0.3,
     "meta": {
-        "version": "0.6.2.1",
+        "version": "0.7.0.1",
         "dependencies": {
             "required": [
-                "frameworks6"
+                "frameworks6",
+                "highway"
             ],
             "recommended": [],
-            "optional": [
-                "opencv"
-            ]
+            "optional": []
+        },
+        "book_differences": {
+            "dep:highway": "0.7 does its stack blur with Highway instead of OpenCV, and its CMakeLists.txt requires it (HWY 1.3.0 or newer). The book doesn't list it; it is usually there already, since libjxl requires it."
         }
     },
     "installation": [
         "user: mkdir build",
         "user: cd    build",
-        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author {opt:opencv} ..",
+        "user: cmake -D CMAKE_INSTALL_PREFIX=$KF6_PREFIX -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author ..",
         "user: make -j{build_jobs}",
         "root: make install"
     ],
-    "options": {
-        "opencv": {
-            "description": "a faster stack blur with OpenCV (the book lists it as optional)",
-            "needs": [
-                "opencv"
-            ],
-            "off": "-D WITH_OPENCV=OFF"
-        }
-    },
     "installed_libraries": [
         "libKQuickImageEditor.so"
     ],
@@ -46,8 +39,5 @@
         "$KF6_PREFIX/include/kquickimageeditor",
         "$KF6_PREFIX/lib/cmake/KQuickImageEditor",
         "$KF6_PREFIX/lib/qml/org/kde/kquickimageeditor"
-    ],
-    "notes": [
-        "opencv is optional, as in the book, and pulled in by system.toml. WITH_OPENCV defaults to ON and then find_package(OpenCV) is REQUIRED, so without opencv the build passes -D WITH_OPENCV=OFF (a slower stack blur)."
     ]
 }
