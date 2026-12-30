@@ -24,6 +24,7 @@
         }
     },
     "installation": [
+        "user[test]: sed -i 's/import gi$/import gi.repository/' tests/introspection.py",
         "user: mkdir build",
         "user: cd    build",
         "user: meson setup --prefix=/usr --buildtype=release ..",
@@ -38,5 +39,8 @@
         "/usr/include/graphene-1.0",
         "/usr/lib/graphene-1.0",
         "/usr/{libexec,share}/installed-tests/graphene-1.0"
+    ],
+    "notes": [
+        "The sed (not in the book) is for installs where at-spi2-core comes before pygobject3: it puts an override in site-packages/gi/overrides, which is enough for 'import gi' to succeed, so the introspection.py test fails instead of skipping itself. Importing gi.repository only works with pygobject3 itself."
     ]
 }
