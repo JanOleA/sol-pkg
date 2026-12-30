@@ -1,6 +1,7 @@
 """components.py: loop pages (x7lib, frameworks6, plasma-all) as one package with
 a list of components -- the format, the validator's checks, how the runner
 expands and builds them, the importer on the real pages, and bookdiff."""
+import hashlib
 import io
 import json
 import sys
@@ -99,6 +100,21 @@ class RunnerSteps(unittest.TestCase):
         names = lambda v: [Path(i["urls"][0]).name for i in runner.needed_downloads(data, v)]  # noqa: E731
         self.assertNotIn("extra-1.2.3.tar.xz", names({}))
         self.assertIn("extra-1.2.3.tar.xz", names({"extra": (True, "x")}))
+
+    def test_own_download_is_not_the_source_tarball(self):
+        # frameworks6 has a patch for one component: it was unpacked as the package's source
+        patch = b"--- a/x\n+++ b/x\n"
+        item = {"urls": ["https://example.org/libA-1.0-fixes-1.patch"],
+                "sums": {"md5sum": hashlib.md5(patch).hexdigest()}}
+        data = loop_package(download=[item])
+        data["components"]["list"] = [c for c in data["components"]["list"] if "option" in c]  # off: no tarball needed
+        with tempfile.TemporaryDirectory() as d, settings.override(sources_dir=Path(d)), \
+                mock.patch("sys.stdout", io.StringIO()):
+            (Path(d) / "libA-1.0-fixes-1.patch").write_bytes(patch)
+            self.assertIsNone(runner.check_sources(data, {}, fetch=False, insecure_tls=False))
+            (Path(d) / "libA-1.0-fixes-1.patch").write_bytes(b"not the patch")  # still checked
+            with self.assertRaisesRegex(runner.RunnerError, "not the expected file"):
+                runner.check_sources(data, {}, fetch=False, insecure_tls=False)
 
     def test_unpack_and_cleanup(self):
         with tempfile.TemporaryDirectory() as d:

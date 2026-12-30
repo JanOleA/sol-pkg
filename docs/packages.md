@@ -27,7 +27,7 @@ The keys every package has:
 
 | key | meaning |
 |---|---|
-| `download` | list of `{"urls": [...], "sums": {...}}`; the first is the source tarball ([below](#downloads)) |
+| `download` | list of `{"urls": [...], "sums": {...}}`; the first is the source tarball, except on a [loop page](#loop-pages) ([below](#downloads)) |
 | `dl_size`, `inst_size` | sizes in MB, from the book |
 | `meta.version` | the version; everywhere else, write `{version}` |
 | `meta.dependencies` | the packages it needs, by kind ([below](#dependencies)) |
@@ -369,6 +369,9 @@ whose `components` say what to download and build; a `{components}` step in
 - The runner unpacks each component, runs its steps in its tree, and removes the tree
   (`--keep` keeps them). `--resume` continues at the step that failed, inside its
   component.
+- A file a component needs besides its tarball, such as a patch, goes in the package's
+  `download`. On a loop page nothing there is unpacked, and a component's steps find it at
+  `../FILE` (frameworks6's patch for KHolidays).
 - The install record lists the components built, with their versions. The file list
   covers the whole set.
 - `sol-pkg install PKG --only COMPONENT,...` builds some of them again on their own (see
