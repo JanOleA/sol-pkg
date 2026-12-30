@@ -36,7 +36,8 @@
         "root[opt:docs,if:doxygen]: install -v -m755 -d          /usr/share/doc/rsync-{version}/api",
         "root[opt:docs,if:doxygen]: install -v -m644 dox/html/*  /usr/share/doc/rsync-{version}/api",
         "root: {config-file:etc/rsyncd.conf}",
-        "root[opt:service]: make -C /usr/src/blfs-systemd-units install-rsyncd"
+        "root[opt:service]: make -C /usr/src/blfs-systemd-units install-rsyncd",
+        "root[opt:service]: systemctl enable rsyncd"
     ],
     "options": {
         "service": {

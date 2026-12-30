@@ -55,6 +55,7 @@
         "root: install -v -m644    doc/{FAQ,HACK_GPM,README*} /usr/share/doc/gpm-{version}",
         "root[opt:docs,if:texlive]: install -vm644 doc/gpm.{dvi,ps,pdf} /usr/share/doc/gpm-{version}",
         "root: make -C /usr/src/blfs-systemd-units install-gpm",
+        "root: systemctl enable gpm",
         "root[opt:service-override]: install -v -dm755 /etc/systemd/system/gpm.service.d",
         "root[opt:service-override]: {config-file:etc/systemd/system/gpm.service.d/99-user.conf}"
     ],

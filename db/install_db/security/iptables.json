@@ -36,7 +36,8 @@
         "user: ./configure --prefix=/usr --disable-nftables --enable-libipq",
         "user: make -j{build_jobs}",
         "root: make install",
-        "root[opt:service]: make -C /usr/src/blfs-systemd-units install-iptables"
+        "root[opt:service]: make -C /usr/src/blfs-systemd-units install-iptables",
+        "root[opt:service]: systemctl enable iptables"
     ],
     "options": {
         "service": {

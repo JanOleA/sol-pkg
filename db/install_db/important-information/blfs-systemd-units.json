@@ -28,7 +28,7 @@
         "/usr/src/blfs-systemd-units"
     ],
     "notes": [
-        "Keeps the unit tree in /usr/src/blfs-systemd-units (no version in the path), as the book says to keep the source directory around. Packages that need a unit list this package as required and run e.g. 'root: make -C /usr/src/blfs-systemd-units install-gpm', which installs the unit and enables it.",
+        "Keeps the unit tree in /usr/src/blfs-systemd-units (no version in the path), as the book says to keep the source directory around. Packages that need a unit list this package as required and run e.g. 'root: make -C /usr/src/blfs-systemd-units install-gpm', which installs the unit, and enable it in a step of their own: up to 20251204 the make target also enables it, later versions only install it.",
         "Read a unit before installing it, as the book advises: they are in /usr/src/blfs-systemd-units/blfs/units/."
     ]
 }

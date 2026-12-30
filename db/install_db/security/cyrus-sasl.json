@@ -76,7 +76,8 @@
         "root: install -v -m644  saslauthd/LDAP_SASLAUTHD /usr/share/doc/cyrus-sasl-{version}",
         "root: install -v -m644  doc/legacy/*.html        /usr/share/doc/cyrus-sasl-{version}/html",
         "root: install -v -dm700 /var/lib/sasl",
-        "root[opt:service]: make -C /usr/src/blfs-systemd-units install-saslauthd"
+        "root[opt:service]: make -C /usr/src/blfs-systemd-units install-saslauthd",
+        "root[opt:service]: systemctl enable saslauthd"
     ],
     "installed_programs": [
         "pluginviewer",

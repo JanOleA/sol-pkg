@@ -66,7 +66,10 @@
         "user[test,may-fail]: make -j1 -k check",
         "root: make install",
         "root: cp -vfr ../doc -T /usr/share/doc/krb5-{version}",
-        "root[opt:service]: make -C /usr/src/blfs-systemd-units install-krb5"
+        "root[opt:service]: make -C /usr/src/blfs-systemd-units install-krb5",
+        "root[opt:service]: systemctl enable krb5-kdc",
+        "root[opt:service]: systemctl enable krb5-kpropd",
+        "root[opt:service]: systemctl enable krb5-kadmind"
     ],
     "options": {
         "ldap": {
