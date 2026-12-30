@@ -417,7 +417,8 @@ def needed_downloads(data: dict, values: dict) -> list[dict]:
 def check_sources(data: dict, values: dict, fetch: bool, insecure_tls: bool) -> Path | None:
     """Make sure the needed downloads are in SOURCES_DIR with the right checksums,
     downloading missing ones if fetch is set. Returns the source tarball, or None
-    for a package without downloads (e.g. one that only installs config files)."""
+    for a package without one: no downloads (e.g. it only installs config files), or
+    a loop page, whose own downloads are files its components use (a patch)."""
     needed_items = needed_downloads(data, values)
     for item in all_downloads(data):
         path = source_path(item)
@@ -434,7 +435,9 @@ def check_sources(data: dict, values: dict, fetch: bool, insecure_tls: bool) -> 
             download(item, insecure_tls)
         else:
             raise RunnerError(f"missing source file {path} (download from {item['urls'][0]})")
-    return source_path(data["download"][0]) if data["download"] else None
+    if not data["download"] or components.components(data):
+        return None
+    return source_path(data["download"][0])
 
 
 def source_layout(archive: Path, full: str) -> tuple[Path, Path]:
@@ -2480,7 +2483,7 @@ class Build:
                 print(f"note: step {s.idx} skipped, no graphical session (DISPLAY/WAYLAND_DISPLAY): {step_label(s)}")
         tarball = check_sources(self.data, self.option_values, fetch=not self.opts["no_download"],
                                 insecure_tls=self.opts["insecure_tls"])
-        # no downloads: the steps run in an empty directory, removed like a source tree
+        # no source tarball: the steps run in an empty directory, removed like a source tree
         self.src_dir, unpack_into = source_layout(tarball, self.full) if tarball \
             else (settings.get().sources_dir / self.full, None)
         if self.src_dir.exists():
