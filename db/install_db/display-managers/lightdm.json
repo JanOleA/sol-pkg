@@ -81,7 +81,7 @@
         }
     },
     "notes": [
-        "Up to blfs-systemd-units 20251204, make install-lightdm also runs systemctl enable lightdm.service (later versions leave that to a command of its own), which fails when another display manager is enabled (display-manager.service is a symlink to it) and would stop the install at its last step. The service step runs it with DESTDIR=/ instead, which installs the same unit (UNITSDIR is ${DESTDIR}/usr/lib/systemd/system) but leaves out the enable, and enables lightdm itself only when display-manager.service is free or already lightdm's.",
+        "The book enables lightdm.service after installing it (up to blfs-systemd-units 20251204, make install-lightdm did it), which fails when another display manager is enabled (display-manager.service is a symlink to it) and would stop the install at its last step. The service step runs it with DESTDIR=/ instead, which installs the same unit (UNITSDIR is ${DESTDIR}/usr/lib/systemd/system) but leaves out the enable, and enables lightdm itself only when display-manager.service is free or already lightdm's.",
         "The greeter lists the sessions in /usr/share/xsessions (and /usr/share/wayland-sessions): xfce4-session, lxqt-session and plasma-all install theirs. Settings are in /etc/lightdm/{lightdm,users,keys,lightdm-gtk-greeter}.conf; e.g. active-monitor=HDMI-1 in lightdm-gtk-greeter.conf to show the login on one monitor only (xrandr --listmonitors shows the names)."
     ],
     "installed_programs": [
