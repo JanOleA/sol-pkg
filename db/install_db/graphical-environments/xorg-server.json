@@ -4,14 +4,21 @@
             "urls": [
                 "https://www.x.org/pub/individual/xserver/xorg-server-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "f2eac2c8104d3ae4df12f52399570e54"}
+            "sums": {"md5sum": "19c2d104a6c9ba85b4896ef75b2d1084"}
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/blfs/13.1/xorg-server-{version}-tearfree_backport-1.patch"
+            ],
+            "sums": {"md5sum": "62e7d5363dcb72a39b8fea883b8259fc"},
+            "option": "tearfree"
         }
     ],
-    "dl_size": 2.8,
-    "inst_size": 186.0,
+    "dl_size": 4.9,
+    "inst_size": 199.0,
     "sbu": 0.3,
     "meta": {
-        "version": "26.1.0",
+        "version": "21.1.24",
         "dependencies": {
             "required": [
                 "libxcvt",
@@ -43,33 +50,25 @@
                 "acpid"
             ]
         },
-        "rebuilds": [
-            "xorg-libinput-driver",
-            "xorg-evdev-driver",
-            "xorg-synaptics-driver",
-            "xorg-wacom-driver"
-        ],
         "dependency_notes": {
             "x7font": "only font-util",
             "libepoxy": "needed for glamor",
             "xorg-libinput-driver": "runtime"
         },
         "book_differences": {
-            "dep:xkeyboard-config": "the book has it at runtime, but also for tests (under Optional), and runtime dependencies are installed after the package: required before it, so make check has it",
-            "choice:secure-rpc": "26.1.0 has no secure-rpc option any more (nor any use of libtirpc): meson stops with Unknown option"
+            "dep:xkeyboard-config": "the book has it at runtime, but also for tests (under Optional), and runtime dependencies are installed after the package: required before it, so make check has it"
         }
     },
     "options": {
-        "suid-wrapper": {
-            "description": "the setuid-root Xorg.wrap: only for old DDX video drivers, which need root when Xorg runs as a user",
-            "on": "-D suid_wrapper=true"
+        "tearfree": {
+            "description": "backport the modesetting driver's TearFree option: for Xorg without a compositor (TWM, IceWM, Openbox, Fluxbox)"
         },
-        "xephyr": {
-            "description": "Xephyr, a nested X server that runs in a window",
+        "secure-rpc": {
+            "description": "secure RPC support, with libtirpc",
             "needs": [
-                "xcb-utilities"
+                "libtirpc"
             ],
-            "on": "-D xephyr=true"
+            "off": "-D secure-rpc=false"
         }
     },
     "kernel": [
@@ -100,9 +99,10 @@
         }
     ],
     "installation": [
+        "user[opt:tearfree]: patch -Np1 -i ../xorg-server-{version}-tearfree_backport-1.patch",
         "user: mkdir build",
         "user: cd    build",
-        "user: meson setup .. --prefix=$XORG_PREFIX --localstatedir=/var -D glamor=true -D xkb_output_dir=/var/lib/xkb {opt:suid-wrapper} {opt:xephyr}",
+        "user: meson setup .. --prefix=$XORG_PREFIX --localstatedir=/var -D glamor=true -D xkb_output_dir=/var/lib/xkb {opt:secure-rpc}",
         "user: ninja",
         "root: ldconfig",
         "user[test,may-fail]: ninja test",

@@ -4,14 +4,14 @@
             "urls": [
                 "https://pypi.org/packages/source/M/MarkupSafe/markupsafe-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "7c70b0284d3733795287d8d67e7164e0"}
+            "sums": {"md5sum": "13a73126d25afa72a1ff0daed072f5fe"}
         }
     ],
     "dl_size": 0.1,
     "inst_size": 0.7,
     "sbu": 0.1,
     "meta": {
-        "version": "3.0.4",
+        "version": "3.0.3",
         "dependencies": {
             "required": [
                 "nano",
@@ -31,6 +31,6 @@
         "root: pip3 install --no-index --find-links dist Markupsafe"
     ],
     "installed_directories": [
-        "/usr/lib/python3.15/site-packages/MarkupSafe-{version}.dist-info"
+        "/usr/lib/python3.14/site-packages/MarkupSafe-{version}.dist-info"
     ]
 }

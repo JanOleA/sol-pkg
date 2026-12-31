@@ -4,21 +4,30 @@
             "urls": [
                 "https://www.python.org/ftp/python/{version}/Python-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "c1d07a3c80e6ed11628b959d020b368d"}
+            "sums": {"md5sum": "9016607a3bf13104f3777aafc1215d41"}
         },
         {
             "urls": [
                 "https://www.python.org/ftp/python/doc/{version}/python-{version}-docs-html.tar.bz2"
             ],
-            "sums": {"md5sum": "8f653cc149ee5a583734adaa9cef6a9c"},
+            "sums": {"md5sum": "7ed0d66527155305e97e7b22559dd39d"},
             "option": "docs"
+        },
+        {
+            "urls": [
+                "https://www.linuxfromscratch.org/patches/lfs/13.1/Python-3.14.7-openssl_4-1.patch"
+            ],
+            "sums": {"md5sum": "597d7737df1b4ea4e184c193da523050"}
         }
     ],
-    "dl_size": 34.3,
+    "dl_size": 34.1,
     "inst_size": 509.0,
     "sbu": 2.7,
     "meta": {
-        "version": "3.15.3",
+        "version": "3.14.10",
+        "book_differences": {
+            "version": "3.14.10: sa-13.1-088/089 (tarfile filter bypasses, eMudhra CA keys, tempfile race; the advisories name 3.15.2, released together with 3.14.10, which keeps Python on 3.14 so the Python modules need no rebuild; also sa-13.1-044 for 3.14.8), not in the book yet"
+        },
         "dependencies": {
             "required": [
                 "mpdecimal"
@@ -28,6 +37,7 @@
         }
     },
     "installation": [
+        "root: patch -Np1 -i ../Python-3.14.7-openssl_4-1.patch",
         "root: ./configure --prefix=/usr --enable-shared --with-system-expat --enable-optimizations --without-static-libpython",
         "root: make -j{build_jobs}",
         "root[test,may-fail]: make test TESTOPTS=\"--timeout 120\"",
@@ -49,11 +59,11 @@
         "python3-config"
     ],
     "installed_libraries": [
-        "libpython3.15.so",
+        "libpython3.14.so",
         "libpython3.so"
     ],
     "installed_directories": [
-        "/usr/include/python3.15",
+        "/usr/include/python3.14",
         "/usr/lib/python3",
         "/usr/share/doc/python-{version}"
     ]

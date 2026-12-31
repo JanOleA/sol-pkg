@@ -5,15 +5,15 @@
                 "https://www.zsh.org/pub/zsh-{version}.tar.xz",
                 "https://www.zsh.org/pub/old/zsh-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "bd8f62934fa91b3d76bf37b54dcd0553"}
+            "sums": {"md5sum": "5c8305ba85166838ef062c5e7b245820"}
         }
     ],
     "dl_size": 3.3,
-    "inst_size": 43.0,
-    "sbu": 1.4,
+    "inst_size": 66,
+    "sbu": 1.6,
     "max_build_jobs": 8,
     "meta": {
-        "version": "5.9.3",
+        "version": "5.9.2",
         "dependencies": {
             "required": [],
             "recommended": [],
@@ -31,7 +31,7 @@
         "user: makeinfo  Doc/zsh.texi --plaintext -o zsh.txt",
         "user: makeinfo  Doc/zsh.texi --html --no-split --no-headers -o zsh.html",
         "user[opt:docs]: texi2pdf  Doc/zsh.texi -o Doc/zsh.pdf",
-        "user[test]: QUOTING_STYLE=literal make check",
+        "user[test]: make check",
         "root: make install",
         "root: make infodir=/usr/share/info install.info",
         "root: make htmldir=/usr/share/doc/zsh-{version}/html install.html",
@@ -51,8 +51,5 @@
     "installed_directories": [
         "/usr/{lib,share}/zsh",
         "/usr/share/doc/zsh-{version}"
-    ],
-    "notes": [
-        "QUOTING_STYLE=literal (not in the book) is for the tests only: since coreutils 9.12, env quotes values with spaces, which the B02typeset test, and V10private, which runs it again, don't expect."
     ]
 }

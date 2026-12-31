@@ -4,15 +4,15 @@
             "urls": [
                 "https://dbus.freedesktop.org/releases/dbus/dbus-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "553556a7e0b083e61b98e4ae2d9ab051"}
+            "sums": {"md5sum": "97832e6f0a260936d28536e5349c22e5"}
         }
     ],
     "dl_size": 1.1,
-    "inst_size": 76.0,
-    "sbu": 0.2,
+    "inst_size": 25.0,
+    "sbu": 0.3,
     "sbu_tests": 0.4,
     "meta": {
-        "version": "1.16.6",
+        "version": "1.16.2",
         "dependencies": {
             "required": [],
             "recommended": [

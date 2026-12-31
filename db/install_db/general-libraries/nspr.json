@@ -16,6 +16,9 @@
             "required": [],
             "recommended": [],
             "optional": []
+        },
+        "book_differences": {
+            "version": "4.41: nss 3.134 (sa-13.1-078) needs nspr >= 4.41; not in the book yet"
         }
     },
     "installation": [

@@ -5,15 +5,15 @@
                 "https://github.com/systemd/systemd/archive/v{version}/systemd-{version}.tar.gz"
             ],
             "sums": {
-                "md5sum": "e54cedd1998fa4e297c675c6f8ca9fe7"
+                "md5sum": "e3f04ccc83a28ec5e80c5432bb8329f5"
             }
         }
     ],
     "dl_size": 18.0,
-    "inst_size": 393.0,
-    "sbu": 1.7,
+    "inst_size": 396.0,
+    "sbu": 1.2,
     "meta": {
-        "version": "262.2",
+        "version": "261.2",
         "dependencies": {
             "required": [],
             "recommended": [
@@ -25,6 +25,7 @@
                 "curl",
                 "cryptsetup",
                 "git",
+                "iptables",
                 "libarchive",
                 "libidn2",
                 "libpwquality",
@@ -47,7 +48,6 @@
                 "libdw",
                 "libfido2",
                 "libmicrohttpd",
-                "nftables",
                 "pefile",
                 "pyelftools",
                 "quota-tools",
@@ -83,7 +83,6 @@
     },
     "installation": [
         "root[if:systemd]: rm -fv /usr/lib/systemd/system/systemd-update-utmp-runlevel.service",
-        "root[if:systemd]: rm -fv /usr/lib/systemd/system/systemd-udevd-control.socket",
         "user: sed -i -e 's/GROUP=\"render\"/GROUP=\"video\"/' -e 's/GROUP=\"sgx\", //' rules.d/50-udev-default.rules.in",
         "user: mkdir build",
         "user: cd    build",

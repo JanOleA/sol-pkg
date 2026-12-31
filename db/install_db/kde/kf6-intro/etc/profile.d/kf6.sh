@@ -13,7 +13,7 @@ pathappend $KF6_PREFIX/lib/plugins/kcms QT_PLUGIN_PATH
 
 pathappend $KF6_PREFIX/lib/qml          QML2_IMPORT_PATH
 
-pathappend $KF6_PREFIX/lib/python3.15/site-packages PYTHONPATH
+pathappend $KF6_PREFIX/lib/python3.14/site-packages PYTHONPATH
 
 pathappend $KF6_PREFIX/include          CPLUS_INCLUDE_PATH
 

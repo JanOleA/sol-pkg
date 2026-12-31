@@ -18,6 +18,9 @@
             ],
             "recommended": [],
             "optional": []
+        },
+        "book_differences": {
+            "version": "0.1.9: sa-13.1-037 (CVE-2026-94422, D-Bus filter bypass and sandbox escape), not in the book yet"
         }
     },
     "installation": [

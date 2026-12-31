@@ -4,14 +4,14 @@
             "urls": [
                 "https://ftpmirror.gnu.org/groff/groff-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "d75ab76a307f35ed24fb4845a8f0595a"}
+            "sums": {"md5sum": "d9d996af3d05ebab934380be708ea584"}
         }
     ],
-    "dl_size": 9.0,
+    "dl_size": 8.6,
     "inst_size": 128.0,
     "sbu": 0.6,
     "meta": {
-        "version": "1.25.0",
+        "version": "1.24.1",
         "dependencies": {
             "required": [
                 "findutils"

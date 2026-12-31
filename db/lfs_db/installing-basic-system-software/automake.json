@@ -4,7 +4,7 @@
             "urls": [
                 "https://ftpmirror.gnu.org/automake/automake-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "7252eb0ea603064a64134ba7602c0089"}
+            "sums": {"md5sum": "cea31dbf1120f890cbf2a3032cfb9a68"}
         }
     ],
     "dl_size": 1.6,
@@ -12,7 +12,7 @@
     "sbu": 0.1,
     "sbu_tests": 1.1,
     "meta": {
-        "version": "1.20",
+        "version": "1.18.1",
         "dependencies": {
             "required": [
                 "autoconf"
@@ -29,13 +29,13 @@
     ],
     "installed_programs": [
         "aclocal",
-        "aclocal-1.20",
+        "aclocal-1.18",
         "automake",
-        "automake-1.20"
+        "automake-1.18"
     ],
     "installed_directories": [
-        "/usr/share/aclocal-1.20",
-        "/usr/share/automake-1.20",
+        "/usr/share/aclocal-1.18",
+        "/usr/share/automake-1.18",
         "/usr/share/doc/automake-{version}"
     ]
 }

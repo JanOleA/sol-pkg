@@ -4,14 +4,14 @@
             "urls": [
                 "https://www.x.org/pub/individual/driver/xf86-input-synaptics-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "3e41b78706deaa0b04f9fbb4e98830a5"}
+            "sums": {"md5sum": "017383c13a0d0f4cb320be477ab25513"}
         }
     ],
     "dl_size": 0.4,
-    "inst_size": 5.5,
+    "inst_size": 5.3,
     "sbu": 0.1,
     "meta": {
-        "version": "1.10.1",
+        "version": "1.10.0",
         "dependencies": {
             "required": [
                 "libevdev",

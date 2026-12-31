@@ -60,8 +60,7 @@
         "root: chown   -v  root:ldap /etc/openldap/slapd.{conf,ldif}",
         "root: install -v -dm755 /usr/share/doc/openldap-{version}",
         "root: cp      -vfr      doc/{drafts,rfc,guide} /usr/share/doc/openldap-{version}",
-        "root[opt:service]: make -C /usr/src/blfs-systemd-units install-slapd",
-        "root[opt:service]: systemctl enable slapd"
+        "root[opt:service]: make -C /usr/src/blfs-systemd-units install-slapd"
     ],
     "options": {
         "service": {

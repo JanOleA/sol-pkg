@@ -2,9 +2,9 @@
     "download": [
         {
             "urls": [
-                "https://download.gnome.org/sources/glib/2.90/glib-{version}.tar.xz"
+                "https://download.gnome.org/sources/glib/2.88/glib-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "1bd0604cdcda1e538768c6fca12aeff2"}
+            "sums": {"md5sum": "b61c04cfbf55b0d24fbe64e4ac9e9d56"}
         },
         {
             "urls": [
@@ -19,12 +19,12 @@
             "sums": {"md5sum": "729287ad0c60b5b2d6ca9ec4a19d8cec"}
         }
     ],
-    "dl_size": 5.7,
-    "inst_size": 435.0,
+    "dl_size": 5.6,
+    "inst_size": 430.0,
     "sbu": 0.7,
     "sbu_tests": 0.5,
     "meta": {
-        "version": "2.90.3",
+        "version": "2.88.3",
         "dependencies": {
             "required": [],
             "recommended": [
@@ -97,7 +97,7 @@
     ],
     "installed_libraries": [
         "libgirepository-1.0.so",
-        "_giscanner.cpython-315-<arch>-linux-gnu.so"
+        "_giscanner.cpython-314-<arch>-linux-gnu.so"
     ],
     "installed_directories": [
         "/usr/include/gobject-introspection-1.0",
@@ -107,7 +107,6 @@
         "/usr/share/gobject-introspection-1.0"
     ],
     "notes": [
-        "The headers of the version before are moved to /usr/include/glib-2.0.old, as the book says for an upgrade, so that packages built later don't find ones the new version doesn't have. The book does it before the build; here it is right before the install, so a failed build doesn't leave the system without them.",
-        "The book: GObject Introspection's test_ccompiler.py is known to fail with setuptools 84 or newer."
+        "The headers of the version before are moved to /usr/include/glib-2.0.old, as the book says for an upgrade, so that packages built later don't find ones the new version doesn't have. The book does it before the build; here it is right before the install, so a failed build doesn't leave the system without them."
     ]
 }

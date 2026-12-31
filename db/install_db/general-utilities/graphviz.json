@@ -4,14 +4,14 @@
             "urls": [
                 "https://gitlab.com/graphviz/graphviz/-/archive/{version}/graphviz-{version}.tar.bz2"
             ],
-            "sums": {"md5sum": "c378bb13a1e1cb9dad174354727b16bb"}
+            "sums": {"md5sum": "ec7f236467bcaeb57b69601d4913c5b7"}
         }
     ],
     "dl_size": 35.0,
-    "inst_size": 199.0,
+    "inst_size": 198.0,
     "sbu": 0.3,
     "meta": {
-        "version": "16.1.2",
+        "version": "15.1.1",
         "dependencies": {
             "required": [
                 "cmake"

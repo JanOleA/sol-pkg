@@ -23,6 +23,9 @@
         },
         "dependency_notes": {
             "pytest": "for testing Python3 bindings"
+        },
+        "book_differences": {
+            "version": "1.2.1: sa-13.1-082 (CVE-2026-111497, out-of-bounds write in the decoder), not in the book yet"
         }
     },
     "installation": [

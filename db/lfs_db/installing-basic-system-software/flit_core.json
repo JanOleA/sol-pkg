@@ -4,14 +4,14 @@
             "urls": [
                 "https://pypi.org/packages/source/f/flit-core/flit_core-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "f31d6369b52accb2764e87177985f4fd"}
+            "sums": {"md5sum": "89ebb783230fc8db6c1d2a39644b7085"}
         }
     ],
     "dl_size": 0.1,
     "inst_size": 1.3,
     "sbu": 0.1,
     "meta": {
-        "version": "4.2.0",
+        "version": "4.0.2",
         "dependencies": {
             "required": [
                 "Python"
@@ -25,7 +25,7 @@
         "root: pip3 install --no-index --find-links dist flit_core"
     ],
     "installed_directories": [
-        "/usr/lib/python3.15/site-packages/flit_core",
-        "/usr/lib/python3.15/site-packages/flit_core-{version}.dist-info"
+        "/usr/lib/python3.14/site-packages/flit_core",
+        "/usr/lib/python3.14/site-packages/flit_core-{version}.dist-info"
     ]
 }

@@ -21,7 +21,6 @@
         }
     },
     "installation": [
-        "root: sed -i 's/-encoding binary/-encoding iso8859-1/' lib/utils.exp",
         "root: mkdir -v build",
         "root: cd       build",
         "root: ../configure --prefix=/usr",

@@ -2,16 +2,16 @@
     "download": [
         {
             "urls": [
-                "https://download.kde.org/stable/frameworks/6.32/breeze-icons-{version}.tar.xz"
+                "https://download.kde.org/stable/frameworks/6.29/breeze-icons-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "e52d47599d576572bf48b8d8062ef67b"}
+            "sums": {"md5sum": "04a8c3e8651fdf4dead94221a3451f93"}
         }
     ],
     "dl_size": 2.0,
-    "inst_size": 105.0,
+    "inst_size": 141.0,
     "sbu": 0.2,
     "meta": {
-        "version": "6.32.0",
+        "version": "6.29.0",
         "dependencies": {
             "required": [
                 "extra-cmake-modules",

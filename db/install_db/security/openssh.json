@@ -4,14 +4,14 @@
             "urls": [
                 "https://ftp.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "ac8e97e45b1624a6e6bb01e4745e5741"}
+            "sums": {"sha256sum": "9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b"}
         }
     ],
-    "dl_size": 2.6,
-    "inst_size": 113.0,
+    "dl_size": 2.3,
+    "inst_size": 103.0,
     "sbu": 0.3,
     "meta": {
-        "version": "10.7p1",
+        "version": "10.6p2",
         "dependencies": {
             "required": [
                 "blfs-systemd-units"
@@ -43,7 +43,10 @@
         },
         "dependency_notes": {
             "gdb": "for tests",
-            "linux-pam": "PAM configuration files from Shadow-4.20.4 are used to create openssh ones"
+            "linux-pam": "PAM configuration files from Shadow-4.20.2 are used to create openssh ones"
+        },
+        "book_differences": {
+            "version": "10.6p2: sa-13.1-057 (OpenSSH 10.6p1: several sshd fixes without CVEs: GSSAPI credentials stored only after authentication, \"none\" in Match blocks, \"restrict\" and tunnel forwarding) and sa-13.1-107 (CVE-2026-123158, musl without PAM only; LFS isn't affected), not in the book yet"
         }
     },
     "installation": [
@@ -60,8 +63,7 @@
         "root: install -v -m644    INSTALL LICENCE OVERVIEW README* /usr/share/doc/openssh-{version}",
         "root[opt:pam]: [ -e /etc/pam.d/sshd ] || { sed 's@d/login@d/sshd@g' /etc/pam.d/login > /etc/pam.d/sshd && chmod 644 /etc/pam.d/sshd; }",
         "root[opt:pam]: grep -qx 'UsePAM yes' /etc/ssh/sshd_config || echo 'UsePAM yes' >> /etc/ssh/sshd_config",
-        "root[opt:service]: make -C /usr/src/blfs-systemd-units install-sshd",
-        "root[opt:service]: systemctl enable sshd"
+        "root[opt:service]: make -C /usr/src/blfs-systemd-units install-sshd"
     ],
     "options": {
         "pam": {
@@ -116,7 +118,6 @@
         "/var/lib/sshd"
     ],
     "notes": [
-        "`ssh -V` says 10.7p2: upstream released the same tarball under both names (see the 10.7 release notes).",
         "With Linux-PAM installed, the book's optional PAM setup is done (/etc/pam.d/sshd from /etc/pam.d/login, UsePAM yes). The book says ssh only uses PAM for passwords, but the PAM session is also what registers an ssh login with logind (pam_systemd): without it, ssh logins get no XDG_RUNTIME_DIR (the profile falls back to /tmp/xdg-$USER) and `systemctl --user` fails with 'Failed to connect to user scope bus'. Restart sshd after changing it."
     ]
 }

@@ -2,16 +2,16 @@
     "download": [
         {
             "urls": [
-                "https://download.gnome.org/sources/at-spi2-core/2.62/at-spi2-core-{version}.tar.xz"
+                "https://download.gnome.org/sources/at-spi2-core/2.60/at-spi2-core-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "7b28808c842dd6bad3cbe3b4911bb5c7"}
+            "sums": {"md5sum": "1082626c9a82694b7900f8283b20dfac"}
         }
     ],
     "dl_size": 0.6,
     "inst_size": 22.0,
     "sbu": 0.2,
     "meta": {
-        "version": "2.62.2",
+        "version": "2.60.6",
         "dependencies": {
             "required": [
                 "dbus",

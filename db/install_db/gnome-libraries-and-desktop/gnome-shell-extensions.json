@@ -18,6 +18,9 @@
             ],
             "recommended": [],
             "optional": []
+        },
+        "book_differences": {
+            "choice:x11": "gnome-session 50.1 has no x11 option (meson.options); X11 sessions are gone in GNOME 50, as the book's explanation says"
         }
     },
     "installation": [

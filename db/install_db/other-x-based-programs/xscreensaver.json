@@ -5,14 +5,14 @@
                 "https://www.jwz.org/xscreensaver/xscreensaver-{version}.tar.gz",
                 "https://ftp.osuosl.org/pub/blfs/conglomeration/xscreensaver/xscreensaver-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "0e8bdef76e57260da9808280af4209a9"}
+            "sums": {"md5sum": "65cd8d94841019763e1246df097612ff"}
         }
     ],
-    "dl_size": 36.0,
-    "inst_size": 623.0,
+    "dl_size": 32.0,
+    "inst_size": 379.0,
     "sbu": 0.4,
     "meta": {
-        "version": "6.17",
+        "version": "6.15",
         "dependencies": {
             "required": [
                 "gtk3",

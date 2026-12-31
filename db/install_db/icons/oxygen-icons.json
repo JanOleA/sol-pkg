@@ -2,16 +2,16 @@
     "download": [
         {
             "urls": [
-                "https://download.kde.org/stable/frameworks/6.32/oxygen-icons-{version}.tar.xz"
+                "https://download.kde.org/stable/frameworks/6.29/oxygen-icons-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "b1ab252cde3e25338ac97ea1c0452428"}
+            "sums": {"md5sum": "cd2fc88992a0da5b7b9bd16288e2f36f"}
         }
     ],
-    "dl_size": 263.0,
-    "inst_size": 517.0,
+    "dl_size": 253.0,
+    "inst_size": 486.0,
     "sbu": 0.1,
     "meta": {
-        "version": "6.32.0",
+        "version": "6.29.0",
         "dependencies": {
             "required": [
                 "extra-cmake-modules",

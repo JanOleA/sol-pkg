@@ -4,14 +4,14 @@
             "urls": [
                 "https://files.pythonhosted.org/packages/source/p/pyparsing/pyparsing-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "28cfd0aaaf4ca34c6ea88e4598c7eb52"}
+            "sums": {"md5sum": "ca3bea68cd1a84584b68cd7bed679464"}
         }
     ],
-    "dl_size": 1.1,
-    "inst_size": 116.0,
+    "dl_size": 6.6,
+    "inst_size": 113.0,
     "sbu": 0.4,
     "meta": {
-        "version": "3.3.4",
+        "version": "3.3.2",
         "dependencies": {
             "required": [],
             "recommended": [],
@@ -33,7 +33,7 @@
         "user[opt:tests,test,if:pytest,may-fail]: testenv/bin/python3 /usr/bin/pytest"
     ],
     "installed_directories": [
-        "/usr/lib/python3.15/site-packages/pyparsing",
-        "/usr/lib/python3.15/site-packages/pyparsing-{version}.dist-info"
+        "/usr/lib/python3.14/site-packages/pyparsing",
+        "/usr/lib/python3.14/site-packages/pyparsing-{version}.dist-info"
     ]
 }

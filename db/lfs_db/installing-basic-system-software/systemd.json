@@ -4,20 +4,20 @@
             "urls": [
                 "https://github.com/systemd/systemd/archive/v{version}/systemd-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "e54cedd1998fa4e297c675c6f8ca9fe7"}
+            "sums": {"md5sum": "e3f04ccc83a28ec5e80c5432bb8329f5"}
         },
         {
             "urls": [
                 "https://anduin.linuxfromscratch.org/LFS/systemd-man-pages-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "a5c187c3a4b02e77da5280789c285f86"}
+            "sums": {"md5sum": "4c5533c1a2d0921dd4c5b5e6b8902570"}
         }
     ],
-    "dl_size": 19.1,
+    "dl_size": 18.4,
     "inst_size": 396.0,
     "sbu": 1.2,
     "meta": {
-        "version": "262.2",
+        "version": "261.2",
         "dependencies": {
             "required": [
                 "jinja2"
@@ -27,7 +27,6 @@
         }
     },
     "installation": [
-        "root[if:systemd]: rm -fv /usr/lib/systemd/system/systemd-udevd-control.socket",
         "root: sed -e 's/GROUP=\"render\"/GROUP=\"video\"/' -e 's/GROUP=\"sgx\", //' -i rules.d/50-udev-default.rules.in",
         "root: mkdir -p build",
         "root: cd       build",
@@ -137,8 +136,5 @@
         "/usr/share/systemd",
         "/var/lib/systemd",
         "/var/log/journal"
-    ],
-    "notes": [
-        "Not in the LFS page, which only covers a first build: since 262, systemd-udevd-control.socket is a link, and ninja install stops if an older version's file is there. It is removed first, as BLFS's systemd page says."
     ]
 }

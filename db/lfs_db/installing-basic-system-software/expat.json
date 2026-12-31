@@ -12,6 +12,9 @@
     "sbu": 0.1,
     "meta": {
         "version": "2.11.0",
+        "book_differences": {
+            "version": "2.11.0: upstream security release of 2026-11-23 (CVE-2026-124317, CVE-2026-128241, CVE-2026-134703), no LFS advisory yet; also covers sa-13.1-022, sa-13.1-045, sa-13.1-064 and sa-13.1-103 (2.8.4 to 2.10.0), not in the book yet"
+        },
         "dependencies": {
             "required": [
                 "gperf"
