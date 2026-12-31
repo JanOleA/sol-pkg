@@ -839,10 +839,18 @@ def main(argv: list[str]) -> int:
         return 2
 
     path = opts.installed_path or settings.get().installed_path
-    if not path.is_file():
+    if path.is_file():
+        installed = load_json(path)["installed_packages"]
+    elif opts.installed_path is not None:
         print(f"error: {path} does not exist", file=sys.stderr)
         return 1
-    installed = load_json(path)["installed_packages"]
+    else:
+        import installed_db
+        if (problem := installed_db.lost_records()):
+            print(f"error: {problem}", file=sys.stderr)
+            return 1
+        print(f"note: no {path}: planned as if nothing is installed")
+        installed = {}
     index = load_index()
     unknown = [t for t in targets if t not in index and t not in installed]
     if unknown:

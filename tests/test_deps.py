@@ -649,3 +649,37 @@ class Downgrades(unittest.TestCase):
         self.assertIn("DOWNGRADE: lib 2.0 is installed, and lfs_tools_db has the older 1.0", out.getvalue())
         # a newer one in install_db is an update, not a downgrade
         self.assertEqual(plan_for(db, ["app"], {"lib": {"version": "0.9"}}, rebuild_installed=True).downgrades, {})
+
+    def test_deps_without_install_records(self):
+        """sol-pkg --db lfs_db deps sol-release in a fresh chroot, before the first
+        install creates installed.json: plans as if nothing is installed, without
+        creating it, unless records look lost or --installed names a missing file."""
+        import tempfile
+        from contextlib import redirect_stderr
+        db = {"sol-release": pkg(["e2fsprogs"]), "e2fsprogs": pkg()}
+        with tempfile.TemporaryDirectory() as d, FakeDB(db):
+            state = Path(d) / "state"
+            out, err = io.StringIO(), io.StringIO()
+            with settings.override(state_dir=state), redirect_stdout(out), redirect_stderr(err):
+                rc = deps.main(["sol-release", "--no-config"])
+            self.assertEqual(rc, 0, err.getvalue())
+            self.assertIn("planned as if nothing is installed", out.getvalue())
+            self.assertIn("e2fsprogs", out.getvalue())
+            self.assertIn("sol-release", out.getvalue())
+            self.assertFalse((state / "installed.json").exists())
+
+            # missing --installed FILE is still an error
+            err = io.StringIO()
+            with settings.override(state_dir=state), redirect_stderr(err):
+                rc = deps.main(["sol-release", "--no-config", "--installed", str(Path(d) / "nope.json")])
+            self.assertEqual(rc, 1)
+            self.assertIn("does not exist", err.getvalue())
+
+            # lost records (file lists without installed.json) are still an error
+            (state / "files").mkdir(parents=True)
+            (state / "files" / "e2fsprogs.list").write_text("/usr/sbin/mke2fs\n")
+            err = io.StringIO()
+            with settings.override(state_dir=state), redirect_stderr(err):
+                rc = deps.main(["sol-release", "--no-config"])
+            self.assertEqual(rc, 1)
+            self.assertIn("file lists of installed packages", err.getvalue())
