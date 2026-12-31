@@ -106,9 +106,9 @@ has the details and the books' copyright notices. sol-pkg is not part of the
 Linux From Scratch project, nor endorsed by it.
 
 ## AI usage disclaimer
-Claude has been of immense help in producing this project.
+AI coding assistants have been of immense help in producing this project.
 
-I have had multiple back-and-forths with it, tested the project extensively myself,
+I have had multiple back-and-forths with them, tested the project extensively myself,
 investigated the AI-written code thoroughly, and have run the whole install from scratch
 on my own hardware.
 
