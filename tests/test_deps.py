@@ -616,10 +616,13 @@ class Downgrades(unittest.TestCase):
         from packages import compare_versions
         for older, newer in (("6.9.2", "6.10.1"), ("1.7.2", "1.7.10"), ("10.2", "10.2p1"), ("1.0rc1", "1.0"),
                              ("1.0rc1", "1.0.1"), ("1.0b1", "1.0b2"), ("0.2.0", "0.3.0"), ("3.0.0-beta1", "3.0.0"),
-                             ("1.0rc1", "1.0p1"), ("1.0.1", "1.0p1")):
+                             ("1.0rc1", "1.0p1"), ("1.0.1", "1.0p1"),
+                             ("13.1", "r13.1-53"), ("r13.1-53", "r13.1-973"), ("r13.1-973", "13.2"),
+                             ("r13.1-973", "14.0")):
             self.assertEqual((compare_versions(older, newer), compare_versions(newer, older)), (-1, 1),
                              f"{older} < {newer}")
         self.assertEqual(compare_versions("2.44", "2.44"), 0)
+        self.assertEqual(compare_versions("13.1", "r13.1"), 0)
 
     def test_no_rebuild_of_a_package_still_to_come(self):
         # lib is built after tool anyway: it isn't rebuilt first as well

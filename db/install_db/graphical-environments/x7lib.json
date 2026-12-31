@@ -4,7 +4,7 @@
     "inst_size": 274.0,
     "sbu": 1.8,
     "meta": {
-        "version": "13.1",
+        "version": "r13.1-973",
         "dependencies": {
             "required": [
                 "fontconfig",
@@ -54,8 +54,8 @@
             },
             {
                 "name": "libX11",
-                "version": "1.8.13",
-                "md5sum": "b617a053d2003cc81309f4e13d01379c"
+                "version": "1.8.14",
+                "md5sum": "983a7eae45804428ff1667db62f00a32"
             },
             {
                 "name": "libXext",
@@ -95,8 +95,8 @@
             },
             {
                 "name": "libXpm",
-                "version": "3.5.19",
-                "md5sum": "cdc7a83243dba674b1ea3c365a1deab1",
+                "version": "3.5.20",
+                "md5sum": "2fdfead51db7e535e39a16c998aa55b2",
                 "args": "--disable-open-zfile"
             },
             {
@@ -116,8 +116,8 @@
             },
             {
                 "name": "libXrender",
-                "version": "0.9.12",
-                "md5sum": "4c54dce455d96e3bdee90823b0869f89"
+                "version": "0.9.13",
+                "md5sum": "607e3c167ea551aa922cfac9e2e4fe2b"
             },
             {
                 "name": "libXcursor",
@@ -131,13 +131,13 @@
             },
             {
                 "name": "libfontenc",
-                "version": "1.1.9",
-                "md5sum": "3cba344d6b351cf308114865afa0d91e"
+                "version": "1.1.10",
+                "md5sum": "f2824519c386ce1a367400d88d92d680"
             },
             {
                 "name": "libXfont2",
-                "version": "2.0.9",
-                "md5sum": "134b3f673f6ecd3e67c0e892dd1a89e8",
+                "version": "2.0.10",
+                "md5sum": "dd4ccefbaa07e42671b9680e04e1be52",
                 "args": "--disable-devel-docs"
             },
             {
@@ -147,8 +147,8 @@
             },
             {
                 "name": "libXi",
-                "version": "1.8.3",
-                "md5sum": "2b1cde310bc361464df43276fb969adf"
+                "version": "1.8.4",
+                "md5sum": "a3a7b2bb83b41ba278e5892a8352a469"
             },
             {
                 "name": "libXinerama",
@@ -167,8 +167,8 @@
             },
             {
                 "name": "libXtst",
-                "version": "1.2.5",
-                "md5sum": "b62dc44d8e63a67bb10230d54c44dcb7"
+                "version": "1.2.6",
+                "md5sum": "2d483d8c441ae4de26329ca4e0cb414f"
             },
             {
                 "name": "libXv",
@@ -192,8 +192,8 @@
             },
             {
                 "name": "libpciaccess",
-                "version": "0.19",
-                "md5sum": "0c11ea502b531e59563a9aa7979146fc",
+                "version": "0.19.1",
+                "md5sum": "e9384702f6b0f25820523d6c88240177",
                 "steps": [
                     "user: meson setup --prefix=$XORG_PREFIX --buildtype=release build",
                     "user: ninja -C build",
@@ -280,7 +280,7 @@
         "$XORG_PREFIX/share/doc/libFS",
         "$XORG_PREFIX/share/doc/libICE-1.1.2",
         "$XORG_PREFIX/share/doc/libSM-1.2.6",
-        "$XORG_PREFIX/share/doc/libX11-1.8.13",
+        "$XORG_PREFIX/share/doc/libX11-1.8.14",
         "$XORG_PREFIX/share/doc/libXaw",
         "$XORG_PREFIX/share/doc/libXext",
         "$XORG_PREFIX/share/doc/libXi",

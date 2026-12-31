@@ -4,7 +4,7 @@
     "inst_size": 48.0,
     "sbu": 1.5,
     "meta": {
-        "version": "13.1",
+        "version": "r13.1-973",
         "dependencies": {
             "required": [
                 "libpng",
@@ -143,8 +143,8 @@
             },
             {
                 "name": "xpr",
-                "version": "1.2.0",
-                "md5sum": "ab6c9d17eb1940afcfb80a72319270ae"
+                "version": "1.2.1",
+                "md5sum": "5a9696d5abc93131e6f603ca3055f5c2"
             },
             {
                 "name": "xprop",

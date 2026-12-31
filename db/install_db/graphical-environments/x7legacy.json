@@ -4,7 +4,7 @@
     "inst_size": 30.0,
     "sbu": 0.3,
     "meta": {
-        "version": "13.1",
+        "version": "r13.1-973",
         "dependencies": {
             "required": [
                 "x7font"

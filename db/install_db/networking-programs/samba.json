@@ -4,14 +4,14 @@
             "urls": [
                 "https://download.samba.org/pub/samba/stable/samba-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "7b5ede4bc9fe86378e7fb6975f1f1469"}
+            "sums": {"md5sum": "83ea8190faf8e45b2a880093e7a09fab"}
         }
     ],
-    "dl_size": 41.0,
-    "inst_size": 757.0,
-    "sbu": 2.3,
+    "dl_size": 42.0,
+    "inst_size": 827.0,
+    "sbu": 2.4,
     "meta": {
-        "version": "4.24.6",
+        "version": "4.25.4",
         "dependencies": {
             "required": [
                 "gnutls",
@@ -239,7 +239,7 @@
         "/etc/samba",
         "/run/samba",
         "/usr/include/samba-4.0",
-        "/usr/lib/python3.14/site-packages/samba",
+        "/usr/lib/python3.15/site-packages/samba",
         "/usr/{lib,libexec,share}/samba",
         "/var/{cache,lib,lock,log,run}/samba"
     ]

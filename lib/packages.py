@@ -50,7 +50,9 @@ def compare_versions(a: str, b: str) -> int:
     a downgrade, not a full version scheme."""
     def key(v: str) -> list[tuple]:
         # by rank, then value: 1.0rc1 < 1.0 < 1.0.1 < 1.0p1
-        parts = re.findall(r"\d+|[a-z]+", v.lower())
+        # strip a leading 'r' before digits (the books' git-describe tags:
+        # r13.1-973, so 13.1 < r13.1-53 < r13.1-973 < 13.2 < 14.0)
+        parts = re.findall(r"\d+|[a-z]+", re.sub(r"^r(?=\d)", "", v.lower()))
         return [(2, int(x)) if x.isdigit() else (0 if x in PRE_RELEASE else 3, x) for x in parts] + [(1,)]
     ka, kb = key(a), key(b)
     return (ka > kb) - (ka < kb)
