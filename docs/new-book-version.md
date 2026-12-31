@@ -190,3 +190,60 @@ still name packages and options that exist, and that each desktop's plan works
 out. After that, plan a whole system against a copy of an installed.json
 (`./lib/sol-pkg deps PKG --installed FILE`), to see that the new dependencies
 still give a plan.
+
+## Testing an upgrade from the old book
+
+To test installing a fresh system on the old book (with the latest tool code)
+and then immediately running `sol-pkg upgrade` to the new book, without
+maintaining a second branch or cherry-picking fixes:
+
+- Keep all development (code, docs, new packages, release notes) on the upgrade
+  branch.
+- Tag a commit that holds the old book's `db/` snapshot, e.g. `test-db-13.1`:
+
+  ```
+  git tag -a test-db-13.1 <commit> -m "13.1 package databases snapshot for upgrade testing"
+  git push origin test-db-13.1
+  ```
+
+- Whenever you want a disposable test branch (`test-13.1`) with the latest code
+  and the old book's `db/`, rebuild it from the upgrade branch:
+
+  ```
+  git checkout -B test-13.1 <upgrade-branch>
+  git rm -rf --quiet db/
+  git checkout test-db-13.1 -- db/
+  git commit -m "Use 13.1 package databases for upgrade testing"
+  git push --force-with-lease origin test-13.1
+  git checkout <upgrade-branch>
+  ```
+
+  `git rm -rf --quiet db/` is needed so packages added on the upgrade branch
+  don't stay behind in `db/`.
+
+- On a build machine, install from `test-13.1` (`git clone -b test-13.1 ...`;
+  to update an existing `test-13.1` checkout after a rebuild, use
+  `git fetch origin && git reset --hard origin/test-13.1` instead of
+  `sol-pkg sync`). Once the old system is built, switch to the upgrade branch
+  and upgrade:
+
+  ```
+  git fetch origin <upgrade-branch>
+  git checkout <upgrade-branch>
+  sol-pkg upgrade --dry-run
+  sol-pkg upgrade
+  ```
+
+- If a test turns up a fix needed only in the old book's `db/`, edit `db/` on
+  `test-13.1`, amend its single commit, and move the tag:
+
+  ```
+  git add db/
+  git commit --amend --no-edit
+  git tag -fa test-db-13.1 -m "13.1 package databases snapshot for upgrade testing"
+  git push --force-with-lease origin test-13.1
+  git push --force origin test-db-13.1
+  ```
+
+- Once the upgrade branch is merged into `main` and released, delete `test-13.1`
+  (and `test-db-13.1` if no longer needed).
