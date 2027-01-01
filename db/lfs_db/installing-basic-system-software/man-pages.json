@@ -4,14 +4,14 @@
             "urls": [
                 "https://www.kernel.org/pub/linux/docs/man-pages/man-pages-{version}.tar.xz"
             ],
-            "sums": {"md5sum": "a9a0c253b048d38dfc0c994f1dff993b"}
+            "sums": {"md5sum": "fb5e36c5e22df1ba48f9488b93426eb6"}
         }
     ],
     "dl_size": 1.8,
     "inst_size": 54.0,
     "sbu": 0.1,
     "meta": {
-        "version": "6.20",
+        "version": "6.21.1",
         "dependencies": {
             "required": [],
             "recommended": [],

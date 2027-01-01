@@ -4,14 +4,14 @@
             "urls": [
                 "https://github.com/mesonbuild/meson/releases/download/{version}/meson-{version}.tar.gz"
             ],
-            "sums": {"md5sum": "c6eb71722ba220419cbebab8b1bd895f"}
+            "sums": {"md5sum": "c1881bdc669179472b2cc38834b65bbb"}
         }
     ],
-    "dl_size": 2.4,
+    "dl_size": 5.2,
     "inst_size": 50.0,
     "sbu": 0.1,
     "meta": {
-        "version": "1.12.1",
+        "version": "1.13.1",
         "dependencies": {
             "required": [
                 "setuptools"
