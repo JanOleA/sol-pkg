@@ -4,16 +4,14 @@
             "urls": [
                 "https://github.com/systemd/systemd/archive/v{version}/systemd-{version}.tar.gz"
             ],
-            "sums": {
-                "md5sum": "e54cedd1998fa4e297c675c6f8ca9fe7"
-            }
+            "sums": {"md5sum": "700f816a56c00a9a76b18f44c5bee792"}
         }
     ],
-    "dl_size": 18.0,
-    "inst_size": 393.0,
-    "sbu": 1.7,
+    "dl_size": 20.0,
+    "inst_size": 461.0,
+    "sbu": 1.6,
     "meta": {
-        "version": "262.2",
+        "version": "263",
         "dependencies": {
             "required": [],
             "recommended": [
@@ -66,7 +64,9 @@
             ]
         },
         "dependency_notes": {
-            "polkit": "runtime"
+            "polkit": "runtime",
+            "zsh": "for the zsh completions",
+            "lxml": "to build the index of systemd manual pages"
         }
     },
     "options": {
@@ -84,6 +84,7 @@
     "installation": [
         "root[if:systemd]: rm -fv /usr/lib/systemd/system/systemd-update-utmp-runlevel.service",
         "root[if:systemd]: rm -fv /usr/lib/systemd/system/systemd-udevd-control.socket",
+        "root[if:systemd]: rm -fv /usr/lib/systemd/systemd-networkd",
         "user: sed -i -e 's/GROUP=\"render\"/GROUP=\"video\"/' -e 's/GROUP=\"sgx\", //' rules.d/50-udev-default.rules.in",
         "user: mkdir build",
         "user: cd    build",
@@ -104,5 +105,9 @@
         "homectl",
         "systemd-cryptenroll",
         "systemd-cryptsetup"
+    ],
+    "notes": [
+        "If you are upgrading and an initrd is used for system boot, generate a new initrd before rebooting (the book's warning).",
+        "If you edit /etc/profile.d while a desktop environment is running, sync the change into the per-user systemd instance as your user, then log out and in again: systemctl --user unset-environment $(/etc/systemd/user-environment-generators/50-profile.sh | sed 's/=.*//') && systemctl --user daemon-reload"
     ]
 }
